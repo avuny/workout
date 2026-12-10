@@ -26,9 +26,24 @@ export const registerResponseSchema = z.object({
 });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 
+export const signInRequestSchema = z.object({
+  /** Email or username (spec P1-S2-T1); normalised before lookup. */
+  identifier: z.string().trim().toLowerCase().min(1).max(254),
+  password: z.string().min(1).max(128),
+});
+export type SignInRequest = z.infer<typeof signInRequestSchema>;
+
+export const signInResponseSchema = z.object({
+  user: z.object({ id: z.uuid(), email: z.email(), emailVerified: z.boolean() }),
+  session: z.object({ token: z.string().min(1), expiresAt: z.iso.datetime() }),
+});
+export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
 export const authErrorCodeSchema = z.enum([
   'VALIDATION',
   'EMAIL_ALREADY_REGISTERED',
+  'INVALID_CREDENTIALS',
+  'RATE_LIMITED',
 ]);
 export type AuthErrorCode = z.infer<typeof authErrorCodeSchema>;
 
@@ -41,5 +56,13 @@ export const authErrorMessages: Record<AuthErrorCode, { en: string; ar: string }
   EMAIL_ALREADY_REGISTERED: {
     en: 'An account with this email already exists. Try signing in instead.',
     ar: 'يوجد حساب بهذا البريد الإلكتروني بالفعل. جرّب تسجيل الدخول بدلاً من ذلك.',
+  },
+  INVALID_CREDENTIALS: {
+    en: 'Email or password is incorrect.',
+    ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+  },
+  RATE_LIMITED: {
+    en: 'Too many attempts. Try again later.',
+    ar: 'محاولات كثيرة جداً. حاول مرة أخرى لاحقاً.',
   },
 };

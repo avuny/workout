@@ -1,2 +1,2 @@
-// measure tab stub. Local-first; no implementation yet.
-export default function Screen() { return null; }
+import { Text, View } from 'react-native';
+export default function Screen() { return <View><Text>measure</Text></View>; }

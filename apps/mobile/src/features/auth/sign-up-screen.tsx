@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { registerWithEmail } from './register';
@@ -9,6 +9,7 @@ import { registerWithEmail } from './register';
  * via the emailed link and never blocks local use.
  */
 export default function SignUpScreen() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -24,10 +25,6 @@ export default function SignUpScreen() {
       setError(result.message);
       return;
     }
-    await SecureStore.setItemAsync(
-      'auth.localUser',
-      JSON.stringify({ id: result.data.user.id, email: result.data.user.email, emailVerified: false }),
-    );
     setDone(true);
   }
 
@@ -36,6 +33,9 @@ export default function SignUpScreen() {
       <View>
         <Text>Account created. We sent a verification email.</Text>
         <Text>You can use the app now — verification does not block local use.</Text>
+        <Pressable accessibilityRole="button" onPress={() => router.replace('/sign-in')}>
+          <Text>Sign in</Text>
+        </Pressable>
       </View>
     );
   }

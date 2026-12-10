@@ -7,7 +7,7 @@ function localeOf(c: Context): 'en' | 'ar' {
   return (c.req.header('accept-language') ?? '').toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 409): Response {
+function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 401 | 409 | 429): Response {
   return c.json(
     { error: { code, message: authErrorMessages[code][localeOf(c)] } },
     status,
@@ -35,6 +35,28 @@ export function authRoutes(authService: AuthService): RouteDef[] {
           }
           throw error;
         }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/sign-in',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.signIn(body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/sign-out',
+      handler: async (c) => {
+        const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+        await authService.signOut(token);
+        return c.json({ ok: true }, 200);
       },
     },
   ];

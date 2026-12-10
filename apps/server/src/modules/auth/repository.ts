@@ -18,10 +18,21 @@ export interface StoredUser {
   updatedAt: Date;
 }
 
+export interface StoredSession {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: Date;
+  createdAt: Date;
+  revokedAt: Date | null;
+}
+
 export interface AuthRepository {
   findByEmail(email: string): Promise<StoredUser | null>;
   /** Must reject if the email already exists (unique constraint in Postgres). */
   create(user: StoredUser): Promise<StoredUser>;
+  createSession(session: StoredSession): Promise<void>;
+  revokeSessionByTokenHash(tokenHash: string, revokedAt: Date): Promise<boolean>;
 }
 
 export class DuplicateEmailError extends Error {
@@ -33,6 +44,7 @@ export class DuplicateEmailError extends Error {
 
 export class InMemoryAuthRepository implements AuthRepository {
   private readonly byEmail = new Map<string, StoredUser>();
+  private readonly sessions = new Map<string, StoredSession>();
 
   async findByEmail(email: string): Promise<StoredUser | null> {
     return this.byEmail.get(email) ?? null;
@@ -44,5 +56,16 @@ export class InMemoryAuthRepository implements AuthRepository {
     }
     this.byEmail.set(user.email, user);
     return user;
+  }
+
+  async createSession(session: StoredSession): Promise<void> {
+    this.sessions.set(session.tokenHash, session);
+  }
+
+  async revokeSessionByTokenHash(tokenHash: string, revokedAt: Date): Promise<boolean> {
+    const session = this.sessions.get(tokenHash);
+    if (!session || session.revokedAt) return false;
+    session.revokedAt = revokedAt;
+    return true;
   }
 }
