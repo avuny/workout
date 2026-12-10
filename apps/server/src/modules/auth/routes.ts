@@ -1,0 +1,41 @@
+import { authErrorMessages, type AuthErrorCode } from '@avuny/workout-contracts';
+import type { Context } from 'hono';
+import type { RouteDef } from '../../route-builder';
+import { AuthServiceError, type AuthService } from './service';
+
+function localeOf(c: Context): 'en' | 'ar' {
+  return (c.req.header('accept-language') ?? '').toLowerCase().startsWith('ar') ? 'ar' : 'en';
+}
+
+function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 409): Response {
+  return c.json(
+    { error: { code, message: authErrorMessages[code][localeOf(c)] } },
+    status,
+  );
+}
+
+export function authRoutes(authService: AuthService): RouteDef[] {
+  return [
+    {
+      method: 'post',
+      path: '/auth/register',
+      handler: async (c) => {
+        let body: unknown;
+        try {
+          body = await c.req.json();
+        } catch {
+          return errorResponse(c, 'VALIDATION', 400);
+        }
+        try {
+          const result = await authService.register(body);
+          return c.json(result, 201);
+        } catch (error) {
+          if (error instanceof AuthServiceError) {
+            return errorResponse(c, error.code, error.status);
+          }
+          throw error;
+        }
+      },
+    },
+  ];
+}

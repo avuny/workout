@@ -1,2 +1,3 @@
 export * from './schema/sync-columns';
 export * from './schema/exercises';
+export * from './schema/users';
