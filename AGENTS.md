@@ -7,7 +7,8 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 1. `docs/spec.md` — product spec, tickets, build order, open questions.
 2. `docs/architecture.md` — structure and the reasons behind it.
 3. `docs/memory/board.md` — current queue state.
-4. `.agents/rules/` — coordination, module tiers, evidence, sync/entitlements.
+4. `.agents/rules/` — coordination, module tiers, evidence, sync/entitlements,
+   delivery (anti-loop).
 5. The `AGENTS.md` and `README.md` of the app/package you are touching.
 6. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
@@ -70,3 +71,17 @@ Do not load the whole repo. Load your slice plus contracts.
   configuration, production data writes, external account permissions.
 - Keep `docs/memory/` current when you make or learn a decision; the spec
   wins over memory on disagreement, and the memory file is then the bug.
+
+## Delivery, not churn (anti-loop)
+Full rules: `.agents/rules/40-delivery-anti-loop.md`. The short version:
+- The fleet is judged on a releasable `main` and user-touchable slices,
+  never on PR count. Merged-to-`dev` is not shipped.
+- No standalone docs/evidence PRs. Documentation rides with the feature or
+  decision it describes, in the same PR.
+- A defect in your own recent work counts against that feature: fix it in
+  the feature's follow-up, no separate evidence PR, no new issue churn.
+- Feature PRs carry an acceptance demo/evidence a user could touch
+  (capture, recording, or quoted run against the acceptance criteria).
+- WIP limits: one feature slice in flight per agent; Ready queue max 6.
+- Self-generated follow-up issues need coordinator triage before anyone
+  works them. Finding a defect is not automatically a new ticket.

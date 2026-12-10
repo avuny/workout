@@ -3,6 +3,14 @@
 Newest first. Each entry: decision, date, source. A decision whose source
 cannot be found does not count.
 
+- **Anti-loop delivery rules adopted from the books lesson.** 2026-12-10
+  23:56 EET, owner direction: freeze standalone docs/evidence PRs (docs ride
+  with the feature or decision), cap fix-of-fix work (a defect in own recent
+  work counts against that feature, no separate evidence PR), judge the fleet
+  on a releasable `main`/user-touchable slice rather than PR count, feature
+  PRs need acceptance demo/evidence, WIP limits apply, and self-generated
+  follow-up issues require coordinator triage before work starts. Encoded in
+  `AGENTS.md` and `.agents/rules/40-delivery-anti-loop.md`.
 - **Agent files completed, not stubs.** 2026-12-10, owner direction: root and
   per-app `AGENTS.md`, `.agents/rules/*`, `.agents/workflows/new-module.md`
   and `docs/memory/*` carry full operational content from the scaffold PR.
