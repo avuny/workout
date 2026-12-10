@@ -1,0 +1,30 @@
+{
+  "name": "@avuny/workout-platform-admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@avuny/workout-contracts": "workspace:*",
+    "@avuny/workout-ui": "workspace:*",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "vite": "^8.0.0",
+    "@vitejs/plugin-react": "^6.0.0"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.11",
+    "@types/react": "^19",
+    "@types/react-dom": "^19"
+  }
+}

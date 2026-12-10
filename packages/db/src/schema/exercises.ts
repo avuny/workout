@@ -1,0 +1,10 @@
+import { boolean, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { syncColumns } from './sync-columns';
+export const exercises = pgTable('exercises', {
+  ...syncColumns,
+  name: text('name').notNull(), equipment: text('equipment').notNull(),
+  primaryMuscle: text('primary_muscle').notNull(),
+  secondaryMuscles: jsonb('secondary_muscles').notNull().default([]),
+  exerciseType: text('exercise_type').notNull(), assetUrl: text('asset_url'),
+  isCustom: boolean('is_custom').notNull().default(false), ownerUserId: uuid('owner_user_id'),
+});
