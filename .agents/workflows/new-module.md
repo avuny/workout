@@ -1,8 +1,30 @@
-# New module (scaffold-driven, short)
-1. Tier? CRUD or domain (see rules/10).
-2. Contracts: one file in packages/contracts/src/<module>.ts.
-3. DB schema with sync columns if synced.
-4. Server route(s) via route-builder; wire in src/deps.ts only.
-5. Mobile/admin feature folder, colocated.
-6. Tests + docs/spec update if behaviour changes.
-Target: CRUD module in under 10 touched files.
+# New module workflow
+
+Target: a CRUD module in under 10 touched files; a domain module with its
+invariants tested. Contracts first, always.
+
+1. **Tier decision.** CRUD or domain (`.agents/rules/10-module-tiers.md`)?
+   State the tier and, for domain, the justification in the issue/PR.
+2. **Contracts.** One file `packages/contracts/src/<module>.ts`: Zod schemas,
+   enums, error codes, feature/permission keys. Export from the package entry
+   point. Add contract tests for rules that live in schemas.
+3. **Data.** Server schema in `packages/db` (sync columns if synced:
+   client UUID, `updated_at`, `deleted_at`) plus migration. Mobile local
+   schema + versioned migration if the module exists on device; upgrades
+   must keep existing data.
+4. **Server.** CRUD: route-builder route + service calling Drizzle directly.
+   Domain: service + repository + integration tests. Wire dependencies only
+   in `src/deps.ts`. Scope every query to the authenticated user/admin.
+5. **Entitlements.** If the module is gated or limited, add the feature/limit
+   keys to contracts and evaluate through `packages/entitlements`; enforce on
+   client (prompt) and server (reject). Never check plan names.
+6. **Client.** Mobile feature folder under `apps/mobile/src/features/` and/or
+   admin feature under `apps/platform-admin/src/features/`, colocated.
+   Local-first reads/writes on mobile; sync via the outbox, never direct
+   network writes from screens.
+7. **Tests.** Contract tests, service/integration tests for domain rules,
+   limit/entitlement tests where gated, offline behaviour tests on mobile.
+8. **Docs.** Update `docs/spec.md` if behaviour or tickets change;
+   `docs/memory/decisions.md` for decisions, `traps.md` for pitfalls found.
+9. **Evidence.** PR body: plan, criterion-by-criterion evidence, what ran —
+   on the exact head. Captures only if UI changed.
