@@ -1,5 +1,9 @@
 # Auth module — progress
 
+Slice 1 (epic #2): working sign-up + sign-in + sign-out app with protected
+tabs. #3 + #8 are the blocking core; #4–#7 are non-blocking extensions
+after Slice 1 ships. PR #9 alone does not finish the slice.
+
 Updated in each auth PR (no standalone docs/evidence PRs — anti-loop rule).
 
 - [ ] #3 P1-S1-T1 Email/password registration — implemented, awaiting independent review

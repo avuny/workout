@@ -3,6 +3,15 @@
 Newest first. Each entry: decision, date, source. A decision whose source
 cannot be found does not count.
 
+- **Working vertical slices, not module loops.** 2026-12-11 00:07 EET,
+  owner direction: delivery restructured into slices a user can run end to
+  end — Slice 1 working sign-up/sign-in/sign-out app with protected tabs
+  (auth PR #9 is part of it, not done alone), Slice 2 onboarding images +
+  admin app, then exercises catalog/list, custom exercises, workout
+  logging/history, routines, entitlements/plans, sync, billing (epics
+  #2, #10–#17). Each slice: acceptance demo + definition of done on the
+  exact merged head; social/guest/linking (#4–#7) are non-blocking
+  extensions after Slice 1 ships.
 - **Anti-loop delivery rules adopted from the books lesson.** 2026-12-10
   23:56 EET, owner direction: freeze standalone docs/evidence PRs (docs ride
   with the feature or decision), cap fix-of-fix work (a defect in own recent
