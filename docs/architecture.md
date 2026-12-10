@@ -24,3 +24,13 @@ Moved from avuny/books with enhancements; no web app, contracts kept.
 ## Kept from books
 Contracts-as-source-of-truth (Zod → validation/OpenAPI/client), Drizzle + migrations,
 tenant/user scoping on every query, typed errors, locale parity, CI change tiers.
+
+## Deliberate deviations from books (and why)
+- No web app (spec); platform admin kept as the only web surface.
+- CRUD/domain tiers instead of uniform layering: payment-term-style modules in books
+  touched ~35 files; target here is under 10 for CRUD.
+- Single composition root, route-builder, single-source errors/permissions, no
+  barrels/tiny packages: less agent context load, fewer files to keep consistent.
+- Agent files (.agents/rules, workflows, docs/memory, per-app AGENTS/README):
+  books proved agents rediscover rules without them.
+- Source-export workspace packages in scaffold: fewer build steps until needed.
