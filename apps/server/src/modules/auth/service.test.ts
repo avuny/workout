@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryAuthRepository } from './repository';
 import { AuthServiceError, createAuthService, hashPassword } from './service';
 
-function setup() {
+function setup(now?: () => Date) {
   const sent: Array<{ email: string; token: string }> = [];
   const repository = new InMemoryAuthRepository();
   const service = createAuthService({
@@ -12,6 +12,7 @@ function setup() {
         sent.push({ email, token });
       },
     },
+    now,
   });
   return { service, repository, sent };
 }
@@ -33,7 +34,7 @@ describe('auth register (P1-S1-T1)', () => {
     const { service, repository } = setup();
     await service.register({ email: 'a@b.co', password: 'password8' });
     const stored = await repository.findByEmail('a@b.co');
-    expect(stored?.passwordHash).toMatch(/^pbkdf2\$100000\$/);
+    expect(stored?.passwordHash).toMatch(/^pbkdf2\$600000\$/);
     expect(stored?.passwordHash).not.toContain('password8');
     expect(stored?.verificationTokenHash).not.toContain('.');
   });
@@ -92,12 +93,33 @@ describe('auth sign-in/out (Slice 1)', () => {
   });
 
   it('sign-out revokes the session token', async () => {
-    const { service, repository } = setup();
+    const { service } = setup();
     await service.register({ email: 'a@b.co', password: 'password8' });
     const { session } = await service.signIn({ identifier: 'a@b.co', password: 'password8' });
+    // Session authenticates before sign-out...
+    const before = await service.authenticate(session.token);
+    expect(before?.user.email).toBe('a@b.co');
+    expect(before?.permissions).toContain('auth:session:read');
     await service.signOut(session.token);
+    // ...and is unusable afterwards.
+    expect(await service.authenticate(session.token)).toBeNull();
     // Second sign-out is a no-op, not an error.
     await expect(service.signOut(session.token)).resolves.toBeUndefined();
-    expect(repository).toBeDefined();
+  });
+
+  it('expired sessions do not authenticate', async () => {
+    let clock = new Date('2026-12-11T00:00:00.000Z');
+    const { service } = setup(() => clock);
+    await service.register({ email: 'a@b.co', password: 'password8' });
+    const { session } = await service.signIn({ identifier: 'a@b.co', password: 'password8' });
+    expect(await service.authenticate(session.token)).not.toBeNull();
+    clock = new Date(clock.getTime() + 31 * 24 * 60 * 60 * 1000);
+    expect(await service.authenticate(session.token)).toBeNull();
+  });
+
+  it('unknown or empty tokens do not authenticate', async () => {
+    const { service } = setup();
+    expect(await service.authenticate('')).toBeNull();
+    expect(await service.authenticate('not-a-session')).toBeNull();
   });
 });

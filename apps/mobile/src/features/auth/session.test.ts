@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { guardRoute, signInWithEmail } from './sign-in';
+import { fetchCurrentUser, guardRoute, isSessionActive, signInWithEmail } from './sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {
@@ -29,6 +29,9 @@ describe('tabs guard + local migrations', () => {
   it('routes signed-out to sign-in and signed-in to tabs', () => {
     expect(guardRoute(null)).toBe('/sign-in');
     expect(guardRoute({ userId: 'u', email: 'a@b.co', emailVerified: false, expiresAt: '2027-01-01' })).toBe('/(tabs)/workout');
+    const expired = { userId: 'u', email: 'a@b.co', emailVerified: false, expiresAt: '2020-01-01T00:00:00.000Z' };
+    expect(isSessionActive(expired, new Date('2026-12-11T00:00:00.000Z'))).toBe(false);
+    expect(guardRoute(expired, new Date('2026-12-11T00:00:00.000Z'))).toBe('/sign-in');
   });
 
   it('migration v1 creates users/sessions with sync columns and is idempotent', async () => {
@@ -53,5 +56,22 @@ describe('tabs guard + local migrations', () => {
     // Second run applies no migration DDL again (upgrade preserves data).
     expect(executed.slice(count).join('\n')).not.toContain('CREATE TABLE IF NOT EXISTS users');
     expect(LOCAL_MIGRATIONS).toHaveLength(1);
+  });
+});
+
+describe('mobile current-user client', () => {
+  it('sends the session token to /auth/me', async () => {
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      expect(url).toBe('http://api.test/auth/me');
+      expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok');
+      return new Response(JSON.stringify({
+        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', emailVerified: false },
+        session: { expiresAt: '2027-01-01T00:00:00.000Z' },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    expect(await fetchCurrentUser('tok', fetchFn, 'http://api.test')).toMatchObject({
+      ok: true,
+      data: { user: { email: 'a@b.co' } },
+    });
   });
 });

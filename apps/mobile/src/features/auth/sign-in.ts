@@ -1,4 +1,9 @@
-import { signInResponseSchema, type SignInResponse } from '@avuny/workout-contracts';
+import {
+  currentUserResponseSchema,
+  signInResponseSchema,
+  type CurrentUserResponse,
+  type SignInResponse,
+} from '@avuny/workout-contracts';
 
 export interface LocalSession { userId: string; email: string; emailVerified: boolean; expiresAt: string; }
 
@@ -37,7 +42,47 @@ export async function signInWithEmail(
 }
 
 
-/** Tabs guard decision, pure for tests: signed-in session -> tabs, else sign-in. */
-export function guardRoute(session: LocalSession | null): '/(tabs)/workout' | '/sign-in' {
-  return session ? '/(tabs)/workout' : '/sign-in';
+/** True only for a session that has not yet expired. */
+export function isSessionActive(session: LocalSession | null, now: Date = new Date()): boolean {
+  return session !== null && new Date(session.expiresAt).getTime() > now.getTime();
+}
+
+/** Tabs guard: unexpired local session -> tabs, else sign-in. */
+export function guardRoute(
+  session: LocalSession | null,
+  now: Date = new Date(),
+): '/(tabs)/workout' | '/sign-in' {
+  return isSessionActive(session, now) ? '/(tabs)/workout' : '/sign-in';
+}
+
+export type CurrentUserResult =
+  | { ok: true; data: CurrentUserResponse }
+  | { ok: false; code: string; message: string };
+
+/** Sends the stored session token to the authenticated /auth/me route. */
+export async function fetchCurrentUser(
+  token: string,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<CurrentUserResult> {
+  let response: Response;
+  try {
+    response = await fetchFn(`${baseUrl}/auth/me`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  } catch {
+    return { ok: false, code: 'NETWORK', message: 'Could not reach the server.' };
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+    return {
+      ok: false,
+      code: error?.code ?? 'UNKNOWN',
+      message: error?.message ?? 'Session check failed. Try again.',
+    };
+  }
+  const parsed = currentUserResponseSchema.safeParse(body);
+  if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
+  return { ok: true, data: parsed.data };
 }

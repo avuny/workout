@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { registerRoutes } from '../../route-builder';
+import { registerRoutes, type AuthVariables } from '../../route-builder';
 import { InMemoryAuthRepository } from './repository';
-import { authRoutes } from './routes';
+import { authRoutes, bearerToken } from './routes';
 import { createAuthService } from './service';
 
 function app() {
@@ -10,12 +10,17 @@ function app() {
     repository: new InMemoryAuthRepository(),
     mailer: { async sendVerificationEmail() {} },
   });
-  const hono = new Hono();
-  registerRoutes(hono, authRoutes(service));
+  const hono = new Hono<{ Variables: AuthVariables }>();
+  registerRoutes(hono, authRoutes(service), {
+    authenticate: async (c) => {
+      const session = await service.authenticate(bearerToken(c));
+      return session ? { userId: session.user.id, permissions: session.permissions } : null;
+    },
+  });
   return hono;
 }
 
-const post = (hono: Hono, body: unknown, headers: Record<string, string> = {}) =>
+const post = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, headers: Record<string, string> = {}) =>
   hono.request('/auth/register', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
@@ -52,5 +57,75 @@ describe('POST /auth/register', () => {
   it('400 on invalid email / short password', async () => {
     expect((await post(app(), { email: 'nope', password: 'password8' })).status).toBe(400);
     expect((await post(app(), { email: 'a@b.co', password: 'short' })).status).toBe(400);
+  });
+});
+
+describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
+  async function signedIn() {
+    const hono = app();
+    await post(hono, { email: 'a@b.co', password: 'password8' });
+    const res = await hono.request('/auth/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ identifier: 'a@b.co', password: 'password8' }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { session: { token: string } };
+    return { hono, token: body.session.token };
+  }
+
+  it('sign-in returns a session; wrong password is a generic 401', async () => {
+    const hono = app();
+    await post(hono, { email: 'a@b.co', password: 'password8' });
+    const bad = await hono.request('/auth/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ identifier: 'a@b.co', password: 'wrong-pass' }),
+    });
+    expect(bad.status).toBe(401);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe(
+      'INVALID_CREDENTIALS',
+    );
+  });
+
+  it('/auth/me reads the session token and rejects missing/garbage tokens', async () => {
+    const { hono, token } = await signedIn();
+    const me = await hono.request('/auth/me', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ user: { email: 'a@b.co' } });
+    expect((await hono.request('/auth/me')).status).toBe(401);
+    expect(
+      (await hono.request('/auth/me', { headers: { authorization: 'Bearer garbage' } })).status,
+    ).toBe(401);
+  });
+
+  it('sign-out revokes: /auth/me is 401 afterwards', async () => {
+    const { hono, token } = await signedIn();
+    const out = await hono.request('/auth/sign-out', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(out.status).toBe(200);
+    expect(
+      (await hono.request('/auth/me', { headers: { authorization: `Bearer ${token}` } })).status,
+    ).toBe(401);
+  });
+
+  it('permissioned routes fail closed without authenticate or permission', async () => {
+    const service = createAuthService({
+      repository: new InMemoryAuthRepository(),
+      mailer: { async sendVerificationEmail() {} },
+    });
+    const unconfigured = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(unconfigured, authRoutes(service));
+    expect((await unconfigured.request('/auth/me')).status).toBe(403);
+
+    const noPermission = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(noPermission, authRoutes(service), {
+      authenticate: async () => ({ userId: 'u1', permissions: [] }),
+    });
+    expect((await noPermission.request('/auth/me')).status).toBe(403);
   });
 });

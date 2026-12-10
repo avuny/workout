@@ -8,4 +8,12 @@ export const syncColumnsSchema = z.object({
 });
 export const errorCodeSchema = z.enum(['VALIDATION', 'UNAUTHORIZED', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT', 'LIMIT_EXCEEDED', 'FEATURE_NOT_ENABLED']);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
-export const permissionCatalog = ['catalog:read', 'catalog:write', 'plans:write', 'slides:write', 'users:override'] as const;
+export const permissionCatalog = [
+  'auth:session:read',
+  'catalog:read',
+  'catalog:write',
+  'plans:write',
+  'slides:write',
+  'users:override',
+] as const;
+export type Permission = (typeof permissionCatalog)[number];

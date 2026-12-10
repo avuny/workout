@@ -2,6 +2,8 @@ import {
   registerRequestSchema,
   signInRequestSchema,
   type RegisterRequest,
+  type CurrentUserResponse,
+  type Permission,
   type RegisterResponse,
   type SignInResponse,
 } from '@avuny/workout-contracts';
@@ -31,7 +33,7 @@ export class AuthServiceError extends Error {
   }
 }
 
-const PBKDF2_ITERATIONS = 100_000;
+const PBKDF2_ITERATIONS = 600_000;
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 function toBase64(bytes: Uint8Array): string {
@@ -95,10 +97,22 @@ export async function verifyPassword(password: string, stored: string): Promise<
   return diff === 0;
 }
 
+// Valid-format dummy so unknown identifiers cost the same PBKDF2 work as
+// known ones; response timing must not reveal whether an account exists.
+const DUMMY_PASSWORD_HASH =
+  'pbkdf2$600000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+
+export interface AuthenticatedSession {
+  user: CurrentUserResponse['user'];
+  session: CurrentUserResponse['session'];
+  permissions: Permission[];
+}
+
 export interface AuthService {
   register(input: unknown): Promise<RegisterResponse>;
   signIn(input: unknown): Promise<SignInResponse>;
   signOut(token: string): Promise<void>;
+  authenticate(token: string): Promise<AuthenticatedSession | null>;
 }
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -177,8 +191,9 @@ export function createAuthService(deps: {
         throw new AuthServiceError('RATE_LIMITED', 429, 'Too many attempts. Try again later.');
       }
       const user = await deps.repository.findByEmail(identifier);
+      const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
       // Generic error: never reveal whether identifier or password was wrong.
-      if (!user || !(await verifyPassword(password, user.passwordHash))) {
+      if (!user || !passwordOk) {
         rateLimiter.recordFailure(identifier, at);
         throw new AuthServiceError('INVALID_CREDENTIALS', 401, 'Email or password is incorrect.');
       }
@@ -197,6 +212,21 @@ export function createAuthService(deps: {
 
     async signOut(token: string): Promise<void> {
       if (token) await deps.repository.revokeSessionByTokenHash(await sha256Hex(token), now());
+    },
+
+    async authenticate(token: string): Promise<AuthenticatedSession | null> {
+      if (!token) return null;
+      const session = await deps.repository.findSessionByTokenHash(await sha256Hex(token));
+      if (!session || session.revokedAt || session.expiresAt.getTime() <= now().getTime()) {
+        return null;
+      }
+      const user = await deps.repository.findById(session.userId);
+      if (!user) return null;
+      return {
+        user: { id: user.id, email: user.email, emailVerified: user.emailVerifiedAt !== null },
+        session: { expiresAt: session.expiresAt.toISOString() },
+        permissions: ['auth:session:read'],
+      };
     },
   };
 }

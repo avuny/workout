@@ -2,10 +2,10 @@
  * Auth repository (domain tier). The interface is the contract the service
  * depends on; persistence is Postgres via packages/db `users` schema.
  *
- * TODO(blocker): no DATABASE_URL / DB client is wired in the scaffold yet,
- * so the composition root currently binds the in-memory implementation
- * (dev/test only, data lost on restart). Swap in a Drizzle implementation
- * of this interface when Postgres is provisioned — service/routes unchanged.
+ * No DATABASE_URL / DB client is wired yet. The composition root binds the
+ * in-memory implementation only in explicit development/test environments
+ * and fails closed otherwise. Swap in a Drizzle implementation of this
+ * interface when Postgres is provisioned — service/routes unchanged.
  */
 export interface StoredUser {
   id: string;
@@ -29,9 +29,11 @@ export interface StoredSession {
 
 export interface AuthRepository {
   findByEmail(email: string): Promise<StoredUser | null>;
+  findById(id: string): Promise<StoredUser | null>;
   /** Must reject if the email already exists (unique constraint in Postgres). */
   create(user: StoredUser): Promise<StoredUser>;
   createSession(session: StoredSession): Promise<void>;
+  findSessionByTokenHash(tokenHash: string): Promise<StoredSession | null>;
   revokeSessionByTokenHash(tokenHash: string, revokedAt: Date): Promise<boolean>;
 }
 
@@ -50,6 +52,13 @@ export class InMemoryAuthRepository implements AuthRepository {
     return this.byEmail.get(email) ?? null;
   }
 
+  async findById(id: string): Promise<StoredUser | null> {
+    for (const user of this.byEmail.values()) {
+      if (user.id === id) return user;
+    }
+    return null;
+  }
+
   async create(user: StoredUser): Promise<StoredUser> {
     if (this.byEmail.has(user.email)) {
       throw new DuplicateEmailError(user.email);
@@ -60,6 +69,10 @@ export class InMemoryAuthRepository implements AuthRepository {
 
   async createSession(session: StoredSession): Promise<void> {
     this.sessions.set(session.tokenHash, session);
+  }
+
+  async findSessionByTokenHash(tokenHash: string): Promise<StoredSession | null> {
+    return this.sessions.get(tokenHash) ?? null;
   }
 
   async revokeSessionByTokenHash(tokenHash: string, revokedAt: Date): Promise<boolean> {

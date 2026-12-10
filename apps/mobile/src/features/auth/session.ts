@@ -1,8 +1,8 @@
 import type { SignInResponse } from '@avuny/workout-contracts';
-import { desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../db/client';
 import { localSessions, localUsers } from '../../db/schema';
-import type { LocalSession } from './sign-in';
+import { fetchCurrentUser, type CurrentUserResult, type LocalSession } from './sign-in';
 
 export type { LocalSession } from './sign-in';
 
@@ -44,6 +44,9 @@ export async function persistSession(data: SignInResponse, tokens: SecureTokenSt
     id: data.user.id, email: data.user.email, emailVerified: data.user.emailVerified,
     createdAt: now, updatedAt: now, deletedAt: null,
   }).onConflictDoUpdate({ target: localUsers.id, set: { email: data.user.email, emailVerified: data.user.emailVerified, updatedAt: now, deletedAt: null } });
+  // One live local session: retire previous rows instead of accumulating them.
+  await db.update(localSessions).set({ deletedAt: now, updatedAt: now })
+    .where(isNull(localSessions.deletedAt));
   await db.insert(localSessions).values({
     id: newLocalId(), userId: data.user.id, expiresAt: data.session.expiresAt,
     createdAt: now, updatedAt: now, deletedAt: null,
@@ -53,14 +56,14 @@ export async function persistSession(data: SignInResponse, tokens: SecureTokenSt
 }
 
 /** Local DB only — offline relaunch keeps signed-in access. */
-export async function loadLocalSession(): Promise<LocalSession | null> {
+export async function loadLocalSession(now: Date = new Date()): Promise<LocalSession | null> {
   const db = await getLocalDb();
   const rows = await db.select({
     userId: localUsers.id, email: localUsers.email, emailVerified: localUsers.emailVerified,
     expiresAt: localSessions.expiresAt,
   }).from(localSessions)
     .innerJoin(localUsers, eq(localSessions.userId, localUsers.id))
-    .where(isNull(localSessions.deletedAt))
+    .where(and(isNull(localSessions.deletedAt), gt(localSessions.expiresAt, now.toISOString())))
     .orderBy(desc(localSessions.createdAt))
     .limit(1);
   return rows[0] ?? null;
@@ -78,4 +81,15 @@ export async function signOut(tokens: SecureTokenStore, fetchFn: typeof fetch = 
   const now = new Date().toISOString();
   await db.update(localSessions).set({ deletedAt: now, updatedAt: now }).where(isNull(localSessions.deletedAt));
   await tokens.clear();
+}
+
+/** Validates the stored token against the server's authenticated route. */
+export async function validateRemoteSession(
+  tokens: SecureTokenStore,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<CurrentUserResult> {
+  const token = await tokens.get();
+  if (!token) return { ok: false, code: 'UNAUTHORIZED', message: 'Sign in to continue.' };
+  return fetchCurrentUser(token, fetchFn, baseUrl);
 }

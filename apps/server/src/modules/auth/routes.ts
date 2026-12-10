@@ -7,11 +7,15 @@ function localeOf(c: Context): 'en' | 'ar' {
   return (c.req.header('accept-language') ?? '').toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 401 | 409 | 429): Response {
+function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 401 | 403 | 409 | 429): Response {
   return c.json(
     { error: { code, message: authErrorMessages[code][localeOf(c)] } },
     status,
   );
+}
+
+export function bearerToken(c: Context): string {
+  return (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
 }
 
 export function authRoutes(authService: AuthService): RouteDef[] {
@@ -54,9 +58,19 @@ export function authRoutes(authService: AuthService): RouteDef[] {
       method: 'post',
       path: '/auth/sign-out',
       handler: async (c) => {
-        const token = (c.req.header('authorization') ?? '').replace(/^Bearer\s+/i, '');
+        const token = bearerToken(c);
         await authService.signOut(token);
         return c.json({ ok: true }, 200);
+      },
+    },
+    {
+      method: 'get',
+      path: '/auth/me',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        const session = await authService.authenticate(bearerToken(c));
+        if (!session) return errorResponse(c, 'UNAUTHORIZED', 401);
+        return c.json({ user: session.user, session: session.session }, 200);
       },
     },
   ];

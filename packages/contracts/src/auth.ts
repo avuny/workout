@@ -39,11 +39,19 @@ export const signInResponseSchema = z.object({
 });
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
 
+export const currentUserResponseSchema = z.object({
+  user: z.object({ id: z.uuid(), email: z.email(), emailVerified: z.boolean() }),
+  session: z.object({ expiresAt: z.iso.datetime() }),
+});
+export type CurrentUserResponse = z.infer<typeof currentUserResponseSchema>;
+
 export const authErrorCodeSchema = z.enum([
   'VALIDATION',
   'EMAIL_ALREADY_REGISTERED',
   'INVALID_CREDENTIALS',
   'RATE_LIMITED',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
 ]);
 export type AuthErrorCode = z.infer<typeof authErrorCodeSchema>;
 
@@ -64,5 +72,13 @@ export const authErrorMessages: Record<AuthErrorCode, { en: string; ar: string }
   RATE_LIMITED: {
     en: 'Too many attempts. Try again later.',
     ar: 'محاولات كثيرة جداً. حاول مرة أخرى لاحقاً.',
+  },
+  UNAUTHORIZED: {
+    en: 'Sign in to continue.',
+    ar: 'سجّل الدخول للمتابعة.',
+  },
+  FORBIDDEN: {
+    en: 'You do not have permission to do that.',
+    ar: 'ليس لديك إذن للقيام بذلك.',
   },
 };
