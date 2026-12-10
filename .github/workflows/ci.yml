@@ -1,0 +1,43 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  change-tier:
+    runs-on: ubuntu-latest
+    outputs:
+      docs-only: ${{ steps.tier.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: tier
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "docs-only=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          if echo "$files" | grep -qvE '^(docs/|.*\.md$)'; then echo "docs-only=false" >> "$GITHUB_OUTPUT"; else echo "docs-only=true" >> "$GITHUB_OUTPUT"; fi
+  typecheck:
+    needs: change-tier
+    if: needs.change-tier.outputs.docs-only != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm typecheck
+  unit:
+    needs: change-tier
+    if: needs.change-tier.outputs.docs-only != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --no-frozen-lockfile
+      - run: pnpm test

@@ -1,0 +1,29 @@
+{
+  "name": "@avuny/workout-platform-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "wrangler dev --port 8788",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@avuny/workout-contracts": "workspace:*",
+    "@avuny/workout-db": "workspace:*",
+    "@avuny/workout-entitlements": "workspace:*",
+    "hono": "^4.10.7",
+    "@hono/zod-openapi": "^1.1.5",
+    "zod": "^4.0.5"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.11",
+    "tsx": "^4.21.0",
+    "wrangler": "^4.0.0"
+  }
+}

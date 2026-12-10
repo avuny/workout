@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Workout",
+    "slug": "workout",
+    "scheme": "workout",
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store"
+    ]
+  }
+}
