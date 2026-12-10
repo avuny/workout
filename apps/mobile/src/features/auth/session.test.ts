@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { guardRoute, signInWithEmail } from './session';
+import { guardRoute, signInWithEmail } from './sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {

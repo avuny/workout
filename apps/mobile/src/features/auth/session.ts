@@ -1,14 +1,9 @@
-import { signInResponseSchema, type SignInResponse } from '@avuny/workout-contracts';
+import type { SignInResponse } from '@avuny/workout-contracts';
+import type { LocalSession } from './sign-in';
+export type { LocalSession } from './sign-in';
 import { desc, eq, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../db/client';
 import { localSessions, localUsers } from '../../db/schema';
-
-export interface LocalSession {
-  userId: string;
-  email: string;
-  emailVerified: boolean;
-  expiresAt: string;
-}
 
 /** Token secrets live in secure storage, never plain SQLite. */
 export interface SecureTokenStore {
@@ -28,40 +23,7 @@ export async function expoSecureTokenStore(): Promise<SecureTokenStore> {
 }
 
 const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
-
-export type SignInResult =
-  | { ok: true; data: SignInResponse }
-  | { ok: false; code: string; message: string };
-
-export async function signInWithEmail(
-  identifier: string,
-  password: string,
-  fetchFn: typeof fetch = fetch,
-  baseUrl: string = API_BASE_URL,
-): Promise<SignInResult> {
-  let response: Response;
-  try {
-    response = await fetchFn(`${baseUrl}/auth/sign-in`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ identifier: identifier.trim().toLowerCase(), password }),
-    });
-  } catch {
-    return { ok: false, code: 'NETWORK', message: 'Could not reach the server. Check your connection and try again.' };
-  }
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
-    return { ok: false, code: error?.code ?? 'UNKNOWN', message: error?.message ?? 'Sign-in failed. Try again.' };
-  }
-  const parsed = signInResponseSchema.safeParse(body);
-  if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
-  return { ok: true, data: parsed.data };
-}
-
-/** Persists user + session rows locally; token goes to secure storage. */
+  (globalThis as { proceen goes to secure storage. */
 export async function persistSession(data: SignInResponse, tokens: SecureTokenStore): Promise<LocalSession> {
   const db = await getLocalDb();
   const now = new Date().toISOString();
@@ -70,7 +32,7 @@ export async function persistSession(data: SignInResponse, tokens: SecureTokenSt
     createdAt: now, updatedAt: now, deletedAt: null,
   }).onConflictDoUpdate({ target: localUsers.id, set: { email: data.user.email, emailVerified: data.user.emailVerified, updatedAt: now, deletedAt: null } });
   await db.insert(localSessions).values({
-    id: crypto.randomUUID(), userId: data.user.id, expiresAt: data.session.expiresAt,
+    id: newLocalId(), userId: data.user.id, expiresAt: data.session.expiresAt,
     createdAt: now, updatedAt: now, deletedAt: null,
   });
   await tokens.set(data.session.token);
@@ -109,7 +71,3 @@ export async function signOut(tokens: SecureTokenStore, fetchFn: typeof fetch = 
   await tokens.clear();
 }
 
-/** Tabs guard decision, pure for tests: signed-in session -> tabs, else sign-in. */
-export function guardRoute(session: LocalSession | null): '/(tabs)/workout' | '/sign-in' {
-  return session ? '/(tabs)/workout' : '/sign-in';
-}

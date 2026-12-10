@@ -1,7 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { guardRoute, loadLocalSession, type LocalSession } from '../src/features/auth/session';
+import { loadLocalSession } from '../src/features/auth/session';
+import { guardRoute, type LocalSession } from '../src/features/auth/sign-in';
 
 /** Entry guard: local DB decides, so offline relaunch keeps signed-in access. */
 export default function Index() {
