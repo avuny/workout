@@ -2,7 +2,8 @@ import type { SignInResponse } from '@avuny/workout-contracts';
 import { desc, eq, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../../db/client';
 import { localSessions, localUsers } from '../../../db/schema';
-import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession } from '../api/sign-in';
+import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession, type SignInResult } from '../api/sign-in';
+import { singleFlightByToken, tokenAfterCasLoss } from './refresh';
 
 export type { LocalSession } from '../api/sign-in';
 
@@ -120,6 +121,39 @@ export async function clearLocalSession(tokens: SecureTokenStore): Promise<void>
   await tokens.clear();
 }
 
+
+type SharedRefresh =
+  | { ok: true; session: LocalSession; token: string }
+  | { ok: false; code: string; message: string };
+
+/**
+ * The one refresh path for proactive and on-401 callers alike
+ * (Codex blocker 1): token-keyed single-flight, persist on success.
+ * On a CAS-loser 401, re-read secure storage — a changed token means
+ * another caller already rotated it and the session is alive.
+ */
+async function refreshShared(
+  token: string,
+  tokens: SecureTokenStore,
+  fetchFn: typeof fetch,
+  baseUrl: string,
+): Promise<SharedRefresh> {
+  const result = await singleFlightByToken(token, async (): Promise<SharedRefresh> => {
+    const refreshed: SignInResult = await refreshRemoteSession(token, fetchFn, baseUrl);
+    if (!refreshed.ok) return refreshed;
+    const session = await persistSession(refreshed.data, tokens);
+    return { ok: true, session, token: refreshed.data.session.token };
+  });
+  if (!result.ok && result.code === 'UNAUTHORIZED') {
+    const replacement = await tokenAfterCasLoss(token, () => tokens.get());
+    if (replacement) {
+      const session = await loadLocalSession();
+      if (session) return { ok: true, session, token: replacement };
+    }
+  }
+  return result;
+}
+
 /** Validates the stored token against the server's authenticated route. */
 export async function validateRemoteSession(
   tokens: SecureTokenStore,
@@ -131,10 +165,8 @@ export async function validateRemoteSession(
   // Mutator 401 path (avuny-books pattern): single-flight refresh +
   // persist rotated session, then the original /auth/me retries once.
   return fetchCurrentUser(token, fetchFn, baseUrl, async () => {
-    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
-    if (!refreshed.ok) return null;
-    await persistSession(refreshed.data, tokens);
-    return refreshed.data.session.token;
+    const refreshed = await refreshShared(token, tokens, fetchFn, baseUrl);
+    return refreshed.ok ? refreshed.token : null;
   });
 }
 
@@ -167,8 +199,8 @@ export async function revalidateLocalSession(
   // user is never bounced to sign-in while active. Failure (offline etc.)
   // keeps the current session and local access untouched.
   if (token && shouldRefreshSession(local)) {
-    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
-    if (refreshed.ok) return { session: await persistSession(refreshed.data, tokens), cleared: false };
+    const refreshed = await refreshShared(token, tokens, fetchFn, baseUrl);
+    if (refreshed.ok) return { session: refreshed.session, cleared: false };
     if (refreshed.code !== 'UNAUTHORIZED') return { session: local, cleared: false };
     // UNAUTHORIZED inside the window = revoked: fall through to /auth/me
     // decision, which clears revoked-but-unexpired sessions.
@@ -177,10 +209,16 @@ export async function revalidateLocalSession(
   if (!remote.ok && remote.code === 'UNAUTHORIZED' && token && !shouldRefreshSession(local)) {
     // On-401 refresh attempt (e.g. clock skew): one rotation try before
     // treating the session as revoked. Still failing -> clear below.
-    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
-    if (refreshed.ok) return { session: await persistSession(refreshed.data, tokens), cleared: false };
+    const refreshed = await refreshShared(token, tokens, fetchFn, baseUrl);
+    if (refreshed.ok) return { session: refreshed.session, cleared: false };
   }
   const result = sessionAfterRevalidation(local, remote);
+  if (result.cleared && token) {
+    // Late 401 after a winning rotation settled: if storage now holds a
+    // different token, another caller rotated it — never clear that.
+    const replacement = await tokenAfterCasLoss(token, () => tokens.get());
+    if (replacement) return { session: await loadLocalSession(), cleared: false };
+  }
   if (result.cleared) await clearLocalSession(tokens);
   return result;
 }
