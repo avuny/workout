@@ -47,6 +47,13 @@ export interface AuthRepository {
   updatePassword(userId: string, passwordHash: string, at: Date): Promise<void>;
   createSession(session: StoredSession): Promise<void>;
   findSessionByTokenHash(tokenHash: string): Promise<StoredSession | null>;
+  /**
+   * Compare-and-set: true only if this call transitioned the row from
+   * unrevoked to revoked. Postgres impl must be a single
+   * UPDATE ... SET revoked_at=$2 WHERE token_hash=$1 AND revoked_at IS NULL
+   * and return rowcount===1 — refresh() relies on it to stop concurrent
+   * refreshes of one token from both issuing sessions.
+   */
   revokeSessionByTokenHash(tokenHash: string, revokedAt: Date): Promise<boolean>;
   revokeAllSessions(userId: string, revokedAt: Date): Promise<void>;
   /** Closes any pending OTP for identifier+purpose, then inserts (books D7). */

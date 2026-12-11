@@ -13,6 +13,14 @@ Tier: domain (security/state) — contracts → service → repository → mobil
   Verification/reset tokens: SHA-256 hashes only, expiring.
 - The last remaining sign-in method cannot be unlinked (#6).
 - Admin auth is a separate boundary (platform-server), never mixed here.
+- Session refresh is rotation with compare-and-set revocation: the old
+  token's row must transition to revoked before a new session is issued, so
+  concurrent refreshes of one token yield exactly one new session and 401
+  for the rest. Known residual risk: bearer-token reuse detection is not
+  implemented — presenting an already-rotated/revoked token is rejected but
+  does not yet revoke the whole session family or alert, so a stolen token
+  replayed after legitimate rotation fails, but the theft itself is not
+  detected. Family revocation on reuse is a follow-up before production.
 
 ## Open blockers / decisions
 - Email provider not configured: `VerificationMailer` port + stub in

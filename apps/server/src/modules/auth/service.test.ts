@@ -232,4 +232,24 @@ describe('username sign-in + email OTP (Codex B3, books OTP)', () => {
     clock = new Date(clock.getTime() + 31 * 24 * 3600_000);
     await expect(service.refresh(refreshed.session.token)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
+
+  it('concurrent refresh of one token issues exactly one new session', async () => {
+    const { service } = setup();
+    const reg = await service.register({ email: 'race@b.co', username: 'racer', password: 'password8' });
+    const results = await Promise.allSettled([
+      service.refresh(reg.session.token),
+      service.refresh(reg.session.token),
+      service.refresh(reg.session.token),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+    for (const r of rejected) {
+      expect((r as PromiseRejectedResult).reason).toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+    }
+    const winner = (fulfilled[0] as PromiseFulfilledResult<Awaited<ReturnType<typeof service.refresh>>>).value;
+    expect(await service.authenticate(reg.session.token)).toBeNull();
+    expect(await service.authenticate(winner.session.token)).not.toBeNull();
+  });
 });

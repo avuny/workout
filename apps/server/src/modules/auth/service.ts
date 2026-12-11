@@ -321,8 +321,13 @@ export function createAuthService(deps: {
       }
       const user = await deps.repository.findById(existing.userId);
       if (!user) throw new AuthServiceError('UNAUTHORIZED', 401, 'Sign in to continue.');
+      // Compare-and-set: revoke first and honour the result. Two concurrent
+      // refreshes of one token both pass the checks above; only the one whose
+      // revoke actually transitions the row may issue a new session. The
+      // loser gets 401 instead of a second live session (token-reuse race).
+      const revoked = await deps.repository.revokeSessionByTokenHash(await sha256Hex(token), at);
+      if (!revoked) throw new AuthServiceError('UNAUTHORIZED', 401, 'Sign in to continue.');
       const session = await issueSession(user, at);
-      await deps.repository.revokeSessionByTokenHash(await sha256Hex(token), at);
       return { user: publicUser(user), session };
     },
 
