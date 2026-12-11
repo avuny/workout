@@ -296,3 +296,31 @@ describe('admin API CORS', () => {
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
 });
+
+describe('admin slide image upload request shape', () => {
+  it('answers 400, not 500, for a body that is not multipart', async () => {
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ image: 'not-a-file' }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('VALIDATION');
+  });
+
+  it('refuses an oversized declared body before reading it', async () => {
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${token}`,
+        'content-type': 'multipart/form-data; boundary=x',
+        'content-length': String(2 * 1024 * 1024 + 128 * 1024),
+      },
+      body: 'ignored',
+    });
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMAGE_TOO_LARGE');
+  });
+});
