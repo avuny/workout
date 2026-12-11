@@ -13,6 +13,13 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 6. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
 
+## Books keep-list (do not drop as ceremony)
+Useful machinery carried over from avuny/books, deliberately kept:
+contracts-as-source-of-truth, Orval generated clients, OTP/auth business
+logic (HMAC codes, TTL/cooldown/attempts, generic credential errors),
+and the sync engine pattern (outbox/checkpoints/conflicts) for Slice 8.
+Simplify structure around these; do not re-derive or drop them.
+
 ## Ownership boundaries
 - `apps/mobile` owns the local database, sync engine, entitlement cache and
   tab features (Profile, History, Workout, Exercises, Measure). The local DB
