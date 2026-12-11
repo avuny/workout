@@ -19,7 +19,8 @@
     "hono": "^4.10.7",
     "@hono/zod-openapi": "^1.1.5",
     "zod": "^4.0.5",
-    "@avuny/workout-slides": "workspace:*"
+    "@avuny/workout-slides": "workspace:*",
+    "@avuny/workout-utils": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6.0.2",

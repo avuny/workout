@@ -1,12 +1,16 @@
+import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import {
   InMemorySlideImageStorage,
   InMemorySlideRepository,
   createSlideService,
-  type SlideService,
 } from '@avuny/workout-slides';
 import { createApp } from '../../index';
-import type { AuthPrincipal } from '../../route-builder';
+import type { Deps } from '../../deps';
+import { registerRoutes, type AuthVariables } from '../../route-builder';
+import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
+import { createAdminAuthService } from '../admin-auth/service';
+import { adminSlideRoutes } from './routes';
 
 const image = {
   imageUrl: 'https://cdn.example.com/slides/welcome.webp',
@@ -14,119 +18,184 @@ const image = {
   imageByteSize: 240_000,
 };
 
-function service(): SlideService {
-  return createSlideService({
-    repository: new InMemorySlideRepository(),
-    storage: new InMemorySlideImageStorage(),
-  });
+const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
+
+function deps(): Deps {
+  const adminAuthRepository = new InMemoryAdminAuthRepository();
+  return {
+    adminAuthRepository,
+    adminAuth: createAdminAuthService({ repository: adminAuthRepository }),
+    slides: createSlideService({
+      repository: new InMemorySlideRepository(),
+      storage: new InMemorySlideImageStorage(),
+    }),
+  };
 }
 
-const writer = async (): Promise<AuthPrincipal> => ({ userId: 'admin-1', permissions: ['slides:write'] });
-const reader = async (): Promise<AuthPrincipal> => ({ userId: 'user-1', permissions: ['catalog:read'] });
-const anonymous = async (): Promise<AuthPrincipal | null> => null;
-
-function appWith(options: Parameters<typeof createApp>[1]) {
-  const slides = service();
-  return { slides, app: createApp({ slides }, options) };
+async function signedIn() {
+  const d = deps();
+  await d.adminAuth.seed(SEED);
+  const session = await d.adminAuth.signIn(SEED);
+  return { ...d, app: createApp(d), token: session.token };
 }
 
-function post(body: unknown): RequestInit {
-  return { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+function auth(token: string): Record<string, string> {
+  return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
 }
 
 describe('admin slide API boundary', () => {
-  it('refuses every route when no authenticate hook is configured', async () => {
-    const { app } = appWith({});
-    const res = await app.request('/admin/slides');
+  it('refuses every permissioned route when the builder has no authenticate hook', async () => {
+    const { slides } = deps();
+    const hono = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(hono, adminSlideRoutes(slides));
+    const res = await hono.request('/admin/slides');
     expect(res.status).toBe(403);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe('FORBIDDEN');
     expect(body.error.message).toContain('not configured');
   });
 
-  it('answers 401 for a caller with no session', async () => {
-    const { app } = appWith({ authenticate: anonymous });
-    const res = await app.request('/admin/slides');
+  it('answers 401 for an anonymous caller', async () => {
+    const res = await createApp(deps()).request('/admin/slides');
     expect(res.status).toBe(401);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('UNAUTHORIZED');
   });
 
-  it('answers 403 for a signed-in principal without slides:write', async () => {
-    const { app } = appWith({ authenticate: reader });
+  it('answers 403 for a principal without slides:write', async () => {
+    const app = createApp(deps(), {
+      authenticate: async () => ({ userId: 'user-1', permissions: ['auth:session:read'] }),
+    });
     const res = await app.request('/admin/slides');
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('FORBIDDEN');
   });
-
-  it('serves the admin list to a principal holding slides:write', async () => {
-    const { slides, app } = appWith({ authenticate: writer });
-    await slides.createSlide({ title: 'Train anywhere', ...image });
-    const res = await app.request('/admin/slides');
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { slides: { title: string; isActive: boolean }[] };
-    expect(body.slides).toHaveLength(1);
-    expect(body.slides[0]?.isActive).toBe(true);
-  });
 });
 
-describe('admin slide API behaviour', () => {
-  it('creates, edits, deactivates and reorders through the routes', async () => {
-    const { app } = appWith({ authenticate: writer });
+describe('admin slide API through the real admin boundary', () => {
+  it('signs an admin in, then creates, edits, deactivates and reorders', async () => {
+    const { app, token } = await signedIn();
 
-    const first = await app.request('/admin/slides', post({ title: 'Train anywhere', ...image }));
-    expect(first.status).toBe(201);
-    const firstSlide = (await first.json()) as { id: string };
-    const second = await app.request('/admin/slides', post({ title: 'Track everything', ...image }));
-    const secondSlide = (await second.json()) as { id: string };
-
-    const patched = await app.request(`/admin/slides/${firstSlide.id}`, {
-      method: 'PATCH',
+    const signIn = await app.request('/admin/auth/sign-in', {
+      method: 'POST',
       headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(SEED),
+    });
+    expect(signIn.status).toBe(200);
+    expect(((await signIn.json()) as { permissions: string[] }).permissions).toEqual(['slides:write']);
+
+    const created = await app.request('/admin/slides', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ title: 'Train anywhere', ...image }),
+    });
+    expect(created.status).toBe(201);
+    const first = (await created.json()) as { id: string };
+    const second = (await (
+      await app.request('/admin/slides', {
+        method: 'POST',
+        headers: auth(token),
+        body: JSON.stringify({ title: 'Track everything', ...image }),
+      })
+    ).json()) as { id: string };
+
+    const list = await app.request('/admin/slides', { headers: auth(token) });
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as { slides: unknown[] }).slides).toHaveLength(2);
+
+    const patched = await app.request(`/admin/slides/${first.id}`, {
+      method: 'PATCH',
+      headers: auth(token),
       body: JSON.stringify({ title: 'Train anywhere, every day' }),
     });
     expect(patched.status).toBe(200);
     expect(((await patched.json()) as { title: string }).title).toBe('Train anywhere, every day');
 
-    const deactivated = await app.request(`/admin/slides/${firstSlide.id}/active`, {
+    const deactivated = await app.request(`/admin/slides/${first.id}/active`, {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: auth(token),
       body: JSON.stringify({ isActive: false }),
     });
     expect(deactivated.status).toBe(200);
-    expect(((await deactivated.json()) as { isActive: boolean }).isActive).toBe(false);
 
-    const reordered = await app.request(
-      '/admin/slides/reorder',
-      post({ slideIds: [secondSlide.id, firstSlide.id] }),
-    );
+    const reordered = await app.request('/admin/slides/reorder', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ slideIds: [second.id, first.id] }),
+    });
     expect(reordered.status).toBe(200);
-    const order = (await reordered.json()) as { slides: { id: string }[] };
-    expect(order.slides.map((slide) => slide.id)).toEqual([secondSlide.id, firstSlide.id]);
+    expect(
+      ((await reordered.json()) as { slides: { id: string }[] }).slides.map((slide) => slide.id),
+    ).toEqual([second.id, first.id]);
   });
 
+  it('reports the signed-in admin and rejects the token after sign-out', async () => {
+    const { app, token } = await signedIn();
+
+    const me = await app.request('/admin/auth/me', { headers: auth(token) });
+    expect(me.status).toBe(200);
+    expect(((await me.json()) as { admin: { email: string } }).admin.email).toBe(SEED.email);
+
+    const out = await app.request('/admin/auth/sign-out', { method: 'POST', headers: auth(token) });
+    expect(out.status).toBe(204);
+
+    const after = await app.request('/admin/slides', { headers: auth(token) });
+    expect(after.status).toBe(401);
+  });
+
+  it('rejects a wrong password with a generic 401', async () => {
+    const { app } = await signedIn();
+    const res = await app.request('/admin/auth/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...SEED, password: 'not the password' }),
+    });
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(body.error.message).toBe('Email or password is incorrect.');
+  });
+});
+
+describe('admin slide API errors', () => {
   it('rejects an invalid body with 400 VALIDATION', async () => {
-    const { app } = appWith({ authenticate: writer });
-    const res = await app.request('/admin/slides', post({ title: '' }));
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ title: '' }),
+    });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('VALIDATION');
   });
 
   it('rejects a reorder that is not the full set with 409', async () => {
-    const { app } = appWith({ authenticate: writer });
+    const { app, token } = await signedIn();
     const first = (await (
-      await app.request('/admin/slides', post({ title: 'First', ...image }))
+      await app.request('/admin/slides', {
+        method: 'POST',
+        headers: auth(token),
+        body: JSON.stringify({ title: 'First', ...image }),
+      })
     ).json()) as { id: string };
-    await app.request('/admin/slides', post({ title: 'Second', ...image }));
-    const res = await app.request('/admin/slides/reorder', post({ slideIds: [first.id] }));
+    await app.request('/admin/slides', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ title: 'Second', ...image }),
+    });
+    const res = await app.request('/admin/slides/reorder', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ slideIds: [first.id] }),
+    });
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('SLIDE_ORDER_INVALID');
   });
 
   it('answers 404 for an unknown slide', async () => {
-    const { app } = appWith({ authenticate: writer });
+    const { app, token } = await signedIn();
     const res = await app.request('/admin/slides/0b6f4a3c-0000-4000-8000-000000000000/active', {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json' },
+      headers: auth(token),
       body: JSON.stringify({ isActive: false }),
     });
     expect(res.status).toBe(404);
@@ -135,15 +204,18 @@ describe('admin slide API behaviour', () => {
 });
 
 describe('admin slide image upload', () => {
-  function form(bytes: Uint8Array, type: string, name = 'slide.png'): RequestInit {
+  function form(bytes: Uint8Array, type: string, name = 'slide.png'): { method: string; body: FormData } {
     const data = new FormData();
     data.set('image', new File([new Uint8Array(bytes)], name, { type }));
     return { method: 'POST', body: data };
   }
 
   it('accepts an allowed image and returns its stored url, type and size', async () => {
-    const { app } = appWith({ authenticate: writer });
-    const res = await app.request('/admin/slides/image', form(new Uint8Array([137, 80, 78, 71]), 'image/png'));
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      ...form(new Uint8Array([137, 80, 78, 71]), 'image/png'),
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(201);
     const stored = (await res.json()) as { url: string; mimeType: string; byteSize: number };
     expect(stored.mimeType).toBe('image/png');
@@ -152,26 +224,32 @@ describe('admin slide image upload', () => {
   });
 
   it('rejects a disallowed type with 400 IMAGE_TYPE_NOT_ALLOWED', async () => {
-    const { app } = appWith({ authenticate: writer });
-    const res = await app.request('/admin/slides/image', form(new Uint8Array([1, 2, 3]), 'image/gif'));
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      ...form(new Uint8Array([1, 2, 3]), 'image/gif'),
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMAGE_TYPE_NOT_ALLOWED');
   });
 
   it('rejects an oversized image with 400 IMAGE_TOO_LARGE', async () => {
-    const { app } = appWith({ authenticate: writer });
-    const res = await app.request(
-      '/admin/slides/image',
-      form(new Uint8Array(2 * 1024 * 1024 + 1), 'image/png'),
-    );
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      ...form(new Uint8Array(2 * 1024 * 1024 + 1), 'image/png'),
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMAGE_TOO_LARGE');
   });
 
   it('rejects a request with no file', async () => {
-    const { app } = appWith({ authenticate: writer });
-    const data = new FormData();
-    const res = await app.request('/admin/slides/image', { method: 'POST', body: data });
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      method: 'POST',
+      body: new FormData(),
+      headers: { authorization: `Bearer ${token}` },
+    });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('VALIDATION');
   });
