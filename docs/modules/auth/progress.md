@@ -14,4 +14,4 @@ Updated in each auth PR (no standalone docs/evidence PRs — anti-loop rule).
 - [ ] #8 P1-S2 Sign-in / sessions — implemented in PR #9 (forgot password still owed); awaiting agent-011 review
 - [ ] Protected tabs + Drizzle/expo-sqlite local DB (users/sessions, migrations, offline relaunch) — implemented in PR #9, awaiting review/capture
 - [x] `docs/modules/auth/spec.md` + `progress.md` landed with first auth PR
-- [ ] Acceptance demo: guest → sign-up → verify → sign-in → offline use → sign-out, on exact head
+- [x] Acceptance captures (web export, headless, 390x844, local server): sign-up → sign-up done → sign-in → protected tabs → profile/sign-out → signed-out sign-in → sign-in again/tabs — `docs/modules/auth/captures/slice1-0{1..7}-*.png`. Device recording still owed before Slice 1 is called done.

@@ -14,6 +14,16 @@ export interface SecureTokenStore {
 }
 
 export async function expoSecureTokenStore(): Promise<SecureTokenStore> {
+  // expo-secure-store has no web implementation; web (capture/demo) uses
+  // localStorage. Native keeps the token in secure storage.
+  if (typeof window !== 'undefined' && window.localStorage) {
+    const KEY = 'auth.sessionToken';
+    return {
+      get: async () => window.localStorage.getItem(KEY),
+      set: async (token) => { window.localStorage.setItem(KEY, token); },
+      clear: async () => { window.localStorage.removeItem(KEY); },
+    };
+  }
   const SecureStore = await import('expo-secure-store');
   const KEY = 'auth.sessionToken';
   return {
