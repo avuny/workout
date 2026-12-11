@@ -1,20 +1,22 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import type { RouteDef } from '../../route-builder';
-import { InMemorySlideRepository } from './repository';
+import {
+  InMemorySlideImageStorage,
+  InMemorySlideRepository,
+  createSlideService,
+  type SlideService,
+} from '@avuny/workout-slides';
+import { registerRoutes, type AuthVariables } from '../../route-builder';
 import { publicSlideRoutes } from './routes';
-import { createSlideService, type SlideService } from './service';
-import { InMemorySlideImageStorage } from './storage';
 
 /**
- * `registerRoutes` in this tree is still the scaffold stub (it registers nothing);
- * Slice 1 replaces it. Until that lands, mount the same route definitions here the
- * way the real builder will, so these tests exercise the route module itself.
+ * The public route goes through the real `registerRoutes`, the same builder the
+ * server uses, so a change to permission handling or path registration shows up
+ * here. The route declares no permission, so it must answer without a session.
  */
-function mount(hono: Hono, routes: RouteDef[]): Hono {
-  for (const route of routes) {
-    hono[route.method](route.path, route.handler as (c: Context) => Response | Promise<Response>);
-  }
+function app(slides: SlideService): Hono<{ Variables: AuthVariables }> {
+  const hono = new Hono<{ Variables: AuthVariables }>();
+  registerRoutes(hono, publicSlideRoutes(slides));
   return hono;
 }
 
@@ -36,7 +38,7 @@ describe('GET /onboarding/slides', () => {
     const slides = service();
     await slides.createSlide({ title: 'Train anywhere', ...image });
     await slides.createSlide({ title: 'Track everything', ...image });
-    const hono = mount(new Hono(), publicSlideRoutes(slides));
+    const hono = app(slides);
 
     const res = await hono.request('/onboarding/slides');
     expect(res.status).toBe(200);
@@ -49,7 +51,7 @@ describe('GET /onboarding/slides', () => {
   it('answers 304 when the client already has that version', async () => {
     const slides = service();
     await slides.createSlide({ title: 'Train anywhere', ...image });
-    const hono = mount(new Hono(), publicSlideRoutes(slides));
+    const hono = app(slides);
 
     const first = await hono.request('/onboarding/slides');
     const etag = first.headers.get('etag') ?? '';
@@ -61,7 +63,7 @@ describe('GET /onboarding/slides', () => {
 
   it('changes the ETag after an admin mutation', async () => {
     const slides = service();
-    const hono = mount(new Hono(), publicSlideRoutes(slides));
+    const hono = app(slides);
     const created = await slides.createSlide({ title: 'First', ...image });
     const before = (await hono.request('/onboarding/slides')).headers.get('etag');
     expect(before).not.toBeNull();

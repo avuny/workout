@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
+import type { SlideService } from '@avuny/workout-slides';
 import type { RouteDef } from '../../route-builder';
-import type { SlideService } from './service';
 
 /**
  * Public onboarding slides route (Slice 2, #10). No authentication: it serves the

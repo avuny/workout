@@ -20,7 +20,8 @@
     "@hono/zod-openapi": "^1.1.5",
     "drizzle-orm": "^0.38.0",
     "hono": "^4.10.7",
-    "zod": "^4.0.5"
+    "zod": "^4.0.5",
+    "@avuny/workout-slides": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6.0.2",

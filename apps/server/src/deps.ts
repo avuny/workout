@@ -1,8 +1,11 @@
 import { InMemoryAuthRepository } from './modules/auth/repository';
 import { createAuthService, type AuthService, type OtpMailer } from './modules/auth/service';
-import { InMemorySlideRepository } from './modules/slides/repository';
-import { createSlideService, type SlideService } from './modules/slides/service';
-import { InMemorySlideImageStorage } from './modules/slides/storage';
+import {
+  InMemorySlideImageStorage,
+  InMemorySlideRepository,
+  createSlideService,
+  type SlideService,
+} from '@avuny/workout-slides';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
