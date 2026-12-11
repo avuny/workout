@@ -54,6 +54,29 @@ insufficient), presigned attachments until custom-exercise photos sync.
 Agent-006 (books mobile/sync) audits/adapts with avuny at Slice 8 start;
 Slice 1-7 only keep sync columns + client UUIDs so it can attach.
 
+### books web AGENTS rules adopted (2026-12-11 audit)
+From `avuny/books` `apps/web/AGENTS.md`, adapted (not copied): contracts
+first, feature `types.ts` re-exports contract types, never redefine
+request/response shapes in clients; only a module's `api/` imports the
+generated client and normalizes responses; pure views take translated
+`copy` + data as props, containers own translation/data/entitlement/
+error state; features expose callbacks, routes decide navigation;
+no hard-coded user-facing strings once i18n lands, every string en+ar
+identical keys, RTL-logical layout (start/end, flip directional icons);
+semantic theme tokens only, no raw colours; UI gating (permission or
+entitlement) is cosmetic, server enforces; every list/screen has
+loading, error and empty states; destructive actions confirm, show the
+server error, close only on success; mutations invalidate affected
+queries (admin) / write local DB first (mobile); tests beside source
+for pure lib logic and api normalizers, not hook forwarders; UI checked
+in Arabic/RTL and at phone width, captures from exact head. Skipped as
+web/books-specific: TanStack Router/Table, barrels everywhere (workout
+keeps one index surface per module), async-combobox server pattern until
+a picker slice needs it, permission-matrix/abilities model (entitlements
+instead). Previously missing in workout docs: pure-view/container split,
+api-only generated imports, callbacks-not-navigation, string/RTL rules,
+semantic tokens, loading/error/empty + confirm-destructive standards.
+
 ## Ownership boundaries
 - `apps/mobile` owns the local database, sync engine, entitlement cache and
   tab features (Profile, History, Workout, Exercises, Measure). The local DB

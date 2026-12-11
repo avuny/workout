@@ -30,3 +30,10 @@ Root `AGENTS.md`, `docs/spec.md` (Phase 3 + platform admin scope), this app's
 - Commands: `pnpm --filter @avuny/workout-platform-admin dev|typecheck|test|lint`
   (dev server :5174).
 - Evidence for UI changes: captures from the exact commit.
+
+## Web-pattern rules (books apps/web/AGENTS.md, adapted)
+Feature modules as mobile: api/hooks/components/screens/lib/locales,
+only `api/` imports the generated client, pure views + containers,
+callbacks not navigation, en/ar parity + RTL, semantic tokens,
+loading/error/empty, confirm destructive, mutations invalidate list
+(+detail) queries, admin permission gating cosmetic (server enforces).
