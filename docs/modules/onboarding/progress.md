@@ -6,25 +6,38 @@ Slice 2 (epic #10). Updated in each onboarding PR; no standalone docs/evidence P
 
 - `packages/contracts/src/onboarding.ts` — slide shapes, image limits, create/update/
   reorder/activate payloads, public response with a cache version, en/ar error codes.
-- `apps/server/src/modules/slides/` — repository port plus in-memory implementation,
-  `SlideImageStorage` port with an in-memory fake, service holding the ordering, cap
-  and activation rules, and the public `GET /onboarding/slides` route with ETag/304.
-- `apps/platform-admin/src/features/slides/` — `SlideAdminApi` port, fake adapter that
-  applies the same contracts and rules, `useSlides` controller, and the slides screen
-  with create, edit, reorder and activate/deactivate.
+- `packages/contracts/src/admin-auth.ts` — admin sign-in/session shapes and the shared
+  permission enum.
+- `packages/slides` (`@avuny/workout-slides`) — the slide domain both servers use:
+  service with the ordering, cap and activation rules, repository port with in-memory
+  and Drizzle implementations, the shared repository contract suite, and the image
+  storage port with type, size and signature validation.
+- `apps/server/src/modules/slides/` — the public `GET /onboarding/slides` route with
+  ETag/304, registered in the shared route table.
+- `apps/platform-server` — the admin slide API (list, create, edit, activate/deactivate,
+  reorder, image upload) behind `slides:write`, plus the admin auth boundary: its own
+  `admin_users`/`admin_sessions`, sign-in, `/me`, sign-out, and a one-time seed path.
+- `apps/platform-admin` — the slides screen mounted in the shell, a sign-in screen, and
+  an HTTP adapter that sends the admin bearer token.
 
 ## Not started
 
-- Admin API in `apps/platform-server` (needs the admin auth boundary).
-- HTTP adapter in the admin app once that API exists.
 - Mobile carousel, local cache and bundled defaults.
-- Postgres implementation of `SlideRepository`.
+- Postgres wiring: the Drizzle repositories exist and are covered by the contract
+  suite, but no database is provisioned, so both composition roots bind in-memory
+  implementations. Consequence: a slide created through the admin API is not visible
+  from the mobile API's public route, and both lose data on restart. Persistence needs
+  a provisioned Postgres (`DATABASE_URL`), which is an owner decision.
 - Image storage provider: owner decision pending (Cloudflare R2 proposed on #18).
-  Until it is named, nothing binds a provider and no credentials exist.
+  Until it is named the local adapter stands in and its URLs are `memory://`, which the
+  mobile app cannot fetch.
+- Admin sign-in rate limiting / lockout.
+- Bilingual slide title and subtitle: owner decision pending.
 
 ## Deliberately not done here
 
-- `apps/server/src/index.ts` does not register the slides route yet: the route table
-  belongs to the Slice 1 work until it merges. Registration is one line.
-- `apps/platform-admin/src/main.tsx` is untouched, so the screen is not mounted in a
-  shell yet; it renders against the fake adapter when mounted.
+- No admin sign-up: admin accounts are seeded once from `ADMIN_EMAIL`/`ADMIN_PASSWORD`
+  and a later boot leaves an existing account alone. Changing the password needs a
+  deliberate reset step that does not exist yet.
+- Uploads are validated for type, size and file signature, but stored by the local
+  adapter only; no bindings, credentials or provider config are committed.

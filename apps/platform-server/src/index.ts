@@ -1,8 +1,23 @@
 import { Hono } from 'hono';
+import { cors } from 'hono/cors';
 import { createDeps, type Deps, type ServerEnv } from './deps';
 import { adminAuthRoutes, adminBearerToken } from './modules/admin-auth/routes';
 import { adminSlideRoutes } from './modules/slides/routes';
 import { registerRoutes, type AuthVariables, type RegisterRoutesOptions } from './route-builder';
+
+/**
+ * Admin app origins allowed to call this API. Local dev is the Vite server; a
+ * deployed admin host is added through `ADMIN_ORIGINS` (comma-separated) rather
+ * than defaulted to anything permissive.
+ */
+const ADMIN_ORIGINS = [
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+  ...(globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.ADMIN_ORIGINS?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean) ?? [],
+];
 
 /**
  * Platform admin API. Its own auth boundary: admin accounts and admin session
@@ -13,6 +28,19 @@ export function createApp(
   options: RegisterRoutesOptions = {},
 ): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
+  // The admin app is a separate origin (Vite dev server on 5174, or the deployed
+  // admin host). Sign-in and every write carry JSON plus an Authorization header,
+  // so the browser preflights them; without this the admin UI cannot call the API
+  // at all, whatever the route table says.
+  app.use(
+    '*',
+    cors({
+      origin: ADMIN_ORIGINS,
+      allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+      allowHeaders: ['authorization', 'content-type'],
+      maxAge: 600,
+    }),
+  );
   app.get('/health', (c) => c.json({ ok: true }));
   const authenticate =
     options.authenticate ?? ((c: Parameters<typeof adminBearerToken>[0]) => deps.adminAuth.authenticate(adminBearerToken(c)));

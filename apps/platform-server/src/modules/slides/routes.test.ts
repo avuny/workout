@@ -20,6 +20,12 @@ const image = {
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 
+function png(size: number): Uint8Array {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return bytes;
+}
+
 function deps(): Deps {
   const adminAuthRepository = new InMemoryAdminAuthRepository();
   return {
@@ -213,13 +219,13 @@ describe('admin slide image upload', () => {
   it('accepts an allowed image and returns its stored url, type and size', async () => {
     const { app, token } = await signedIn();
     const res = await app.request('/admin/slides/image', {
-      ...form(new Uint8Array([137, 80, 78, 71]), 'image/png'),
+      ...form(png(16), 'image/png'),
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(201);
     const stored = (await res.json()) as { url: string; mimeType: string; byteSize: number };
     expect(stored.mimeType).toBe('image/png');
-    expect(stored.byteSize).toBe(4);
+    expect(stored.byteSize).toBe(16);
     expect(stored.url).toContain('memory://slides/');
   });
 
@@ -236,11 +242,21 @@ describe('admin slide image upload', () => {
   it('rejects an oversized image with 400 IMAGE_TOO_LARGE', async () => {
     const { app, token } = await signedIn();
     const res = await app.request('/admin/slides/image', {
-      ...form(new Uint8Array(2 * 1024 * 1024 + 1), 'image/png'),
+      ...form(png(2 * 1024 * 1024 + 1), 'image/png'),
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMAGE_TOO_LARGE');
+  });
+
+  it('rejects bytes that do not match the declared image type', async () => {
+    const { app, token } = await signedIn();
+    const res = await app.request('/admin/slides/image', {
+      ...form(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), 'image/png'),
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('IMAGE_TYPE_NOT_ALLOWED');
   });
 
   it('rejects a request with no file', async () => {
@@ -252,5 +268,30 @@ describe('admin slide image upload', () => {
     });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('VALIDATION');
+  });
+});
+
+describe('admin API CORS', () => {
+  it('answers a preflight from the admin dev origin with the allowed headers', async () => {
+    const app = createApp(deps());
+    const res = await app.request('/admin/auth/sign-in', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:5174',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type,authorization',
+      },
+    });
+    expect(res.status).toBeLessThan(300);
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:5174');
+    expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('authorization');
+  });
+
+  it('does not hand an allow-origin to an unknown origin', async () => {
+    const app = createApp(deps());
+    const res = await app.request('/admin/slides', {
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
   });
 });

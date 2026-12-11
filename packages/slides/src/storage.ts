@@ -32,12 +32,42 @@ export type SlideImageValidation =
   | { ok: true; mimeType: OnboardingImageMimeType }
   | { ok: false; code: 'IMAGE_TYPE_NOT_ALLOWED' | 'IMAGE_TOO_LARGE' };
 
-/** Type and size are validated server-side too, not only in the admin app. */
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG_SIGNATURE = [0xff, 0xd8, 0xff];
+
+function startsWith(bytes: Uint8Array, signature: number[]): boolean {
+  if (bytes.byteLength < signature.length) return false;
+  return signature.every((byte, index) => bytes[index] === byte);
+}
+
+/**
+ * The declared content type is client-controlled, so the bytes have to agree
+ * with it. A file labelled image/png that is not a PNG is rejected here rather
+ * than stored and served under a type it does not have.
+ */
+export function matchesImageSignature(bytes: Uint8Array, mimeType: OnboardingImageMimeType): boolean {
+  if (mimeType === 'image/png') return startsWith(bytes, PNG_SIGNATURE);
+  if (mimeType === 'image/jpeg') return startsWith(bytes, JPEG_SIGNATURE);
+  // WebP is a RIFF container: "RIFF" <size> "WEBP".
+  const riff = bytes.byteLength >= 12 && startsWith(bytes, [0x52, 0x49, 0x46, 0x46]);
+  const webp =
+    bytes.byteLength >= 12 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+  return riff && webp;
+}
+
+/** Type, size and the file's own signature are validated server-side. */
 export function validateSlideImage(upload: SlideImageUpload): SlideImageValidation {
   const mime = onboardingImageMimeTypeSchema.safeParse(upload.mimeType);
   if (!mime.success) return { ok: false, code: 'IMAGE_TYPE_NOT_ALLOWED' };
   if (upload.bytes.byteLength <= 0 || upload.bytes.byteLength > ONBOARDING_IMAGE_MAX_BYTES) {
     return { ok: false, code: 'IMAGE_TOO_LARGE' };
+  }
+  if (!matchesImageSignature(new Uint8Array(upload.bytes), mime.data)) {
+    return { ok: false, code: 'IMAGE_TYPE_NOT_ALLOWED' };
   }
   return { ok: true, mimeType: mime.data };
 }

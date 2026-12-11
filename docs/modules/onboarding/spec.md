@@ -9,10 +9,13 @@ renders the published list on first launch and after a refresh.
   published list to the app. Returns `{ version, slides[] }` where a slide is
   `{ id, title, subtitle, imageUrl }` in position order. `ETag` is the version; a
   matching `If-None-Match` gets `304`.
-- **Admin API** — `apps/platform-server` (not built yet): create, edit, reorder,
-  activate/deactivate, image upload. Separate admin auth boundary from the user API.
-- **Admin app** — `apps/platform-admin/src/features/slides`: screens over the
-  `SlideAdminApi` port, with a fake adapter until the admin API exists.
+- **Admin API** — `apps/platform-server`: create, edit, reorder, activate/deactivate,
+  image upload, each behind `slides:write`. Its own admin auth boundary: admin accounts
+  and admin sessions in `admin_users`/`admin_sessions`, sign-in at `/admin/auth/sign-in`,
+  never a mobile user session.
+- **Admin app** — `apps/platform-admin`: the slides screen over the `SlideAdminApi`
+  port, a sign-in screen, and an HTTP adapter that sends the admin bearer token. The
+  fake adapter remains only for the screen tests.
 - **Mobile** — carousel with swipe and indicators, cached locally, bundled defaults
   offline and on first launch. Not built yet.
 

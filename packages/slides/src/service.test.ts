@@ -28,6 +28,12 @@ async function seeded(): Promise<{ service: SlideService; ids: string[] }> {
   return { service, ids: [first.id, second.id, third.id] };
 }
 
+function png(size: number): ArrayBuffer {
+  const bytes = new Uint8Array(size);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return bytes.buffer;
+}
+
 describe('onboarding slide service', () => {
   it('publishes active slides in position order without admin fields', async () => {
     const { service } = await seeded();
@@ -109,13 +115,13 @@ describe('onboarding slide service', () => {
     ).rejects.toMatchObject({ code: 'IMAGE_TYPE_NOT_ALLOWED', status: 400 });
     await expect(
       service.uploadImage({
-        bytes: new ArrayBuffer(3 * 1024 * 1024),
+        bytes: png(3 * 1024 * 1024),
         mimeType: 'image/png',
         filename: 'big.png',
       }),
     ).rejects.toMatchObject({ code: 'IMAGE_TOO_LARGE', status: 400 });
     const stored = await service.uploadImage({
-      bytes: new ArrayBuffer(2048),
+      bytes: png(2048),
       mimeType: 'image/png',
       filename: 'ok.png',
     });
