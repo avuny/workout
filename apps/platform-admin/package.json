@@ -27,6 +27,6 @@
     "vitest": "^4.1.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "orval": "^7.17.0"
+    "orval": "7.17.0"
   }
 }
