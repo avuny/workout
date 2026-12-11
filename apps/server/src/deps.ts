@@ -1,9 +1,13 @@
 import { InMemoryAuthRepository } from './modules/auth/repository';
 import { createAuthService, type AuthService, type OtpMailer } from './modules/auth/service';
+import { InMemorySlideRepository } from './modules/slides/repository';
+import { createSlideService, type SlideService } from './modules/slides/service';
+import { InMemorySlideImageStorage } from './modules/slides/storage';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
   authService: AuthService;
+  slides: SlideService;
 }
 
 export interface ServerEnv {
@@ -59,6 +63,15 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
       repository: new InMemoryAuthRepository(),
       mailer: stubOtpMailer,
       otpSecret: env.OTP_SECRET,
+    }),
+    // Onboarding slides (#10): in-memory repository and the local image
+    // storage adapter. No database and no upload provider are provisioned,
+    // and none may be invented here. The provider choice is an open
+    // decision; when it is made, the real SlideImageStorage is bound in
+    // this function and nothing else changes.
+    slides: createSlideService({
+      repository: new InMemorySlideRepository(),
+      storage: new InMemorySlideImageStorage(),
     }),
   };
 };

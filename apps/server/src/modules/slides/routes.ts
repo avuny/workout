@@ -7,8 +7,8 @@ import type { SlideService } from './service';
  * published carousel to the mobile app. The ETag comes from the service version,
  * so a reorder or an activation invalidates the client cache without an app release.
  *
- * Not registered in apps/server/src/index.ts yet — the route table belongs to the
- * Slice 1 work until it merges. Registration is one line there.
+ * Registered in apps/server/src/index.ts through the shared route table, with no
+ * permission declared, so it stays public.
  */
 export function publicSlideRoutes(service: SlideService): RouteDef[] {
   return [
