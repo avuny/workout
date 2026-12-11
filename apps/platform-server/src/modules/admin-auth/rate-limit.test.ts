@@ -1,4 +1,7 @@
+import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
+import { adminAuthRoutes } from './routes';
+import { registerRoutes, type AuthVariables } from '../../route-builder';
 import { InMemoryAdminSignInRateLimiter, clientKeyOf } from './rate-limit';
 import { createApp } from '../../index';
 import type { Deps } from '../../deps';
@@ -11,6 +14,7 @@ const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 function deps(): Deps {
   const adminAuthRepository = new InMemoryAdminAuthRepository();
   return {
+    appEnv: 'development',
     adminAuthRepository,
     adminAuth: createAdminAuthService({ repository: adminAuthRepository }),
     slides: createSlideService({
@@ -86,7 +90,32 @@ describe('admin sign-in rate limiting through the routes', () => {
     }
   });
 
-  it('fails open when the request carries no client identity, and says so', async () => {
+  it('counts an unidentified request under a shared key in a deployed environment, and warns', async () => {
+    const d = deps();
+    await d.adminAuth.seed(SEED);
+    const warnings: string[] = [];
+    const hono = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(
+      hono,
+      adminAuthRoutes(d.adminAuth, {
+        limiter: new InMemoryAdminSignInRateLimiter(2, 60_000),
+        requireClientIdentity: true,
+        warn: (message) => warnings.push(message),
+      }),
+    );
+    const post = (password: string) =>
+      hono.request('/admin/auth/sign-in', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: SEED.email, password }),
+      });
+    expect((await post('wrong-password')).status).toBe(401);
+    expect((await post('wrong-password')).status).toBe(401);
+    expect((await post(SEED.password)).status).toBe(429);
+    expect(warnings[0]).toContain('cf-connecting-ip');
+  });
+
+  it('stays unlimited without a client identity in a local run', async () => {
     const app = createApp(deps());
     for (let attemptNumber = 0; attemptNumber < 12; attemptNumber += 1) {
       const res = await attempt(app, SEED.email, 'wrong-password', null);

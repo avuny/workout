@@ -15,6 +15,8 @@ export interface Deps {
   slides: SlideService;
   adminAuth: AdminAuthService;
   adminAuthRepository: AdminAuthRepository;
+  /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
+  appEnv: string;
 }
 
 export interface ServerEnv {
@@ -27,6 +29,10 @@ export interface ServerEnv {
 }
 
 const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
+
+/** True for an explicit development/test run; deployed environments are not. */
+export const isLocalEnv = (appEnv: string | undefined): boolean =>
+  LOCAL_ENVS.has((appEnv ?? '').toLowerCase());
 
 function processEnv(): ServerEnv {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
@@ -88,6 +94,7 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
   }
 
   return {
+    appEnv,
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
       storage: new InMemorySlideImageStorage(),

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { createDeps, type Deps, type ServerEnv } from './deps';
+import { createDeps, isLocalEnv, type Deps, type ServerEnv } from './deps';
 import { adminAuthRoutes, adminBearerToken } from './modules/admin-auth/routes';
 import { InMemoryAdminSignInRateLimiter } from './modules/admin-auth/rate-limit';
 import { adminSlideRoutes } from './modules/slides/routes';
@@ -45,9 +45,14 @@ export function createApp(
   app.get('/health', (c) => c.json({ ok: true }));
   const authenticate =
     options.authenticate ?? ((c: Parameters<typeof adminBearerToken>[0]) => deps.adminAuth.authenticate(adminBearerToken(c)));
-  registerRoutes(app, adminAuthRoutes(deps.adminAuth, { limiter: new InMemoryAdminSignInRateLimiter() }), {
-    authenticate,
-  });
+  registerRoutes(
+    app,
+    adminAuthRoutes(deps.adminAuth, {
+      limiter: new InMemoryAdminSignInRateLimiter(),
+      requireClientIdentity: !isLocalEnv(deps.appEnv),
+    }),
+    { authenticate },
+  );
   registerRoutes(app, adminSlideRoutes(deps.slides), { authenticate });
   // Remaining admin modules (stubs): catalog, plans, overrides.
   return app;

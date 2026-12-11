@@ -29,6 +29,7 @@ function png(size: number): Uint8Array {
 function deps(): Deps {
   const adminAuthRepository = new InMemoryAdminAuthRepository();
   return {
+    appEnv: 'development',
     adminAuthRepository,
     adminAuth: createAdminAuthService({ repository: adminAuthRepository }),
     slides: createSlideService({

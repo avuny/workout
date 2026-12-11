@@ -32,16 +32,35 @@ async function jsonBody(c: Context): Promise<unknown> {
 
 export function adminAuthRoutes(
   service: AdminAuthService,
-  options: { limiter?: AdminSignInRateLimiter; now?: () => Date } = {},
+  options: {
+    limiter?: AdminSignInRateLimiter;
+    now?: () => Date;
+    /**
+     * Deployed environments always carry a client identity header. When they do
+     * not, that is a misconfiguration, not a reason to serve unthrottled
+     * sign-ins: the request is counted under one shared key and a warning names
+     * the missing header. Local runs stay unlimited.
+     */
+    requireClientIdentity?: boolean;
+    warn?: (message: string) => void;
+  } = {},
 ): RouteDef[] {
   const limiter = options.limiter;
   const now = options.now ?? (() => new Date());
+  const warn = options.warn ?? ((message: string) => console.warn(message));
   return [
     {
       method: 'post',
       path: '/admin/auth/sign-in',
       handler: async (c) => {
-        const clientKey = clientKeyOf(c.req.raw.headers);
+        const observed = clientKeyOf(c.req.raw.headers);
+        const clientKey = observed ?? (options.requireClientIdentity ? 'unidentified-client' : null);
+        if (!observed && options.requireClientIdentity) {
+          warn(
+            '[platform-server] admin sign-in arrived without cf-connecting-ip or x-forwarded-for; ' +
+              'counting it under the shared unidentified-client key. Fix the edge headers.',
+          );
+        }
         // No client identity means no per-client counter. That fails open for
         // availability and is named in the module README rather than silently
         // bucketing every caller together.

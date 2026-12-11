@@ -60,10 +60,11 @@ fifteen minutes. A successful sign-in clears that client's count.
   let anyone who knows an admin's email lock that admin out, so the email is
   never the key. Rotating the email gains an attacker nothing; a legitimate
   admin on another address is unaffected.
-- **No client identity means no counter.** A request that arrives with neither
-  header is not rate limited. That fails open for availability, deliberately,
-  and is why the headers are the ones an edge sets rather than anything a caller
-  can choose.
+- **No client identity is loud, not open, in a deployed environment.** A local
+  run with neither header stays unlimited, because there is no edge to set them.
+  A deployed run with neither header is a misconfiguration: the request is
+  counted under one shared `unidentified-client` key, so it is still throttled,
+  and a warning names the missing header. Dev behaviour is unchanged.
 - **Per isolate.** The counts live in memory, so a multi-isolate deploy enforces
   the limit per isolate: an attacker spreading attempts across isolates gets
   more tries than ten in fifteen minutes. Moving the counts to a shared store
