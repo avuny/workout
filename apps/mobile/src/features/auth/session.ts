@@ -2,7 +2,7 @@ import type { SignInResponse } from '@avuny/workout-contracts';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../db/client';
 import { localSessions, localUsers } from '../../db/schema';
-import { fetchCurrentUser, type CurrentUserResult, type LocalSession } from './sign-in';
+import { fetchCurrentUser, sessionAfterRevalidation, type CurrentUserResult, type LocalSession } from './sign-in';
 
 export type { LocalSession } from './sign-in';
 
@@ -77,6 +77,11 @@ export async function signOut(tokens: SecureTokenStore, fetchFn: typeof fetch = 
       await fetchFn(`${baseUrl}/auth/sign-out`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
     } catch { /* offline sign-out still clears locally */ }
   }
+  await clearLocalSession(tokens);
+}
+
+/** Clears the local session row + stored token. Local user data is kept. */
+export async function clearLocalSession(tokens: SecureTokenStore): Promise<void> {
   const db = await getLocalDb();
   const now = new Date().toISOString();
   await db.update(localSessions).set({ deletedAt: now, updatedAt: now }).where(isNull(localSessions.deletedAt));
@@ -92,4 +97,28 @@ export async function validateRemoteSession(
   const token = await tokens.get();
   if (!token) return { ok: false, code: 'UNAUTHORIZED', message: 'Sign in to continue.' };
   return fetchCurrentUser(token, fetchFn, baseUrl);
+}
+
+export interface RevalidationResult {
+  session: LocalSession | null;
+  /** True when a local session existed but the server rejected it (revoked/expired). */
+  cleared: boolean;
+}
+
+/**
+ * Launch/foreground revalidation: local session decides offline access, but a
+ * server UNAUTHORIZED (revoked/expired) clears local state so access ends.
+ * Network/unknown failures keep the local session (offline-first).
+ */
+export async function revalidateLocalSession(
+  tokens: SecureTokenStore,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<RevalidationResult> {
+  const local = await loadLocalSession();
+  if (!local) return { session: null, cleared: false };
+  const remote = await validateRemoteSession(tokens, fetchFn, baseUrl);
+  const result = sessionAfterRevalidation(local, remote);
+  if (result.cleared) await clearLocalSession(tokens);
+  return result;
 }

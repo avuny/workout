@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { fetchCurrentUser, guardRoute, isSessionActive, signInWithEmail } from './sign-in';
+import { fetchCurrentUser, guardRoute, isSessionActive, sessionAfterRevalidation, signInWithEmail } from './sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {
@@ -73,5 +73,19 @@ describe('mobile current-user client', () => {
       ok: true,
       data: { user: { email: 'a@b.co' } },
     });
+  });
+});
+
+describe('session revalidation decision', () => {
+  const local = { userId: 'u', email: 'a@b.co', emailVerified: false, expiresAt: '2027-01-01T00:00:00.000Z' };
+  it('clears local access when the server says UNAUTHORIZED (revoked)', () => {
+    expect(sessionAfterRevalidation(local, { ok: false, code: 'UNAUTHORIZED', message: 'x' }))
+      .toEqual({ session: null, cleared: true });
+  });
+  it('keeps local access offline (NETWORK) and on success', () => {
+    expect(sessionAfterRevalidation(local, { ok: false, code: 'NETWORK', message: 'x' }))
+      .toEqual({ session: local, cleared: false });
+    expect(sessionAfterRevalidation(null, { ok: false, code: 'UNAUTHORIZED', message: 'x' }))
+      .toEqual({ session: null, cleared: false });
   });
 });

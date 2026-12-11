@@ -1,14 +1,14 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { loadLocalSession, type LocalSession } from '../../src/features/auth/session';
+import { expoSecureTokenStore, revalidateLocalSession, type LocalSession } from '../../src/features/auth/session';
 
 export const tabs = ['profile', 'history', 'workout', 'exercises', 'measure'] as const;
 
-/** Protected tabs: no local session -> sign-in. Reads local DB only (offline-safe). */
+/** Protected tabs: revalidates session; no/revoked session -> sign-in, offline keeps local access. */
 export default function TabsLayout() {
   const [session, setSession] = useState<LocalSession | null | undefined>(undefined);
-  useEffect(() => { loadLocalSession().then(setSession).catch(() => setSession(null)); }, []);
+  useEffect(() => { expoSecureTokenStore().then((t) => revalidateLocalSession(t)).then((r) => setSession(r.session)).catch(() => setSession(null)); }, []);
   if (session === undefined) return <View><Text>Loading…</Text></View>;
   if (!session) return <Redirect href="/sign-in" />;
   return (

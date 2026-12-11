@@ -86,3 +86,13 @@ export async function fetchCurrentUser(
   if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
   return { ok: true, data: parsed.data };
 }
+
+/** Revalidation decision: only a server UNAUTHORIZED ends local access. */
+export function sessionAfterRevalidation(
+  local: LocalSession | null,
+  remote: CurrentUserResult,
+): { session: LocalSession | null; cleared: boolean } {
+  if (!local) return { session: null, cleared: false };
+  if (!remote.ok && remote.code === 'UNAUTHORIZED') return { session: null, cleared: true };
+  return { session: local, cleared: false };
+}
