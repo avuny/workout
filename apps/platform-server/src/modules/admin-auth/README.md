@@ -18,26 +18,33 @@ does not reveal whether the account exists, and sessions last 12 hours.
 
 ## Seeding the first admin (who does it, and how)
 
-There is no admin sign-up on purpose. The first admin is created from two
-bindings, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, read in the composition root
-(`src/deps.ts`) at boot; if the account already exists nothing happens, so
-restarting is safe.
+There is no admin sign-up on purpose. The first admin is created once, from two
+bindings read in the composition root (`src/deps.ts`) at boot: `ADMIN_EMAIL` and
+`ADMIN_PASSWORD`.
 
-- Local dev, the in-memory store starts empty, so seeding happens on every boot
-  and lasts as long as the process:
+**One-time seed, not a managed account.** If the account does not exist it is
+created. If it does exist, boot does nothing to it: changing `ADMIN_EMAIL` or
+`ADMIN_PASSWORD` afterwards does **not** change that account's password, and the
+boot log says so. There is no default value for either binding, and setting one
+without the other fails the boot instead of half-seeding.
+
+- Local dev: the in-memory store starts empty, so each process start seeds it.
+  Restarting with a different `ADMIN_PASSWORD` is the dev way to change it.
 
   ```
   cd apps/platform-server
   ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-password' pnpm dev
   ```
 
-  With `wrangler dev` the bindings must be passed through: `--var
-  ADMIN_EMAIL:you@example.com --var ADMIN_PASSWORD:'a-long-password'`, or put
-  both in `.dev.vars` in this app (gitignored).
+  With `wrangler dev` pass them through: `--var ADMIN_EMAIL:you@example.com
+  --var ADMIN_PASSWORD:'a-long-password'`, or put both in `.dev.vars` in this app
+  (gitignored).
 
-- With a database, the same boot creates the row once and creates nothing after
-  that. The person who seeds it is whoever runs the deploy, and the password
-  must be rotated from the environment once a change-password route exists.
+- With a database: whoever runs the deploy seeds the first account the same way.
+  Changing the password then needs a deliberate reset step, and **that step does
+  not exist yet**. Until it does, do not treat a changed `ADMIN_PASSWORD` as a
+  password change; it is ignored. Building that reset is an open item, not an
+  assumption.
 
 `ADMIN_PASSWORD` is never logged, never returned by an API, and never stored in
 plain text.

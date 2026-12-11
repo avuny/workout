@@ -1,0 +1,163 @@
+import type {
+  AdminSessionResponse,
+  AdminSignInResponse,
+  AdminSlide,
+  CreateSlideRequest,
+  SlideImage,
+  UpdateSlideRequest,
+} from '@avuny/workout-contracts';
+import { SlideAdminError, type SlideAdminApi, type SlideImageFile } from '../features/slides/api';
+
+/**
+ * HTTP adapter for apps/platform-server. The admin API has its own auth boundary,
+ * so this client signs in to `/admin/auth/*` with an admin account and sends the
+ * admin bearer token; it never touches the mobile API or a mobile session.
+ */
+export interface AdminSessionStore {
+  get(): string | null;
+  set(token: string | null): void;
+}
+
+/** Session storage by default: closing the tab ends the admin session. */
+export function browserSessionStore(): AdminSessionStore {
+  return {
+    get: () => globalThis.sessionStorage?.getItem('adminToken') ?? null,
+    set: (token) => {
+      if (token) globalThis.sessionStorage?.setItem('adminToken', token);
+      else globalThis.sessionStorage?.removeItem('adminToken');
+    },
+  };
+}
+
+export class AdminApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface AdminClientOptions {
+  baseUrl: string;
+  store: AdminSessionStore;
+  fetchFn?: typeof fetch;
+}
+
+export interface AdminClient {
+  signIn(email: string, password: string): Promise<AdminSignInResponse>;
+  session(): Promise<AdminSessionResponse>;
+  signOut(): Promise<void>;
+  slides: SlideAdminApi;
+}
+
+export function createAdminClient(options: AdminClientOptions): AdminClient {
+  const fetchFn = options.fetchFn ?? fetch;
+  const base = options.baseUrl.replace(/\/$/, '');
+
+  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const token = options.store.get();
+    const headers = new Headers(init.headers);
+    if (token) headers.set('authorization', `Bearer ${token}`);
+    if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
+    const res = await fetchFn(`${base}${path}`, { ...init, headers });
+    if (res.status === 204) return undefined as T;
+    const body = (await res.json().catch(() => null)) as
+      | { error?: { code?: string; message?: string } }
+      | null;
+    if (!res.ok) {
+      const code = body?.error?.code ?? 'UNKNOWN';
+      const message = body?.error?.message ?? 'Something went wrong. Try again.';
+      // A dead admin session must not leave a stale token in the tab.
+      if (res.status === 401) options.store.set(null);
+      throw new AdminApiError(code, res.status, message);
+    }
+    return body as T;
+  }
+
+  function slideError(error: unknown): never {
+    if (error instanceof AdminApiError) throw new SlideAdminError(error.code, error.message);
+    throw error;
+  }
+
+  const slides: SlideAdminApi = {
+    async list() {
+      try {
+        return (await call<{ slides: AdminSlide[] }>('/admin/slides')).slides;
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+    async create(input: CreateSlideRequest) {
+      try {
+        return await call<AdminSlide>('/admin/slides', { method: 'POST', body: JSON.stringify(input) });
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+    async update(id: string, input: UpdateSlideRequest) {
+      try {
+        return await call<AdminSlide>(`/admin/slides/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+    async setActive(id: string, isActive: boolean) {
+      try {
+        return await call<AdminSlide>(`/admin/slides/${id}/active`, {
+          method: 'PATCH',
+          body: JSON.stringify({ isActive }),
+        });
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+    async reorder(slideIds: string[]) {
+      try {
+        return (
+          await call<{ slides: AdminSlide[] }>('/admin/slides/reorder', {
+            method: 'POST',
+            body: JSON.stringify({ slideIds }),
+          })
+        ).slides;
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+    async uploadImage(file: SlideImageFile) {
+      try {
+        const data = new FormData();
+        data.set('image', new File([file.bytes], file.name, { type: file.type }));
+        return await call<SlideImage>('/admin/slides/image', { method: 'POST', body: data });
+      } catch (error) {
+        return slideError(error);
+      }
+    },
+  };
+
+  return {
+    async signIn(email, password) {
+      const result = await call<AdminSignInResponse>('/admin/auth/sign-in', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      options.store.set(result.token);
+      return result;
+    },
+    session() {
+      return call<AdminSessionResponse>('/admin/auth/me');
+    },
+    async signOut() {
+      try {
+        await call<void>('/admin/auth/sign-out', { method: 'POST' });
+      } finally {
+        options.store.set(null);
+      }
+    },
+    slides,
+  };
+}

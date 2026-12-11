@@ -59,12 +59,26 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
   const adminAuthRepository = new InMemoryAdminAuthRepository();
   const adminAuth = createAdminAuthService({ repository: adminAuthRepository });
 
-  // Documented seed path. In dev the in-memory store starts empty, so the admin
-  // account is created from ADMIN_EMAIL/ADMIN_PASSWORD at boot when both are set.
-  // With a database the same call runs once and creates nothing afterwards.
+  // One-time seed, and only that. ADMIN_EMAIL/ADMIN_PASSWORD create the first
+  // admin account; once it exists, boot does nothing to it. Changing the two
+  // values later does NOT change that account's password. There is no default
+  // for either value, and setting one without the other is a configuration
+  // error rather than a half-seed.
+  const hasEmail = Boolean(env.ADMIN_EMAIL);
+  const hasPassword = Boolean(env.ADMIN_PASSWORD);
+  if (hasEmail !== hasPassword) {
+    throw new Error(
+      'Refusing to start: ADMIN_EMAIL and ADMIN_PASSWORD must be set together or not at all. ' +
+        'Setting one alone would half-seed an admin account.',
+    );
+  }
   if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD) {
     const { created } = await adminAuth.seed({ email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD });
-    if (created) console.info(`[platform-server] seeded admin account ${env.ADMIN_EMAIL}`);
+    console.info(
+      created
+        ? `[platform-server] created the first admin account ${env.ADMIN_EMAIL} from ADMIN_EMAIL/ADMIN_PASSWORD`
+        : `[platform-server] admin account ${env.ADMIN_EMAIL} already exists; the seed values are ignored and its password is unchanged`,
+    );
   }
 
   return {
