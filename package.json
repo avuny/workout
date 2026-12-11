@@ -11,11 +11,17 @@
     "dev": "turbo dev",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
-    "test": "turbo test"
+    "test": "turbo test",
+    "api:generate": "pnpm --filter @avuny/workout-server openapi:generate && pnpm --filter @avuny/workout-mobile api:generate && pnpm --filter @avuny/workout-platform-admin api:generate",
+    "api:check": "pnpm api:generate && git diff --exit-code -- apps/server/openapi apps/mobile/src/api apps/platform-admin/src/api"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "prettier": "^3.9.9",
     "turbo": "^2.11.7",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0"
   }
 }

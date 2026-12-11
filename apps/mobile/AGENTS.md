@@ -10,9 +10,14 @@ Root `AGENTS.md`, `docs/spec.md` (Phase 1–2), this app's `README.md`, and
 ## Layout
 - `app/(tabs)/` — Profile, History, Workout, Exercises, Measure. Tab state is
   preserved across switches; empty states on fresh install.
-- `src/features/<feature>/` — colocated feature code (auth, exercises,
-  workouts, routines, history, profile). A feature owns its screens, hooks
-  and local queries; cross-feature access goes through `src/db` or contracts.
+- `src/features/<module>/` — feature modules, same pattern as books
+  `apps/web/src/features` (owner direction 2026-12-11): `api/` generated-
+  client calls + validation, `hooks/`, `components/`, `screens/`, `lib/`
+  pure/local-DB logic, `locales/` en/ar when i18n lands, tests colocated
+  beside the code they cover, and an `index.ts` public surface. Routes in
+  `app/` stay thin re-exports/guards; screens and logic live in the module.
+  Cross-feature access goes through the other module's `index.ts`, `src/db`
+  or contracts — never deep imports into another module's internals.
 - `src/db/` — local schema and versioned migrations. Upgrades keep data.
 - `src/sync/` — outbox/change tracking, push/pull engine, conflict handling.
 - `src/entitlements/` — cached entitlements, grace period, limit checks.
@@ -37,3 +42,12 @@ Root `AGENTS.md`, `docs/spec.md` (Phase 1–2), this app's `README.md`, and
 - Evidence for UI changes: captures from the exact commit, light/dark where
   the change is visual. A green capture job with captures skipped is not
   evidence.
+
+## Web-pattern rules (books apps/web/AGENTS.md, adapted)
+Pure views take `copy` + data; containers/screens own data, translation
+and error state. Only `features/<module>/api/` imports the generated
+client. Features expose callbacks; routes decide navigation. No raw
+colours (semantic tokens), RTL-logical layout, en/ar key parity when
+i18n lands, loading/error/empty on every screen, confirm destructive
+actions, entitlement gating is cosmetic (server enforces), tests beside
+pure lib/api code.

@@ -1,0 +1,51 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { registerWithEmail } from '../api/register';
+import { expoSecureTokenStore, persistSession } from '../lib/session';
+
+/**
+ * Sign-up lands on protected tabs (session issued at registration, unverified
+ * local use allowed). Email OTP verification is offered next and never blocks.
+ */
+export default function SignUpScreen() {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit() {
+    setBusy(true);
+    setError(null);
+    const result = await registerWithEmail(email, username, password);
+    if (!result.ok) { setBusy(false); setError(result.message); return; }
+    await persistSession(result.data, await expoSecureTokenStore());
+    setBusy(false);
+    router.replace({
+      pathname: '/verify-email',
+      params: {
+        challengeId: result.data.otp.challengeId,
+        emailSent: result.data.verificationEmailSent ? '1' : '0',
+        resendAvailableAt: result.data.otp.resendAvailableAt,
+      },
+    });
+  }
+
+  return (
+    <View>
+      <Text>Create account</Text>
+      <TextInput accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address"
+        onChangeText={setEmail} placeholder="Email" value={email} />
+      <TextInput accessibilityLabel="Username" autoCapitalize="none"
+        onChangeText={setUsername} placeholder="Username" value={username} />
+      <TextInput accessibilityLabel="Password" onChangeText={setPassword}
+        placeholder="Password (at least 8 characters)" secureTextEntry value={password} />
+      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
+      <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit}>
+        <Text>{busy ? 'Creating…' : 'Sign up'}</Text>
+      </Pressable>
+    </View>
+  );
+}

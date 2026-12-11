@@ -3,8 +3,9 @@
 ## Where things go
 - Status, questions, blockers and decision requests go on the coordination
   issue and your own issue/PR. Do not ask the owner in chats.
-- One issue per branch; small, reviewable PRs. Branch from `main` until a
-  `dev` branch exists, then from `dev`.
+- One issue per branch; small, reviewable PRs. Branch from `dev`, PRs
+  target `dev`. `main` is releasable only (owner promotion); never push
+  directly to `dev` or `main`.
 - Never merge your own PR. A merge needs green checks plus an independent
   review record naming the exact head that merges.
 - Do not automatically rebase/merge the target branch into every branch after

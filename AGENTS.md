@@ -13,6 +13,70 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 6. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
 
+## Books keep-list (do not drop as ceremony)
+Useful machinery carried over from avuny/books, deliberately kept:
+contracts-as-source-of-truth, Orval generated clients, OTP/auth business
+logic (HMAC codes, TTL/cooldown/attempts, generic credential errors),
+and the sync engine pattern (outbox/checkpoints/conflicts) for Slice 8.
+Simplify structure around these; do not re-derive or drop them.
+
+### avuny-books mobile-app audit (2026-12-11, feat/user) — ranked, no blind copy
+Adopt now: mutator 401 single-flight refresh + retry-original-once
+(done, fetch edition in `apps/mobile/src/api/mutator.ts`); secure-store
+token storage; Expo Router (auth)/(tabs) group guards; Orval mutator
+shape. Adopt later, per slice: React Hook Form + Zod resolver form
+components (Slice 2+ forms), i18next en/ar resources + RTL handling
+(when Arabic UI is scoped), FlashList for exercise/history lists
+(Slices 3/5), bottom-sheet + keyboard-controller for workout logging
+(Slice 5), react-query only for server-state screens that are not
+local-DB backed (admin/catalog fetch), theme tokens/dark mode with the
+design pass, capture harness pattern for UI evidence. Skip: axios +
+interceptors (fetch mutator suffices), access+refresh token pair
+(single rotating session token), org/workspace/permission-matrix
+surfaces (books domain, not workout), checked-in android/ios native
+folders until a dev-client need is proven, Uniwind/RN-reusables bulk
+component import (adopt components individually as slices need them),
+AsyncStorage for anything sensitive.
+
+### books sync audit (2026-12-11) — Slice 8 adaptation plan
+`avuny/books` `packages/sync` is a host-injected engine (no app/Expo
+imports): durable outbox (enqueue + local write in one tx), checkpoint
+delta pull + bootstrap replace, mutation drain with idempotency keys,
+conflict shapes/resolution, attachment upload queue, sign-out guard
+(never wipe with pending outbox); mobile wires it in one host adapter
+(`configureSync`: getDb, api over app HTTP client, UUIDv7 newId,
+sync_state/attachment tables) plus a thin `createSyncApi` adapter.
+Workout Slice 8 adapts that shape: outbox/checkpoint/conflicts/sign-out
+guard and the host-adapter seam, entitlement-gated, LWW on server time,
+tombstones. Skip/defer: PowerSync engine + captures/promotion + POS
+helpers (books-specific; revisit only if checkpoint sync proves
+insufficient), presigned attachments until custom-exercise photos sync.
+Agent-006 (books mobile/sync) audits/adapts with avuny at Slice 8 start;
+Slice 1-7 only keep sync columns + client UUIDs so it can attach.
+
+### books web AGENTS rules adopted (2026-12-11 audit)
+From `avuny/books` `apps/web/AGENTS.md`, adapted (not copied): contracts
+first, feature `types.ts` re-exports contract types, never redefine
+request/response shapes in clients; only a module's `api/` imports the
+generated client and normalizes responses; pure views take translated
+`copy` + data as props, containers own translation/data/entitlement/
+error state; features expose callbacks, routes decide navigation;
+no hard-coded user-facing strings once i18n lands, every string en+ar
+identical keys, RTL-logical layout (start/end, flip directional icons);
+semantic theme tokens only, no raw colours; UI gating (permission or
+entitlement) is cosmetic, server enforces; every list/screen has
+loading, error and empty states; destructive actions confirm, show the
+server error, close only on success; mutations invalidate affected
+queries (admin) / write local DB first (mobile); tests beside source
+for pure lib logic and api normalizers, not hook forwarders; UI checked
+in Arabic/RTL and at phone width, captures from exact head. Skipped as
+web/books-specific: TanStack Router/Table, barrels everywhere (workout
+keeps one index surface per module), async-combobox server pattern until
+a picker slice needs it, permission-matrix/abilities model (entitlements
+instead). Previously missing in workout docs: pure-view/container split,
+api-only generated imports, callbacks-not-navigation, string/RTL rules,
+semantic tokens, loading/error/empty + confirm-destructive standards.
+
 ## Ownership boundaries
 - `apps/mobile` owns the local database, sync engine, entitlement cache and
   tab features (Profile, History, Workout, Exercises, Measure). The local DB
@@ -56,12 +120,19 @@ Do not load the whole repo. Load your slice plus contracts.
 - One active workout at a time; every change persists locally immediately.
 - Explicit imports; colocation; no barrel files except package entry points.
 - Generated files carry a `// GENERATED` header and are never hand-edited.
+- API clients are generated, never hand-written (books pattern, restored
+  2026-12-11): contracts Zod schemas -> `apps/server/openapi/openapi.json`
+  (`pnpm --filter @avuny/workout-server openapi:generate`) -> Orval typed
+  fetch clients in `apps/mobile/src/api/generated.ts` and
+  `apps/platform-admin/src/api/generated.ts`. Run `pnpm api:generate` after
+  contract/route changes; CI `api:check` fails on stale generated code.
 - Module tiers: CRUD thin, domain layered (`.agents/rules/10-module-tiers.md`).
 - One composition root per server (`src/deps.ts`); no per-module DI files.
 
 ## Workflow
-- One issue per branch, small reviewable PRs against `main` until a `dev`
-  branch exists. Never merge your own PR.
+- `dev` exists (created 2026-12-11 from `main`): branch from `dev`, PRs
+  target `dev`. `main` is releasable only — promotion is an owner decision.
+  Never merge your own PR, never push directly to `dev` or `main`.
 - Post status, blockers and decision requests on the coordination issue and
   your own issue/PR. Never sit idle silently; if blocked, name the blocker,
   its owner and your proposed default in one line, then take other work.

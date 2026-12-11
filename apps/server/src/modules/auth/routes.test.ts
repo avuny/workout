@@ -1,0 +1,144 @@
+import { Hono } from 'hono';
+import { describe, expect, it } from 'vitest';
+import { registerRoutes, type AuthVariables } from '../../route-builder';
+import { InMemoryAuthRepository } from './repository';
+import { authRoutes, bearerToken } from './routes';
+import { createAuthService } from './service';
+
+function app() {
+  const service = createAuthService({
+    repository: new InMemoryAuthRepository(),
+    mailer: { async sendOtpEmail() { return false; } },
+  });
+  const hono = new Hono<{ Variables: AuthVariables }>();
+  registerRoutes(hono, authRoutes(service), {
+    authenticate: async (c) => {
+      const session = await service.authenticate(bearerToken(c));
+      return session ? { userId: session.user.id, permissions: session.permissions } : null;
+    },
+  });
+  return hono;
+}
+
+const post = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, headers: Record<string, string> = {}) =>
+  hono.request('/auth/register', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+
+describe('POST /auth/register', () => {
+  it('201 with unverified user usable locally; password never returned', async () => {
+    const res = await post(app(), { email: 'a@b.co', username: 'user_1', password: 'password8' });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      user: { email: 'a@b.co', username: 'user_1', emailVerified: false },
+      verificationEmailSent: false,
+      canUseAppLocally: true,
+    });
+    expect(JSON.stringify(body)).not.toContain('password8');
+  });
+
+  it('409 duplicate email with localised (ar) message', async () => {
+    const hono = app();
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
+    const res = await post(
+      hono,
+      { email: 'a@b.co', username: 'user_1', password: 'password9' },
+      { 'accept-language': 'ar' },
+    );
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe('EMAIL_ALREADY_REGISTERED');
+    expect(body.error.message).toContain('يوجد حساب');
+  });
+
+  it('400 on invalid email / short password', async () => {
+    expect((await post(app(), { email: 'nope', username: 'user_1', password: 'password8' })).status).toBe(400);
+    expect((await post(app(), { email: 'a@b.co', username: 'user_1', password: 'short' })).status).toBe(400);
+  });
+});
+
+describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
+  async function signedIn() {
+    const hono = app();
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
+    const res = await hono.request('/auth/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ identifier: 'a@b.co', password: 'password8' }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { session: { token: string } };
+    return { hono, token: body.session.token };
+  }
+
+  it('sign-in returns a session; wrong password is a generic 401', async () => {
+    const hono = app();
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
+    const bad = await hono.request('/auth/sign-in', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ identifier: 'a@b.co', password: 'wrong-pass' }),
+    });
+    expect(bad.status).toBe(401);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe(
+      'INVALID_CREDENTIALS',
+    );
+  });
+
+  it('/auth/me reads the session token and rejects missing/garbage tokens', async () => {
+    const { hono, token } = await signedIn();
+    const me = await hono.request('/auth/me', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ user: { email: 'a@b.co' } });
+    expect((await hono.request('/auth/me')).status).toBe(401);
+    expect(
+      (await hono.request('/auth/me', { headers: { authorization: 'Bearer garbage' } })).status,
+    ).toBe(401);
+  });
+
+  it('sign-out revokes: /auth/me is 401 afterwards', async () => {
+    const { hono, token } = await signedIn();
+    const out = await hono.request('/auth/sign-out', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(out.status).toBe(200);
+    expect(
+      (await hono.request('/auth/me', { headers: { authorization: `Bearer ${token}` } })).status,
+    ).toBe(401);
+  });
+
+  it('permissioned routes fail closed without authenticate or permission', async () => {
+    const service = createAuthService({
+      repository: new InMemoryAuthRepository(),
+      mailer: { async sendOtpEmail() { return false; } },
+    });
+    const unconfigured = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(unconfigured, authRoutes(service));
+    expect((await unconfigured.request('/auth/me')).status).toBe(403);
+
+    const noPermission = new Hono<{ Variables: AuthVariables }>();
+    registerRoutes(noPermission, authRoutes(service), {
+      authenticate: async () => ({ userId: 'u1', permissions: [] }),
+    });
+    expect((await noPermission.request('/auth/me')).status).toBe(403);
+  });
+
+  it('refresh route rotates token over HTTP', async () => {
+    const { hono, token } = await signedIn();
+    const res = await hono.request('/auth/refresh', {
+      method: 'POST', headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { session: { token: string } };
+    expect(body.session.token).not.toBe(token);
+    expect((await hono.request('/auth/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await hono.request('/auth/me', { headers: { authorization: `Bearer ${body.session.token}` } })).status).toBe(200);
+    expect((await hono.request('/auth/refresh', { method: 'POST' })).status).toBe(401);
+  });
+});

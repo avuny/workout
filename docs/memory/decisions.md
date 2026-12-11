@@ -3,6 +3,28 @@
 Newest first. Each entry: decision, date, source. A decision whose source
 cannot be found does not count.
 
+- **Mobile modules follow books web feature pattern.** 2026-12-11 12:32
+  EET, owner direction: `apps/mobile/src/features/<module>/` with
+  api/hooks/components/screens/lib/locales, colocated tests, index.ts
+  surface, thin routes — same pattern as books `apps/web/src`. Auth
+  migrated first on PR #9.
+- **avuny-books mobile-app patterns audited, ranked in AGENTS.md.**
+  2026-12-11 12:29 EET, owner direction: refresh-token mutator from
+  `avuny/avuny-books` `feat/user` `apps/mobile-app/mutator` compared with
+  workout PR #9; single-flight refresh + retry-original-once adopted into
+  the fetch mutator (refresh failure never gates local access). Wider
+  mobile-app audit recorded as adopt-now/adopt-later/skip in the AGENTS.md
+  keep-list; no blind copy (axios, token pair, org surfaces skipped).
+
+- **Working vertical slices, not module loops.** 2026-12-11 00:07 EET,
+  owner direction: delivery restructured into slices a user can run end to
+  end — Slice 1 working sign-up/sign-in/sign-out app with protected tabs
+  (auth PR #9 is part of it, not done alone), Slice 2 onboarding images +
+  admin app, then exercises catalog/list, custom exercises, workout
+  logging/history, routines, entitlements/plans, sync, billing (epics
+  #2, #10–#17). Each slice: acceptance demo + definition of done on the
+  exact merged head; social/guest/linking (#4–#7) are non-blocking
+  extensions after Slice 1 ships.
 - **Anti-loop delivery rules adopted from the books lesson.** 2026-12-10
   23:56 EET, owner direction: freeze standalone docs/evidence PRs (docs ride
   with the feature or decision), cap fix-of-fix work (a defect in own recent
@@ -34,3 +56,12 @@ cannot be found does not count.
 Open, not decided (see `docs/spec.md`): Instagram vs Apple sign-in, billing
 provider, guest/account merge winner, Free-tier export, custom-exercise and
 history limits.
+
+## 2026-12-11 — Orval generation restored; email verified by OTP
+- Khaled: email verification is by OTP, reusing books OTP business logic
+  (6-digit code, HMAC-hashed storage, 10-min TTL, 60s resend cooldown,
+  5 attempts, 5 sends/hour, en/ar errors); unverified accounts still use
+  the app locally. Forgot-password uses the same OTP machinery.
+- Khaled: Orval was useful in books and must not be abandoned. Contracts ->
+  OpenAPI JSON -> Orval clients for mobile + platform-admin, generated-code
+  markers, CI freshness check (`pnpm api:check`).
