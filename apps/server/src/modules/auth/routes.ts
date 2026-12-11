@@ -56,6 +56,17 @@ export function authRoutes(authService: AuthService): RouteDef[] {
     },
     {
       method: 'post',
+      path: '/auth/refresh',
+      handler: async (c) => {
+        try { return c.json(await authService.refresh(bearerToken(c)), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
       path: '/auth/sign-out',
       handler: async (c) => {
         const token = bearerToken(c);

@@ -7,6 +7,7 @@ import {
 import {
   getCurrentUser,
   signIn as signInRequest,
+  refreshSession as refreshSessionRequest,
   signOut as signOutRequest,
 } from '../../api/generated';
 import type { MutatorOptions } from '../../api/mutator';
@@ -65,6 +66,36 @@ export function guardRoute(
 /** True when the server credential has expired but local access continues. */
 export function isCredentialExpired(session: LocalSession | null, now: Date = new Date()): boolean {
   return session !== null && !isSessionActive(session, now);
+}
+
+/** Refresh window: silently rotate inside the last 7 days of the credential. */
+export const REFRESH_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export function shouldRefreshSession(session: LocalSession | null, now: Date = new Date()): boolean {
+  if (!session) return false;
+  const msLeft = new Date(session.expiresAt).getTime() - now.getTime();
+  return msLeft > 0 && msLeft <= REFRESH_WINDOW_MS;
+}
+
+/** POST /auth/refresh via generated client. Failure never gates local access. */
+export async function refreshRemoteSession(
+  token: string,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<SignInResult> {
+  let response: { data: unknown; status: number };
+  try {
+    response = await refreshSessionRequest(
+      { fetchFn, baseUrl, token } as MutatorOptions as RequestInit);
+  } catch {
+    return { ok: false, code: 'NETWORK', message: 'Could not reach the server.' };
+  }
+  if (response.status < 200 || response.status >= 300) {
+    const error = (response.data as { error?: { code?: string; message?: string } } | null)?.error;
+    return { ok: false, code: error?.code ?? 'UNKNOWN', message: error?.message ?? 'Refresh failed.' };
+  }
+  const parsed = signInResponseSchema.safeParse(response.data);
+  if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
+  return { ok: true, data: parsed.data };
 }
 
 export type CurrentUserResult =

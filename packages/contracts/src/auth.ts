@@ -56,6 +56,10 @@ export type SignInRequest = z.infer<typeof signInRequestSchema>;
 export const signInResponseSchema = z.object({ user: userSchema, session: sessionSchema });
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
 
+/** Silent refresh rotates the session token; same shape as sign-in. */
+export const refreshResponseSchema = signInResponseSchema;
+export type RefreshResponse = z.infer<typeof refreshResponseSchema>;
+
 export const currentUserResponseSchema = z.object({
   user: userSchema,
   session: z.object({ expiresAt: z.iso.datetime() }),

@@ -73,8 +73,9 @@ Simplify structure around these; do not re-derive or drop them.
 - One composition root per server (`src/deps.ts`); no per-module DI files.
 
 ## Workflow
-- One issue per branch, small reviewable PRs against `main` until a `dev`
-  branch exists. Never merge your own PR.
+- `dev` exists (created 2026-12-11 from `main`): branch from `dev`, PRs
+  target `dev`. `main` is releasable only — promotion is an owner decision.
+  Never merge your own PR, never push directly to `dev` or `main`.
 - Post status, blockers and decision requests on the coordination issue and
   your own issue/PR. Never sit idle silently; if blocked, name the blocker,
   its owner and your proposed default in one line, then take other work.

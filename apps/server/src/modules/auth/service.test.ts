@@ -216,4 +216,20 @@ describe('username sign-in + email OTP (Codex B3, books OTP)', () => {
     // Unknown identifier: generic, no challenge.
     expect(await service.forgotPassword({ identifier: 'nobody' })).toEqual({ otp: null, verificationEmailSent: false });
   });
+
+  it('refresh rotates: new token works, old token revoked, expired rejected', async () => {
+    let clock = new Date('2026-12-11T00:00:00.000Z');
+    const { service } = setup(() => clock);
+    const reg = await service.register({ email: 'a@b.co', username: 'user_1', password: 'password8' });
+    clock = new Date(clock.getTime() + 24 * 24 * 3600_000);
+    const refreshed = await service.refresh(reg.session.token);
+    expect(refreshed.session.token).not.toBe(reg.session.token);
+    expect(new Date(refreshed.session.expiresAt).getTime())
+      .toBeGreaterThan(new Date(reg.session.expiresAt).getTime());
+    expect(await service.authenticate(reg.session.token)).toBeNull();
+    expect(await service.authenticate(refreshed.session.token)).not.toBeNull();
+    await expect(service.refresh(reg.session.token)).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+    clock = new Date(clock.getTime() + 31 * 24 * 3600_000);
+    await expect(service.refresh(refreshed.session.token)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
 });

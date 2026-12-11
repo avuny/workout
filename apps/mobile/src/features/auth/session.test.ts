@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { fetchCurrentUser, guardRoute, isCredentialExpired, isSessionActive, revokeRemoteSession, sessionAfterRevalidation, signInWithEmail } from './sign-in';
+import { fetchCurrentUser, guardRoute, refreshRemoteSession, shouldRefreshSession, isCredentialExpired, isSessionActive, revokeRemoteSession, sessionAfterRevalidation, signInWithEmail } from './sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {
@@ -106,5 +106,31 @@ describe('remote sign-out confirmation', () => {
     expect(await revokeRemoteSession('tok', fail, 'http://api.test')).toBe(false);
     expect(await revokeRemoteSession('tok', offline, 'http://api.test')).toBe(false);
     expect(await revokeRemoteSession('tok', okFetch, 'http://api.test')).toBe(true);
+  });
+});
+
+describe('silent token refresh', () => {
+  const now = new Date('2026-12-11T00:00:00.000Z');
+  const base = { userId: 'u', email: 'a@b.co', emailVerified: false };
+  it('refreshes only inside the last 7 days, never after expiry', () => {
+    expect(shouldRefreshSession({ ...base, expiresAt: '2026-12-17T00:00:00.000Z' }, now)).toBe(true);
+    expect(shouldRefreshSession({ ...base, expiresAt: '2027-01-10T00:00:00.000Z' }, now)).toBe(false);
+    expect(shouldRefreshSession({ ...base, expiresAt: '2026-12-10T00:00:00.000Z' }, now)).toBe(false);
+    expect(shouldRefreshSession(null, now)).toBe(false);
+  });
+  it('posts to /auth/refresh with bearer token and parses rotated session', async () => {
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      expect(url).toBe('http://api.test/auth/refresh');
+      expect((init.headers as Record<string, string>).authorization).toBe('Bearer ' + 'tok');
+      return new Response(JSON.stringify({
+        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', username: 'user_1', emailVerified: false },
+        session: { token: 'tok2', expiresAt: '2027-01-10T00:00:00.000Z' },
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    expect(await refreshRemoteSession('tok', fetchFn, 'http://api.test'))
+      .toMatchObject({ ok: true, data: { session: { token: 'tok2' } } });
+    const offline = (async () => { throw new Error('offline'); }) as typeof fetch;
+    expect(await refreshRemoteSession('tok', offline, 'http://api.test'))
+      .toMatchObject({ ok: false, code: 'NETWORK' });
   });
 });

@@ -8,6 +8,7 @@ import {
   type ForgotPasswordResponse,
   type OtpChallenge,
   type Permission,
+  type RefreshResponse,
   type RegisterResponse,
   type ResendEmailOtpResponse,
   type SignInResponse,
@@ -157,6 +158,7 @@ export interface AuthService {
   register(input: unknown): Promise<RegisterResponse>;
   signIn(input: unknown): Promise<SignInResponse>;
   signOut(token: string): Promise<void>;
+  refresh(token: string): Promise<RefreshResponse>;
   authenticate(token: string): Promise<AuthenticatedSession | null>;
   verifyEmailOtp(token: string, input: unknown): Promise<VerifyEmailOtpResponse>;
   resendEmailOtp(token: string): Promise<ResendEmailOtpResponse>;
@@ -308,6 +310,20 @@ export function createAuthService(deps: {
       }
       rateLimiter.recordSuccess(identifier);
       return { user: publicUser(user), session: await issueSession(user, at) };
+    },
+
+    async refresh(token) {
+      const at = now();
+      const existing = token
+        ? await deps.repository.findSessionByTokenHash(await sha256Hex(token)) : null;
+      if (!existing || existing.revokedAt || existing.expiresAt.getTime() <= at.getTime()) {
+        throw new AuthServiceError('UNAUTHORIZED', 401, 'Sign in to continue.');
+      }
+      const user = await deps.repository.findById(existing.userId);
+      if (!user) throw new AuthServiceError('UNAUTHORIZED', 401, 'Sign in to continue.');
+      const session = await issueSession(user, at);
+      await deps.repository.revokeSessionByTokenHash(await sha256Hex(token), at);
+      return { user: publicUser(user), session };
     },
 
     async signOut(token) {

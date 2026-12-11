@@ -135,6 +135,37 @@ export type SignIn429 = {
   error: SignIn429Error;
 };
 
+export type RefreshSession200User = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  /** @pattern ^[a-z0-9_]{3,30}$ */
+  username: string;
+  emailVerified: boolean;
+};
+
+export type RefreshSession200Session = {
+  /** @minLength 1 */
+  token: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  expiresAt: string;
+};
+
+export type RefreshSession200 = {
+  user: RefreshSession200User;
+  session: RefreshSession200Session;
+};
+
+export type RefreshSession401Error = {
+  code: string;
+  message: string;
+};
+
+export type RefreshSession401 = {
+  error: RefreshSession401Error;
+};
+
 export type SignOut200 = {
   ok: boolean;
 };
@@ -451,6 +482,46 @@ export const signIn = async (signInBody: SignInBody, options?: RequestInit): Pro
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       signInBody,)
+  }
+);}
+
+
+
+export type refreshSessionResponse200 = {
+  data: RefreshSession200
+  status: 200
+}
+
+export type refreshSessionResponse401 = {
+  data: RefreshSession401
+  status: 401
+}
+    
+export type refreshSessionResponseSuccess = (refreshSessionResponse200) & {
+  headers: Headers;
+};
+export type refreshSessionResponseError = (refreshSessionResponse401) & {
+  headers: Headers;
+};
+
+export type refreshSessionResponse = (refreshSessionResponseSuccess | refreshSessionResponseError)
+
+export const getRefreshSessionUrl = () => {
+
+
+  
+
+  return `/auth/refresh`
+}
+
+export const refreshSession = async ( options?: RequestInit): Promise<refreshSessionResponse> => {
+  
+  return customInstance<refreshSessionResponse>(getRefreshSessionUrl(),
+  {      
+    ...options,
+    method: 'POST'
+    
+    
   }
 );}
 

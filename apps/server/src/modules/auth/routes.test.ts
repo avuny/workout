@@ -128,4 +128,17 @@ describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
     });
     expect((await noPermission.request('/auth/me')).status).toBe(403);
   });
+
+  it('refresh route rotates token over HTTP', async () => {
+    const { hono, token } = await signedIn();
+    const res = await hono.request('/auth/refresh', {
+      method: 'POST', headers: { authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json() as { session: { token: string } };
+    expect(body.session.token).not.toBe(token);
+    expect((await hono.request('/auth/me', { headers: { authorization: `Bearer ${token}` } })).status).toBe(401);
+    expect((await hono.request('/auth/me', { headers: { authorization: `Bearer ${body.session.token}` } })).status).toBe(200);
+    expect((await hono.request('/auth/refresh', { method: 'POST' })).status).toBe(401);
+  });
 });

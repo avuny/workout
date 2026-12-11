@@ -13,6 +13,7 @@ import {
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   registerRequestSchema,
+  refreshResponseSchema,
   registerResponseSchema,
   resendEmailOtpResponseSchema,
   resetPasswordRequestSchema,
@@ -76,6 +77,13 @@ const spec = {
         operationId: 'signIn',
         requestBody: { required: true, ...json(signInRequestSchema) },
         responses: { '200': ok(signInResponseSchema), '400': error, '401': error, '429': error },
+      },
+    },
+    '/auth/refresh': {
+      post: {
+        operationId: 'refreshSession',
+        security: bearer,
+        responses: { '200': ok(refreshResponseSchema), '401': error },
       },
     },
     '/auth/sign-out': {

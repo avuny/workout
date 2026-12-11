@@ -2,7 +2,7 @@ import type { SignInResponse } from '@avuny/workout-contracts';
 import { desc, eq, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../db/client';
 import { localSessions, localUsers } from '../../db/schema';
-import { fetchCurrentUser, isCredentialExpired, revokeRemoteSession, sessionAfterRevalidation, type CurrentUserResult, type LocalSession } from './sign-in';
+import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession } from './sign-in';
 
 export type { LocalSession } from './sign-in';
 
@@ -155,7 +155,24 @@ export async function revalidateLocalSession(
   if (!local) return { session: null, cleared: false };
   // Expired credential: local-only mode, no server call needed (B1).
   if (isCredentialExpired(local)) return { session: local, cleared: false };
+  const token = await tokens.get();
+  // Silent refresh inside the last 7 days: rotate before expiry so the
+  // user is never bounced to sign-in while active. Failure (offline etc.)
+  // keeps the current session and local access untouched.
+  if (token && shouldRefreshSession(local)) {
+    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
+    if (refreshed.ok) return { session: await persistSession(refreshed.data, tokens), cleared: false };
+    if (refreshed.code !== 'UNAUTHORIZED') return { session: local, cleared: false };
+    // UNAUTHORIZED inside the window = revoked: fall through to /auth/me
+    // decision, which clears revoked-but-unexpired sessions.
+  }
   const remote = await validateRemoteSession(tokens, fetchFn, baseUrl);
+  if (!remote.ok && remote.code === 'UNAUTHORIZED' && token && !shouldRefreshSession(local)) {
+    // On-401 refresh attempt (e.g. clock skew): one rotation try before
+    // treating the session as revoked. Still failing -> clear below.
+    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
+    if (refreshed.ok) return { session: await persistSession(refreshed.data, tokens), cleared: false };
+  }
   const result = sessionAfterRevalidation(local, remote);
   if (result.cleared) await clearLocalSession(tokens);
   return result;
