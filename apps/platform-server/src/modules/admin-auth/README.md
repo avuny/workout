@@ -48,3 +48,25 @@ without the other fails the boot instead of half-seeding.
 
 `ADMIN_PASSWORD` is never logged, never returned by an API, and never stored in
 plain text.
+
+## Sign-in rate limiting
+
+`POST /admin/auth/sign-in` counts failures per calling client
+(`cf-connecting-ip`, or the first `x-forwarded-for` hop behind a proxy) and
+answers `429` with a `Retry-After` header once a client reaches ten failures in
+fifteen minutes. A successful sign-in clears that client's count.
+
+- **Keyed by client, not by account.** Locking an account after N failures would
+  let anyone who knows an admin's email lock that admin out, so the email is
+  never the key. Rotating the email gains an attacker nothing; a legitimate
+  admin on another address is unaffected.
+- **No client identity means no counter.** A request that arrives with neither
+  header is not rate limited. That fails open for availability, deliberately,
+  and is why the headers are the ones an edge sets rather than anything a caller
+  can choose.
+- **Per isolate.** The counts live in memory, so a multi-isolate deploy enforces
+  the limit per isolate: an attacker spreading attempts across isolates gets
+  more tries than ten in fifteen minutes. Moving the counts to a shared store
+  (KV or a Durable Object) is the production step; `AdminSignInRateLimiter` is
+  the interface that implementation replaces, and nothing else changes.
+

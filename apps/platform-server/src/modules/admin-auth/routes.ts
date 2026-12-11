@@ -1,5 +1,6 @@
 import type { Context } from 'hono';
 import { AdminAuthServiceError, type AdminAuthService } from './service';
+import { clientKeyOf, type AdminSignInRateLimiter } from './rate-limit';
 import type { RouteDef } from '../../route-builder';
 
 /**
@@ -29,15 +30,36 @@ async function jsonBody(c: Context): Promise<unknown> {
   }
 }
 
-export function adminAuthRoutes(service: AdminAuthService): RouteDef[] {
+export function adminAuthRoutes(
+  service: AdminAuthService,
+  options: { limiter?: AdminSignInRateLimiter; now?: () => Date } = {},
+): RouteDef[] {
+  const limiter = options.limiter;
+  const now = options.now ?? (() => new Date());
   return [
     {
       method: 'post',
       path: '/admin/auth/sign-in',
       handler: async (c) => {
+        const clientKey = clientKeyOf(c.req.raw.headers);
+        // No client identity means no per-client counter. That fails open for
+        // availability and is named in the module README rather than silently
+        // bucketing every caller together.
+        if (limiter && clientKey && limiter.isLimited(clientKey, now())) {
+          const retryAfter = limiter.retryAfterSeconds(clientKey, now());
+          return Response.json(
+            { error: { code: 'RATE_LIMITED', message: 'Too many attempts. Try again in a few minutes.' } },
+            { status: 429, headers: { 'retry-after': String(retryAfter) } },
+          );
+        }
         try {
-          return c.json(await service.signIn(await jsonBody(c)));
+          const result = await service.signIn(await jsonBody(c));
+          if (limiter && clientKey) limiter.recordSuccess(clientKey);
+          return c.json(result);
         } catch (error) {
+          if (limiter && clientKey && error instanceof AdminAuthServiceError && error.status === 401) {
+            limiter.recordFailure(clientKey, now());
+          }
           return failure(error);
         }
       },
