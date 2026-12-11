@@ -48,6 +48,12 @@ function processEnv(): ServerEnv {
  * Postgres and a storage provider, both owner decisions, bound here only.
  */
 export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> => {
+  // Worker bindings win; the process environment fills anything they do not
+  // carry, so `pnpm dev` with exported variables behaves like deployed bindings.
+  env = {
+    ...processEnv(),
+    ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)),
+  };
   const appEnv = (env.APP_ENV ?? env.NODE_ENV ?? '').toLowerCase();
   if (!LOCAL_ENVS.has(appEnv)) {
     throw new Error(

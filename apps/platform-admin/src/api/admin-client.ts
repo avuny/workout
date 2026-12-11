@@ -56,8 +56,8 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
   const fetchFn = options.fetchFn ?? fetch;
   const base = options.baseUrl.replace(/\/$/, '');
 
-  async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const token = options.store.get();
+  async function call<T>(path: string, init: RequestInit = {}, opts: { auth?: boolean } = {}): Promise<T> {
+    const token = opts.auth === false ? null : options.store.get();
     const headers = new Headers(init.headers);
     if (token) headers.set('authorization', `Bearer ${token}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('content-type', 'application/json');
@@ -70,7 +70,9 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
       const code = body?.error?.code ?? 'UNKNOWN';
       const message = body?.error?.message ?? 'Something went wrong. Try again.';
       // A dead admin session must not leave a stale token in the tab.
-      if (res.status === 401) options.store.set(null);
+      // A rejected sign-in must not clear a session the caller already had:
+      // only a 401 on a request that carried a token ends the session.
+      if (res.status === 401 && token) options.store.set(null);
       throw new AdminApiError(code, res.status, message);
     }
     return body as T;
@@ -141,10 +143,13 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
 
   return {
     async signIn(email, password) {
-      const result = await call<AdminSignInResponse>('/admin/auth/sign-in', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      });
+      // Sign-in never sends the current token and never clears it on failure:
+      // a rejected sign-in must not end the session the tab already had.
+      const result = await call<AdminSignInResponse>(
+        '/admin/auth/sign-in',
+        { method: 'POST', body: JSON.stringify({ email, password }) },
+        { auth: false },
+      );
       options.store.set(result.token);
       return result;
     },
