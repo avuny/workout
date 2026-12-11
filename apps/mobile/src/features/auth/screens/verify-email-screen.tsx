@@ -1,8 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { resendEmailOtp, verifyEmailOtp } from './register';
-import { expoSecureTokenStore } from './session';
+import { resendEmailOtp, verifyEmailOtp } from '../api/register';
+import { expoSecureTokenStore } from '../lib/session';
 
 /**
  * Email OTP entry (books verify-otp pattern: countdown-gated resend).

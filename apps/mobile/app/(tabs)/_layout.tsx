@@ -1,7 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession, type LocalSession } from '../../src/features/auth/session';
+import { expoSecureTokenStore, revalidateLocalSession, type LocalSession } from '../../src/features/auth';
 
 export const tabs = ['profile', 'history', 'workout', 'exercises', 'measure'] as const;
 

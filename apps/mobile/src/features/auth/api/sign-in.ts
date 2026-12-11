@@ -9,8 +9,8 @@ import {
   signIn as signInRequest,
   refreshSession as refreshSessionRequest,
   signOut as signOutRequest,
-} from '../../api/generated';
-import type { MutatorOptions } from '../../api/mutator';
+} from '../../../api/generated';
+import type { MutatorOptions } from '../../../api/mutator';
 
 export interface LocalSession { userId: string; email: string; username?: string | null; emailVerified: boolean; expiresAt: string; }
 
@@ -107,10 +107,11 @@ export async function fetchCurrentUser(
   token: string,
   fetchFn: typeof fetch = fetch,
   baseUrl: string = API_BASE_URL,
+  onUnauthorized?: () => Promise<string | null>,
 ): Promise<CurrentUserResult> {
   let response: { data: unknown; status: number };
   try {
-    response = await getCurrentUser({ fetchFn, baseUrl, token } as MutatorOptions as RequestInit);
+    response = await getCurrentUser({ fetchFn, baseUrl, token, onUnauthorized } as MutatorOptions as RequestInit);
   } catch {
     return { ok: false, code: 'NETWORK', message: 'Could not reach the server.' };
   }

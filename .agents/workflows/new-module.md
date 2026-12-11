@@ -18,10 +18,13 @@ invariants tested. Contracts first, always.
 5. **Entitlements.** If the module is gated or limited, add the feature/limit
    keys to contracts and evaluate through `packages/entitlements`; enforce on
    client (prompt) and server (reject). Never check plan names.
-6. **Client.** Mobile feature folder under `apps/mobile/src/features/` and/or
-   admin feature under `apps/platform-admin/src/features/`, colocated.
-   Local-first reads/writes on mobile; sync via the outbox, never direct
-   network writes from screens.
+6. **Client.** Mobile feature module under
+   `apps/mobile/src/features/<module>/` in the books web pattern:
+   `api/` (generated-client calls), `hooks/`, `components/`, `screens/`,
+   `lib/`, `locales/`, colocated tests, `index.ts` public surface; routes
+   in `app/` stay thin re-exports. Admin feature likewise under
+   `apps/platform-admin/src/features/`. Local-first reads/writes on mobile;
+   sync via the outbox, never direct network writes from screens.
 7. **Tests.** Contract tests, service/integration tests for domain rules,
    limit/entitlement tests where gated, offline behaviour tests on mobile.
 8. **Docs.** Update `docs/spec.md` if behaviour or tickets change;

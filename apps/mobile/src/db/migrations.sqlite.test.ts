@@ -4,7 +4,7 @@ import { join } from 'node:path';
 // Real SQLite engine (Node built-in) — not a fake recording SQL strings (B4).
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
-import { guardRoute, type LocalSession } from '../features/auth/sign-in';
+import { guardRoute, type LocalSession } from '../features/auth/api/sign-in';
 import { applyLocalMigrations, LOCAL_MIGRATIONS, type MigrationDb } from './migrations';
 
 const dir = mkdtempSync(join(tmpdir(), 'workout-sqlite-'));

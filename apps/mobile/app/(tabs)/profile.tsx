@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { expoSecureTokenStore, loadLocalSession, signOut, type LocalSession } from '../../src/features/auth/session';
+import { expoSecureTokenStore, loadLocalSession, signOut, type LocalSession } from '../../src/features/auth';
 
 export default function ProfileScreen() {
   const router = useRouter();

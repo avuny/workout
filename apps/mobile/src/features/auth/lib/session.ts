@@ -1,10 +1,10 @@
 import type { SignInResponse } from '@avuny/workout-contracts';
 import { desc, eq, isNull } from 'drizzle-orm';
-import { getLocalDb } from '../../db/client';
-import { localSessions, localUsers } from '../../db/schema';
-import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession } from './sign-in';
+import { getLocalDb } from '../../../db/client';
+import { localSessions, localUsers } from '../../../db/schema';
+import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession } from '../api/sign-in';
 
-export type { LocalSession } from './sign-in';
+export type { LocalSession } from '../api/sign-in';
 
 /** Token secrets live in secure storage, never plain SQLite. */
 export interface SecureTokenStore {
@@ -128,7 +128,14 @@ export async function validateRemoteSession(
 ): Promise<CurrentUserResult> {
   const token = await tokens.get();
   if (!token) return { ok: false, code: 'UNAUTHORIZED', message: 'Sign in to continue.' };
-  return fetchCurrentUser(token, fetchFn, baseUrl);
+  // Mutator 401 path (avuny-books pattern): single-flight refresh +
+  // persist rotated session, then the original /auth/me retries once.
+  return fetchCurrentUser(token, fetchFn, baseUrl, async () => {
+    const refreshed = await refreshRemoteSession(token, fetchFn, baseUrl);
+    if (!refreshed.ok) return null;
+    await persistSession(refreshed.data, tokens);
+    return refreshed.data.session.token;
+  });
 }
 
 export interface RevalidationResult {

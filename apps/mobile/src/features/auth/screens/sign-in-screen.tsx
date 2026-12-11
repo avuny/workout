@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { expoSecureTokenStore, persistSession } from './session';
-import { signInWithEmail } from './sign-in';
+import { expoSecureTokenStore, persistSession } from '../lib/session';
+import { signInWithEmail } from '../api/sign-in';
 
 export default function SignInScreen() {
   const router = useRouter();

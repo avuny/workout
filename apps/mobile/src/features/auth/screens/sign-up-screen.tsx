@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { registerWithEmail } from './register';
-import { expoSecureTokenStore, persistSession } from './session';
+import { registerWithEmail } from '../api/register';
+import { expoSecureTokenStore, persistSession } from '../lib/session';
 
 /**
  * Sign-up lands on protected tabs (session issued at registration, unverified

@@ -11,8 +11,8 @@ import {
   register as registerRequest,
   resendEmailOtp as resendEmailOtpRequest,
   verifyEmailOtp as verifyEmailOtpRequest,
-} from '../../api/generated';
-import type { MutatorOptions } from '../../api/mutator';
+} from '../../../api/generated';
+import type { MutatorOptions } from '../../../api/mutator';
 
 export type RegisterResult =
   | { ok: true; data: RegisterResponse }

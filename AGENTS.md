@@ -20,6 +20,40 @@ logic (HMAC codes, TTL/cooldown/attempts, generic credential errors),
 and the sync engine pattern (outbox/checkpoints/conflicts) for Slice 8.
 Simplify structure around these; do not re-derive or drop them.
 
+### avuny-books mobile-app audit (2026-12-11, feat/user) — ranked, no blind copy
+Adopt now: mutator 401 single-flight refresh + retry-original-once
+(done, fetch edition in `apps/mobile/src/api/mutator.ts`); secure-store
+token storage; Expo Router (auth)/(tabs) group guards; Orval mutator
+shape. Adopt later, per slice: React Hook Form + Zod resolver form
+components (Slice 2+ forms), i18next en/ar resources + RTL handling
+(when Arabic UI is scoped), FlashList for exercise/history lists
+(Slices 3/5), bottom-sheet + keyboard-controller for workout logging
+(Slice 5), react-query only for server-state screens that are not
+local-DB backed (admin/catalog fetch), theme tokens/dark mode with the
+design pass, capture harness pattern for UI evidence. Skip: axios +
+interceptors (fetch mutator suffices), access+refresh token pair
+(single rotating session token), org/workspace/permission-matrix
+surfaces (books domain, not workout), checked-in android/ios native
+folders until a dev-client need is proven, Uniwind/RN-reusables bulk
+component import (adopt components individually as slices need them),
+AsyncStorage for anything sensitive.
+
+### books sync audit (2026-12-11) — Slice 8 adaptation plan
+`avuny/books` `packages/sync` is a host-injected engine (no app/Expo
+imports): durable outbox (enqueue + local write in one tx), checkpoint
+delta pull + bootstrap replace, mutation drain with idempotency keys,
+conflict shapes/resolution, attachment upload queue, sign-out guard
+(never wipe with pending outbox); mobile wires it in one host adapter
+(`configureSync`: getDb, api over app HTTP client, UUIDv7 newId,
+sync_state/attachment tables) plus a thin `createSyncApi` adapter.
+Workout Slice 8 adapts that shape: outbox/checkpoint/conflicts/sign-out
+guard and the host-adapter seam, entitlement-gated, LWW on server time,
+tombstones. Skip/defer: PowerSync engine + captures/promotion + POS
+helpers (books-specific; revisit only if checkpoint sync proves
+insufficient), presigned attachments until custom-exercise photos sync.
+Agent-006 (books mobile/sync) audits/adapts with avuny at Slice 8 start;
+Slice 1-7 only keep sync columns + client UUIDs so it can attach.
+
 ## Ownership boundaries
 - `apps/mobile` owns the local database, sync engine, entitlement cache and
   tab features (Profile, History, Workout, Exercises, Measure). The local DB

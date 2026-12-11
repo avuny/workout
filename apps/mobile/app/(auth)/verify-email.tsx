@@ -1,1 +1,1 @@
-export { default } from '../../src/features/auth/verify-email-screen';
+export { default } from '../../src/features/auth/screens/verify-email-screen';

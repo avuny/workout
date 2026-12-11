@@ -3,6 +3,19 @@
 Newest first. Each entry: decision, date, source. A decision whose source
 cannot be found does not count.
 
+- **Mobile modules follow books web feature pattern.** 2026-12-11 12:32
+  EET, owner direction: `apps/mobile/src/features/<module>/` with
+  api/hooks/components/screens/lib/locales, colocated tests, index.ts
+  surface, thin routes — same pattern as books `apps/web/src`. Auth
+  migrated first on PR #9.
+- **avuny-books mobile-app patterns audited, ranked in AGENTS.md.**
+  2026-12-11 12:29 EET, owner direction: refresh-token mutator from
+  `avuny/avuny-books` `feat/user` `apps/mobile-app/mutator` compared with
+  workout PR #9; single-flight refresh + retry-original-once adopted into
+  the fetch mutator (refresh failure never gates local access). Wider
+  mobile-app audit recorded as adopt-now/adopt-later/skip in the AGENTS.md
+  keep-list; no blind copy (axios, token pair, org surfaces skipped).
+
 - **Working vertical slices, not module loops.** 2026-12-11 00:07 EET,
   owner direction: delivery restructured into slices a user can run end to
   end — Slice 1 working sign-up/sign-in/sign-out app with protected tabs

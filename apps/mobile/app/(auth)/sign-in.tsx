@@ -1,1 +1,1 @@
-export { default } from '../../src/features/auth/sign-in-screen';
+export { default } from '../../src/features/auth/screens/sign-in-screen';

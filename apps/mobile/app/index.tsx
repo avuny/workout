@@ -1,8 +1,8 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth/session';
-import { guardRoute, type LocalSession } from '../src/features/auth/sign-in';
+import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
+import { guardRoute, type LocalSession } from '../src/features/auth';
 
 /** Entry guard: revalidates against /auth/me; offline keeps local access, revoked clears it. */
 export default function Index() {

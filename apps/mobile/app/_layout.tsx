@@ -1,7 +1,7 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth/session';
+import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 
 /**
  * On launch and every foreground, revalidate the stored session against

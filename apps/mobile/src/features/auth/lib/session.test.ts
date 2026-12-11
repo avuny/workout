@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { fetchCurrentUser, guardRoute, refreshRemoteSession, shouldRefreshSession, isCredentialExpired, isSessionActive, revokeRemoteSession, sessionAfterRevalidation, signInWithEmail } from './sign-in';
+import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../../db/migrations';
+import { fetchCurrentUser, guardRoute, refreshRemoteSession, shouldRefreshSession, isCredentialExpired, isSessionActive, revokeRemoteSession, sessionAfterRevalidation, signInWithEmail } from '../api/sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {
