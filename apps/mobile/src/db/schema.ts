@@ -4,6 +4,7 @@ import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 export const localUsers = sqliteTable('users', {
   id: text('id').primaryKey(),
   email: text('email').notNull(),
+  username: text('username'),
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),

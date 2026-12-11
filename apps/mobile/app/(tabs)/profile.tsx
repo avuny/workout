@@ -14,7 +14,12 @@ export default function ProfileScreen() {
   return (
     <View>
       <Text>Profile</Text>
-      {session ? <Text>{session.email}</Text> : null}
+      {session ? <Text>{session.username ? `@${session.username} · ` : ''}{session.email}</Text> : null}
+      {session && !session.emailVerified ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/verify-email')}>
+          <Text>Verify email</Text>
+        </Pressable>
+      ) : null}
       <Text>Signing out keeps your local data on this device.</Text>
       <Pressable accessibilityRole="button" onPress={onSignOut}><Text>Sign out</Text></Pressable>
     </View>

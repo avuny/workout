@@ -4,8 +4,14 @@ import {
   type CurrentUserResponse,
   type SignInResponse,
 } from '@avuny/workout-contracts';
+import {
+  getCurrentUser,
+  signIn as signInRequest,
+  signOut as signOutRequest,
+} from '../../api/generated';
+import type { MutatorOptions } from '../../api/mutator';
 
-export interface LocalSession { userId: string; email: string; emailVerified: boolean; expiresAt: string; }
+export interface LocalSession { userId: string; email: string; username?: string | null; emailVerified: boolean; expiresAt: string; }
 
 const API_BASE_URL =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
@@ -21,22 +27,19 @@ export async function signInWithEmail(
   fetchFn: typeof fetch = fetch,
   baseUrl: string = API_BASE_URL,
 ): Promise<SignInResult> {
-  let response: Response;
+  let response: { data: unknown; status: number };
   try {
-    response = await fetchFn(`${baseUrl}/auth/sign-in`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ identifier: identifier.trim().toLowerCase(), password }),
-    });
+    response = await signInRequest(
+      { identifier: identifier.trim().toLowerCase(), password },
+      { fetchFn, baseUrl } as MutatorOptions as RequestInit);
   } catch {
     return { ok: false, code: 'NETWORK', message: 'Could not reach the server. Check your connection and try again.' };
   }
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+  if (response.status < 200 || response.status >= 300) {
+    const error = (response.data as { error?: { code?: string; message?: string } } | null)?.error;
     return { ok: false, code: error?.code ?? 'UNKNOWN', message: error?.message ?? 'Sign-in failed. Try again.' };
   }
-  const parsed = signInResponseSchema.safeParse(body);
+  const parsed = signInResponseSchema.safeParse(response.data);
   if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
   return { ok: true, data: parsed.data };
 }
@@ -48,41 +51,47 @@ export function isSessionActive(session: LocalSession | null, now: Date = new Da
 }
 
 /** Tabs guard: unexpired local session -> tabs, else sign-in. */
+/**
+ * Tabs guard (Codex B1): a local session grants offline access to local data
+ * even after the 30-day server credential expires. Expiry only gates
+ * server-backed operations, which re-authenticate when online.
+ */
 export function guardRoute(
   session: LocalSession | null,
-  now: Date = new Date(),
 ): '/(tabs)/workout' | '/sign-in' {
-  return isSessionActive(session, now) ? '/(tabs)/workout' : '/sign-in';
+  return session ? '/(tabs)/workout' : '/sign-in';
+}
+
+/** True when the server credential has expired but local access continues. */
+export function isCredentialExpired(session: LocalSession | null, now: Date = new Date()): boolean {
+  return session !== null && !isSessionActive(session, now);
 }
 
 export type CurrentUserResult =
   | { ok: true; data: CurrentUserResponse }
   | { ok: false; code: string; message: string };
 
-/** Sends the stored session token to the authenticated /auth/me route. */
+/** Sends the stored session token to the authenticated /auth/me route (generated client). */
 export async function fetchCurrentUser(
   token: string,
   fetchFn: typeof fetch = fetch,
   baseUrl: string = API_BASE_URL,
 ): Promise<CurrentUserResult> {
-  let response: Response;
+  let response: { data: unknown; status: number };
   try {
-    response = await fetchFn(`${baseUrl}/auth/me`, {
-      headers: { authorization: `Bearer ${token}` },
-    });
+    response = await getCurrentUser({ fetchFn, baseUrl, token } as MutatorOptions as RequestInit);
   } catch {
     return { ok: false, code: 'NETWORK', message: 'Could not reach the server.' };
   }
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const error = (body as { error?: { code?: string; message?: string } } | null)?.error;
+  if (response.status < 200 || response.status >= 300) {
+    const error = (response.data as { error?: { code?: string; message?: string } } | null)?.error;
     return {
       ok: false,
       code: error?.code ?? 'UNKNOWN',
       message: error?.message ?? 'Session check failed. Try again.',
     };
   }
-  const parsed = currentUserResponseSchema.safeParse(body);
+  const parsed = currentUserResponseSchema.safeParse(response.data);
   if (!parsed.success) return { ok: false, code: 'UNKNOWN', message: 'Unexpected server response.' };
   return { ok: true, data: parsed.data };
 }
@@ -91,8 +100,29 @@ export async function fetchCurrentUser(
 export function sessionAfterRevalidation(
   local: LocalSession | null,
   remote: CurrentUserResult,
+  now: Date = new Date(),
 ): { session: LocalSession | null; cleared: boolean } {
   if (!local) return { session: null, cleared: false };
-  if (!remote.ok && remote.code === 'UNAUTHORIZED') return { session: null, cleared: true };
+  if (!remote.ok && remote.code === 'UNAUTHORIZED') {
+    // Expired credential: keep local/offline access (B1); re-auth only for
+    // server operations. Revoked-but-unexpired: access ends.
+    if (isCredentialExpired(local, now)) return { session: local, cleared: false };
+    return { session: null, cleared: true };
+  }
   return { session: local, cleared: false };
+}
+
+/** Remote sign-out: confirmed only on an OK response; HTTP failures are not success. */
+export async function revokeRemoteSession(
+  token: string,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<boolean> {
+  try {
+    const response = await signOutRequest(
+      { fetchFn, baseUrl, token } as MutatorOptions as RequestInit);
+    return response.status >= 200 && response.status < 300;
+  } catch {
+    return false;
+  }
 }

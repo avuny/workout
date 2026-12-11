@@ -43,3 +43,12 @@ cannot be found does not count.
 Open, not decided (see `docs/spec.md`): Instagram vs Apple sign-in, billing
 provider, guest/account merge winner, Free-tier export, custom-exercise and
 history limits.
+
+## 2026-12-11 — Orval generation restored; email verified by OTP
+- Khaled: email verification is by OTP, reusing books OTP business logic
+  (6-digit code, HMAC-hashed storage, 10-min TTL, 60s resend cooldown,
+  5 attempts, 5 sends/hour, en/ar errors); unverified accounts still use
+  the app locally. Forgot-password uses the same OTP machinery.
+- Khaled: Orval was useful in books and must not be abandoned. Contracts ->
+  OpenAPI JSON -> Orval clients for mobile + platform-admin, generated-code
+  markers, CI freshness check (`pnpm api:check`).

@@ -56,6 +56,12 @@ Do not load the whole repo. Load your slice plus contracts.
 - One active workout at a time; every change persists locally immediately.
 - Explicit imports; colocation; no barrel files except package entry points.
 - Generated files carry a `// GENERATED` header and are never hand-edited.
+- API clients are generated, never hand-written (books pattern, restored
+  2026-12-11): contracts Zod schemas -> `apps/server/openapi/openapi.json`
+  (`pnpm --filter @avuny/workout-server openapi:generate`) -> Orval typed
+  fetch clients in `apps/mobile/src/api/generated.ts` and
+  `apps/platform-admin/src/api/generated.ts`. Run `pnpm api:generate` after
+  contract/route changes; CI `api:check` fails on stale generated code.
 - Module tiers: CRUD thin, domain layered (`.agents/rules/10-module-tiers.md`).
 - One composition root per server (`src/deps.ts`); no per-module DI files.
 

@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS sessions (
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
 `,
   },
+  {
+    // Username sign-in (Codex B3). Nullable locally: rows from v1 predate it.
+    version: 2,
+    sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
+  },
 ];
 
 export interface MigrationDb {

@@ -11,7 +11,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "api:generate": "orval --config orval.config.ts"
   },
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
@@ -25,6 +26,7 @@
     "typescript": "~6.0.2",
     "vitest": "^4.1.11",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "orval": "^7.17.0"
   }
 }

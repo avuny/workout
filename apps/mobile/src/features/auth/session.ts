@@ -1,8 +1,8 @@
 import type { SignInResponse } from '@avuny/workout-contracts';
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { desc, eq, isNull } from 'drizzle-orm';
 import { getLocalDb } from '../../db/client';
 import { localSessions, localUsers } from '../../db/schema';
-import { fetchCurrentUser, sessionAfterRevalidation, type CurrentUserResult, type LocalSession } from './sign-in';
+import { fetchCurrentUser, isCredentialExpired, revokeRemoteSession, sessionAfterRevalidation, type CurrentUserResult, type LocalSession } from './sign-in';
 
 export type { LocalSession } from './sign-in';
 
@@ -11,25 +11,41 @@ export interface SecureTokenStore {
   get(): Promise<string | null>;
   set(token: string): Promise<void>;
   clear(): Promise<void>;
+  /** Token whose server revocation is unconfirmed; retried on revalidation. */
+  getPendingRevocation(): Promise<string | null>;
+  setPendingRevocation(token: string | null): Promise<void>;
 }
 
 export async function expoSecureTokenStore(): Promise<SecureTokenStore> {
-  // expo-secure-store has no web implementation; web (capture/demo) uses
-  // localStorage. Native keeps the token in secure storage.
+  // WARNING: web has no consumer target; localStorage is JS-readable and
+  // exists only for capture/demo. Never ship this path to users without an
+  // HttpOnly-cookie session design. Native uses secure storage.
   if (typeof window !== 'undefined' && window.localStorage) {
     const KEY = 'auth.sessionToken';
+    const PENDING = 'auth.pendingRevocation';
     return {
       get: async () => window.localStorage.getItem(KEY),
       set: async (token) => { window.localStorage.setItem(KEY, token); },
       clear: async () => { window.localStorage.removeItem(KEY); },
+      getPendingRevocation: async () => window.localStorage.getItem(PENDING),
+      setPendingRevocation: async (token) => {
+        if (token) window.localStorage.setItem(PENDING, token);
+        else window.localStorage.removeItem(PENDING);
+      },
     };
   }
   const SecureStore = await import('expo-secure-store');
   const KEY = 'auth.sessionToken';
+  const PENDING = 'auth.pendingRevocation';
   return {
     get: () => SecureStore.getItemAsync(KEY),
     set: (token) => SecureStore.setItemAsync(KEY, token),
     clear: () => SecureStore.deleteItemAsync(KEY),
+    getPendingRevocation: () => SecureStore.getItemAsync(PENDING),
+    setPendingRevocation: async (token) => {
+      if (token) await SecureStore.setItemAsync(PENDING, token);
+      else await SecureStore.deleteItemAsync(PENDING);
+    },
   };
 }
 
@@ -51,9 +67,9 @@ export async function persistSession(data: SignInResponse, tokens: SecureTokenSt
   const db = await getLocalDb();
   const now = new Date().toISOString();
   await db.insert(localUsers).values({
-    id: data.user.id, email: data.user.email, emailVerified: data.user.emailVerified,
+    id: data.user.id, email: data.user.email, username: data.user.username, emailVerified: data.user.emailVerified,
     createdAt: now, updatedAt: now, deletedAt: null,
-  }).onConflictDoUpdate({ target: localUsers.id, set: { email: data.user.email, emailVerified: data.user.emailVerified, updatedAt: now, deletedAt: null } });
+  }).onConflictDoUpdate({ target: localUsers.id, set: { email: data.user.email, username: data.user.username, emailVerified: data.user.emailVerified, updatedAt: now, deletedAt: null } });
   // One live local session: retire previous rows instead of accumulating them.
   await db.update(localSessions).set({ deletedAt: now, updatedAt: now })
     .where(isNull(localSessions.deletedAt));
@@ -62,32 +78,38 @@ export async function persistSession(data: SignInResponse, tokens: SecureTokenSt
     createdAt: now, updatedAt: now, deletedAt: null,
   });
   await tokens.set(data.session.token);
-  return { userId: data.user.id, email: data.user.email, emailVerified: data.user.emailVerified, expiresAt: data.session.expiresAt };
+  return { userId: data.user.id, email: data.user.email, username: data.user.username, emailVerified: data.user.emailVerified, expiresAt: data.session.expiresAt };
 }
 
 /** Local DB only — offline relaunch keeps signed-in access. */
-export async function loadLocalSession(now: Date = new Date()): Promise<LocalSession | null> {
+export async function loadLocalSession(): Promise<LocalSession | null> {
   const db = await getLocalDb();
+  // No expiry filter (B1): expired server credential still opens local data.
   const rows = await db.select({
-    userId: localUsers.id, email: localUsers.email, emailVerified: localUsers.emailVerified,
-    expiresAt: localSessions.expiresAt,
+    userId: localUsers.id, email: localUsers.email, username: localUsers.username,
+    emailVerified: localUsers.emailVerified, expiresAt: localSessions.expiresAt,
   }).from(localSessions)
     .innerJoin(localUsers, eq(localSessions.userId, localUsers.id))
-    .where(and(isNull(localSessions.deletedAt), gt(localSessions.expiresAt, now.toISOString())))
+    .where(isNull(localSessions.deletedAt))
     .orderBy(desc(localSessions.createdAt))
     .limit(1);
   return rows[0] ?? null;
 }
 
 /** Sign-out: revoke best-effort, always clear local session + token. Local data kept. */
-export async function signOut(tokens: SecureTokenStore, fetchFn: typeof fetch = fetch, baseUrl: string = API_BASE_URL): Promise<void> {
+export async function signOut(
+  tokens: SecureTokenStore, fetchFn: typeof fetch = fetch, baseUrl: string = API_BASE_URL,
+): Promise<{ serverRevoked: boolean }> {
   const token = await tokens.get();
+  let serverRevoked = true;
   if (token) {
-    try {
-      await fetchFn(`${baseUrl}/auth/sign-out`, { method: 'POST', headers: { authorization: `Bearer ${token}` } });
-    } catch { /* offline sign-out still clears locally */ }
+    serverRevoked = await revokeRemoteSession(token, fetchFn, baseUrl);
+    // Unconfirmed revocation is queued securely and retried; local sign-out
+    // still completes and local data is kept.
+    await tokens.setPendingRevocation(serverRevoked ? null : token);
   }
   await clearLocalSession(tokens);
+  return { serverRevoked };
 }
 
 /** Clears the local session row + stored token. Local user data is kept. */
@@ -125,8 +147,14 @@ export async function revalidateLocalSession(
   fetchFn: typeof fetch = fetch,
   baseUrl: string = API_BASE_URL,
 ): Promise<RevalidationResult> {
+  const pending = await tokens.getPendingRevocation();
+  if (pending && (await revokeRemoteSession(pending, fetchFn, baseUrl))) {
+    await tokens.setPendingRevocation(null);
+  }
   const local = await loadLocalSession();
   if (!local) return { session: null, cleared: false };
+  // Expired credential: local-only mode, no server call needed (B1).
+  if (isCredentialExpired(local)) return { session: local, cleared: false };
   const remote = await validateRemoteSession(tokens, fetchFn, baseUrl);
   const result = sessionAfterRevalidation(local, remote);
   if (result.cleared) await clearLocalSession(tokens);

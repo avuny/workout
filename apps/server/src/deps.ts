@@ -1,5 +1,5 @@
 import { InMemoryAuthRepository } from './modules/auth/repository';
-import { createAuthService, type AuthService, type VerificationMailer } from './modules/auth/service';
+import { createAuthService, type AuthService, type OtpMailer } from './modules/auth/service';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
@@ -11,6 +11,7 @@ export interface ServerEnv {
   NODE_ENV?: string;
   DATABASE_URL?: string;
   EMAIL_PROVIDER?: string;
+  OTP_SECRET?: string;
 }
 
 const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
@@ -20,8 +21,9 @@ const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
  * configured yet (owner/provider decision pending). It records nothing and
  * logs neither the address nor the token.
  */
-const stubVerificationMailer: VerificationMailer = {
-  async sendVerificationEmail(): Promise<void> {},
+const stubOtpMailer: OtpMailer = {
+  // Honest stub: reports not-sent so API/UI never claim delivery (Codex B5).
+  async sendOtpEmail(): Promise<boolean> { return false; },
 };
 
 function processEnv(): ServerEnv {
@@ -32,6 +34,7 @@ function processEnv(): ServerEnv {
     NODE_ENV: env?.NODE_ENV,
     DATABASE_URL: env?.DATABASE_URL,
     EMAIL_PROVIDER: env?.EMAIL_PROVIDER,
+    OTP_SECRET: env?.OTP_SECRET,
   };
 }
 
@@ -54,7 +57,8 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   return {
     authService: createAuthService({
       repository: new InMemoryAuthRepository(),
-      mailer: stubVerificationMailer,
+      mailer: stubOtpMailer,
+      otpSecret: env.OTP_SECRET,
     }),
   };
 };

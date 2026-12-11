@@ -8,7 +8,7 @@ import { createAuthService } from './service';
 function app() {
   const service = createAuthService({
     repository: new InMemoryAuthRepository(),
-    mailer: { async sendVerificationEmail() {} },
+    mailer: { async sendOtpEmail() { return false; } },
   });
   const hono = new Hono<{ Variables: AuthVariables }>();
   registerRoutes(hono, authRoutes(service), {
@@ -29,12 +29,12 @@ const post = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, headers: 
 
 describe('POST /auth/register', () => {
   it('201 with unverified user usable locally; password never returned', async () => {
-    const res = await post(app(), { email: 'a@b.co', password: 'password8' });
+    const res = await post(app(), { email: 'a@b.co', username: 'user_1', password: 'password8' });
     expect(res.status).toBe(201);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toMatchObject({
-      user: { email: 'a@b.co', emailVerified: false },
-      verificationEmailSent: true,
+      user: { email: 'a@b.co', username: 'user_1', emailVerified: false },
+      verificationEmailSent: false,
       canUseAppLocally: true,
     });
     expect(JSON.stringify(body)).not.toContain('password8');
@@ -42,10 +42,10 @@ describe('POST /auth/register', () => {
 
   it('409 duplicate email with localised (ar) message', async () => {
     const hono = app();
-    await post(hono, { email: 'a@b.co', password: 'password8' });
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
     const res = await post(
       hono,
-      { email: 'a@b.co', password: 'password9' },
+      { email: 'a@b.co', username: 'user_1', password: 'password9' },
       { 'accept-language': 'ar' },
     );
     expect(res.status).toBe(409);
@@ -55,15 +55,15 @@ describe('POST /auth/register', () => {
   });
 
   it('400 on invalid email / short password', async () => {
-    expect((await post(app(), { email: 'nope', password: 'password8' })).status).toBe(400);
-    expect((await post(app(), { email: 'a@b.co', password: 'short' })).status).toBe(400);
+    expect((await post(app(), { email: 'nope', username: 'user_1', password: 'password8' })).status).toBe(400);
+    expect((await post(app(), { email: 'a@b.co', username: 'user_1', password: 'short' })).status).toBe(400);
   });
 });
 
 describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
   async function signedIn() {
     const hono = app();
-    await post(hono, { email: 'a@b.co', password: 'password8' });
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
     const res = await hono.request('/auth/sign-in', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -76,7 +76,7 @@ describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
 
   it('sign-in returns a session; wrong password is a generic 401', async () => {
     const hono = app();
-    await post(hono, { email: 'a@b.co', password: 'password8' });
+    await post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' });
     const bad = await hono.request('/auth/sign-in', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -116,7 +116,7 @@ describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
   it('permissioned routes fail closed without authenticate or permission', async () => {
     const service = createAuthService({
       repository: new InMemoryAuthRepository(),
-      mailer: { async sendVerificationEmail() {} },
+      mailer: { async sendOtpEmail() { return false; } },
     });
     const unconfigured = new Hono<{ Variables: AuthVariables }>();
     registerRoutes(unconfigured, authRoutes(service));

@@ -10,7 +10,8 @@
     "build": "expo export --platform ios --platform android",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "api:generate": "orval --config orval.config.ts"
   },
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
@@ -30,7 +31,9 @@
   "devDependencies": {
     "@types/react": "^19",
     "typescript": "~6.0.2",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "@types/node": "^24",
+    "orval": "^7.17.0"
   },
   "main": "expo-router/entry"
 }

@@ -1,0 +1,131 @@
+/**
+ * Generates apps/server/openapi/openapi.json from contracts Zod schemas
+ * (single source of truth). Orval clients for mobile/platform-admin are
+ * generated from this document — never hand-write client types.
+ * Adapted from books apps/server/scripts/generate-openapi.ts.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+import {
+  currentUserResponseSchema,
+  forgotPasswordRequestSchema,
+  forgotPasswordResponseSchema,
+  registerRequestSchema,
+  registerResponseSchema,
+  resendEmailOtpResponseSchema,
+  resetPasswordRequestSchema,
+  signInRequestSchema,
+  signInResponseSchema,
+  verifyEmailOtpRequestSchema,
+  verifyEmailOtpResponseSchema,
+} from '@avuny/workout-contracts';
+
+const json = (schema: z.ZodType) => {
+  const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, { target: 'openapi-3.0' }) as Record<string, unknown>;
+  return { content: { 'application/json': { schema: rest } } };
+};
+const ok = (schema: z.ZodType, description = 'OK') => ({ description, ...json(schema) });
+const error = {
+  description: 'Typed auth error',
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        properties: {
+          error: {
+            type: 'object',
+            properties: { code: { type: 'string' }, message: { type: 'string' } },
+            required: ['code', 'message'],
+          },
+        },
+        required: ['error'],
+      },
+    },
+  },
+};
+const bearer = [{ bearerAuth: [] }];
+
+const spec = {
+  openapi: '3.0.0',
+  info: { title: 'Workout API', version: '1.0.0' },
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer' },
+    },
+  },
+  paths: {
+    '/health': {
+      get: {
+        operationId: 'getHealth',
+        responses: {
+          '200': ok(z.object({ ok: z.boolean() })),
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        operationId: 'register',
+        requestBody: { required: true, ...json(registerRequestSchema) },
+        responses: { '201': ok(registerResponseSchema, 'Registered'), '400': error, '409': error },
+      },
+    },
+    '/auth/sign-in': {
+      post: {
+        operationId: 'signIn',
+        requestBody: { required: true, ...json(signInRequestSchema) },
+        responses: { '200': ok(signInResponseSchema), '400': error, '401': error, '429': error },
+      },
+    },
+    '/auth/sign-out': {
+      post: {
+        operationId: 'signOut',
+        security: bearer,
+        responses: { '200': ok(z.object({ ok: z.boolean() })) },
+      },
+    },
+    '/auth/me': {
+      get: {
+        operationId: 'getCurrentUser',
+        security: bearer,
+        responses: { '200': ok(currentUserResponseSchema), '401': error, '403': error },
+      },
+    },
+    '/auth/email-otp/verify': {
+      post: {
+        operationId: 'verifyEmailOtp',
+        security: bearer,
+        requestBody: { required: true, ...json(verifyEmailOtpRequestSchema) },
+        responses: { '200': ok(verifyEmailOtpResponseSchema), '400': error, '401': error, '429': error },
+      },
+    },
+    '/auth/email-otp/resend': {
+      post: {
+        operationId: 'resendEmailOtp',
+        security: bearer,
+        responses: { '200': ok(resendEmailOtpResponseSchema), '401': error, '429': error },
+      },
+    },
+    '/auth/forgot-password': {
+      post: {
+        operationId: 'forgotPassword',
+        requestBody: { required: true, ...json(forgotPasswordRequestSchema) },
+        responses: { '200': ok(forgotPasswordResponseSchema), '400': error },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        operationId: 'resetPassword',
+        requestBody: { required: true, ...json(resetPasswordRequestSchema) },
+        responses: { '200': ok(z.object({ ok: z.boolean() })), '400': error, '429': error },
+      },
+    },
+  },
+};
+
+const here = dirname(fileURLToPath(import.meta.url));
+const outputPath = join(here, '..', 'openapi', 'openapi.json');
+mkdirSync(dirname(outputPath), { recursive: true });
+writeFileSync(outputPath, `${JSON.stringify(spec, null, 2)}\n`, 'utf-8');
+console.log('OpenAPI spec generated at', outputPath);

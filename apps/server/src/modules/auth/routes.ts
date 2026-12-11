@@ -73,5 +73,58 @@ export function authRoutes(authService: AuthService): RouteDef[] {
         return c.json({ user: session.user, session: session.session }, 200);
       },
     },
+
+    {
+      method: 'post',
+      path: '/auth/email-otp/verify',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.verifyEmailOtp(bearerToken(c), body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/email-otp/resend',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        try { return c.json(await authService.resendEmailOtp(bearerToken(c)), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/forgot-password',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.forgotPassword(body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/reset-password',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.resetPassword(body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
   ];
 }

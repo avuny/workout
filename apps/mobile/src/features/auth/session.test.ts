@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../../db/migrations';
-import { fetchCurrentUser, guardRoute, isSessionActive, sessionAfterRevalidation, signInWithEmail } from './sign-in';
+import { fetchCurrentUser, guardRoute, isCredentialExpired, isSessionActive, revokeRemoteSession, sessionAfterRevalidation, signInWithEmail } from './sign-in';
 
 describe('mobile sign-in client', () => {
   it('posts identifier/password and parses the session response', async () => {
@@ -8,7 +8,7 @@ describe('mobile sign-in client', () => {
       expect(url).toBe('http://api.test/auth/sign-in');
       expect(JSON.parse(String(init.body))).toEqual({ identifier: 'a@b.co', password: 'password8' });
       return new Response(JSON.stringify({
-        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', emailVerified: false },
+        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', username: 'user_1', emailVerified: false },
         session: { token: 'tok', expiresAt: '2027-01-01T00:00:00.000Z' },
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
@@ -30,8 +30,10 @@ describe('tabs guard + local migrations', () => {
     expect(guardRoute(null)).toBe('/sign-in');
     expect(guardRoute({ userId: 'u', email: 'a@b.co', emailVerified: false, expiresAt: '2027-01-01' })).toBe('/(tabs)/workout');
     const expired = { userId: 'u', email: 'a@b.co', emailVerified: false, expiresAt: '2020-01-01T00:00:00.000Z' };
+    // B1: expired server credential never blocks offline local data.
     expect(isSessionActive(expired, new Date('2026-12-11T00:00:00.000Z'))).toBe(false);
-    expect(guardRoute(expired, new Date('2026-12-11T00:00:00.000Z'))).toBe('/sign-in');
+    expect(isCredentialExpired(expired, new Date('2026-12-11T00:00:00.000Z'))).toBe(true);
+    expect(guardRoute(expired)).toBe('/(tabs)/workout');
   });
 
   it('migration v1 creates users/sessions with sync columns and is idempotent', async () => {
@@ -45,17 +47,17 @@ describe('tabs guard + local migrations', () => {
       },
       async getFirstAsync<T>() { return { version } as T; },
     };
-    expect(await applyLocalMigrations(db)).toBe(1);
+    expect(await applyLocalMigrations(db)).toBe(2);
     const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS users');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS sessions');
     expect(ddl).toContain('updated_at');
     expect(ddl).toContain('deleted_at');
     const count = executed.length;
-    expect(await applyLocalMigrations(db)).toBe(1);
+    expect(await applyLocalMigrations(db)).toBe(2);
     // Second run applies no migration DDL again (upgrade preserves data).
     expect(executed.slice(count).join('\n')).not.toContain('CREATE TABLE IF NOT EXISTS users');
-    expect(LOCAL_MIGRATIONS).toHaveLength(1);
+    expect(LOCAL_MIGRATIONS).toHaveLength(2);
   });
 });
 
@@ -65,7 +67,7 @@ describe('mobile current-user client', () => {
       expect(url).toBe('http://api.test/auth/me');
       expect((init.headers as Record<string, string>).authorization).toBe('Bearer tok');
       return new Response(JSON.stringify({
-        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', emailVerified: false },
+        user: { id: '00000000-0000-4000-8000-000000000001', email: 'a@b.co', username: 'user_1', emailVerified: false },
         session: { expiresAt: '2027-01-01T00:00:00.000Z' },
       }), { status: 200, headers: { 'content-type': 'application/json' } });
     }) as typeof fetch;
@@ -82,10 +84,27 @@ describe('session revalidation decision', () => {
     expect(sessionAfterRevalidation(local, { ok: false, code: 'UNAUTHORIZED', message: 'x' }))
       .toEqual({ session: null, cleared: true });
   });
+  it('keeps local access when credential expired, even if server says UNAUTHORIZED', () => {
+    const expired = { ...local, expiresAt: '2020-01-01T00:00:00.000Z' };
+    expect(sessionAfterRevalidation(expired,
+      { ok: false, code: 'UNAUTHORIZED', message: 'x' }, new Date('2026-12-11T00:00:00.000Z')))
+      .toEqual({ session: expired, cleared: false });
+  });
   it('keeps local access offline (NETWORK) and on success', () => {
     expect(sessionAfterRevalidation(local, { ok: false, code: 'NETWORK', message: 'x' }))
       .toEqual({ session: local, cleared: false });
     expect(sessionAfterRevalidation(null, { ok: false, code: 'UNAUTHORIZED', message: 'x' }))
       .toEqual({ session: null, cleared: false });
+  });
+});
+
+describe('remote sign-out confirmation', () => {
+  it('HTTP failure is not success; OK confirms revocation', async () => {
+    const fail = (async () => new Response('err', { status: 500 })) as typeof fetch;
+    const okFetch = (async () => new Response('{}', { status: 200 })) as typeof fetch;
+    const offline = (async () => { throw new Error('offline'); }) as typeof fetch;
+    expect(await revokeRemoteSession('tok', fail, 'http://api.test')).toBe(false);
+    expect(await revokeRemoteSession('tok', offline, 'http://api.test')).toBe(false);
+    expect(await revokeRemoteSession('tok', okFetch, 'http://api.test')).toBe(true);
   });
 });
