@@ -15,6 +15,13 @@ export {
   type InMemoryWorkoutStore,
 } from './lib/in-memory-repository';
 export {
+  createSqliteWorkoutRepository,
+  WORKOUTS_MIGRATION_V5_SQL,
+  WORKOUTS_MIGRATION_VERSION,
+  type SqliteWorkoutRepository,
+  type WorkoutsSqliteDb,
+} from './lib/sqlite-repository';
+export {
   WorkoutRepositoryError,
   type ExercisePickerSource,
   type StartWorkoutExercise,

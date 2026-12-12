@@ -11,8 +11,10 @@ client UUIDs. One active workout at a time; elapsed and rest time
 derive from persisted timestamps; completing a set starts the rest
 timer (default 120s); previous values show as hints.
 
-The in-memory repository is an interim implementation for building
-and testing against the posted shape while the mobile DB migration
-version is allocated on issue #18. It is not the acceptance-demo
-data path: the demo runs on the local SQLite DB, where an active
-workout survives app kill and relaunch.
+Migration v5 is allocated to this slice on issue #18 (019 v4,
+020 v5, 021 v6). The SQLite repository and its v5 SQL live in
+`lib/sqlite-repository.ts`, inside the slice, until PR #19 lands on
+`dev`; then the SQL is appended to `LOCAL_MIGRATIONS` as version 5
+unchanged and the containers swap to it. The in-memory repository
+remains an interim implementation for screens and logic tests; it
+is not the acceptance-demo data path.

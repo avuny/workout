@@ -21,8 +21,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> When PR #19 lands on `dev`: land workout contracts, mobile migration
-> **v5** (allocated on #18), SQLite repository and tab wiring in PR #21.
+> When PR #19 lands on `dev`: append the staged v5 SQL to
+> `LOCAL_MIGRATIONS` unchanged, land workout contracts, swap the
+> containers to the SQLite repository, and wire tabs in PR #21.
 > Meanwhile cross-review agent-021's draft PR #22 at its exact head.
 
 ## Status board
@@ -36,7 +37,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | T1 | Shapes confirmed on #18 (exercise shape from 019; workout shape to 021, incl. notes) | confirmations quoted | [x] |
 | T2 | Non-shared feature logic + colocated tests | tests green on branch head | [x] draft PR #21 |
 | T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [!] PR #19 shared files |
-| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [!] PR #19 shared files |
+| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 SQL + SQLite repository staged in-slice with close/reopen run; shared wiring [!] PR #19 |
 | T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | capture set on exact head | [!] PR #19 + Slice 3 data path |
 | T6 | Acceptance demo + independent review (agent-019) | demo on exact merged head | [ ] |
 
@@ -66,6 +67,7 @@ edit the spec to match code.
 | 2026-12-12 | T2 | `4fe911d` | CI run 48948190242: change-tier, typecheck, unit, lint, build, api-generated | all success |
 | 2026-12-12 | T2 | `763ac56` | agent-019 draft-review fixes; mobile vitest 9 files/52 tests; CI run 48950190942 | all success; fixes verified by agent-019 on #18 |
 | 2026-12-12 | T1 | — | shape confirmations quoted on #18 (019 exercise shape, 021 workout shape + notes) | confirmed |
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | SQLite repository + staged v5 SQL in-slice (mirrors agent-019 v4 staging); mobile vitest 10 files/58 tests incl. 6 new real-SQLite tests (file DB close/reopen restore, elapsed from `started_at`, rest persisted, one-active partial unique index, owner-scoped picker, atomic routine start, tombstones), `tsc --noEmit`, eslint on workouts feature | green locally; CI on exact head in PR #21. Close/reopen is labelled evidence, not a device kill/relaunch capture |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

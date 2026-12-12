@@ -1,0 +1,360 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import type { Exercise } from '../types';
+import { historyEntries } from './workout-logic';
+import { elapsedSeconds } from './timing';
+import {
+  createSqliteWorkoutRepository,
+  WORKOUTS_MIGRATION_V5_SQL,
+  WORKOUTS_MIGRATION_VERSION,
+  type WorkoutsSqliteDb,
+} from './sqlite-repository';
+
+// Real SQLite engine (Node built-in), same approach as
+// src/db/migrations.sqlite.test.ts — not a fake recording SQL strings.
+function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
+  return {
+    async execAsync(sql) {
+      db.exec(sql);
+    },
+    async runAsync(sql, params) {
+      return db.prepare(sql).run(...(params as never[]));
+    },
+    async getAllAsync<T>(sql: string, params: readonly unknown[] = []) {
+      return db.prepare(sql).all(...(params as never[])) as T[];
+    },
+    async getFirstAsync<T>(sql: string, params: readonly unknown[] = []) {
+      return (
+        (db.prepare(sql).get(...(params as never[])) as T | undefined) ?? null
+      );
+    },
+    async withTransactionAsync(task) {
+      db.exec('BEGIN;');
+      try {
+        await task();
+        db.exec('COMMIT;');
+      } catch (error) {
+        db.exec('ROLLBACK;');
+        throw error;
+      }
+    },
+  };
+}
+
+const NOW = '2026-12-12T07:00:00.000Z';
+const ownerA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const ownerB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+const bench: Exercise = {
+  id: '11111111-1111-4111-8111-111111111111',
+  createdAt: NOW,
+  updatedAt: NOW,
+  deletedAt: null,
+  name: 'Bench Press',
+  equipment: 'barbell',
+  primaryMuscle: 'chest',
+  secondaryMuscles: ['triceps'],
+  exerciseType: 'weight-reps',
+  assetUrl: null,
+  isCustom: false,
+  ownerUserId: null,
+};
+
+const plank: Exercise = {
+  ...bench,
+  id: '22222222-2222-4222-8222-222222222222',
+  name: 'Plank',
+  equipment: 'none',
+  primaryMuscle: 'abdominals',
+  secondaryMuscles: [],
+  exerciseType: 'duration',
+};
+
+const customB: Exercise = {
+  ...bench,
+  id: '66666666-6666-4666-8666-666666666666',
+  name: 'B Custom Row',
+  isCustom: true,
+  ownerUserId: ownerB,
+};
+
+/**
+ * Agent-019's allocated v4 `exercises` table (columns this store
+ * joins), so foreign keys resolve in the same order the real
+ * migration sequence applies them: v4 before v5.
+ */
+function seedExercises(
+  db: InstanceType<typeof DatabaseSync>,
+  exercises: Exercise[],
+) {
+  db.exec(
+    `CREATE TABLE IF NOT EXISTS exercises (
+       id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+       equipment TEXT NOT NULL, primary_muscle TEXT NOT NULL,
+       secondary_muscles TEXT NOT NULL DEFAULT '[]',
+       exercise_type TEXT NOT NULL, asset_url TEXT,
+       is_custom INTEGER NOT NULL DEFAULT 0, owner_user_id TEXT,
+       created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+       deleted_at TEXT, catalog_version INTEGER NOT NULL DEFAULT 0
+     );`,
+  );
+  const insert = db.prepare(
+    `INSERT INTO exercises VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0);`,
+  );
+  for (const exercise of exercises)
+    insert.run(
+      exercise.id,
+      exercise.name,
+      exercise.equipment,
+      exercise.primaryMuscle,
+      JSON.stringify(exercise.secondaryMuscles),
+      exercise.exerciseType,
+      exercise.assetUrl,
+      exercise.isCustom ? 1 : 0,
+      exercise.ownerUserId,
+      exercise.createdAt,
+      exercise.updatedAt,
+      exercise.deletedAt,
+    );
+}
+
+function harness(db: InstanceType<typeof DatabaseSync>, idOffset = 0) {
+  let tick = 0;
+  let id = idOffset;
+  const base = Date.parse(NOW);
+  return createSqliteWorkoutRepository(adapter(db), {
+    now: () => new Date(base + tick++ * 60_000),
+    newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
+  });
+}
+
+describe('workouts SQLite store (migration v5, allocated on #18)', () => {
+  it('allocates version 5 and preserves existing rows on upgrade', async () => {
+    expect(WORKOUTS_MIGRATION_VERSION).toBe(5);
+    expect(WORKOUTS_MIGRATION_V5_SQL).toContain('source_routine_id');
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      `CREATE TABLE users (
+         id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL,
+         created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+       );
+       INSERT INTO users VALUES ('user-1', 'a@b.co', '${NOW}', '${NOW}');`,
+    );
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    await repo.ensureSchema();
+    const user = db
+      .prepare('SELECT email FROM users WHERE id = ?')
+      .get('user-1') as { email: string };
+    expect(user.email).toBe('a@b.co');
+    db.close();
+  });
+
+  it('restores an active workout after DB close/reopen with correct elapsed and rest', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'workout-sqlite-'));
+    const file = join(dir, 'workout.db');
+    try {
+      let db = new DatabaseSync(file);
+      db.exec('PRAGMA foreign_keys = ON;');
+      seedExercises(db, [bench, plank]);
+      let repo = harness(db);
+      await repo.ensureSchema();
+
+      const started = await repo.startWorkout(null);
+      await expect(repo.startWorkout(null)).rejects.toMatchObject({
+        code: 'active-workout-exists',
+      });
+      await repo.addExercise(started.workout.id, bench.id);
+      let detail = await repo.addExercise(started.workout.id, plank.id);
+      const [benchEntry, plankEntry] = detail.exercises;
+      await repo.addSet(started.workout.id, benchEntry.workoutExercise.id, {
+        weightKg: 60,
+        reps: 8,
+      });
+      detail = await repo.addSet(
+        started.workout.id,
+        plankEntry.workoutExercise.id,
+        { durationSeconds: 45 },
+      );
+      const benchSet = detail.exercises[0].sets[0];
+      detail = await repo.completeSet(started.workout.id, benchSet.id);
+      expect(detail.workout.restDurationSeconds).toBe(120);
+      expect(detail.workout.restEndsAt).not.toBeNull();
+      await repo.setWeightUnit('lb');
+      // Simulated kill: close the file; nothing is kept in memory.
+      db.close();
+
+      db = new DatabaseSync(file);
+      db.exec('PRAGMA foreign_keys = ON;');
+      repo = harness(db, 100);
+      await repo.ensureSchema();
+      const restored = await repo.getActiveWorkout(null);
+      expect(restored?.workout.id).toBe(started.workout.id);
+      expect(restored?.exercises).toHaveLength(2);
+      expect(restored?.exercises[0].sets[0].completedAt).not.toBeNull();
+      expect(restored?.workout.restEndsAt).toBe(detail.workout.restEndsAt);
+      // Elapsed derives from persisted started_at alone: started at
+      // 07:00, so 09:00 is two hours regardless of the relaunch gap.
+      expect(
+        elapsedSeconds(restored!.workout, new Date('2026-12-12T09:00:00.000Z')),
+      ).toBe(7200);
+      expect(await repo.getWeightUnit()).toBe('lb');
+
+      const finished = await repo.finishWorkout(started.workout.id, 'Push day');
+      expect(finished.workout.status).toBe('finished');
+      expect(await repo.getActiveWorkout(null)).toBeNull();
+      const entries = historyEntries(
+        await repo.listHistory(null),
+        new Date('2026-12-12T09:00:00.000Z'),
+      );
+      expect(entries).toHaveLength(1);
+      expect(entries[0].title).toBe('Push day');
+      expect(entries[0].summary.volumeKg).toBe(480);
+
+      const next = await repo.startWorkout(null);
+      expect(await repo.previousHints(null, bench.id, next.workout.id)).toEqual(
+        [
+          {
+            weightKg: 60,
+            reps: 8,
+            durationSeconds: null,
+            distanceMeters: null,
+          },
+        ],
+      );
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces one active workout per owner in the schema itself', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    await repo.startWorkout(ownerA);
+    // A second owner may train on the same device; the same owner may
+    // not, even bypassing the repository check.
+    await repo.startWorkout(ownerB);
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO workouts
+             (id, created_at, updated_at, owner_user_id, status, started_at)
+           VALUES ('x', ?, ?, ?, 'active', ?);`,
+        )
+        .run(NOW, NOW, ownerA, NOW),
+    ).toThrow(/UNIQUE constraint failed/);
+    expect((await repo.getActiveWorkout(ownerA))?.workout.ownerUserId).toBe(
+      ownerA,
+    );
+    db.close();
+  });
+
+  it('keeps picker and adds owner-scoped, and validates sets at the boundary', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, customB]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    expect(
+      (await repo.listPickerExercises(ownerA)).map((row) => row.id),
+    ).toEqual([bench.id]);
+    expect(
+      (await repo.listPickerExercises(ownerB)).map((row) => row.name),
+    ).toEqual(['B Custom Row', 'Bench Press']);
+
+    const started = await repo.startWorkout(ownerA);
+    await expect(
+      repo.addExercise(started.workout.id, customB.id),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    const detail = await repo.addExercise(started.workout.id, bench.id);
+    const entryId = detail.exercises[0].workoutExercise.id;
+    await expect(
+      repo.addSet(started.workout.id, entryId, { distanceMeters: 100 }),
+    ).rejects.toMatchObject({ code: 'set-invalid' });
+    const withSet = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+    });
+    await expect(
+      repo.completeSet(started.workout.id, withSet.exercises[0].sets[0].id),
+    ).rejects.toMatchObject({ code: 'set-incomplete' });
+    db.close();
+  });
+
+  it('creates a routine-started workout atomically or not at all', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    await expect(
+      repo.startWorkout(null, {
+        sourceRoutineId: '44444444-4444-4444-8444-444444444444',
+        title: 'Routine day',
+        notes: 'routine notes',
+        exercises: [
+          {
+            exerciseId: bench.id,
+            notes: 'entry notes',
+            sets: [{ weightKg: 60, reps: 8 }],
+          },
+          { exerciseId: plank.id, sets: [{ weightKg: 10 }] },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'set-invalid' });
+    expect(await repo.getActiveWorkout(null)).toBeNull();
+
+    const started = await repo.startWorkout(null, {
+      sourceRoutineId: '44444444-4444-4444-8444-444444444444',
+      title: 'Routine day',
+      notes: 'routine notes',
+      exercises: [
+        {
+          exerciseId: bench.id,
+          notes: 'entry notes',
+          sets: [{ weightKg: 60, reps: 8 }],
+        },
+        { exerciseId: plank.id, sets: [{ durationSeconds: 45 }] },
+      ],
+    });
+    expect(started.workout.sourceRoutineId).toBe(
+      '44444444-4444-4444-8444-444444444444',
+    );
+    expect(started.workout.notes).toBe('routine notes');
+    expect(started.exercises[0].workoutExercise.notes).toBe('entry notes');
+    expect(started.exercises[0].sets[0].completedAt).toBeNull();
+    db.close();
+  });
+
+  it('tombstones on discard/delete and guards status transitions', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    await expect(
+      repo.deleteHistoryWorkout(started.workout.id),
+    ).rejects.toMatchObject({
+      code: 'workout-not-finished',
+    });
+    await repo.discardWorkout(started.workout.id);
+    expect(await repo.getWorkout(started.workout.id)).toBeNull();
+    const row = db
+      .prepare('SELECT deleted_at FROM workouts WHERE id = ?')
+      .get(started.workout.id) as { deleted_at: string | null };
+    expect(row.deleted_at).not.toBeNull();
+
+    const second = await repo.startWorkout(null);
+    await repo.finishWorkout(second.workout.id);
+    await expect(repo.discardWorkout(second.workout.id)).rejects.toMatchObject({
+      code: 'workout-not-active',
+    });
+    await repo.deleteHistoryWorkout(second.workout.id);
+    expect(await repo.listHistory(null)).toEqual([]);
+    db.close();
+  });
+});
