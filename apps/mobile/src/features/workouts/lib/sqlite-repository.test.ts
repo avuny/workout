@@ -628,3 +628,32 @@ describe('rest duration validation (SQLite store)', () => {
     db.close();
   });
 });
+
+describe('move index validation (SQLite store)', () => {
+  it('refuses non-finite and non-integer toIndex, order unchanged; out-of-range integers clamp', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    let detail = await repo.addExercise(started.workout.id, plank.id);
+    const plankEntryId = detail.exercises[1].workoutExercise.id;
+    for (const toIndex of [Number.NaN, Number.POSITIVE_INFINITY, 0.5]) {
+      await expect(
+        repo.moveExercise(started.workout.id, plankEntryId, toIndex),
+      ).rejects.toMatchObject({ code: 'position-invalid' });
+    }
+    detail = (await repo.getWorkout(started.workout.id))!;
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Bench Press',
+      'Plank',
+    ]);
+    detail = await repo.moveExercise(started.workout.id, plankEntryId, 99);
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Bench Press',
+      'Plank',
+    ]);
+    db.close();
+  });
+});

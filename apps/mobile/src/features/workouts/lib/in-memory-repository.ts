@@ -8,6 +8,7 @@ import type {
   WorkoutSet,
 } from '../types';
 import {
+  assertMoveIndex,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -426,6 +427,7 @@ export function createInMemoryWorkoutRepository(
     async moveExercise(workoutId, workoutExerciseId, toIndex) {
       const workout = workoutById(workoutId);
       assertActive(workout);
+      assertMoveIndex(toIndex);
       workoutExerciseById(workoutId, workoutExerciseId);
       const at = isoNow();
       const moved = moveToPosition(

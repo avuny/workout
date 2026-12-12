@@ -72,6 +72,9 @@ export interface StartWorkoutOptions {
  *   `restSeconds` must be a finite positive integer (same rule
  *   agent-021 enforces for template rest, PR #22), so a NaN or
  *   negative rest can never reach `rest_ends_at` derivation;
+ * - reorder targets are validated at this boundary: a non-finite or
+ *   non-integer `toIndex` is refused (`position-invalid`) rather than
+ *   silently reordering; out-of-range integers clamp to the ends;
  * - set measurements are validated at this boundary against the
  *   exercise type's field matrix: values outside the matrix or
  *   invalid values are refused, and a completed set can never be
@@ -145,6 +148,7 @@ export class WorkoutRepositoryError extends Error {
       | 'set-incomplete'
       | 'set-invalid'
       | 'rest-invalid'
+      | 'position-invalid'
       | 'workout-not-active'
       | 'workout-not-finished',
     message: string,
@@ -171,4 +175,18 @@ export function resolveRestSeconds(restSeconds: number | undefined): number {
       'Rest duration must be a positive whole number of seconds.',
     );
   return restSeconds;
+}
+
+/**
+ * Validates a reorder target at the repository boundary: it must be a
+ * finite integer index. Out-of-range integers clamp to the ends (see
+ * `moveToPosition`); NaN, infinities and fractions are refused rather
+ * than silently reordering to an unintended position.
+ */
+export function assertMoveIndex(toIndex: number): void {
+  if (!Number.isFinite(toIndex) || !Number.isInteger(toIndex))
+    throw new WorkoutRepositoryError(
+      'position-invalid',
+      'Move target must be a whole-number position.',
+    );
 }

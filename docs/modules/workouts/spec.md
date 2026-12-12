@@ -41,7 +41,9 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   clearing an earlier set keeps it;
   a supplied rest duration must be a finite positive integer of
   seconds, refused at the repository boundary otherwise (same rule
-  as template rest in Slice 6);
+  as template rest in Slice 6); a reorder target must be a finite
+  integer index, refused otherwise, with out-of-range integers
+  clamping to the ends;
   previous values show as hints (completed sets only, duplicate exercise
   entries resolve to the entry with the most completed sets).
 - R3 Workouts reference exercises by id; name/equipment/muscles are

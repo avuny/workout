@@ -594,3 +594,28 @@ describe('rest duration validation at the repository boundary', () => {
     expect(await repo.getActiveWorkout(null)).toBeNull();
   });
 });
+
+describe('move index validation at the repository boundary', () => {
+  it('refuses non-finite and non-integer toIndex, order unchanged; out-of-range integers clamp', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    let detail = await repo.addExercise(started.workout.id, plank.id);
+    const plankEntryId = detail.exercises[1].workoutExercise.id;
+    for (const toIndex of [Number.NaN, Number.POSITIVE_INFINITY, 0.5]) {
+      await expect(
+        repo.moveExercise(started.workout.id, plankEntryId, toIndex),
+      ).rejects.toMatchObject({ code: 'position-invalid' });
+    }
+    detail = (await repo.getWorkout(started.workout.id))!;
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Bench Press',
+      'Plank',
+    ]);
+    detail = await repo.moveExercise(started.workout.id, plankEntryId, -5);
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Plank',
+      'Bench Press',
+    ]);
+  });
+});

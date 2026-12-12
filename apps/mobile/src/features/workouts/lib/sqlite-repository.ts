@@ -8,6 +8,7 @@ import type {
   WorkoutSet,
 } from '../types';
 import {
+  assertMoveIndex,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -733,6 +734,7 @@ export function createSqliteWorkoutRepository(
     async moveExercise(workoutId, workoutExerciseId, toIndex) {
       const workout = await workoutById(workoutId);
       assertActive(workout);
+      assertMoveIndex(toIndex);
       await workoutExerciseById(workoutId, workoutExerciseId);
       const at = isoNow();
       const rows = await db.getAllAsync<WorkoutExerciseRow>(
