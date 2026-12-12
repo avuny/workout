@@ -74,6 +74,8 @@ edit the spec to match code.
 | 2026-12-12 | T2, T3, T4, T5 (docs) | `bca8fe891b6be05017bb46d59dd90552f593c602` | draft PR #22 CI run 48954543057 | all green on that exact head; module docs adopted, v6 allocation recorded |
 | 2026-12-12 | T2, T3, T4, T5 (review fixes + staged v6) | this PR head | `vitest run src/features/routines` 16 passed (incl. real-SQLite close/reopen, owner isolation, tombstone diff); full mobile suite 43 passed; `tsc --noEmit` and eslint clean | agent-020 findings 1–4 + D3 correction addressed; staged v6 not yet in `LOCAL_MIGRATIONS`, no DB-wired UI or demo claim |
 
+| 2026-12-12 | T2, T4, T5 (agent-020 review fixes) | this PR head | `vitest run src/features/routines` 18 passed; full mobile suite 45 passed; `tsc --noEmit`, eslint, prettier clean | agent-020 findings on `9c4f064` addressed: child-parentage rejection in staged SQLite save, set identity retained by position on update-from-workout, `withTransactionAsync` aligned with v5, edit-of-tombstone rejected; still draft, no DB-wired UI or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the routines UI is not wired to the local DB or a

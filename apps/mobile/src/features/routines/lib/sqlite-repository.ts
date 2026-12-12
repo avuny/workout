@@ -60,6 +60,8 @@ export interface RoutineDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params: readonly unknown[]): Promise<T | null>;
+  /** expo-sqlite transaction; queues instead of nesting (matches v5). */
+  withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
 interface RoutineRow {
@@ -198,8 +200,28 @@ export function createSqliteRoutineRepository(
       if (existing && existing.owner_user_id !== routine.ownerUserId) {
         throw new Error('A routine can only be saved by its owner.');
       }
-      await db.execAsync('BEGIN');
-      try {
+      // Child ids must already belong to this routine/exercise; an
+      // upsert must never rewrite another routine's child in place.
+      for (const exercise of routine.exercises) {
+        const stored = await db.getFirstAsync<{ routine_id: string }>(
+          'SELECT routine_id FROM routine_exercises WHERE id = ?',
+          [exercise.id],
+        );
+        if (stored && stored.routine_id !== routine.id) {
+          throw new Error('A routine exercise belongs to another routine.');
+        }
+        for (const set of exercise.sets) {
+          const storedSet = await db.getFirstAsync<{
+            routine_exercise_id: string;
+          }>('SELECT routine_exercise_id FROM routine_sets WHERE id = ?', [
+            set.id,
+          ]);
+          if (storedSet && storedSet.routine_exercise_id !== exercise.id) {
+            throw new Error('A routine set belongs to another exercise.');
+          }
+        }
+      }
+      await db.withTransactionAsync(async () => {
         await db.runAsync(
           `INSERT INTO routines (id, owner_user_id, title, notes, created_at, updated_at, deleted_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -291,11 +313,7 @@ export function createSqliteRoutineRepository(
             ...keptExerciseIds,
           ],
         );
-        await db.execAsync('COMMIT');
-      } catch (error) {
-        await db.execAsync('ROLLBACK');
-        throw error;
-      }
+      });
       return routine;
     },
 
@@ -306,8 +324,7 @@ export function createSqliteRoutineRepository(
         [id, ...owner.params],
       );
       if (!row) return;
-      await db.execAsync('BEGIN');
-      try {
+      await db.withTransactionAsync(async () => {
         await db.runAsync(
           `UPDATE routine_sets SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
            WHERE routine_exercise_id IN (SELECT id FROM routine_exercises WHERE routine_id = ?)`,
@@ -322,11 +339,7 @@ export function createSqliteRoutineRepository(
           'UPDATE routines SET deleted_at = ?, updated_at = ? WHERE id = ?',
           [deletedAt, deletedAt, id],
         );
-        await db.execAsync('COMMIT');
-      } catch (error) {
-        await db.execAsync('ROLLBACK');
-        throw error;
-      }
+      });
     },
 
     async count(ownerUserId) {

@@ -236,7 +236,21 @@ describe('routine acceptance flow (pure logic)', () => {
       1,
     );
     expect(updated.exercises[0]?.sets[0]?.weightKg).toBe(110);
+    // Set identity is retained by position: no delete+create churn.
+    expect(updated.exercises[0]?.id).toBe(routine.exercises[0]?.id);
+    expect(
+      updated.exercises[0]?.sets
+        .filter((set) => set.deletedAt === null)
+        .map((set) => set.id),
+    ).toEqual(routine.exercises[0]?.sets.map((set) => set.id));
     expect(routineToDraft(updated).exercises[0]?.sets).toHaveLength(2);
+  });
+
+  it('rejects editing a tombstoned routine', () => {
+    const ctx = context();
+    const routine = draftToRoutine(draft(), ctx);
+    const deleted = { ...routine, deletedAt: ctx.now };
+    expect(() => draftToRoutine(draft(), ctx, deleted)).toThrow('deleted');
   });
 
   it('saves a finished workout as a new routine and rejects an active one', () => {

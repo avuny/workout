@@ -35,6 +35,16 @@ function adapter(db: InstanceType<typeof DatabaseSync>): RoutineDb {
     async getFirstAsync<T>(sql: string, params: readonly unknown[]) {
       return (db.prepare(sql).get(...(params as never[])) as T) ?? null;
     },
+    async withTransactionAsync(task) {
+      db.exec('BEGIN');
+      try {
+        await task();
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    },
   };
 }
 
@@ -145,6 +155,25 @@ describe('staged migration v6 SQLite routine repository', () => {
       .prepare('SELECT deleted_at FROM routines WHERE id = ?')
       .get(mine.id) as { deleted_at: string | null };
     expect(tombstone.deleted_at).toBe(LATER);
+    db.close();
+  });
+
+  it('rejects child ids belonging to another routine', async () => {
+    const db = openDb();
+    const repo = createSqliteRoutineRepository(adapter(db));
+    const mine = draftToRoutine(draft(), context('u1'));
+    const other = draftToRoutine({ ...draft(), title: 'Other' }, context('u1'));
+    await repo.save(mine);
+    await repo.save(other);
+    const stolenExercise = structuredClone(other);
+    stolenExercise.exercises[0]!.id = mine.exercises[0]!.id;
+    await expect(repo.save(stolenExercise)).rejects.toThrow('another routine');
+    const stolenSet = structuredClone(other);
+    stolenSet.exercises[0]!.sets[0]!.id = mine.exercises[0]!.sets[0]!.id;
+    await expect(repo.save(stolenSet)).rejects.toThrow('another exercise');
+    // The victim rows are untouched.
+    const victim = await repo.get('u1', mine.id);
+    expect(victim?.exercises[0]?.sets[0]?.weightKg).toBe(100);
     db.close();
   });
 

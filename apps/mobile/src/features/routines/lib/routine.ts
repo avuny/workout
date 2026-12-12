@@ -259,6 +259,9 @@ export function draftToRoutine(
   context: RoutineWriteContext,
   existing?: Routine,
 ): Routine {
+  if (existing && existing.deletedAt !== null) {
+    throw new Error('A deleted routine cannot be edited.');
+  }
   const normalized = normalizeRoutineDraft(draft);
   const routineId = existing?.id ?? context.newId();
   const priorExercises = new Map(
@@ -480,7 +483,16 @@ export function updateRoutineFromWorkout(
     const index = unmatched.findIndex(
       (prior) => prior.exerciseId === exercise.exerciseId,
     );
-    if (index >= 0) exercise.id = unmatched.splice(index, 1)[0]?.id;
+    if (index < 0) continue;
+    const prior = unmatched.splice(index, 1)[0];
+    exercise.id = prior?.id;
+    // Sets keep identity by position too, so an accepted update is an
+    // in-place edit for sync, not a delete+create per set.
+    const priorSets = liveExercises(prior?.sets ?? []).sort(byPosition);
+    exercise.sets.forEach((set, setIndex) => {
+      const priorSet = priorSets[setIndex];
+      if (priorSet) set.id = priorSet.id;
+    });
   }
   return draftToRoutine(draft, context, routine);
 }
