@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
   currentUserResponseSchema,
+  publicSlidesResponseSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   registerRequestSchema,
@@ -62,6 +63,23 @@ const spec = {
         operationId: 'getHealth',
         responses: {
           '200': ok(z.object({ ok: z.boolean() })),
+        },
+      },
+    },
+    '/onboarding/slides': {
+      get: {
+        // Public: no security. The version doubles as the ETag, so a client that
+        // sends it back as If-None-Match gets 304 and keeps its cache.
+        operationId: 'getPublicOnboardingSlides',
+        responses: {
+          '200': {
+            ...ok(publicSlidesResponseSchema, 'Published slides in order'),
+            headers: {
+              ETag: { schema: { type: 'string' }, description: 'The payload version, quoted.' },
+              'Cache-Control': { schema: { type: 'string' } },
+            },
+          },
+          '304': { description: 'The client already has this version' },
         },
       },
     },
