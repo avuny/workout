@@ -66,10 +66,10 @@ edit the spec to match code.
 | 2026-12-11 | T4 | `62d1ddf` | sign-in rate limiting live: ten 401s from one client, then 429 with `Retry-After: 900`; different email same client 429; real admin from another client 200 | pass |
 | 2026-12-12 | T5 | `487a339` | cache round-trip on real SQLite (`node:sqlite`): write, overwrite, `updated_at`, relaunch sends `If-None-Match: "v2"` and keeps cache on 304 | pass |
 | 2026-12-12 | T2/T3 | `29899e3` | `pnpm api:generate` regenerated spec + both clients; `/onboarding/slides` present in `apps/server/openapi/openapi.json` | pass |
+| 2026-12-12 | PR #19 | `ad27cb1` | CI on exact head, six checks green; avuny review asked for changes on an earlier head (carousel/cache, stub storage, stale evidence); answers posted on the PR | in review |
+| 2026-12-12 | docs | `742a862` | every scaffold README in this slice's apps read against what the branch does; `apps/platform-admin/README.md` still said "Scaffold only" with the sign-in and slides screens implemented | fixed in this commit |
 
 Captures: none yet in [`captures/`](./captures/). The three captures this module needs are part of the single owner decision on sync #18 (7634908701).
-|---|---|---|---|---|
-| 2026-12-12 | PR #19 | see PR | CI on exact head; avuny review requested changes on an earlier head (carousel/cache, stub storage, stale evidence) — re-evidence on current head | in review |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
