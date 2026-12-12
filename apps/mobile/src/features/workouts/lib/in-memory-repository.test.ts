@@ -565,3 +565,32 @@ describe('tombstoned exercise (spec R3)', () => {
     expect(history[0].exercises[0].exercise.name).toBe('Bench Press');
   });
 });
+
+describe('rest duration validation at the repository boundary', () => {
+  it('refuses non-finite, non-integer and non-positive restSeconds on add and template start', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null);
+    for (const restSeconds of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      0,
+      -30,
+      90.5,
+    ]) {
+      await expect(
+        repo.addExercise(started.workout.id, bench.id, { restSeconds }),
+      ).rejects.toMatchObject({ code: 'rest-invalid' });
+    }
+    expect((await repo.getWorkout(started.workout.id))?.exercises).toHaveLength(
+      0,
+    );
+    await repo.discardWorkout(started.workout.id);
+    await expect(
+      repo.startWorkout(null, {
+        exercises: [{ exerciseId: bench.id, restSeconds: Number.NaN }],
+      }),
+    ).rejects.toMatchObject({ code: 'rest-invalid' });
+    // Atomic: the refused template start created nothing.
+    expect(await repo.getActiveWorkout(null)).toBeNull();
+  });
+});

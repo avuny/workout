@@ -8,12 +8,13 @@ import type {
   WorkoutSet,
 } from '../types';
 import {
+  resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
   type WorkoutRepository,
 } from './repository';
 import { canCompleteSet, validateSetMeasurements } from './set-inputs';
-import { DEFAULT_REST_SECONDS, restEndsAt } from './timing';
+import { restEndsAt } from './timing';
 import {
   moveToPosition,
   orderedByPosition,
@@ -282,6 +283,7 @@ export function createInMemoryWorkoutRepository(
             'exercise-not-found',
             'That exercise is no longer available on this device.',
           );
+        resolveRestSeconds(entry.restSeconds);
         for (const planned of entry.sets ?? [])
           assertMeasurementsValid(
             exercise,
@@ -315,7 +317,7 @@ export function createInMemoryWorkoutRepository(
           workoutId: workout.id,
           exerciseId: entry.exerciseId,
           position,
-          restSeconds: entry.restSeconds ?? DEFAULT_REST_SECONDS,
+          restSeconds: resolveRestSeconds(entry.restSeconds),
           notes: entry.notes ?? null,
         };
         store.workoutExercises.push(workoutExercise);
@@ -378,7 +380,7 @@ export function createInMemoryWorkoutRepository(
         workoutId,
         exerciseId,
         position: siblings.length,
-        restSeconds: options.restSeconds ?? DEFAULT_REST_SECONDS,
+        restSeconds: resolveRestSeconds(options.restSeconds),
         notes: options.notes ?? null,
       });
       touch(workout);

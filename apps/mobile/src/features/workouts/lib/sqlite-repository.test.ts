@@ -596,3 +596,35 @@ describe('rest ownership on removal (SQLite store)', () => {
     db.close();
   });
 });
+
+describe('rest duration validation (SQLite store)', () => {
+  it('refuses non-finite, non-integer and non-positive restSeconds on add and template start', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    for (const restSeconds of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      0,
+      -30,
+      90.5,
+    ]) {
+      await expect(
+        repo.addExercise(started.workout.id, bench.id, { restSeconds }),
+      ).rejects.toMatchObject({ code: 'rest-invalid' });
+    }
+    expect((await repo.getWorkout(started.workout.id))?.exercises).toHaveLength(
+      0,
+    );
+    await repo.discardWorkout(started.workout.id);
+    await expect(
+      repo.startWorkout(null, {
+        exercises: [{ exerciseId: bench.id, restSeconds: -30 }],
+      }),
+    ).rejects.toMatchObject({ code: 'rest-invalid' });
+    expect(await repo.getActiveWorkout(null)).toBeNull();
+    db.close();
+  });
+});

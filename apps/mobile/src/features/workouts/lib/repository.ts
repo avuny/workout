@@ -4,6 +4,7 @@ import type {
   WeightUnit,
   WorkoutDetail,
 } from '../types';
+import { DEFAULT_REST_SECONDS } from './timing';
 
 /**
  * Exercise rows for the picker. The container reads through this
@@ -67,6 +68,10 @@ export interface StartWorkoutOptions {
  *   is measurement updates, rename and delete only, and
  *   `deleteHistoryWorkout` refuses an active workout so it cannot
  *   bypass the discard confirmation;
+ * - rest durations are validated at this boundary: a supplied
+ *   `restSeconds` must be a finite positive integer (same rule
+ *   agent-021 enforces for template rest, PR #22), so a NaN or
+ *   negative rest can never reach `rest_ends_at` derivation;
  * - set measurements are validated at this boundary against the
  *   exercise type's field matrix: values outside the matrix or
  *   invalid values are refused, and a completed set can never be
@@ -139,6 +144,7 @@ export class WorkoutRepositoryError extends Error {
       | 'set-not-found'
       | 'set-incomplete'
       | 'set-invalid'
+      | 'rest-invalid'
       | 'workout-not-active'
       | 'workout-not-finished',
     message: string,
@@ -146,4 +152,23 @@ export class WorkoutRepositoryError extends Error {
     super(message);
     this.name = 'WorkoutRepositoryError';
   }
+}
+
+/**
+ * Resolves an optional rest duration at the repository boundary:
+ * absent means the default, anything supplied must be a finite
+ * positive integer number of seconds.
+ */
+export function resolveRestSeconds(restSeconds: number | undefined): number {
+  if (restSeconds === undefined) return DEFAULT_REST_SECONDS;
+  if (
+    !Number.isFinite(restSeconds) ||
+    !Number.isInteger(restSeconds) ||
+    restSeconds <= 0
+  )
+    throw new WorkoutRepositoryError(
+      'rest-invalid',
+      'Rest duration must be a positive whole number of seconds.',
+    );
+  return restSeconds;
 }

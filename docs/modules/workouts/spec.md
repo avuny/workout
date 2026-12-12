@@ -39,6 +39,9 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   and the running rest belongs to the most recently completed set: uncompleting,
   removing that set, or removing its exercise ends the rest, while
   clearing an earlier set keeps it;
+  a supplied rest duration must be a finite positive integer of
+  seconds, refused at the repository boundary otherwise (same rule
+  as template rest in Slice 6);
   previous values show as hints (completed sets only, duplicate exercise
   entries resolve to the entry with the most completed sets).
 - R3 Workouts reference exercises by id; name/equipment/muscles are

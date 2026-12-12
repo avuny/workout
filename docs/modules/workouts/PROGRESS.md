@@ -93,6 +93,8 @@ edit the spec to match code.
 
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | rest-ownership parity on removal, both stores: removing an earlier completed set keeps the running rest, removing the latest completed set or its whole exercise clears `restEndsAt`/`restDurationSeconds` (same ownership rule as uncomplete, spec R2); new tests failed in both stores before the fix, pass after; workouts/history vitest 4 files/39 tests | green locally; CI on exact head in PR #21 |
 
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | rest-duration boundary validation in both stores: supplied `restSeconds` must be a finite positive integer (same rule as agent-021 template rest, PR #22), refused `rest-invalid` on add and template start (atomic, nothing created); staged v5 `rest_seconds` gains `CHECK (rest_seconds > 0)` backstop before it lands; new tests failed in both stores before the fix (NaN accepted), pass after; workouts/history vitest 4 files/41 tests, full mobile 10 files/68, `tsc --noEmit`, eslint on workouts/history | green locally; CI on exact head in PR #21 |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the UI is not wired to tabs or the local DB, so a

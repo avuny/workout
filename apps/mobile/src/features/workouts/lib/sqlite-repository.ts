@@ -8,12 +8,13 @@ import type {
   WorkoutSet,
 } from '../types';
 import {
+  resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
   type WorkoutRepository,
 } from './repository';
 import { canCompleteSet, validateSetMeasurements } from './set-inputs';
-import { DEFAULT_REST_SECONDS, restEndsAt } from './timing';
+import { restEndsAt } from './timing';
 import { moveToPosition, previousHints } from './workout-logic';
 
 /**
@@ -69,7 +70,7 @@ CREATE TABLE IF NOT EXISTS workout_exercises (
   workout_id TEXT NOT NULL REFERENCES workouts(id),
   exercise_id TEXT NOT NULL REFERENCES exercises(id),
   position INTEGER NOT NULL,
-  rest_seconds INTEGER NOT NULL DEFAULT 120,
+  rest_seconds INTEGER NOT NULL DEFAULT 120 CHECK (rest_seconds > 0),
   notes TEXT
 );
 CREATE INDEX IF NOT EXISTS workout_exercises_workout_position_idx
@@ -565,6 +566,7 @@ export function createSqliteWorkoutRepository(
             'exercise-not-found',
             'That exercise is no longer available on this device.',
           );
+        resolveRestSeconds(entry.restSeconds);
         for (const planned of entry.sets ?? [])
           assertMeasurementsValid(
             exercise,
@@ -611,7 +613,7 @@ export function createSqliteWorkoutRepository(
               workoutId,
               entry.exerciseId,
               position,
-              entry.restSeconds ?? DEFAULT_REST_SECONDS,
+              resolveRestSeconds(entry.restSeconds),
               entry.notes ?? null,
               at,
             );
@@ -684,7 +686,7 @@ export function createSqliteWorkoutRepository(
           workoutId,
           exerciseId,
           siblings.length,
-          addOptions.restSeconds ?? DEFAULT_REST_SECONDS,
+          resolveRestSeconds(addOptions.restSeconds),
           addOptions.notes ?? null,
           at,
         );
