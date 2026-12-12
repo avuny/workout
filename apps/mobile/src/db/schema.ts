@@ -19,3 +19,11 @@ export const localSessions = sqliteTable('sessions', {
   updatedAt: text('updated_at').notNull(),
   deletedAt: text('deleted_at'),
 });
+
+export const localExercises = sqliteTable('exercises', {
+  id: text('id').primaryKey(), name: text('name').notNull(), equipment: text('equipment').notNull(),
+  primaryMuscle: text('primary_muscle').notNull(), secondaryMuscles: text('secondary_muscles').notNull().default('[]'),
+  exerciseType: text('exercise_type').notNull().default('strength'), photoUri: text('photo_uri'),
+  isCustom: integer('is_custom', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(), deletedAt: text('deleted_at'),
+});
