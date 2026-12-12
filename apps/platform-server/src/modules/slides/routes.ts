@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { ONBOARDING_IMAGE_MAX_BYTES } from '@avuny/workout-contracts';
+import { ONBOARDING_IMAGE_MAX_BYTES, type SlideImage } from '@avuny/workout-contracts';
 import { SlideServiceError, type SlideService } from '@avuny/workout-slides';
 import type { RouteDef } from '../../route-builder';
 
@@ -125,7 +125,17 @@ export function adminSlideRoutes(service: SlideService): RouteDef[] {
             mimeType: file.type,
             filename: file.name,
           });
-          return c.json(stored, 201);
+          // The wire shape is the contract's `SlideImage`, not the storage port's
+          // shape: the admin app feeds this response straight into
+          // `POST /admin/slides`, whose schema asks for imageUrl/imageMimeType/
+          // imageByteSize. Returning the port's {url,mimeType,byteSize} here made
+          // every create from the admin screen a 400.
+          const body: SlideImage = {
+            imageUrl: stored.url,
+            imageMimeType: stored.mimeType,
+            imageByteSize: stored.byteSize,
+          };
+          return c.json(body, 201);
         } catch (error) {
           return failure(error);
         }

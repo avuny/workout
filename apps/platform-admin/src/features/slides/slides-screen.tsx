@@ -12,6 +12,13 @@ import { useSlides } from './use-slides';
 const acceptList = ONBOARDING_IMAGE_MIME_TYPES.join(',');
 const maxMegabytes = Math.round(ONBOARDING_IMAGE_MAX_BYTES / (1024 * 1024));
 
+/** A 70-byte image is 70 B, not "0 KB": rounding to whole kilobytes lost it. */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kilobytes = bytes / 1024;
+  return kilobytes < 1024 ? `${Math.round(kilobytes)} KB` : `${(kilobytes / 1024).toFixed(1)} MB`;
+}
+
 async function readFile(input: HTMLInputElement): Promise<SlideImageFile | null> {
   const file = input.files?.[0];
   if (!file) return null;
@@ -37,7 +44,7 @@ function SlideRow({
     <li style={{ marginBottom: 12 }}>
       <div style={{ fontSize: 12, color: '#555' }}>
         Slide {slide.position + 1} · {slide.imageMimeType} ·{' '}
-        {Math.round(slide.imageByteSize / 1024)} KB · {slide.isActive ? 'active' : 'inactive'}
+        {formatBytes(slide.imageByteSize)} · {slide.isActive ? 'active' : 'inactive'}
       </div>
       <label style={{ display: 'block' }}>
         Title

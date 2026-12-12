@@ -79,6 +79,33 @@ describe('admin slide API boundary', () => {
 });
 
 describe('admin slide API through the real admin boundary', () => {
+  it('creates a slide from the image the upload route just stored', async () => {
+    const { app, token } = await signedIn();
+
+    const form = new FormData();
+    form.set('image', new File([png(64)], 'slide.png', { type: 'image/png' }));
+    const upload = await app.request('/admin/slides/image', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}` },
+      body: form,
+    });
+    expect(upload.status).toBe(201);
+    const stored = (await upload.json()) as { imageUrl: string; imageMimeType: string; imageByteSize: number };
+
+    // The admin screen posts the upload response straight into create, so the two
+    // wire shapes have to be the same one. This is the seam the fake adapter hid.
+    const created = await app.request('/admin/slides', {
+      method: 'POST',
+      headers: auth(token),
+      body: JSON.stringify({ title: 'Train anywhere', ...stored }),
+    });
+    expect(created.status).toBe(201);
+    const body = (await created.json()) as { imageUrl: string; title: string };
+    expect(body.imageUrl).toBe(stored.imageUrl);
+    expect(body.title).toBe('Train anywhere');
+  });
+
+
   it('signs an admin in, then creates, edits, deactivates and reorders', async () => {
     const { app, token } = await signedIn();
 
@@ -217,17 +244,19 @@ describe('admin slide image upload', () => {
     return { method: 'POST', body: data };
   }
 
-  it('accepts an allowed image and returns its stored url, type and size', async () => {
+  it('accepts an allowed image and answers with the contract image fields', async () => {
     const { app, token } = await signedIn();
     const res = await app.request('/admin/slides/image', {
       ...form(png(16), 'image/png'),
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(201);
-    const stored = (await res.json()) as { url: string; mimeType: string; byteSize: number };
-    expect(stored.mimeType).toBe('image/png');
-    expect(stored.byteSize).toBe(16);
-    expect(stored.url).toContain('memory://slides/');
+    // The contract's names, not the storage port's: this response is posted
+    // straight back as the image part of create.
+    const stored = (await res.json()) as { imageUrl: string; imageMimeType: string; imageByteSize: number };
+    expect(stored.imageMimeType).toBe('image/png');
+    expect(stored.imageByteSize).toBe(16);
+    expect(stored.imageUrl).toContain('memory://slides/');
   });
 
   it('rejects a disallowed type with 400 IMAGE_TYPE_NOT_ALLOWED', async () => {
