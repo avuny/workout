@@ -1,0 +1,80 @@
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { LocalExercise } from '../types';
+import { enumLabel } from '../lib/enums';
+
+export interface ExerciseDetailCopy {
+  back: string;
+  equipment: string;
+  primaryMuscle: string;
+  secondaryMuscles: string;
+  type: string;
+  noImage: string;
+  custom: string;
+}
+
+export interface ExerciseDetailViewProps {
+  copy: ExerciseDetailCopy;
+  exercise: LocalExercise;
+  /** Cached local file URI, or null for the offline placeholder. */
+  imageUri: string | null;
+  onBack: () => void;
+}
+
+/** Pure detail view: image or placeholder, never a network wait. */
+export function ExerciseDetailView({
+  copy,
+  exercise,
+  imageUri,
+  onBack,
+}: ExerciseDetailViewProps) {
+  return (
+    <View style={styles.container}>
+      <Pressable accessibilityRole="button" onPress={onBack}>
+        <Text>{copy.back}</Text>
+      </Pressable>
+      <Text style={styles.title}>
+        {exercise.name}
+        {exercise.isCustom ? ` (${copy.custom})` : ''}
+      </Text>
+      {imageUri ? (
+        <Image
+          accessibilityLabel={exercise.name}
+          resizeMode="contain"
+          source={{ uri: imageUri }}
+          style={styles.image}
+        />
+      ) : (
+        <View style={styles.placeholder}>
+          <Text>{copy.noImage}</Text>
+        </View>
+      )}
+      <Text>
+        {copy.equipment}: {enumLabel(exercise.equipment)}
+      </Text>
+      <Text>
+        {copy.primaryMuscle}: {enumLabel(exercise.primaryMuscle)}
+      </Text>
+      {exercise.secondaryMuscles.length > 0 ? (
+        <Text>
+          {copy.secondaryMuscles}:{' '}
+          {exercise.secondaryMuscles.map(enumLabel).join(', ')}
+        </Text>
+      ) : null}
+      <Text>
+        {copy.type}: {enumLabel(exercise.exerciseType)}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, gap: 12, padding: 16 },
+  title: { fontSize: 24, fontWeight: '700' },
+  image: { height: 240, width: '100%' },
+  placeholder: {
+    alignItems: 'center',
+    height: 240,
+    justifyContent: 'center',
+    width: '100%',
+  },
+});

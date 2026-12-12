@@ -1,2 +1,5 @@
-import { Text, View } from 'react-native';
-export default function Screen() { return <View><Text>exercises</Text></View>; }
+import { ExercisesScreen } from '../../src/features/exercises';
+
+export default function Screen() {
+  return <ExercisesScreen />;
+}
