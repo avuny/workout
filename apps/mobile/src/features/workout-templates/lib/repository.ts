@@ -104,6 +104,14 @@ export function createInMemoryWorkoutTemplateRepository(
       assertUniqueChildIds(template);
       assertTombstoneHierarchy(template);
       const existing = rows.get(template.id);
+      // Parity with the SQLite store (agent-020 review of PR #22 at
+      // `4e7d61e`): a seeded example has `ownerUserId: null`, so the
+      // owner check alone would let a guest save convert it into a
+      // guest-owned template. The existing row being an example is
+      // what makes it read-only.
+      if (existing?.isExample) {
+        throw new Error('Example templates are read-only.');
+      }
       if (existing && existing.ownerUserId !== template.ownerUserId) {
         throw new Error('A template can only be saved by its owner.');
       }

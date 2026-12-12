@@ -561,6 +561,14 @@ describe('example templates (Quick start, Example Templates)', () => {
     expect(await repo.list('u1')).toHaveLength(1);
     expect(await repo.count('u1')).toBe(0);
     await expect(repo.save(example)).rejects.toThrow('read-only');
+    // Parity with SQLite (agent-020 review of PR #22 at `4e7d61e`):
+    // flipping isExample off must not let a guest save overwrite the
+    // seeded example row.
+    await expect(
+      repo.save({ ...example, isExample: false, title: 'Hijacked' }),
+    ).rejects.toThrow('read-only');
+    expect((await repo.get(null, example.id))?.title).toBe(example.title);
+    expect((await repo.get(null, example.id))?.isExample).toBe(true);
     await repo.remove(null, example.id, NOW);
     expect(await repo.get('u1', example.id)).not.toBeNull();
   });
