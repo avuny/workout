@@ -23,7 +23,19 @@ mobile screens. No server surface in this slice.
   seconds, reps. Weight display converts to lb at the edge only.
 - Completing a set starts the rest timer (default 120s, per workout
   exercise). Previous values from the most recent finished workout
-  with the same exercise show as hints, derived by query.
+  with the same exercise show as hints, derived by query. Only
+  completed sets hint: a newer workout with no completed set for the
+  exercise does not shadow older values, and a duplicate exercise
+  entry resolves to the entry with the most completed sets.
+- Reads are owner-scoped: the picker returns catalog rows plus the
+  owner's own custom exercises, and active workout, history and
+  hints never surface another account's rows on a shared device.
+  Structural edits are active-only; history edit on a finished
+  workout is measurement updates, rename and delete, and history
+  delete refuses an active workout. Set measurements are validated
+  at the repository boundary against the exercise type's field
+  matrix, and a completed set cannot be edited into an incomplete
+  or invalid state.
 - Deletes and discards are tombstones. Discard and history delete
   confirm first and close only on success.
 - Features and limits are checked through entitlements, never plan

@@ -17,8 +17,10 @@ import { historyEntries, type HistoryEntry } from '../lib/history';
  */
 export default function HistoryScreen({
   repository,
+  ownerUserId = null,
 }: {
   repository: WorkoutRepository;
+  ownerUserId?: string | null;
 }) {
   const [details, setDetails] = useState<WorkoutDetail[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,12 +32,12 @@ export default function HistoryScreen({
 
   const reload = useCallback(async () => {
     const [history, unit] = await Promise.all([
-      repository.listHistory(),
+      repository.listHistory(ownerUserId),
       repository.getWeightUnit(),
     ]);
     setDetails(history);
     setWeightUnit(unit);
-  }, [repository]);
+  }, [ownerUserId, repository]);
 
   useEffect(() => {
     let cancelled = false;

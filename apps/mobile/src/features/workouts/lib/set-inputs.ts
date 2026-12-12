@@ -38,10 +38,20 @@ function isValidValue(field: SetField, value: number): boolean {
   return value >= 0;
 }
 
+const ALL_SET_FIELDS: readonly SetField[] = [
+  'weightKg',
+  'reps',
+  'durationSeconds',
+  'distanceMeters',
+];
+
 /**
  * Validates set measurements for an exercise type. Incomplete sets may
- * carry partial or null values, but any value present must be valid.
- * A set being completed must carry every field its exercise type needs.
+ * carry partial or null values, but any value present must be valid,
+ * and a value in a field outside the exercise type's matrix (for
+ * example `distanceMeters` on a weight-reps set) is invalid, never
+ * silently stored. A set being completed must carry every field its
+ * exercise type needs.
  */
 export function validateSetMeasurements(
   exerciseType: ExerciseType,
@@ -49,7 +59,12 @@ export function validateSetMeasurements(
   options: { completed: boolean },
 ): SetFieldError[] {
   const errors: SetFieldError[] = [];
-  for (const field of setFieldsForExerciseType(exerciseType)) {
+  const allowed = setFieldsForExerciseType(exerciseType);
+  for (const field of ALL_SET_FIELDS) {
+    if (!allowed.includes(field) && measurements[field] !== null)
+      errors.push({ field, code: 'invalid' });
+  }
+  for (const field of allowed) {
     const value = measurements[field];
     if (value === null) {
       if (options.completed) errors.push({ field, code: 'required' });

@@ -62,6 +62,21 @@ describe('set inputs by exercise type', () => {
     ).toBe(true);
   });
 
+  it('rejects values outside the exercise type matrix', () => {
+    expect(
+      validateSetMeasurements(
+        'weight-reps',
+        {
+          ...EMPTY_SET_MEASUREMENTS,
+          weightKg: 60,
+          reps: 8,
+          distanceMeters: 100,
+        },
+        { completed: true },
+      ),
+    ).toEqual([{ field: 'distanceMeters', code: 'invalid' }]);
+  });
+
   it('rejects invalid values even on an incomplete set', () => {
     expect(
       validateSetMeasurements(

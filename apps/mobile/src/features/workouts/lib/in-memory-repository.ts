@@ -12,7 +12,7 @@ import {
   type ExercisePickerSource,
   type WorkoutRepository,
 } from './repository';
-import { canCompleteSet, EMPTY_SET_MEASUREMENTS } from './set-inputs';
+import { canCompleteSet, validateSetMeasurements } from './set-inputs';
 import { DEFAULT_REST_SECONDS, restEndsAt } from './timing';
 import {
   moveToPosition,
@@ -156,24 +156,78 @@ export function createInMemoryWorkoutRepository(
     }
   }
 
+  function assertActive(workout: Workout): void {
+    if (workout.status !== 'active')
+      throw new WorkoutRepositoryError(
+        'workout-not-active',
+        'Only an active workout can be changed this way. Finished workouts can be edited from History.',
+      );
+  }
+
+  /** Catalog rows are visible to everyone; custom rows only to their owner. */
+  function exerciseVisibleTo(
+    exercise: Exercise,
+    ownerUserId: string | null,
+  ): boolean {
+    return !exercise.isCustom || exercise.ownerUserId === ownerUserId;
+  }
+
+  function assertMeasurementsValid(
+    exercise: Exercise,
+    measurements: SetMeasurements,
+    completed: boolean,
+  ): void {
+    const errors = validateSetMeasurements(
+      exercise.exerciseType,
+      measurements,
+      { completed },
+    );
+    if (errors.length > 0)
+      throw new WorkoutRepositoryError(
+        'set-invalid',
+        'Those set values do not fit this exercise.',
+      );
+  }
+
+  function normalizeMeasurements(
+    partial: Partial<SetMeasurements>,
+  ): SetMeasurements {
+    return {
+      weightKg: partial.weightKg ?? null,
+      reps: partial.reps ?? null,
+      durationSeconds: partial.durationSeconds ?? null,
+      distanceMeters: partial.distanceMeters ?? null,
+    };
+  }
+
   return {
-    async listPickerExercises() {
+    async listPickerExercises(ownerUserId) {
       return store.exercises
-        .filter((exercise) => exercise.deletedAt === null)
+        .filter(
+          (exercise) =>
+            exercise.deletedAt === null &&
+            exerciseVisibleTo(exercise, ownerUserId),
+        )
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((exercise) => ({ ...exercise }));
     },
 
-    async getActiveWorkout() {
+    async getActiveWorkout(ownerUserId) {
       const active = store.workouts.find(
-        (row) => row.status === 'active' && row.deletedAt === null,
+        (row) =>
+          row.status === 'active' &&
+          row.deletedAt === null &&
+          row.ownerUserId === ownerUserId,
       );
       return active ? detail(active) : null;
     },
 
     async startWorkout(ownerUserId, options = {}) {
       const existing = store.workouts.find(
-        (row) => row.status === 'active' && row.deletedAt === null,
+        (row) =>
+          row.status === 'active' &&
+          row.deletedAt === null &&
+          row.ownerUserId === ownerUserId,
       );
       if (existing)
         throw new WorkoutRepositoryError(
@@ -184,10 +238,19 @@ export function createInMemoryWorkoutRepository(
       // routine-started workout is created atomically or not at all.
       for (const entry of options.exercises ?? []) {
         const exercise = exerciseById(entry.exerciseId);
-        if (exercise.deletedAt !== null)
+        if (
+          exercise.deletedAt !== null ||
+          !exerciseVisibleTo(exercise, ownerUserId)
+        )
           throw new WorkoutRepositoryError(
             'exercise-not-found',
             'That exercise is no longer available on this device.',
+          );
+        for (const planned of entry.sets ?? [])
+          assertMeasurementsValid(
+            exercise,
+            normalizeMeasurements(planned),
+            false,
           );
       }
       const at = isoNow();
@@ -228,8 +291,7 @@ export function createInMemoryWorkoutRepository(
             deletedAt: null,
             workoutExerciseId: workoutExercise.id,
             position: setPosition,
-            ...EMPTY_SET_MEASUREMENTS,
-            ...measurements,
+            ...normalizeMeasurements(measurements),
             completedAt: null,
           });
         });
@@ -244,17 +306,26 @@ export function createInMemoryWorkoutRepository(
       return workout ? detail(workout) : null;
     },
 
-    async listHistory() {
+    async listHistory(ownerUserId) {
       return store.workouts
-        .filter((row) => row.status === 'finished' && row.deletedAt === null)
+        .filter(
+          (row) =>
+            row.status === 'finished' &&
+            row.deletedAt === null &&
+            row.ownerUserId === ownerUserId,
+        )
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .map((workout) => detail(workout));
     },
 
     async addExercise(workoutId, exerciseId, options = {}) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       const exercise = exerciseById(exerciseId);
-      if (exercise.deletedAt !== null)
+      if (
+        exercise.deletedAt !== null ||
+        !exerciseVisibleTo(exercise, workout.ownerUserId)
+      )
         throw new WorkoutRepositoryError(
           'exercise-not-found',
           'That exercise is no longer available on this device.',
@@ -280,6 +351,7 @@ export function createInMemoryWorkoutRepository(
 
     async removeExercise(workoutId, workoutExerciseId) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       const row = workoutExerciseById(workoutId, workoutExerciseId);
       const at = isoNow();
       row.deletedAt = at;
@@ -304,6 +376,7 @@ export function createInMemoryWorkoutRepository(
 
     async moveExercise(workoutId, workoutExerciseId, toIndex) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       workoutExerciseById(workoutId, workoutExerciseId);
       const at = isoNow();
       const moved = moveToPosition(
@@ -328,7 +401,14 @@ export function createInMemoryWorkoutRepository(
 
     async addSet(workoutId, workoutExerciseId, measurements = {}) {
       const workout = workoutById(workoutId);
-      workoutExerciseById(workoutId, workoutExerciseId);
+      assertActive(workout);
+      const parent = workoutExerciseById(workoutId, workoutExerciseId);
+      const normalized = normalizeMeasurements(measurements);
+      assertMeasurementsValid(
+        exerciseById(parent.exerciseId),
+        normalized,
+        false,
+      );
       const at = isoNow();
       const siblings = orderedByPosition(
         store.sets.filter((row) => row.workoutExerciseId === workoutExerciseId),
@@ -340,8 +420,7 @@ export function createInMemoryWorkoutRepository(
         deletedAt: null,
         workoutExerciseId,
         position: siblings.length,
-        ...EMPTY_SET_MEASUREMENTS,
-        ...measurements,
+        ...normalized,
         completedAt: null,
       });
       touch(workout);
@@ -351,7 +430,22 @@ export function createInMemoryWorkoutRepository(
     async updateSet(workoutId, setId, measurements) {
       const workout = workoutById(workoutId);
       const set = setById(workoutId, setId);
-      Object.assign(set, measurements);
+      const parent = workoutExerciseById(workoutId, set.workoutExerciseId);
+      const merged: SetMeasurements = {
+        weightKg: set.weightKg,
+        reps: set.reps,
+        durationSeconds: set.durationSeconds,
+        distanceMeters: set.distanceMeters,
+        ...measurements,
+      };
+      // A completed set stays complete: editing it in the workout or
+      // from History can never null out or invalidate its values.
+      assertMeasurementsValid(
+        exerciseById(parent.exerciseId),
+        merged,
+        set.completedAt !== null,
+      );
+      Object.assign(set, merged);
       set.updatedAt = isoNow();
       touch(workout);
       return detail(workout);
@@ -359,6 +453,7 @@ export function createInMemoryWorkoutRepository(
 
     async removeSet(workoutId, setId) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       const set = setById(workoutId, setId);
       const at = isoNow();
       set.deletedAt = at;
@@ -377,11 +472,7 @@ export function createInMemoryWorkoutRepository(
 
     async completeSet(workoutId, setId) {
       const workout = workoutById(workoutId);
-      if (workout.status !== 'active')
-        throw new WorkoutRepositoryError(
-          'workout-not-active',
-          'Only an active workout can complete sets.',
-        );
+      assertActive(workout);
       const set = setById(workoutId, setId);
       const parent = workoutExerciseById(workoutId, set.workoutExerciseId);
       const exercise = exerciseById(parent.exerciseId);
@@ -407,17 +498,44 @@ export function createInMemoryWorkoutRepository(
 
     async uncompleteSet(workoutId, setId) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       const set = setById(workoutId, setId);
+      // The running rest belongs to the most recently completed set;
+      // uncompleting an earlier set must not cancel it. This derives
+      // from persisted completedAt, so no extra column is needed.
+      const latestCompletedAt = store.sets
+        .filter((candidate) => candidate.deletedAt === null)
+        .filter((candidate) =>
+          store.workoutExercises.some(
+            (row) =>
+              row.id === candidate.workoutExerciseId &&
+              row.workoutId === workoutId &&
+              row.deletedAt === null,
+          ),
+        )
+        .reduce<string | null>(
+          (latest, candidate) =>
+            candidate.completedAt !== null &&
+            (latest === null || candidate.completedAt > latest)
+              ? candidate.completedAt
+              : latest,
+          null,
+        );
+      const wasLatest =
+        set.completedAt !== null && set.completedAt === latestCompletedAt;
       set.completedAt = null;
       set.updatedAt = isoNow();
-      workout.restEndsAt = null;
-      workout.restDurationSeconds = null;
+      if (wasLatest) {
+        workout.restEndsAt = null;
+        workout.restDurationSeconds = null;
+      }
       touch(workout);
       return detail(workout);
     },
 
     async skipRest(workoutId) {
       const workout = workoutById(workoutId);
+      assertActive(workout);
       workout.restEndsAt = null;
       workout.restDurationSeconds = null;
       touch(workout);
@@ -452,7 +570,13 @@ export function createInMemoryWorkoutRepository(
     },
 
     async deleteHistoryWorkout(workoutId) {
-      tombstoneWorkout(workoutById(workoutId));
+      const workout = workoutById(workoutId);
+      if (workout.status !== 'finished')
+        throw new WorkoutRepositoryError(
+          'workout-not-finished',
+          'Only a finished workout can be deleted from History. Discard an active workout instead.',
+        );
+      tombstoneWorkout(workout);
     },
 
     async renameWorkout(workoutId, title) {
@@ -462,11 +586,11 @@ export function createInMemoryWorkoutRepository(
       return detail(workout);
     },
 
-    async previousHints(exerciseId, currentWorkoutId) {
+    async previousHints(ownerUserId, exerciseId, currentWorkoutId) {
       const details = store.workouts
         .filter((row) => row.deletedAt === null)
         .map((workout) => detail(workout));
-      return previousHints(details, exerciseId, currentWorkoutId);
+      return previousHints(details, exerciseId, currentWorkoutId, ownerUserId);
     },
 
     async getWeightUnit() {

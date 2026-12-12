@@ -9,10 +9,14 @@ import type {
  * Exercise rows for the picker. The container reads through this
  * interface only, so Slice 3's exercises module public surface can
  * supply it once integrated without touching workout screens.
- * Picker rows exclude tombstones and include custom exercises.
+ * Picker rows exclude tombstones and include catalog exercises plus
+ * the owner's own custom exercises. Another account's custom rows on
+ * a shared device are never returned: the owner is an explicit
+ * parameter, not ambient state, so Slice 3's public surface can
+ * filter `isCustom` rows by it.
  */
 export interface ExercisePickerSource {
-  listPickerExercises(): Promise<Exercise[]>;
+  listPickerExercises(ownerUserId: string | null): Promise<Exercise[]>;
 }
 
 /** One exercise, with its planned sets, in a routine-started workout. */
@@ -43,19 +47,34 @@ export interface StartWorkoutOptions {
  * through this interface only, so that swap touches no screen code.
  *
  * Invariants every implementation keeps:
- * - one active workout at a time, restored after relaunch;
+ * - one active workout at a time per owner (guest-local included),
+ *   restored after relaunch; reads that list workouts are
+ *   owner-scoped, so another account's rows never surface;
  * - every change persists immediately, with parent `updated_at` bumps;
  * - deletes and discards are tombstones, never hard deletes;
- * - elapsed and rest time derive from persisted timestamps.
+ * - elapsed and rest time derive from persisted timestamps;
+ * - status guards are explicit: structural edits (add/remove/move
+ *   exercise, add/remove set), complete/uncomplete, skip-rest, finish
+ *   and discard are active-only; history edit on a finished workout
+ *   is measurement updates, rename and delete only, and
+ *   `deleteHistoryWorkout` refuses an active workout so it cannot
+ *   bypass the discard confirmation;
+ * - set measurements are validated at this boundary against the
+ *   exercise type's field matrix: values outside the matrix or
+ *   invalid values are refused, and a completed set can never be
+ *   edited into an incomplete or invalid state;
+ * - detail joins always find their exercise row (tombstoned rows
+ *   included): the SQLite foreign key makes a missing row
+ *   unreachable once the allocated migration lands.
  */
 export interface WorkoutRepository {
-  getActiveWorkout(): Promise<WorkoutDetail | null>;
+  getActiveWorkout(ownerUserId: string | null): Promise<WorkoutDetail | null>;
   startWorkout(
     ownerUserId: string | null,
     options?: StartWorkoutOptions,
   ): Promise<WorkoutDetail>;
   getWorkout(workoutId: string): Promise<WorkoutDetail | null>;
-  listHistory(): Promise<WorkoutDetail[]>;
+  listHistory(ownerUserId: string | null): Promise<WorkoutDetail[]>;
   addExercise(
     workoutId: string,
     exerciseId: string,
@@ -95,6 +114,7 @@ export interface WorkoutRepository {
     title: string | null,
   ): Promise<WorkoutDetail>;
   previousHints(
+    ownerUserId: string | null,
     exerciseId: string,
     currentWorkoutId: string,
   ): Promise<SetMeasurements[]>;
@@ -110,7 +130,9 @@ export class WorkoutRepositoryError extends Error {
       | 'exercise-not-found'
       | 'set-not-found'
       | 'set-incomplete'
-      | 'workout-not-active',
+      | 'set-invalid'
+      | 'workout-not-active'
+      | 'workout-not-finished',
     message: string,
   ) {
     super(message);

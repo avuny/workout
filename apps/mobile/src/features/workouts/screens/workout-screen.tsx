@@ -82,6 +82,7 @@ export default function WorkoutScreen({
             [
               entry.exercise.id,
               await repository.previousHints(
+                ownerUserId,
                 entry.exercise.id,
                 next.workout.id,
               ),
@@ -90,7 +91,7 @@ export default function WorkoutScreen({
       );
       if (mounted.current) setHints(Object.fromEntries(entries));
     },
-    [repository],
+    [ownerUserId, repository],
   );
 
   const apply = useCallback(
@@ -108,7 +109,7 @@ export default function WorkoutScreen({
     (async () => {
       try {
         const [active, unit] = await Promise.all([
-          repository.getActiveWorkout(),
+          repository.getActiveWorkout(ownerUserId),
           repository.getWeightUnit(),
         ]);
         if (cancelled) return;
@@ -124,7 +125,7 @@ export default function WorkoutScreen({
     return () => {
       cancelled = true;
     };
-  }, [apply, repository]);
+  }, [apply, ownerUserId, repository]);
 
   async function run(action: () => Promise<WorkoutDetail | null>) {
     try {
@@ -150,7 +151,7 @@ export default function WorkoutScreen({
     setPickerOpen(true);
     setPickerLoading(true);
     try {
-      setPickerExercises(await pickerSource.listPickerExercises());
+      setPickerExercises(await pickerSource.listPickerExercises(ownerUserId));
     } catch {
       setError('Exercises could not be loaded from this device.');
     } finally {

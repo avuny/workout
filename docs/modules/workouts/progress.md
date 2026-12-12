@@ -13,6 +13,13 @@ demo runs end to end on the exact merged head.
       reorder, history semantics, previous hints, entitlement limit
       check, pure views and containers over a repository interface,
       colocated tests green on the branch head
+- [x] Agent-019 draft-stage cross-review findings on PR #21
+      addressed in the feature modules: owner-scoped picker, active
+      workout, history and hints; explicit status guards with
+      history delete refusing active workouts; measurement
+      validation at the repository boundary including off-matrix
+      fields; completed-only previous hints; uncompleting an earlier
+      set keeps the running rest timer. Colocated tests cover each
 - [ ] Workout contracts in `packages/contracts` (shared edit named
       on #18, waiting on timing)
 - [ ] Mobile SQLite schema, allocated migration and repository;

@@ -123,41 +123,58 @@ export function historyEntries(
 }
 
 /**
- * Previous-value hints for one exercise: set measurements by position
- * from the most recent finished workout, other than the current one,
- * that contains the exercise. Hints are derived by query and are
- * never stored copies on the current workout.
+ * Previous-value hints for one exercise: completed set measurements,
+ * in set order, from the most recent finished workout owned by the
+ * same owner, other than the current one, that contains the exercise
+ * with at least one completed set. A later workout whose sets for the
+ * exercise are all incomplete does not shadow older completed values.
+ * If the exercise appears twice in that workout, the entry with the
+ * most completed sets wins (ties go to the earlier entry), so a
+ * duplicate entry never silently replaces the main one. Hints are
+ * derived by query and are never stored copies on the current workout.
  */
 export function previousHints(
   details: readonly WorkoutDetail[],
   exerciseId: string,
   currentWorkoutId: string,
+  ownerUserId: string | null,
 ): SetMeasurements[] {
   const candidates = details
     .filter(
       (detail) =>
         detail.workout.id !== currentWorkoutId &&
+        detail.workout.ownerUserId === ownerUserId &&
         detail.workout.status === 'finished' &&
-        detail.workout.deletedAt === null &&
-        detail.exercises.some(
-          (entry) =>
-            entry.workoutExercise.exerciseId === exerciseId &&
-            entry.workoutExercise.deletedAt === null,
-        ),
+        detail.workout.deletedAt === null,
     )
     .sort((a, b) => b.workout.startedAt.localeCompare(a.workout.startedAt));
-  const latest = candidates[0];
-  if (!latest) return [];
-  const entry = latest.exercises.find(
-    (candidate) =>
-      candidate.workoutExercise.exerciseId === exerciseId &&
-      candidate.workoutExercise.deletedAt === null,
-  );
-  if (!entry) return [];
-  return orderedByPosition(entry.sets).map((set) => ({
-    weightKg: set.weightKg,
-    reps: set.reps,
-    durationSeconds: set.durationSeconds,
-    distanceMeters: set.distanceMeters,
-  }));
+  for (const candidate of candidates) {
+    const entries = candidate.exercises
+      .filter(
+        (entry) =>
+          entry.workoutExercise.exerciseId === exerciseId &&
+          entry.workoutExercise.deletedAt === null,
+      )
+      .map((entry) => ({
+        entry,
+        completed: orderedByPosition(entry.sets).filter(
+          (set) => set.completedAt !== null,
+        ),
+      }))
+      .filter(({ completed }) => completed.length > 0)
+      .sort(
+        (a, b) =>
+          b.completed.length - a.completed.length ||
+          a.entry.workoutExercise.position - b.entry.workoutExercise.position,
+      );
+    const best = entries[0];
+    if (best)
+      return best.completed.map((set) => ({
+        weightKg: set.weightKg,
+        reps: set.reps,
+        durationSeconds: set.durationSeconds,
+        distanceMeters: set.distanceMeters,
+      }));
+  }
+  return [];
 }
