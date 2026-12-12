@@ -51,7 +51,12 @@ export interface StartWorkoutOptions {
  *   restored after relaunch; reads that list workouts are
  *   owner-scoped, so another account's rows never surface;
  * - every change persists immediately, with parent `updated_at` bumps;
- * - deletes and discards are tombstones, never hard deletes;
+ * - deletes and discards are tombstones, never hard deletes, and the
+ *   tombstone hierarchy holds at row level: removing an entry
+ *   tombstones its sets, discarding/deleting a workout tombstones
+ *   every entry and set, so per-record sync never sees a live child
+ *   under a deleted parent (same invariant agent-021 enforces at the
+ *   routines `save` boundary, PR #22);
  * - elapsed and rest time derive from persisted timestamps;
  * - status guards are explicit: structural edits (add/remove/move
  *   exercise, add/remove set), complete/uncomplete, skip-rest, finish

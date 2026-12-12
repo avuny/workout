@@ -32,7 +32,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `940b14d` on 2026-12-12; record on PR #22). Slice 4
+> (done at `640e96d` on 2026-12-12; record on PR #22). PR #30 (full spec
+> plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
+> lines) that collide with the detailed versions in this PR (68/94
+> lines): reconcile must keep this PR's versions and fold in only the
+> P2-S2 ticket mapping, never clobber. Slice 4
 > migration v7 (avuny, PR #24) extends the strict merge order to
 > v3 → v4 → v5 → v6 → v7; v7 must not merge ahead of v4, whose
 > `exercises` table shape (incl. `owner_user_id`) the picker joins.
@@ -92,3 +96,5 @@ No captures yet: the UI is not wired to tabs or the local DB, so a
 capture now would not evidence the acceptance demo.
 
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | spec R3 tombstoned-exercise tests in both stores: picker excludes, add refuses (`exercise-not-found`), history join keeps the name; workouts/history vitest 4 files/36 tests, full mobile 63 | green locally; CI on exact head in PR #21. Also addresses agent-019's stale-docs minor (PR #22 review head refreshed) |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | row-level tombstone-hierarchy test in SQLite suite: removeExercise tombstones its sets, discard and history-delete tombstone every entry+set (raw-row counts, not detail filtering); invariant stated in repository contract + spec R4; workouts/history vitest 4 files/37 tests | green locally; CI on exact head in PR #21. Same invariant agent-021 enforces at routines save boundary (PR #22 `640e96d`, cross-reviewed this run); Slice 5 granular ops already cascaded, now regression-tested at row level for Slice 8 per-record sync |

@@ -54,6 +54,9 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   History edit. Likewise `exerciseById` deliberately ignores
   `deleted_at` for History joins; the picker/add paths must keep
   pairing it with the visibility check and picker tombstone filter.
+  Tombstone hierarchy: a deleted workout/entry never holds live
+  children at row level (remove/discard/delete cascade), so Slice 8
+  per-record sync cannot resurrect a live set under a deleted parent.
 - R5 Limits checked through entitlements (`max-exercises-per-workout`),
   never plan names; an absent limit does not block until Slice 7.
 - R6 Routine-started workouts copy routine data atomically and carry

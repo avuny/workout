@@ -358,6 +358,61 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     db.close();
   });
 
+  it('tombstone hierarchy holds at row level for sync (no live child under a deleted parent)', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const liveChildren = (workoutId: string) =>
+      db
+        .prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM workout_exercises
+               WHERE workout_id = ? AND deleted_at IS NULL) AS entries,
+             (SELECT COUNT(*) FROM workout_sets s
+               JOIN workout_exercises e ON e.id = s.workout_exercise_id
+               WHERE e.workout_id = ? AND s.deleted_at IS NULL) AS sets`,
+        )
+        .get(workoutId, workoutId) as { entries: number; sets: number };
+
+    // removeExercise tombstones the entry's sets with it.
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    let detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    await repo.addSet(started.workout.id, benchEntry.workoutExercise.id, {
+      weightKg: 60,
+      reps: 8,
+    });
+    await repo.addSet(started.workout.id, plankEntry.workoutExercise.id, {
+      durationSeconds: 45,
+    });
+    expect(liveChildren(started.workout.id)).toEqual({ entries: 2, sets: 2 });
+    await repo.removeExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+    );
+    expect(liveChildren(started.workout.id)).toEqual({ entries: 1, sets: 1 });
+
+    // Discard tombstones every remaining entry and set, so per-record
+    // sync never sees a live child under the deleted workout.
+    await repo.discardWorkout(started.workout.id);
+    expect(liveChildren(started.workout.id)).toEqual({ entries: 0, sets: 0 });
+
+    // History delete cascades the same way.
+    const second = await repo.startWorkout(null);
+    detail = await repo.addExercise(second.workout.id, bench.id);
+    await repo.addSet(
+      second.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      { weightKg: 60, reps: 8 },
+    );
+    await repo.finishWorkout(second.workout.id);
+    await repo.deleteHistoryWorkout(second.workout.id);
+    expect(liveChildren(second.workout.id)).toEqual({ entries: 0, sets: 0 });
+    db.close();
+  });
+
   it('refuses operations on tombstoned sets and entries', async () => {
     const db = new DatabaseSync(':memory:');
     seedExercises(db, [bench, plank]);
