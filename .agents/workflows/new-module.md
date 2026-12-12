@@ -27,7 +27,13 @@ invariants tested. Contracts first, always.
    sync via the outbox, never direct network writes from screens.
 7. **Tests.** Contract tests, service/integration tests for domain rules,
    limit/entitlement tests where gated, offline behaviour tests on mobile.
-8. **Docs.** Update `docs/spec.md` if behaviour or tickets change;
-   `docs/memory/decisions.md` for decisions, `traps.md` for pitfalls found.
+8. **Docs.** Create/update `docs/modules/<module>/spec.md` +
+   `PROGRESS.md` + `captures/` from `docs/templates/` in the same PR
+   (`.agents/rules/60-module-docs.md`), plus a row in
+   `docs/modules/README.md`. Update `docs/spec.md` if behaviour or
+   tickets change; `docs/memory/decisions.md` for decisions, `traps.md`
+   for pitfalls found.
 9. **Evidence.** PR body: plan, criterion-by-criterion evidence, what ran —
-   on the exact head. Captures only if UI changed.
+   on the exact head. UI captures go in the module's `captures/` from the
+   exact head, linked from `PROGRESS.md`; tick tasks there only with
+   evidence in its verification log.
