@@ -83,7 +83,7 @@ describe('admin slide API through the real admin boundary', () => {
     const { app, token } = await signedIn();
 
     const form = new FormData();
-    form.set('image', new File([png(64)], 'slide.png', { type: 'image/png' }));
+    form.set('image', new File([new Uint8Array(png(64))], 'slide.png', { type: 'image/png' }));
     const upload = await app.request('/admin/slides/image', {
       method: 'POST',
       headers: { authorization: `Bearer ${token}` },
