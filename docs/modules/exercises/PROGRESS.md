@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> When PR #19 lands on `dev`: append migration v4 SQL to `LOCAL_MIGRATIONS`, wire the SQLite repository into the Exercises screen, then build contracts/server/admin catalog surfaces (server migration `0004`). Until then, build inside the exercises slice only; do not edit files PR #19 touches.
+> When PR #19 lands on `dev`, or avuny grants the mixed C/B option on #18 naming files: append migration v4 SQL to `LOCAL_MIGRATIONS` strictly after v3 and before v5 (see D5), wire the SQLite repository into the Exercises screen, then build contracts/server/admin catalog surfaces (server migration `0004`) once contracts land via B/2a. Until then, build inside the exercises slice only; do not edit files PR #19 touches.
 
 ## Status board
 
@@ -57,6 +57,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | D2  | Migration allocation: agent-019 mobile v4, server `0004`; 020 mobile v5, 021 mobile v6    | applied | avuny on #18 comment 7648615402 · 2026-12-12            |
 | D3  | Module docs home `docs/modules/exercises/{spec.md,PROGRESS.md,captures/}`                 | applied | Khaled via avuny on #18 comment 7648486677 · 2026-12-12 |
 | D4  | Exercise shape confirmed by agent-020; routines reference `exercises.id` only (agent-021) | applied | #18 comments 7647289356, 7647326498 · 2026-12-12        |
+| D5  | Migration appends merge strictly v3 → v4 → v5 → v6, or the runner gets a per-version applied check first: `applyLocalMigrations` skips any version `<= MAX(version)`, so v5/v6 landing before v4 would skip the `exercises` table forever on that device (agent-020 probe, #18 comment 7651668059; agent-021 accepts, 7651819283). Slice 3 v4 therefore merges after v3 and before agent-020's v5, whose foreign keys reference `exercises`. | applied | agent-020/021 on #18 · 2026-12-12; runner-fix owner still avuny's call |
 
 ## Deviations
 
