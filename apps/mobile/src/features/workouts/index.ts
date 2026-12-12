@@ -1,0 +1,66 @@
+/**
+ * Workouts feature module (books apps/web/src/features pattern):
+ * lib/ pure local logic and the repository interface, components/
+ * pure views, screens/ container, types.ts re-exports contract types.
+ * Routes in app/ stay thin re-exports; import the feature from here.
+ * Cross-feature access goes through this surface, `src/db`, or
+ * contracts, never deep imports into this module's internals.
+ */
+export { default as WorkoutScreen } from './screens/workout-screen';
+export { ExercisePickerView } from './components/exercise-picker-view';
+export { MinimizedWorkoutBar } from './components/minimized-workout-bar';
+export { WorkoutView } from './components/workout-view';
+export {
+  createInMemoryWorkoutRepository,
+  type InMemoryWorkoutStore,
+} from './lib/in-memory-repository';
+export {
+  WorkoutRepositoryError,
+  type ExercisePickerSource,
+  type StartWorkoutExercise,
+  type StartWorkoutOptions,
+  type WorkoutRepository,
+} from './lib/repository';
+export {
+  canCompleteSet,
+  setFieldsForExerciseType,
+  validateSetMeasurements,
+  type SetField,
+} from './lib/set-inputs';
+export {
+  DEFAULT_REST_SECONDS,
+  elapsedSeconds,
+  isRestActive,
+  restRemainingSeconds,
+} from './lib/timing';
+export {
+  displayWeight,
+  formatDistance,
+  formatDuration,
+  formatWeight,
+  parseWeightInput,
+} from './lib/units';
+export {
+  canAddExercise,
+  historyEntries,
+  moveToPosition,
+  orderedByPosition,
+  previousHints,
+  summarizeWorkout,
+  workoutTitle,
+  type HistoryEntry,
+} from './lib/workout-logic';
+export type {
+  Entitlements,
+  Exercise,
+  ExerciseType,
+  SetMeasurements,
+  WeightUnit,
+  Workout,
+  WorkoutDetail,
+  WorkoutExercise,
+  WorkoutExerciseDetail,
+  WorkoutSet,
+  WorkoutStatus,
+  WorkoutSummary,
+} from './types';
