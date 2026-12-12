@@ -67,6 +67,34 @@ describe('onboarding slide service', () => {
     expect(after.version).not.toBe(before.version);
   });
 
+  it('keeps the published version stable while the published set is unchanged', async () => {
+    const { service, ids } = await seeded();
+    const first = await service.listPublic();
+    // The clock moves on between calls; the version must not.
+    const second = await service.listPublic();
+    expect(second.version).toBe(first.version);
+
+    // Editing a slide that is not published leaves the carousel untouched, so a
+    // cached client must not be invalidated for a change it cannot see.
+    await service.setActive(ids[1]!, { isActive: false });
+    const afterDeactivate = await service.listPublic();
+    await service.updateSlide(ids[1]!, { title: 'Track everything, later' });
+    const afterEditOfUnpublished = await service.listPublic();
+    expect(afterEditOfUnpublished.version).toBe(afterDeactivate.version);
+    expect(afterEditOfUnpublished.slides.map((slide) => slide.title)).not.toContain(
+      'Track everything, later',
+    );
+  });
+
+  it('changes the published version when a published slide is edited', async () => {
+    const { service, ids } = await seeded();
+    const before = await service.listPublic();
+    await service.updateSlide(ids[0]!, { title: 'Train anywhere, every day' });
+    const after = await service.listPublic();
+    expect(after.version).not.toBe(before.version);
+    expect(after.slides.map((slide) => slide.title)).toContain('Train anywhere, every day');
+  });
+
   it('rejects a reorder that is not a full permutation', async () => {
     const { service, ids } = await seeded();
     await expect(service.reorder({ slideIds: [ids[0]!, ids[1]!] })).rejects.toMatchObject({
