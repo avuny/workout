@@ -16,6 +16,7 @@ import {
   workoutToRoutine,
   type RoutineWriteContext,
 } from './routine';
+import { createInMemoryRoutineRepository } from './repository';
 
 const SQUAT = '11111111-1111-4111-8111-111111111111';
 const PLANK = '22222222-2222-4222-8222-222222222222';
@@ -445,5 +446,51 @@ describe('agent-020 draft-review findings', () => {
     expect(validateRoutineDraft(bad, TYPES).map((e) => e.path)).toContain(
       'exercises.0.sets.0.weightKg',
     );
+  });
+});
+
+describe('in-memory repository parity with SQLite', () => {
+  it('rejects resurrecting a dropped exercise or set', async () => {
+    const repo = createInMemoryRoutineRepository();
+    const routine = draftToRoutine(draft(), context());
+    await repo.save(routine);
+    // Trimmed edit: second exercise dropped, one set dropped.
+    const trimmed = structuredClone(routine);
+    trimmed.exercises = trimmed.exercises.slice(0, 1);
+    trimmed.exercises[0]!.sets = trimmed.exercises[0]!.sets.slice(0, 1);
+    trimmed.updatedAt = '2026-12-12T10:00:00.000Z';
+    await repo.save(trimmed);
+    const stored = await repo.get(null, routine.id);
+    expect(
+      stored?.exercises.find((e) => e.id === routine.exercises[1]!.id)
+        ?.deletedAt,
+    ).not.toBeNull();
+    // Re-saving the original aggregate must not bring them back.
+    await expect(
+      repo.save({ ...routine, updatedAt: trimmed.updatedAt }),
+    ).rejects.toThrow('saved back to life');
+    const setOnly = structuredClone(trimmed);
+    setOnly.exercises[0]!.sets = routine.exercises[0]!.sets;
+    await expect(repo.save(setOnly)).rejects.toThrow('deleted routine set');
+  });
+
+  it('rejects child ids belonging to another routine', async () => {
+    const repo = createInMemoryRoutineRepository();
+    const mine = draftToRoutine(draft(), context());
+    const other = draftToRoutine({ ...draft(), title: 'Other' }, context());
+    other.id = 'other-routine';
+    for (const exercise of other.exercises) {
+      exercise.id = `other-${exercise.id}`;
+      exercise.routineId = other.id;
+      for (const set of exercise.sets) {
+        set.id = `other-${set.id}`;
+        set.routineExerciseId = exercise.id;
+      }
+    }
+    await repo.save(mine);
+    await repo.save(other);
+    const stolen = structuredClone(other);
+    stolen.exercises[0]!.id = mine.exercises[0]!.id;
+    await expect(repo.save(stolen)).rejects.toThrow('another routine');
   });
 });

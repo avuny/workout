@@ -85,7 +85,84 @@ export function createInMemoryRoutineRepository(
       ) {
         throw new Error('A deleted routine cannot be saved back to life.');
       }
-      rows.set(routine.id, routine);
+      // Parity with the SQLite store: child ids must already belong
+      // to this routine/exercise, and a tombstoned child cannot be
+      // saved back to life.
+      const storedExercises = new Map(
+        [...rows.values()].flatMap((row) =>
+          row.exercises.map((exercise) => [exercise.id, exercise] as const),
+        ),
+      );
+      const storedSets = new Map(
+        [...rows.values()].flatMap((row) =>
+          row.exercises.flatMap((exercise) =>
+            exercise.sets.map((set) => [set.id, set] as const),
+          ),
+        ),
+      );
+      for (const exercise of routine.exercises) {
+        const stored = storedExercises.get(exercise.id);
+        if (stored && stored.routineId !== routine.id) {
+          throw new Error('A routine exercise belongs to another routine.');
+        }
+        if (
+          stored &&
+          stored.deletedAt !== null &&
+          exercise.deletedAt === null
+        ) {
+          throw new Error(
+            'A deleted routine exercise cannot be saved back to life.',
+          );
+        }
+        for (const set of exercise.sets) {
+          const storedSet = storedSets.get(set.id);
+          if (storedSet && storedSet.routineExerciseId !== exercise.id) {
+            throw new Error('A routine set belongs to another exercise.');
+          }
+          if (
+            storedSet &&
+            storedSet.deletedAt !== null &&
+            set.deletedAt === null
+          ) {
+            throw new Error(
+              'A deleted routine set cannot be saved back to life.',
+            );
+          }
+        }
+      }
+      // Child diff, as in SQLite: children dropped from the
+      // aggregate stay stored as tombstones, so a later re-save of
+      // the old aggregate is rejected above instead of resurrecting
+      // them.
+      const tombstone = <
+        T extends { deletedAt: string | null; updatedAt: string },
+      >(
+        row: T,
+      ): T =>
+        row.deletedAt === null
+          ? {
+              ...row,
+              deletedAt: routine.updatedAt,
+              updatedAt: routine.updatedAt,
+            }
+          : row;
+      const keptExerciseIds = new Set(routine.exercises.map((e) => e.id));
+      const exercises = routine.exercises.map((exercise) => {
+        const keptSetIds = new Set(exercise.sets.map((set) => set.id));
+        const droppedSets = (storedExercises.get(exercise.id)?.sets ?? [])
+          .filter((set) => !keptSetIds.has(set.id))
+          .map(tombstone);
+        return { ...exercise, sets: [...exercise.sets, ...droppedSets] };
+      });
+      const droppedExercises = (existing?.exercises ?? [])
+        .filter((exercise) => !keptExerciseIds.has(exercise.id))
+        .map((exercise) =>
+          tombstone({ ...exercise, sets: exercise.sets.map(tombstone) }),
+        );
+      rows.set(routine.id, {
+        ...routine,
+        exercises: [...exercises, ...droppedExercises],
+      });
       return routine;
     },
     async remove(ownerUserId, id, deletedAt) {
