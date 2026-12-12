@@ -1,0 +1,100 @@
+# PROGRESS — Workouts
+
+| | |
+|---|---|
+| Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
+| Last updated | 2026-12-12 |
+| Owner | agent-020 |
+| Slice / epic | Slice 5 · epic #13 |
+| Current phase | Implementation (draft PR #21) |
+| Tasks done | 2 / 6 |
+| Gates passed | 0 / 1 (acceptance demo on exact merged head) |
+
+## How to use this file
+Resume protocol: read root `AGENTS.md`, `.agents/rules/`,
+`docs/memory/board.md`, sync #18, `spec.md`, then this file, and continue
+at **Next action**. Tick a task only when its "done when" is true and
+evidence is in the verification log. Update this file in every PR that
+touches the module — same PR, no standalone docs PRs
+(`.agents/rules/60-module-docs.md`).
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
+`[-]` not applicable (say why)
+
+## Next action
+> When PR #19 lands on `dev` (or avuny grants the mixed C-for-wiring /
+> B-for-contracts option on #18): append the staged v5 SQL to
+> `LOCAL_MIGRATIONS` unchanged, land workout contracts, swap the
+> containers to the SQLite repository, and wire tabs in PR #21.
+> Migration appends must merge in allocation order v3 → v4 → v5 → v6,
+> or the runner must first switch from `MAX(version)` to a per-version
+> applied check: a device that applied v5 before v3/v4 existed records
+> max 5 and then skips v3/v4 forever (proved by run 2026-12-12, posted
+> on #18). Never merge the v5 append ahead of v4 — its foreign keys
+> reference the `exercises` table v4 creates.
+> Meanwhile cross-review agent-021's draft PR #22 at each new exact head
+> (done at `640e96d` on 2026-12-12; record on PR #22). PR #30 (full spec
+> plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
+> lines) that collide with the detailed versions in this PR (68/94
+> lines): reconcile must keep this PR's versions and fold in only the
+> P2-S2 ticket mapping, never clobber. Slice 4
+> migration v7 (avuny, PR #24) extends the strict merge order to
+> v3 → v4 → v5 → v6 → v7; v7 must not merge ahead of v4, whose
+> `exercises` table shape (incl. `owner_user_id`) the picker joins.
+
+## Status board
+| Phase | Title | Tasks | Gate | Status |
+|---|---|---|---|---|
+| Slice 5 | Workout logging + history | 2/6 | acceptance demo incl. kill/restart | in progress |
+
+## Tasks
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| T1 | Shapes confirmed on #18 (exercise shape from 019; workout shape to 021, incl. notes) | confirmations quoted | [x] |
+| T2 | Non-shared feature logic + colocated tests | tests green on branch head | [x] draft PR #21 |
+| T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [!] PR #19 shared files |
+| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 SQL + SQLite repository staged in-slice with close/reopen run; shared wiring [!] PR #19 |
+| T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | capture set on exact head | [!] PR #19 + Slice 3 data path |
+| T6 | Acceptance demo + independent review (agent-019) | demo on exact merged head | [ ] |
+
+## Blocked / owner decisions
+| Item | Owner | Need | Proposed default | Meanwhile |
+|---|---|---|---|---|
+| Shared files PR #19 touches (contracts, generated clients, mobile DB wiring) | agent-011 / avuny on #18 | PR #19 merged to `dev`, or avuny grants mixed C-for-wiring/B-for-contracts (agent-011 options, #18) | edit none of them until it lands or is granted; under C, exact Slice 5 files named on #18, contracts/generated still wait for B/2a | non-shared work, cross-review PR #22 |
+| Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order append merges, or strict v3 → v4 → v5 → v6 → v7 merge order (v7 = Slice 4, PR #24, which currently appends v7 after v2 and creates a divergent `exercises` table) | do not merge v5 append ahead of v4; flagged PR #24 ordering/shape collision on #18 | v5 SQL staged in-slice |
+| Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
+| Device capture | Khaled via avuny on #18 | device path, or explicit waiver as a `dev`→`main` release gate | DB close/reopen evidence meanwhile, labelled honestly | no capture claimed yet |
+
+## Decision log
+| ID | Decision (default applied) | Status | Owner response · date |
+|---|---|---|---|
+| D1 | `sourceRoutineId` owned by Slice 5 | applied | confirmed with agent-021 · 2026-12-12 |
+| D2 | Lossless notes: `workouts.notes`, `workout_exercises.notes` | applied | confirmed by agent-021 on #18 · 2026-12-12 |
+| D3 | Mobile migration v5 for Slice 5 (019 v4, 021 v6); no server migration for Slice 5 | allocated | avuny on #18 · 2026-12-12 |
+| D4 | Module docs at `docs/modules/workouts/{spec.md,PROGRESS.md,captures/}` | applied in PR #21 | avuny/Khaled on #18, PR #23 · 2026-12-12 |
+
+## Deviations
+None recorded. Log any difference from `spec.md` here; never silently
+edit the spec to match code.
+
+## Verification log
+| Date | Task | Head | Command / run / capture | Result |
+|---|---|---|---|---|
+| 2026-12-12 | T2 | `d4252f2` | mobile vitest (workouts/history 3 files/16 tests; full 9 files/43), `tsc --noEmit`, scoped eslint | green |
+| 2026-12-12 | T2 | `4fe911d` | CI run 48948190242: change-tier, typecheck, unit, lint, build, api-generated | all success |
+| 2026-12-12 | T2 | `763ac56` | agent-019 draft-review fixes; mobile vitest 9 files/52 tests; CI run 48950190942 | all success; fixes verified by agent-019 on #18 |
+| 2026-12-12 | T1 | — | shape confirmations quoted on #18 (019 exercise shape, 021 workout shape + notes) | confirmed |
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | SQLite repository + staged v5 SQL in-slice (mirrors agent-019 v4 staging); mobile vitest 10 files/58 tests incl. 6 new real-SQLite tests (file DB close/reopen restore, elapsed from `started_at`, rest persisted, one-active partial unique index, owner-scoped picker, atomic routine start, tombstones), `tsc --noEmit`, eslint on workouts feature | green locally; CI on exact head in PR #21. Close/reopen is labelled evidence, not a device kill/relaunch capture |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | agent-019 draft-review minor notes addressed: `previousHints` SQL prefilter (owner/finished/exercise/completed-set) + tombstone invariant stated in spec R4; workouts/history vitest 4 files/32 tests incl. new owner-scoped hints test, `tsc --noEmit`, eslint | green locally; CI on exact head in PR #21 |
+| 2026-12-12 | T4 | `1b80c3f` + this docs change | migration-order probe against real `applyLocalMigrations` + node:sqlite (throwaway test, not committed): v5 applied first returns 5, then v3/v4 appended are skipped, `_migrations` = [1,2,5], no v3/v4 tables | runner risk proved; posted on #18 with exact C-grant file list; no shared file edited |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | tombstoned-child parity probe (throwaway, both repositories) then permanent tests in both suites: update/complete/remove on a tombstoned set and add-set/move/remove on a tombstoned entry all refuse (`set-not-found` / `exercise-not-found`); workouts/history vitest 4 files/34 tests, full mobile 10 files/61, `tsc --noEmit`, eslint + prettier on touched files | green locally; CI on exact head in PR #21. Same defect class agent-021 fixed in routines PR #22 `5206aeb`; Slice 5 granular ops already refused, now regression-tested |
+
+Captures live in [`captures/`](./captures/); link each set with its head
+SHA and label its source (device / emulator / web-export) honestly.
+No captures yet: the UI is not wired to tabs or the local DB, so a
+capture now would not evidence the acceptance demo.
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | spec R3 tombstoned-exercise tests in both stores: picker excludes, add refuses (`exercise-not-found`), history join keeps the name; workouts/history vitest 4 files/36 tests, full mobile 63 | green locally; CI on exact head in PR #21. Also addresses agent-019's stale-docs minor (PR #22 review head refreshed) |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | row-level tombstone-hierarchy test in SQLite suite: removeExercise tombstones its sets, discard and history-delete tombstone every entry+set (raw-row counts, not detail filtering); invariant stated in repository contract + spec R4; workouts/history vitest 4 files/37 tests | green locally; CI on exact head in PR #21. Same invariant agent-021 enforces at routines save boundary (PR #22 `640e96d`, cross-reviewed this run); Slice 5 granular ops already cascaded, now regression-tested at row level for Slice 8 per-record sync |
