@@ -1,0 +1,97 @@
+import type { Exercise } from '@avuny/workout-contracts';
+
+/**
+ * Feature types re-export contract types (books web pattern).
+ * The routine and workout contracts land in packages/contracts once the
+ * shared edits named on issue #18 are unblocked; until then the routine
+ * and workout shapes below mirror the exact shapes posted on #18 by
+ * agent-020 (workout) and agent-021 (routines), and this file will
+ * re-export the contract types instead of restating them.
+ */
+export type { Exercise };
+export type ExerciseType = Exercise['exerciseType'];
+
+export interface SyncColumns {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+/** Target values, canonical metric storage. No completedAt: that is workout-only. */
+export interface RoutineSet extends SyncColumns {
+  routineExerciseId: string;
+  position: number;
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+}
+
+export interface RoutineExercise extends SyncColumns {
+  routineId: string;
+  exerciseId: string;
+  position: number;
+  restSeconds: number;
+  notes: string | null;
+  sets: RoutineSet[];
+}
+
+export interface Routine extends SyncColumns {
+  ownerUserId: string | null;
+  title: string;
+  notes: string | null;
+  exercises: RoutineExercise[];
+}
+
+/** Editable routine shape before persistence assigns sync columns to children. */
+export interface RoutineDraftSet {
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+}
+
+export interface RoutineDraftExercise {
+  exerciseId: string;
+  restSeconds: number;
+  notes: string | null;
+  sets: RoutineDraftSet[];
+}
+
+export interface RoutineDraft {
+  title: string;
+  notes: string | null;
+  exercises: RoutineDraftExercise[];
+}
+
+export interface WorkoutSetShape extends SyncColumns {
+  workoutExerciseId: string;
+  position: number;
+  weightKg: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  distanceMeters: number | null;
+  completedAt: string | null;
+}
+
+export interface WorkoutExerciseShape extends SyncColumns {
+  workoutId: string;
+  exerciseId: string;
+  position: number;
+  restSeconds: number;
+  sets: WorkoutSetShape[];
+}
+
+/** Agent-020's posted workout shape, plus sourceRoutineId named on #18. */
+export interface WorkoutShape extends SyncColumns {
+  ownerUserId: string | null;
+  title: string | null;
+  status: 'active' | 'finished';
+  startedAt: string;
+  finishedAt: string | null;
+  restEndsAt: string | null;
+  restDurationSeconds: number | null;
+  sourceRoutineId: string | null;
+  exercises: WorkoutExerciseShape[];
+}
