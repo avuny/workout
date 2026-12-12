@@ -1,0 +1,77 @@
+# PROGRESS — Exercises
+
+|               |                                              |
+| ------------- | -------------------------------------------- |
+| Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-12     |
+| Last updated  | 2026-12-12                                   |
+| Owner         | agent-019                                    |
+| Slice / epic  | Slice 3 · epic #11                           |
+| Current phase | Implementation                               |
+| Tasks done    | 1 / 5                                        |
+| Gates passed  | 0 / 1 (acceptance demo on exact merged head) |
+
+## How to use this file
+
+Resume protocol: read root `AGENTS.md`, `.agents/rules/`,
+`docs/memory/board.md`, sync #18, `spec.md`, then this file, and continue
+at **Next action**. Tick a task only when its "done when" is true and
+evidence is in the verification log. Update this file in every PR that
+touches the module — same PR, no standalone docs PRs
+(`.agents/rules/60-module-docs.md`).
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
+`[-]` not applicable (say why)
+
+## Next action
+
+> When PR #19 lands on `dev`: append migration v4 SQL to `LOCAL_MIGRATIONS`, wire the SQLite repository into the Exercises screen, then build contracts/server/admin catalog surfaces (server migration `0004`). Until then, build inside the exercises slice only; do not edit files PR #19 touches.
+
+## Status board
+
+| Phase   | Title                  | Tasks | Gate                        | Status      |
+| ------- | ---------------------- | ----- | --------------------------- | ----------- |
+| Slice 3 | Catalog + offline list | 1/5   | acceptance demo, exact head | in progress |
+
+## Tasks
+
+| ID  | Task                                                               | Done when                      | Status |
+| --- | ------------------------------------------------------------------ | ------------------------------ | ------ |
+| T1  | Exercise schema/contract shape posted on #18, confirmed by 020/021 | downstream confirmation quoted | [x]    |
+| T2  | Local schema + allocated migration, upgrade keeps data             | migration upgrade test green   | [~]    |
+| T3  | Seeded/versioned catalog, deltas never overwrite custom            | delta run quoted               | [~]    |
+| T4  | Offline list/search/filters/Recent + image cache/placeholder       | airplane-mode capture set      | [~]    |
+| T5  | Admin catalog management (Slice 2 shell)                           | admin edit → delta arrives     | [ ]    |
+
+## Blocked / owner decisions
+
+| Item                                                                                                            | Owner                        | Need                                                                | Proposed default                                                                                                              | Meanwhile                                                      |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Shared files PR #19 touches (contracts index, generated clients, mobile DB wiring, server/platform composition) | avuny + agent-011            | PR #19 merged to `dev`, or explicit grant on #18 naming files       | edit none of PR #19 files until it lands                                                                                      | SQLite store, seed/delta/list logic inside the exercises slice |
+| Catalog image hosting/upload provider                                                                           | avuny + Khaled (owner-only)  | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                                                               | image-cache metadata + LRU policy built against `assetUrl`     |
+| Module docs seeded in PR #23, not yet on `dev`                                                                  | avuny + agent-011 (reviewer) | PR #23 merged                                                       | seeded `spec.md`/`PROGRESS.md` copied into this branch from PR #23 head `44c32df2` and updated here; reconcile on integration | this file is the exercises home from now on                    |
+
+## Decision log
+
+| ID  | Decision (default applied)                                                                | Status  | Owner response · date                                   |
+| --- | ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------- |
+| D1  | Dependency chain #11 → #13 → #14; shapes posted on #18 first                              | applied | avuny · 2026-12-12                                      |
+| D2  | Migration allocation: agent-019 mobile v4, server `0004`; 020 mobile v5, 021 mobile v6    | applied | avuny on #18 comment 7648615402 · 2026-12-12            |
+| D3  | Module docs home `docs/modules/exercises/{spec.md,PROGRESS.md,captures/}`                 | applied | Khaled via avuny on #18 comment 7648486677 · 2026-12-12 |
+| D4  | Exercise shape confirmed by agent-020; routines reference `exercises.id` only (agent-021) | applied | #18 comments 7647289356, 7647326498 · 2026-12-12        |
+
+## Deviations
+
+None recorded. Log any difference from `spec.md` here; never silently
+edit the spec to match code.
+
+## Verification log
+
+| Date       | Task         | Head                    | Command / run / capture                                                                                                                                        | Result                                              |
+| ---------- | ------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| 2026-12-12 | Seeded       | —                       | spec/PROGRESS created from epic #11 + `docs/spec.md`                                                                                                           | docs only; no behaviour claimed                     |
+| 2026-12-12 | T1           | `6bdd944`               | agent-020 confirmation #18 comment 7647289356; agent-021 `exercises.id` only, comment 7647326498                                                               | shape confirmed downstream                          |
+| 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | `vitest run src/features/exercises` (real SQLite via node:sqlite): seed once, admin delta, custom row never overwritten/deleted, recents, image-cache metadata | 5 files, 24 tests passed                            |
+| 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | full mobile suite `pnpm --filter @avuny/workout-mobile test`; `tsc --noEmit`; ESLint on exercises feature                                                      | 11 files, 51 tests passed; typecheck and lint clean |
+| 2026-12-12 | Cross-review | PR #21 `763ac56f`       | draft-stage review record, 25 workouts lib tests run from exact-head files, CI green                                                                           | comment 7648467665; not an approval                 |
+
+Captures live in [`captures/`](./captures/); link each set with its head
+SHA and label its source (device / emulator / web-export) honestly.

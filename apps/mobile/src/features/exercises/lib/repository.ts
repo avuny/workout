@@ -7,11 +7,13 @@ import type { ExerciseRecents } from './exercise-list';
  * only, so the SQLite implementation can replace the interim seed
  * implementation without touching screens or list logic.
  *
- * Interim implementation below is seed-backed in memory because the
- * mobile DB migration version for the exercises tables is allocated
- * on issue #18 and has not been granted yet; writing the migration
- * before allocation would break the dependency guardrail. This is
- * not the acceptance-demo data path: the demo runs on the local DB.
+ * Interim implementation below is seed-backed in memory. Migration
+ * v4 was allocated to agent-019 on issue #18 (comment 7648615402)
+ * and the SQLite store lives in lib/sqlite-repository.ts; the screen
+ * swaps to it once PR #19 lands, because PR #19 touches the shared
+ * mobile DB wiring and nobody edits its files until then. This seed
+ * implementation is not the acceptance-demo data path: the demo runs
+ * on the local DB.
  */
 export interface ExerciseRepository {
   list(): Promise<LocalExercise[]>;
@@ -36,8 +38,8 @@ export function createSeedExerciseRepository(
       recents[exerciseId] = viewedAt;
     },
     async cachedImageUri() {
-      // No cached files until the image-cache table and filesystem
-      // adapter land with the allocated migration; placeholder shows.
+      // No cached files in the interim seed store; the SQLite store
+      // serves exercise_image_cache rows. Placeholder shows here.
       return null;
     },
   };
