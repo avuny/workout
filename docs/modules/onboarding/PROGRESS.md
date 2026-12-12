@@ -68,6 +68,9 @@ edit the spec to match code.
 | 2026-12-12 | T2/T3 | `29899e3` | `pnpm api:generate` regenerated spec + both clients; `/onboarding/slides` present in `apps/server/openapi/openapi.json` | pass |
 | 2026-12-12 | PR #19 | `ad27cb1` | CI on exact head, six checks green; avuny review asked for changes on an earlier head (carousel/cache, stub storage, stale evidence); answers posted on the PR | in review |
 | 2026-12-12 | docs | `742a862` | every scaffold README in this slice's apps read against what the branch does; `apps/platform-admin/README.md` still said "Scaffold only" with the sign-in and slides screens implemented | fixed in this commit |
+| 2026-12-12 | T4 | `9721812` | limiter re-run over real HTTP (`wrangler dev`, :8788, dev appEnv): ten 401s from `cf-connecting-ip: 198.51.100.7`, 11th `429` `retry-after: 900`; same client with a different email `429`; correct password while limited `429`; client `198.51.100.8` correct password `200`, one wrong `401`, correct again `200` | pass |
+| 2026-12-12 | T4 | `9721812` | deployed branch (`requireClientIdentity`, non-dev appEnv) through the real `createApp`/routes with the composition root stubbed because `createDeps` refuses to boot deployed: twelve headerless sign-ins `401` x10 then `429` `429`, twelve warnings naming the missing header, headerless correct password `429` `retry-after: 900`, an identified client `200` while the shared key was exhausted, and its own counter `401` x10 then `429` | pass (route stack; not a socket run) |
+| 2026-12-12 | T4 | `9721812` | note for anyone re-running the live proof: `wrangler dev` injects `cf-connecting-ip: 127.0.0.1` on every local request, so a per-client proof must set `cf-connecting-ip` explicitly or every client shares one key | recorded |
 
 Captures: none yet in [`captures/`](./captures/). The three captures this module needs are part of the single owner decision on sync #18 (7634908701).
 
