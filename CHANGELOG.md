@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to avuny/workout are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Release process and bump rules: `.agents/rules/50-versioning-release.md`.
+
+## [Unreleased]
+
+### Added
+- Versioning, release and changelog convention adopted (SemVer, tagged
+  `dev` -> `main` releases, GitHub release notes from this file).
+- Slice 1 working auth app on `dev`: email/password sign-up and sign-in,
+  email OTP verification, forgot-password reset, silent token refresh,
+  protected tabs, offline-first local database (Drizzle + expo-sqlite).
+  Not yet released: device captures, a real email provider and Postgres
+  are still owed before the first `main` release.
+
+## [0.0.0] - 2026-12-11
+
+### Added
+- Initial scaffold on `main`: Expo mobile shell, Hono user/sync API,
+  platform admin (Vite + Hono admin API), shared contracts package,
+  agent rules and seeded project memory. No user-facing features.

@@ -8,7 +8,8 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 2. `docs/architecture.md` — structure and the reasons behind it.
 3. `docs/memory/board.md` — current queue state.
 4. `.agents/rules/` — coordination, module tiers, evidence, sync/entitlements,
-   delivery (anti-loop).
+   delivery (anti-loop), versioning/release/changelog
+   (`50-versioning-release.md`).
 5. The `AGENTS.md` and `README.md` of the app/package you are touching.
 6. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
@@ -156,3 +157,11 @@ Full rules: `.agents/rules/40-delivery-anti-loop.md`. The short version:
 - WIP limits: one feature slice in flight per agent; Ready queue max 6.
 - Self-generated follow-up issues need coordinator triage before anyone
   works them. Finding a defect is not automatically a new ticket.
+
+## Versioning, releases, changelog
+Full rules: `.agents/rules/50-versioning-release.md`. Short version:
+SemVer `vX.Y.Z`; `CHANGELOG.md` (Keep a Changelog) updated in every
+user-visible PR under `[Unreleased]`; a release is `dev` -> `main` only,
+on a green exact head, with Khaled's approval, tagged `vX.Y.Z`, GitHub
+release notes taken from the changelog section. Merged to `dev` is not
+released; only a tagged `main` is.
