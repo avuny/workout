@@ -346,6 +346,39 @@ export function createSqliteWorkoutRepository(
     return rowToWorkoutSet(row);
   }
 
+  /**
+   * The running rest belongs to the most recently completed live set
+   * (derived from persisted completed_at, no extra column): clearing
+   * that set — uncomplete, remove set, or remove its exercise — ends
+   * the rest; clearing an earlier set keeps it.
+   */
+  async function ownsRunningRest(
+    workoutId: string,
+    completedAts: readonly (string | null)[],
+  ): Promise<boolean> {
+    const latest = await db.getFirstAsync<{ completed_at: string | null }>(
+      `SELECT MAX(s.completed_at) AS completed_at
+       FROM workout_sets s
+       JOIN workout_exercises e ON e.id = s.workout_exercise_id
+       WHERE e.workout_id = ? AND e.deleted_at IS NULL
+         AND s.deleted_at IS NULL;`,
+      [workoutId],
+    );
+    return (
+      latest?.completed_at != null && completedAts.includes(latest.completed_at)
+    );
+  }
+
+  async function clearRest(workoutId: string, at: string): Promise<void> {
+    await db.runAsync(
+      `UPDATE workouts
+       SET rest_ends_at = NULL, rest_duration_seconds = NULL,
+           updated_at = ?
+       WHERE id = ?;`,
+      [at, workoutId],
+    );
+  }
+
   async function tombstoneWorkout(workoutId: string): Promise<void> {
     const at = isoNow();
     await db.withTransactionAsync(async () => {
@@ -664,6 +697,17 @@ export function createSqliteWorkoutRepository(
       const workout = await workoutById(workoutId);
       assertActive(workout);
       await workoutExerciseById(workoutId, workoutExerciseId);
+      const entrySets = await db.getAllAsync<{
+        completed_at: string | null;
+      }>(
+        `SELECT completed_at FROM workout_sets
+         WHERE workout_exercise_id = ? AND deleted_at IS NULL;`,
+        [workoutExerciseId],
+      );
+      const ownedRest = await ownsRunningRest(
+        workoutId,
+        entrySets.map((row) => row.completed_at),
+      );
       const at = isoNow();
       await db.withTransactionAsync(async () => {
         await db.runAsync(
@@ -678,7 +722,8 @@ export function createSqliteWorkoutRepository(
           [at, at, workoutExerciseId],
         );
         await renumberEntries(workoutId, at);
-        await touch(workoutId, at);
+        if (ownedRest) await clearRest(workoutId, at);
+        else await touch(workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -779,6 +824,7 @@ export function createSqliteWorkoutRepository(
       const workout = await workoutById(workoutId);
       assertActive(workout);
       const set = await setById(workoutId, setId);
+      const ownedRest = await ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
       await db.withTransactionAsync(async () => {
         await db.runAsync(
@@ -786,7 +832,8 @@ export function createSqliteWorkoutRepository(
           [at, at, setId],
         );
         await renumberSets(set.workoutExerciseId, at);
-        await touch(workoutId, at);
+        if (ownedRest) await clearRest(workoutId, at);
+        else await touch(workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -837,33 +884,14 @@ export function createSqliteWorkoutRepository(
       const workout = await workoutById(workoutId);
       assertActive(workout);
       const set = await setById(workoutId, setId);
-      // The running rest belongs to the most recently completed set;
-      // uncompleting an earlier set must not cancel it. This derives
-      // from persisted completed_at, so no extra column is needed.
-      const latest = await db.getFirstAsync<{ completed_at: string | null }>(
-        `SELECT MAX(s.completed_at) AS completed_at
-         FROM workout_sets s
-         JOIN workout_exercises e ON e.id = s.workout_exercise_id
-         WHERE e.workout_id = ? AND e.deleted_at IS NULL
-           AND s.deleted_at IS NULL;`,
-        [workoutId],
-      );
-      const wasLatest =
-        set.completedAt !== null && set.completedAt === latest?.completed_at;
+      const wasLatest = await ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
       await db.withTransactionAsync(async () => {
         await db.runAsync(
           'UPDATE workout_sets SET completed_at = NULL, updated_at = ? WHERE id = ?;',
           [at, setId],
         );
-        if (wasLatest)
-          await db.runAsync(
-            `UPDATE workouts
-             SET rest_ends_at = NULL, rest_duration_seconds = NULL,
-                 updated_at = ?
-             WHERE id = ?;`,
-            [at, workoutId],
-          );
+        if (wasLatest) await clearRest(workoutId, at);
         else await touch(workoutId, at);
       });
       return detail(await workoutById(workoutId));

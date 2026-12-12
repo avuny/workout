@@ -496,6 +496,44 @@ describe('previous hints and rest ownership (findings 4 and 5)', () => {
     detail = await repo.uncompleteSet(started.workout.id, secondSet);
     expect(detail.workout.restEndsAt).toBeNull();
   });
+
+  it('removing an earlier set keeps the running rest; removing the latest set or its exercise clears it', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    const entryId = detail.exercises[0].workoutExercise.id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 8,
+    });
+    const firstSet = detail.exercises[0].sets[0].id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 6,
+    });
+    const secondSet = detail.exercises[0].sets[1].id;
+    await repo.completeSet(started.workout.id, firstSet);
+    detail = await repo.completeSet(started.workout.id, secondSet);
+    expect(detail.workout.restEndsAt).not.toBeNull();
+    detail = await repo.removeSet(started.workout.id, firstSet);
+    expect(detail.workout.restEndsAt).not.toBeNull();
+    detail = await repo.removeSet(started.workout.id, secondSet);
+    expect(detail.workout.restEndsAt).toBeNull();
+    expect(detail.workout.restDurationSeconds).toBeNull();
+    // Same ownership when the whole exercise entry is removed.
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 5,
+    });
+    detail = await repo.completeSet(
+      started.workout.id,
+      detail.exercises[0].sets[0].id,
+    );
+    expect(detail.workout.restEndsAt).not.toBeNull();
+    detail = await repo.removeExercise(started.workout.id, entryId);
+    expect(detail.workout.restEndsAt).toBeNull();
+    expect(detail.workout.restDurationSeconds).toBeNull();
+  });
 });
 
 describe('tombstoned exercise (spec R3)', () => {

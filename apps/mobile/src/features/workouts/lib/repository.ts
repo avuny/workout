@@ -57,7 +57,10 @@ export interface StartWorkoutOptions {
  *   every entry and set, so per-record sync never sees a live child
  *   under a deleted parent (same invariant agent-021 enforces at the
  *   templates `save` boundary, PR #22);
- * - elapsed and rest time derive from persisted timestamps;
+ * - elapsed and rest time derive from persisted timestamps; the
+ *   running rest belongs to the most recently completed set, so
+ *   uncompleting/removing that set (or removing its exercise) clears
+ *   it and clearing an earlier set keeps it;
  * - status guards are explicit: structural edits (add/remove/move
  *   exercise, add/remove set), complete/uncomplete, skip-rest, finish
  *   and discard are active-only; history edit on a finished workout

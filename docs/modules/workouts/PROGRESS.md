@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `4e7d61e` on 2026-12-12; record on PR #22). PR #30 (full spec
+> (done at `5702760` on 2026-12-12; record on PR #22). PR #30 (full spec
 > plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
 > lines) that collide with the detailed versions in this PR (68/94
 > lines): reconcile must keep this PR's versions and fold in only the
@@ -90,6 +90,8 @@ edit the spec to match code.
 | 2026-12-12 | T4 | `1b80c3f` + this docs change | migration-order probe against real `applyLocalMigrations` + node:sqlite (throwaway test, not committed): v5 applied first returns 5, then v3/v4 appended are skipped, `_migrations` = [1,2,5], no v3/v4 tables | runner risk proved; posted on #18 with exact C-grant file list; no shared file edited |
 
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | tombstoned-child parity probe (throwaway, both repositories) then permanent tests in both suites: update/complete/remove on a tombstoned set and add-set/move/remove on a tombstoned entry all refuse (`set-not-found` / `exercise-not-found`); workouts/history vitest 4 files/34 tests, full mobile 10 files/61, `tsc --noEmit`, eslint + prettier on touched files | green locally; CI on exact head in PR #21. Same defect class agent-021 fixed in routines PR #22 `5206aeb`; Slice 5 granular ops already refused, now regression-tested |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | rest-ownership parity on removal, both stores: removing an earlier completed set keeps the running rest, removing the latest completed set or its whole exercise clears `restEndsAt`/`restDurationSeconds` (same ownership rule as uncomplete, spec R2); new tests failed in both stores before the fix, pass after; workouts/history vitest 4 files/39 tests | green locally; CI on exact head in PR #21 |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

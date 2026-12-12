@@ -136,6 +136,42 @@ export function createInMemoryWorkoutRepository(
     return set;
   }
 
+  /**
+   * The running rest belongs to the most recently completed live set
+   * (derived from persisted completedAt, no extra column): clearing
+   * that set — uncomplete, remove set, or remove its exercise — ends
+   * the rest; clearing an earlier set keeps it.
+   */
+  function ownsRunningRest(
+    workoutId: string,
+    completedAts: readonly (string | null)[],
+  ): boolean {
+    const latest = store.sets
+      .filter((candidate) => candidate.deletedAt === null)
+      .filter((candidate) =>
+        store.workoutExercises.some(
+          (row) =>
+            row.id === candidate.workoutExerciseId &&
+            row.workoutId === workoutId &&
+            row.deletedAt === null,
+        ),
+      )
+      .reduce<string | null>(
+        (acc, candidate) =>
+          candidate.completedAt !== null &&
+          (acc === null || candidate.completedAt > acc)
+            ? candidate.completedAt
+            : acc,
+        null,
+      );
+    return latest !== null && completedAts.includes(latest);
+  }
+
+  function clearRest(workout: Workout): void {
+    workout.restEndsAt = null;
+    workout.restDurationSeconds = null;
+  }
+
   function tombstoneWorkout(workout: Workout): void {
     const at = isoNow();
     workout.deletedAt = at;
@@ -353,7 +389,18 @@ export function createInMemoryWorkoutRepository(
       const workout = workoutById(workoutId);
       assertActive(workout);
       const row = workoutExerciseById(workoutId, workoutExerciseId);
+      const ownedRest = ownsRunningRest(
+        workoutId,
+        store.sets
+          .filter(
+            (candidate) =>
+              candidate.workoutExerciseId === row.id &&
+              candidate.deletedAt === null,
+          )
+          .map((candidate) => candidate.completedAt),
+      );
       const at = isoNow();
+      if (ownedRest) clearRest(workout);
       row.deletedAt = at;
       row.updatedAt = at;
       for (const set of store.sets.filter(
@@ -455,7 +502,9 @@ export function createInMemoryWorkoutRepository(
       const workout = workoutById(workoutId);
       assertActive(workout);
       const set = setById(workoutId, setId);
+      const ownedRest = ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
+      if (ownedRest) clearRest(workout);
       set.deletedAt = at;
       set.updatedAt = at;
       orderedByPosition(
@@ -500,35 +549,10 @@ export function createInMemoryWorkoutRepository(
       const workout = workoutById(workoutId);
       assertActive(workout);
       const set = setById(workoutId, setId);
-      // The running rest belongs to the most recently completed set;
-      // uncompleting an earlier set must not cancel it. This derives
-      // from persisted completedAt, so no extra column is needed.
-      const latestCompletedAt = store.sets
-        .filter((candidate) => candidate.deletedAt === null)
-        .filter((candidate) =>
-          store.workoutExercises.some(
-            (row) =>
-              row.id === candidate.workoutExerciseId &&
-              row.workoutId === workoutId &&
-              row.deletedAt === null,
-          ),
-        )
-        .reduce<string | null>(
-          (latest, candidate) =>
-            candidate.completedAt !== null &&
-            (latest === null || candidate.completedAt > latest)
-              ? candidate.completedAt
-              : latest,
-          null,
-        );
-      const wasLatest =
-        set.completedAt !== null && set.completedAt === latestCompletedAt;
+      const wasLatest = ownsRunningRest(workoutId, [set.completedAt]);
       set.completedAt = null;
       set.updatedAt = isoNow();
-      if (wasLatest) {
-        workout.restEndsAt = null;
-        workout.restDurationSeconds = null;
-      }
+      if (wasLatest) clearRest(workout);
       touch(workout);
       return detail(workout);
     },

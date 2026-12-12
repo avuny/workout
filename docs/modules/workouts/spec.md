@@ -35,7 +35,10 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   immediately; relaunch restores it. Elapsed derives from `started_at`,
   rest remaining from `rest_ends_at`, never a running counter.
 - R2 Start/add/reorder/remove exercises via picker; set inputs match
-  exercise type; completing a set starts the rest timer (default 120s);
+  exercise type; completing a set starts the rest timer (default 120s)
+  and the running rest belongs to the most recently completed set: uncompleting,
+  removing that set, or removing its exercise ends the rest, while
+  clearing an earlier set keeps it;
   previous values show as hints (completed sets only, duplicate exercise
   entries resolve to the entry with the most completed sets).
 - R3 Workouts reference exercises by id; name/equipment/muscles are
