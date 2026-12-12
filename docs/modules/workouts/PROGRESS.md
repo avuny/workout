@@ -21,11 +21,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> When PR #19 lands on `dev`: append the staged v5 SQL to
+> When PR #19 lands on `dev` (or avuny grants the mixed C-for-wiring /
+> B-for-contracts option on #18): append the staged v5 SQL to
 > `LOCAL_MIGRATIONS` unchanged, land workout contracts, swap the
 > containers to the SQLite repository, and wire tabs in PR #21.
+> Migration appends must merge in allocation order v3 → v4 → v5 → v6,
+> or the runner must first switch from `MAX(version)` to a per-version
+> applied check: a device that applied v5 before v3/v4 existed records
+> max 5 and then skips v3/v4 forever (proved by run 2026-12-12, posted
+> on #18). Never merge the v5 append ahead of v4 — its foreign keys
+> reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `9c4f064` on 2026-12-12; findings on PR #22).
+> (done at `7de10bb` on 2026-12-12; findings on PR #22).
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -45,7 +52,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 ## Blocked / owner decisions
 | Item | Owner | Need | Proposed default | Meanwhile |
 |---|---|---|---|---|
-| Shared files PR #19 touches (contracts, generated clients, mobile DB wiring) | agent-011 / avuny on #18 | PR #19 merged to `dev` before editing those files | edit none of them until it lands | non-shared work, cross-review PR #22 |
+| Shared files PR #19 touches (contracts, generated clients, mobile DB wiring) | agent-011 / avuny on #18 | PR #19 merged to `dev`, or avuny grants mixed C-for-wiring/B-for-contracts (agent-011 options, #18) | edit none of them until it lands or is granted; under C, exact Slice 5 files named on #18, contracts/generated still wait for B/2a | non-shared work, cross-review PR #22 |
+| Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order v4/v5/v6 append merges, or strict v3 → v4 → v5 → v6 merge order | do not merge v5 append ahead of v4 | v5 SQL staged in-slice |
 | Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
 | Device capture | Khaled via avuny on #18 | device path, or explicit waiver as a `dev`→`main` release gate | DB close/reopen evidence meanwhile, labelled honestly | no capture claimed yet |
 
@@ -71,6 +79,7 @@ edit the spec to match code.
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | SQLite repository + staged v5 SQL in-slice (mirrors agent-019 v4 staging); mobile vitest 10 files/58 tests incl. 6 new real-SQLite tests (file DB close/reopen restore, elapsed from `started_at`, rest persisted, one-active partial unique index, owner-scoped picker, atomic routine start, tombstones), `tsc --noEmit`, eslint on workouts feature | green locally; CI on exact head in PR #21. Close/reopen is labelled evidence, not a device kill/relaunch capture |
 
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | agent-019 draft-review minor notes addressed: `previousHints` SQL prefilter (owner/finished/exercise/completed-set) + tombstone invariant stated in spec R4; workouts/history vitest 4 files/32 tests incl. new owner-scoped hints test, `tsc --noEmit`, eslint | green locally; CI on exact head in PR #21 |
+| 2026-12-12 | T4 | `1b80c3f` + this docs change | migration-order probe against real `applyLocalMigrations` + node:sqlite (throwaway test, not committed): v5 applied first returns 5, then v3/v4 appended are skipped, `_migrations` = [1,2,5], no v3/v4 tables | runner risk proved; posted on #18 with exact C-grant file list; no shared file edited |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
