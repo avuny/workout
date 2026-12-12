@@ -235,7 +235,7 @@ export function createInMemoryWorkoutRepository(
           'A workout is already in progress.',
         );
       // Validate every copied exercise before writing anything, so a
-      // routine-started workout is created atomically or not at all.
+      // template-started workout is created atomically or not at all.
       for (const entry of options.exercises ?? []) {
         const exercise = exerciseById(entry.exerciseId);
         if (
@@ -260,7 +260,7 @@ export function createInMemoryWorkoutRepository(
         updatedAt: at,
         deletedAt: null,
         ownerUserId,
-        sourceRoutineId: options.sourceRoutineId ?? null,
+        sourceTemplateId: options.sourceTemplateId ?? null,
         title: options.title ?? null,
         notes: options.notes ?? null,
         status: 'active',

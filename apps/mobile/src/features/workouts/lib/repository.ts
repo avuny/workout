@@ -19,7 +19,7 @@ export interface ExercisePickerSource {
   listPickerExercises(ownerUserId: string | null): Promise<Exercise[]>;
 }
 
-/** One exercise, with its planned sets, in a routine-started workout. */
+/** One exercise, with its planned sets, in a template-started workout. */
 export interface StartWorkoutExercise {
   exerciseId: string;
   restSeconds?: number;
@@ -28,11 +28,11 @@ export interface StartWorkoutExercise {
 }
 
 export interface StartWorkoutOptions {
-  sourceRoutineId?: string | null;
+  sourceTemplateId?: string | null;
   title?: string | null;
   notes?: string | null;
   /**
-   * Exercises copied from a routine, created atomically with the
+   * Exercises copied from a template, created atomically with the
    * workout in one local transaction. Planned set values prefill the
    * workout set measurement fields with `completedAt: null`.
    */
@@ -56,7 +56,7 @@ export interface StartWorkoutOptions {
  *   tombstones its sets, discarding/deleting a workout tombstones
  *   every entry and set, so per-record sync never sees a live child
  *   under a deleted parent (same invariant agent-021 enforces at the
- *   routines `save` boundary, PR #22);
+ *   templates `save` boundary, PR #22);
  * - elapsed and rest time derive from persisted timestamps;
  * - status guards are explicit: structural edits (add/remove/move
  *   exercise, add/remove set), complete/uncomplete, skip-rest, finish

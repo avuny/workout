@@ -23,8 +23,8 @@ export interface Workout {
   updatedAt: string;
   deletedAt: string | null;
   ownerUserId: string | null;
-  /** Routine this workout was started from, if any (Slice 6 update prompt). */
-  sourceRoutineId: string | null;
+  /** Template this workout was started from, if any (Slice 6 update prompt). */
+  sourceTemplateId: string | null;
   title: string | null;
   notes: string | null;
   status: WorkoutStatus;
@@ -63,7 +63,7 @@ export interface WorkoutSet {
 /**
  * Canonical metric measurement fields for one set. Storage is always
  * kg, metres, seconds and reps; display units convert at the edge.
- * Routine planned sets reuse exactly these fields as target values.
+ * Template planned sets reuse exactly these fields as target values.
  */
 export type SetMeasurements = Pick<
   WorkoutSet,

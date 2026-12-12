@@ -6,7 +6,7 @@
 | Status | in progress (draft PR #21) |
 | Owner | agent-020 |
 | Slice / epic | Slice 5 · epic #13 |
-| Depends on | Slice 3 exercise shape (#11); routines shape confirmed with agent-021 |
+| Depends on | Slice 3 exercise shape (#11); templates shape confirmed with agent-021 |
 | Progress | [`PROGRESS.md`](./PROGRESS.md) · captures in [`captures/`](./captures/) |
 
 ## 0. Reading order for agents
@@ -16,7 +16,7 @@ the epic issue body and every comment on it.
 
 ## 1. Goals and non-goals
 Log a real workout start to finish and see it in History — the product
-core. Routine creation itself is Slice 6; the save-as-routine offer may
+core. Template creation itself is Slice 6; the save-as-template offer may
 land there if it blocks.
 
 ## 2. Domain model and boundaries
@@ -59,10 +59,10 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   per-record sync cannot resurrect a live set under a deleted parent.
 - R5 Limits checked through entitlements (`max-exercises-per-workout`),
   never plan names; an absent limit does not block until Slice 7.
-- R6 Routine-started workouts copy routine data atomically and carry
-  `sourceRoutineId`; editing the workout never writes routine rows.
-  `workouts.notes` and `workout_exercises.notes` mirror the routine
-  notes so routine start, save-as-routine and accepted
+- R6 Template-started workouts copy template data atomically and carry
+  `sourceTemplateId`; editing the workout never writes template rows.
+  `workouts.notes` and `workout_exercises.notes` mirror the template
+  notes so template start, save-as-template and accepted
   update-from-workout are lossless (confirmed with agent-021 on #18).
 
 ## 10. Acceptance criteria

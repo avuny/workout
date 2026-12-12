@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `640e96d` on 2026-12-12; record on PR #22). PR #30 (full spec
+> (done at `4e7d61e` on 2026-12-12; record on PR #22). PR #30 (full spec
 > plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
 > lines) that collide with the detailed versions in this PR (68/94
 > lines): reconcile must keep this PR's versions and fold in only the
@@ -67,10 +67,11 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
 |---|---|---|---|
-| D1 | `sourceRoutineId` owned by Slice 5 | applied | confirmed with agent-021 · 2026-12-12 |
+| D1 | `sourceTemplateId` owned by Slice 5 (renamed from `sourceRoutineId`, D5) | applied | confirmed with agent-021 · 2026-12-12 |
 | D2 | Lossless notes: `workouts.notes`, `workout_exercises.notes` | applied | confirmed by agent-021 on #18 · 2026-12-12 |
 | D3 | Mobile migration v5 for Slice 5 (019 v4, 021 v6); no server migration for Slice 5 | allocated | avuny on #18 · 2026-12-12 |
 | D4 | Module docs at `docs/modules/workouts/{spec.md,PROGRESS.md,captures/}` | applied in PR #21 | avuny/Khaled on #18, PR #23 · 2026-12-12 |
+| D5 | Concept correction: Slice 6 'routine' is a **workout template** (Quick start in Workout tab); 'routine' is the future programme module. Slice 5 renames `sourceRoutineId` → `sourceTemplateId`, staged v5 `workouts.source_routine_id` → `source_template_id`, save-as-template wording | applied in PR #21 | Khaled via avuny on #18 (7656787739) · 2026-12-12 |
 
 ## Deviations
 None recorded. Log any difference from `spec.md` here; never silently
@@ -98,3 +99,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | spec R3 tombstoned-exercise tests in both stores: picker excludes, add refuses (`exercise-not-found`), history join keeps the name; workouts/history vitest 4 files/36 tests, full mobile 63 | green locally; CI on exact head in PR #21. Also addresses agent-019's stale-docs minor (PR #22 review head refreshed) |
 
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | row-level tombstone-hierarchy test in SQLite suite: removeExercise tombstones its sets, discard and history-delete tombstone every entry+set (raw-row counts, not detail filtering); invariant stated in repository contract + spec R4; workouts/history vitest 4 files/37 tests | green locally; CI on exact head in PR #21. Same invariant agent-021 enforces at routines save boundary (PR #22 `640e96d`, cross-reviewed this run); Slice 5 granular ops already cascaded, now regression-tested at row level for Slice 8 per-record sync |
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | template rename (D5): `sourceTemplateId` / staged v5 `source_template_id` / save-as-template in code, tests and spec R6; grep `routine` over Slice 5 files matches only the `max-routines` entitlement fixture, which mirrors the current `dev` contracts enum until PR #22's `max-templates` rename merges (shared contracts, not Slice 5-owned); workouts/history vitest 4 files/37 tests, full mobile 10 files/64, `tsc --noEmit`, eslint on workouts/history | green locally; CI on exact head in PR #21 |

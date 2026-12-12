@@ -134,7 +134,7 @@ function harness(db: InstanceType<typeof DatabaseSync>, idOffset = 0) {
 describe('workouts SQLite store (migration v5, allocated on #18)', () => {
   it('allocates version 5 and preserves existing rows on upgrade', async () => {
     expect(WORKOUTS_MIGRATION_VERSION).toBe(5);
-    expect(WORKOUTS_MIGRATION_V5_SQL).toContain('source_routine_id');
+    expect(WORKOUTS_MIGRATION_V5_SQL).toContain('source_template_id');
     const db = new DatabaseSync(':memory:');
     db.exec(
       `CREATE TABLE users (
@@ -286,16 +286,16 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     db.close();
   });
 
-  it('creates a routine-started workout atomically or not at all', async () => {
+  it('creates a template-started workout atomically or not at all', async () => {
     const db = new DatabaseSync(':memory:');
     seedExercises(db, [bench, plank]);
     const repo = harness(db);
     await repo.ensureSchema();
     await expect(
       repo.startWorkout(null, {
-        sourceRoutineId: '44444444-4444-4444-8444-444444444444',
-        title: 'Routine day',
-        notes: 'routine notes',
+        sourceTemplateId: '44444444-4444-4444-8444-444444444444',
+        title: 'Template day',
+        notes: 'template notes',
         exercises: [
           {
             exerciseId: bench.id,
@@ -309,9 +309,9 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     expect(await repo.getActiveWorkout(null)).toBeNull();
 
     const started = await repo.startWorkout(null, {
-      sourceRoutineId: '44444444-4444-4444-8444-444444444444',
-      title: 'Routine day',
-      notes: 'routine notes',
+      sourceTemplateId: '44444444-4444-4444-8444-444444444444',
+      title: 'Template day',
+      notes: 'template notes',
       exercises: [
         {
           exerciseId: bench.id,
@@ -321,10 +321,10 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
         { exerciseId: plank.id, sets: [{ durationSeconds: 45 }] },
       ],
     });
-    expect(started.workout.sourceRoutineId).toBe(
+    expect(started.workout.sourceTemplateId).toBe(
       '44444444-4444-4444-8444-444444444444',
     );
-    expect(started.workout.notes).toBe('routine notes');
+    expect(started.workout.notes).toBe('template notes');
     expect(started.exercises[0].workoutExercise.notes).toBe('entry notes');
     expect(started.exercises[0].sets[0].completedAt).toBeNull();
     db.close();

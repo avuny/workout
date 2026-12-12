@@ -171,12 +171,12 @@ describe('workout logging flow', () => {
     expect(await repo.listHistory(null)).toEqual([]);
   });
 
-  it('starts a routine workout atomically with source and planned sets', async () => {
+  it('starts a template workout atomically with source and planned sets', async () => {
     const repo = harness();
     const detail = await repo.startWorkout(null, {
-      sourceRoutineId: '44444444-4444-4444-8444-444444444444',
+      sourceTemplateId: '44444444-4444-4444-8444-444444444444',
       title: 'Push day',
-      notes: 'Routine notes',
+      notes: 'Template notes',
       exercises: [
         {
           exerciseId: bench.id,
@@ -186,10 +186,10 @@ describe('workout logging flow', () => {
         },
       ],
     });
-    expect(detail.workout.sourceRoutineId).toBe(
+    expect(detail.workout.sourceTemplateId).toBe(
       '44444444-4444-4444-8444-444444444444',
     );
-    expect(detail.workout.notes).toBe('Routine notes');
+    expect(detail.workout.notes).toBe('Template notes');
     expect(detail.exercises[0].workoutExercise.restSeconds).toBe(90);
     expect(detail.exercises[0].workoutExercise.notes).toBe('Pause at chest');
     expect(detail.exercises[0].sets[0]).toMatchObject({
@@ -377,7 +377,7 @@ describe('tombstoned child guards (parity with the SQLite store)', () => {
 });
 
 describe('measurement validation at the repository boundary (finding 3)', () => {
-  it('refuses invalid and off-matrix values on add and routine start', async () => {
+  it('refuses invalid and off-matrix values on add and template start', async () => {
     const repo = harness();
     const started = await repo.startWorkout(null);
     const detail = await repo.addExercise(started.workout.id, bench.id);
@@ -403,7 +403,7 @@ describe('measurement validation at the repository boundary (finding 3)', () => 
         ],
       }),
     ).rejects.toMatchObject({ code: 'set-invalid' });
-    // Atomic: the refused routine start created nothing.
+    // Atomic: the refused template start created nothing.
     expect(await repo.getActiveWorkout(null)).toBeNull();
   });
 

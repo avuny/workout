@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS workouts (
   updated_at TEXT NOT NULL,
   deleted_at TEXT,
   owner_user_id TEXT,
-  source_routine_id TEXT,
+  source_template_id TEXT,
   title TEXT,
   notes TEXT,
   status TEXT NOT NULL CHECK (status IN ('active', 'finished')),
@@ -118,7 +118,7 @@ interface WorkoutRow {
   updated_at: string;
   deleted_at: string | null;
   owner_user_id: string | null;
-  source_routine_id: string | null;
+  source_template_id: string | null;
   title: string | null;
   notes: string | null;
   status: Workout['status'];
@@ -177,7 +177,7 @@ function rowToWorkout(row: WorkoutRow): Workout {
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,
     ownerUserId: row.owner_user_id,
-    sourceRoutineId: row.source_routine_id,
+    sourceTemplateId: row.source_template_id,
     title: row.title,
     notes: row.notes,
     status: row.status,
@@ -521,7 +521,7 @@ export function createSqliteWorkoutRepository(
 
     async startWorkout(ownerUserId, startOptions = {}) {
       // Validate every copied exercise before writing anything, so a
-      // routine-started workout is created atomically or not at all.
+      // template-started workout is created atomically or not at all.
       for (const entry of startOptions.exercises ?? []) {
         const exercise = await exerciseById(entry.exerciseId);
         if (
@@ -557,7 +557,7 @@ export function createSqliteWorkoutRepository(
           await db.runAsync(
             `INSERT INTO workouts
                (id, created_at, updated_at, deleted_at, owner_user_id,
-                source_routine_id, title, notes, status, started_at,
+                source_template_id, title, notes, status, started_at,
                 finished_at, rest_ends_at, rest_duration_seconds)
              VALUES (?, ?, ?, NULL, ?, ?, ?, ?, 'active', ?, NULL, NULL, NULL);`,
             [
@@ -565,7 +565,7 @@ export function createSqliteWorkoutRepository(
               at,
               at,
               ownerUserId,
-              startOptions.sourceRoutineId ?? null,
+              startOptions.sourceTemplateId ?? null,
               startOptions.title ?? null,
               startOptions.notes ?? null,
               at,
