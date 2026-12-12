@@ -493,4 +493,18 @@ describe('in-memory repository parity with SQLite', () => {
     stolen.exercises[0]!.id = mine.exercises[0]!.id;
     await expect(repo.save(stolen)).rejects.toThrow('another routine');
   });
+  it('rejects a live set under a tombstoned exercise', async () => {
+    const repo = createInMemoryRoutineRepository();
+    const routine = draftToRoutine(draft(), context());
+    const bad = structuredClone(routine);
+    bad.exercises[0]!.deletedAt = NOW;
+    await expect(repo.save(bad)).rejects.toThrow(
+      'cannot hold a live routine set',
+    );
+    const badRoutine = structuredClone(routine);
+    badRoutine.deletedAt = NOW;
+    await expect(repo.save(badRoutine)).rejects.toThrow(
+      'cannot hold a live routine exercise',
+    );
+  });
 });

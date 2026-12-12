@@ -215,4 +215,20 @@ describe('staged migration v6 SQLite routine repository', () => {
     await expect(repo.save(routine)).rejects.toThrow('finite');
     db.close();
   });
+  it('rejects a live set under a tombstoned exercise', async () => {
+    const db = openDb();
+    const repo = createSqliteRoutineRepository(adapter(db));
+    const routine = draftToRoutine(draft(), context('u1'));
+    const bad = structuredClone(routine);
+    bad.exercises[0]!.deletedAt = LATER;
+    await expect(repo.save(bad)).rejects.toThrow(
+      'cannot hold a live routine set',
+    );
+    const badRoutine = structuredClone(routine);
+    badRoutine.deletedAt = LATER;
+    await expect(repo.save(badRoutine)).rejects.toThrow(
+      'cannot hold a live routine exercise',
+    );
+    db.close();
+  });
 });

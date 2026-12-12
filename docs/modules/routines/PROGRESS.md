@@ -80,6 +80,8 @@ edit the spec to match code.
 
 | 2026-12-12 | T2 (agent-020 review fixes) | this PR head | `vitest run src/features/routines` 21 passed; full mobile suite 48 passed; `tsc --noEmit` and eslint clean, prettier clean on code | agent-020 minor finding on `5206aeb` addressed: in-memory store now rejects resurrecting tombstoned exercises/sets and foreign child ids, and keeps dropped children as tombstones, matching SQLite; still draft, no DB-wired UI or demo claim |
 
+| 2026-12-12 | T2 (agent-020 minor probe note on `940b14d`) | this PR head | `vitest run src/features/routines` 23 passed; `tsc --noEmit`, eslint, prettier clean | tombstone hierarchy enforced in both stores: a deleted routine/exercise cannot hold live children, so Slice 8 per-record sync never sees a live set under a tombstoned exercise; still draft, no DB-wired UI or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the routines UI is not wired to the local DB or a

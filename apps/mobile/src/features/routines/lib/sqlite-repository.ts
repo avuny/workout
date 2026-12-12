@@ -1,5 +1,9 @@
 import type { Routine, RoutineExercise, RoutineSet } from '../types';
-import { assertUniqueChildIds, type RoutineRepository } from './repository';
+import {
+  assertTombstoneHierarchy,
+  assertUniqueChildIds,
+  type RoutineRepository,
+} from './repository';
 
 /**
  * Staged migration v6 (allocated to agent-021 on issue #18, final)
@@ -194,6 +198,7 @@ export function createSqliteRoutineRepository(
     async save(routine) {
       assertFinite(routine);
       assertUniqueChildIds(routine);
+      assertTombstoneHierarchy(routine);
       // Owner, tombstone and parentage checks run inside the
       // transaction so no concurrent write slips between check
       // and upsert.

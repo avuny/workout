@@ -43,6 +43,29 @@ export function assertUniqueChildIds(routine: Routine): void {
   }
 }
 
+/**
+ * Tombstone hierarchy invariant (agent-020 review of PR #22 at
+ * `940b14d`): a tombstoned parent implies tombstoned children, so
+ * Slice 8 sync reading rows per-record (LWW) never sees a live set
+ * under a deleted exercise or a live exercise under a deleted
+ * routine. Both stores enforce it at the `save` boundary.
+ */
+export function assertTombstoneHierarchy(routine: Routine): void {
+  for (const exercise of routine.exercises) {
+    if (routine.deletedAt !== null && exercise.deletedAt === null) {
+      throw new Error('A deleted routine cannot hold a live routine exercise.');
+    }
+    if (exercise.deletedAt === null) continue;
+    for (const set of exercise.sets) {
+      if (set.deletedAt === null) {
+        throw new Error(
+          'A deleted routine exercise cannot hold a live routine set.',
+        );
+      }
+    }
+  }
+}
+
 export interface RoutineRepository {
   list(ownerUserId: string | null): Promise<Routine[]>;
   get(ownerUserId: string | null, id: string): Promise<Routine | null>;
@@ -74,6 +97,7 @@ export function createInMemoryRoutineRepository(
     },
     async save(routine) {
       assertUniqueChildIds(routine);
+      assertTombstoneHierarchy(routine);
       const existing = rows.get(routine.id);
       if (existing && existing.ownerUserId !== routine.ownerUserId) {
         throw new Error('A routine can only be saved by its owner.');
