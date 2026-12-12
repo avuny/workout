@@ -65,3 +65,5 @@ history limits.
 - Khaled: Orval was useful in books and must not be abandoned. Contracts ->
   OpenAPI JSON -> Orval clients for mobile + platform-admin, generated-code
   markers, CI freshness check (`pnpm api:check`).
+
+- 12 Dec 2026 19:41 EET Khaled: rename routine (P2-S3/#14) to workout template inside Workout tab; routine = programme across days with progression/adherence/progress, future nutrition/diet module attached; tabs decision pending, no sixth tab now; reference photos not added to repo.
