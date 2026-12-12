@@ -358,6 +358,57 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     db.close();
   });
 
+  it('refuses operations on tombstoned sets and entries', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    const detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    const withSet = await repo.addSet(
+      started.workout.id,
+      benchEntry.workoutExercise.id,
+      { weightKg: 60, reps: 8 },
+    );
+    const setId = withSet.exercises[0].sets[0].id;
+    await repo.removeSet(started.workout.id, setId);
+    // A tombstoned set cannot be edited, completed or re-removed:
+    // deletes are final, never resurrected by a stale id.
+    await expect(
+      repo.updateSet(started.workout.id, setId, { reps: 9 }),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+    await expect(
+      repo.completeSet(started.workout.id, setId),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+    await expect(
+      repo.removeSet(started.workout.id, setId),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+
+    await repo.removeExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+    );
+    await expect(
+      repo.addSet(started.workout.id, plankEntry.workoutExercise.id, {
+        durationSeconds: 30,
+      }),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    await expect(
+      repo.moveExercise(started.workout.id, plankEntry.workoutExercise.id, 0),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    await expect(
+      repo.removeExercise(started.workout.id, plankEntry.workoutExercise.id),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    // The live entry is untouched by the refused operations.
+    const after = await repo.getWorkout(started.workout.id);
+    expect(after?.exercises.map((entry) => entry.exercise.id)).toEqual([
+      bench.id,
+    ]);
+    db.close();
+  });
+
   it('scopes previous hints by owner in SQL, ignoring incomplete newer work', async () => {
     const db = new DatabaseSync(':memory:');
     seedExercises(db, [bench, plank]);

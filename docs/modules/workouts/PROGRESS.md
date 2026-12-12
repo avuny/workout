@@ -81,6 +81,8 @@ edit the spec to match code.
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | agent-019 draft-review minor notes addressed: `previousHints` SQL prefilter (owner/finished/exercise/completed-set) + tombstone invariant stated in spec R4; workouts/history vitest 4 files/32 tests incl. new owner-scoped hints test, `tsc --noEmit`, eslint | green locally; CI on exact head in PR #21 |
 | 2026-12-12 | T4 | `1b80c3f` + this docs change | migration-order probe against real `applyLocalMigrations` + node:sqlite (throwaway test, not committed): v5 applied first returns 5, then v3/v4 appended are skipped, `_migrations` = [1,2,5], no v3/v4 tables | runner risk proved; posted on #18 with exact C-grant file list; no shared file edited |
 
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | tombstoned-child parity probe (throwaway, both repositories) then permanent tests in both suites: update/complete/remove on a tombstoned set and add-set/move/remove on a tombstoned entry all refuse (`set-not-found` / `exercise-not-found`); workouts/history vitest 4 files/34 tests, full mobile 10 files/61, `tsc --noEmit`, eslint + prettier on touched files | green locally; CI on exact head in PR #21. Same defect class agent-021 fixed in routines PR #22 `5206aeb`; Slice 5 granular ops already refused, now regression-tested |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the UI is not wired to tabs or the local DB, so a

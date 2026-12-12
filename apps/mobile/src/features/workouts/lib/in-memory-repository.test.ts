@@ -330,6 +330,52 @@ describe('status guards (agent-019 draft review finding 2)', () => {
   });
 });
 
+describe('tombstoned child guards (parity with the SQLite store)', () => {
+  it('refuses operations on tombstoned sets and entries', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    const detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    const withSet = await repo.addSet(
+      started.workout.id,
+      benchEntry.workoutExercise.id,
+      { weightKg: 60, reps: 8 },
+    );
+    const setId = withSet.exercises[0].sets[0].id;
+    await repo.removeSet(started.workout.id, setId);
+    await expect(
+      repo.updateSet(started.workout.id, setId, { reps: 9 }),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+    await expect(
+      repo.completeSet(started.workout.id, setId),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+    await expect(
+      repo.removeSet(started.workout.id, setId),
+    ).rejects.toMatchObject({ code: 'set-not-found' });
+
+    await repo.removeExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+    );
+    await expect(
+      repo.addSet(started.workout.id, plankEntry.workoutExercise.id, {
+        durationSeconds: 30,
+      }),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    await expect(
+      repo.moveExercise(started.workout.id, plankEntry.workoutExercise.id, 0),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    await expect(
+      repo.removeExercise(started.workout.id, plankEntry.workoutExercise.id),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    const after = await repo.getWorkout(started.workout.id);
+    expect(after?.exercises.map((entry) => entry.exercise.id)).toEqual([
+      bench.id,
+    ]);
+  });
+});
+
 describe('measurement validation at the repository boundary (finding 3)', () => {
   it('refuses invalid and off-matrix values on add and routine start', async () => {
     const repo = harness();
