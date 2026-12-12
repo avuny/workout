@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   ONBOARDING_IMAGE_MAX_BYTES,
   ONBOARDING_IMAGE_MIME_TYPES,
@@ -103,6 +103,7 @@ export function SlidesScreen({ api }: { api: SlideAdminApi }) {
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [file, setFile] = useState<SlideImageFile | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
@@ -111,6 +112,9 @@ export function SlidesScreen({ api }: { api: SlideAdminApi }) {
     setTitle('');
     setSubtitle('');
     setFile(null);
+    // Clearing the state alone left the chosen filename on screen next to a
+    // disabled button: the file input keeps its own value until it is reset.
+    if (fileInput.current) fileInput.current.value = '';
   }
 
   async function onPickFile(event: ChangeEvent<HTMLInputElement>) {
@@ -163,7 +167,12 @@ export function SlidesScreen({ api }: { api: SlideAdminApi }) {
         </label>
         <label style={{ display: 'block', marginTop: 8 }}>
           Image
-          <input accept={acceptList} type="file" onChange={(event) => void onPickFile(event)} />
+          <input
+            ref={fileInput}
+            accept={acceptList}
+            type="file"
+            onChange={(event) => void onPickFile(event)}
+          />
         </label>
         <button type="submit" disabled={slides.busy || !file || title.trim() === ''} style={{ marginTop: 8 }}>
           {slides.busy ? 'Saving…' : 'Add slide'}
