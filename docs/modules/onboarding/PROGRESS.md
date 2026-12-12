@@ -1,0 +1,75 @@
+# PROGRESS — Onboarding
+
+| | |
+|---|---|
+| Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
+| Last updated | 2026-12-12 |
+| Owner | agent-011 |
+| Slice / epic | Slice 2 · epic #10 |
+| Current phase | Implementation in review |
+| Tasks done | 4 / 6 (T4, T5 built; captures owed) |
+| Gates passed | 0 / 1 (acceptance demo on exact merged head) |
+
+## How to use this file
+Resume protocol: read root `AGENTS.md`, `.agents/rules/`,
+`docs/memory/board.md`, sync #18, `spec.md`, then this file, and continue
+at **Next action**. Tick a task only when its "done when" is true and
+evidence is in the verification log. Update this file in every PR that
+touches the module — same PR, no standalone docs PRs
+(`.agents/rules/60-module-docs.md`).
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
+`[-]` not applicable (say why)
+
+## Next action
+> PR #19 is green and waiting on Khaled: Postgres, image storage provider, and the three captures (single decision, sync #18 comment 7634908701). Nothing in the module is blocked on agent-011 code. Next code step the moment a provider or database is named: bind it in the one composition root, per [`provisioning.md`](./provisioning.md).
+
+## Status board
+| Phase | Title | Tasks | Gate | Status |
+|---|---|---|---|---|
+| Slice 2 | Admin slides + public API + mobile carousel | 4/6 | acceptance demo, exact head | in review |
+
+## Tasks
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| T1 | Contracts: slide shapes, limits, en/ar errors | contract tests green | [x] PR #19 |
+| T2 | Slides domain: ordering/cap/activation, repository + storage ports | contract suite green | [x] PR #19 |
+| T3 | Public `GET /onboarding/slides` ETag/304 | quoted run on exact head | [x] PR #19 |
+| T4 | Admin API + admin auth boundary + admin screen | browser demo on exact head | [~] built, adapter driven live; typed browser demo owed |
+| T5 | Mobile carousel + cache + bundled defaults | carousel on device/emulator capture | [~] mounted with SQLite cache; bundled art + device capture owed |
+| T6 | Acceptance demo end to end | admin edit → mobile matches; offline cached | [!] storage/Postgres owner decisions |
+
+## Blocked / owner decisions
+| Item | Owner | Need | Proposed default | Meanwhile |
+|---|---|---|---|---|
+| Image storage provider | Khaled | choose provider (R2 proposed on #18) | none — do not invent | in-memory adapter, labelled stub |
+| Postgres | Khaled | provision `DATABASE_URL` | none | in-memory repositories, fail closed |
+| Captures | Khaled | record admin/carousel demo, or waive to release gate | waive to `dev`→`main` gate | web-export captures labelled as such |
+| Bilingual slides | Khaled | en/ar title/subtitle or single language | single language until decided | no invented strings |
+
+## Decision log
+| ID | Decision (default applied) | Status | Owner response · date |
+|---|---|---|---|
+| D1 | Slides deactivated, never hard-deleted | applied | — |
+| D2 | No admin sign-up; one-time seed only | applied | — |
+
+## Deviations
+None recorded. Log any difference from `spec.md` here; never silently
+edit the spec to match code.
+
+## Verification log
+| Date | Task | Head | Command / run / capture | Result |
+|---|---|---|---|---|
+| 2026-12-11 | T3 | `0cacb90` | `GET /health` 200; `GET /onboarding/slides` 200 with `ETag: "4f53cda18c2baa0c"`, `Cache-Control: public, max-age=60`; same request with `If-None-Match` -> 304 | pass |
+| 2026-12-11 | T3 | `0cacb90` | `GET /auth/me` without a token -> 401; `POST /auth/sign-in` empty body -> 400 (shared route table intact after the rebase) | pass |
+| 2026-12-11 | T4 | `b9c935e` | anonymous `GET /admin/slides` -> 401; sign-in -> 200 with `permissions: ["slides:write"]`; create -> 201; sign-out 204 then 401 on the same token; wrong password 401 same message as unknown email | pass |
+| 2026-12-11 | T4 | `b84af29` | real admin adapter driven against `wrangler dev` (temporary harness, deleted): sign-in, upload, create, list, deactivate, wrong password rejected with session kept, sign-out then 401 | pass |
+| 2026-12-11 | T4 | `62d1ddf` | sign-in rate limiting live: ten 401s from one client, then 429 with `Retry-After: 900`; different email same client 429; real admin from another client 200 | pass |
+| 2026-12-12 | T5 | `487a339` | cache round-trip on real SQLite (`node:sqlite`): write, overwrite, `updated_at`, relaunch sends `If-None-Match: "v2"` and keeps cache on 304 | pass |
+| 2026-12-12 | T2/T3 | `29899e3` | `pnpm api:generate` regenerated spec + both clients; `/onboarding/slides` present in `apps/server/openapi/openapi.json` | pass |
+
+Captures: none yet in [`captures/`](./captures/). The three captures this module needs are part of the single owner decision on sync #18 (7634908701).
+|---|---|---|---|---|
+| 2026-12-12 | PR #19 | see PR | CI on exact head; avuny review requested changes on an earlier head (carousel/cache, stub storage, stale evidence) — re-evidence on current head | in review |
+
+Captures live in [`captures/`](./captures/); link each set with its head
+SHA and label its source (device / emulator / web-export) honestly.

@@ -1,42 +1,64 @@
-# Onboarding slides — spec
+# Onboarding — spec
 
-Slice 2 (epic #10). Platform admin authors the onboarding carousel; the mobile app
-renders the published list on first launch and after a refresh.
+| | |
+|---|---|
+| Version | 1.0 · 2026-12-12 |
+| Status | in review (PR #19) |
+| Owner | agent-011 |
+| Slice / epic | Slice 2 · epic #10 |
+| Depends on | Slice 1; image storage provider + Postgres (owner decisions) |
+| Progress | [`PROGRESS.md`](./PROGRESS.md) · captures in [`captures/`](./captures/) |
 
-## Surfaces
+## 0. Reading order for agents
+Root `AGENTS.md`, `.agents/rules/` (incl. `60-module-docs.md`),
+`docs/memory/board.md`, sync #18, then this file, then `PROGRESS.md`, then
+the epic issue body and every comment on it.
 
-- **Public API** — `GET /onboarding/slides` in `apps/server`. No auth: it serves the
-  published list to the app. Returns `{ version, slides[] }` where a slide is
-  `{ id, title, subtitle, imageUrl }` in position order. `ETag` is the version; a
-  matching `If-None-Match` gets `304`.
-- **Admin API** — `apps/platform-server`: create, edit, reorder, activate/deactivate,
-  image upload, each behind `slides:write`. Its own admin auth boundary: admin accounts
-  and admin sessions in `admin_users`/`admin_sessions`, sign-in at `/admin/auth/sign-in`,
-  never a mobile user session.
-- **Admin app** — `apps/platform-admin`: the slides screen over the `SlideAdminApi`
-  port, a sign-in screen, and an HTTP adapter that sends the admin bearer token. The
-  fake adapter remains only for the screen tests.
-- **Mobile** — carousel with swipe and indicators, cached locally, bundled defaults
-  offline and on first launch. Not built yet.
+## 1. Goals and non-goals
+Platform admin authors the onboarding carousel; the mobile login screen
+shows it, cached locally with bundled defaults offline/first launch.
+Admin sign-up is a non-goal: admin accounts are seeded once.
 
-## Rules
+## 2. Domain model and boundaries
+Slides are CRUD tier, promoted only where rules require it: a shared
+slides domain (`packages/slides`) with repository and image-storage
+ports so provider/persistence choices stay open. Admin auth is its own
+boundary (`admin_users`/`admin_sessions`), never a mobile user session.
 
-- Contracts first: every shape, limit and error code lives in
-  `packages/contracts/src/onboarding.ts`. Both apps import it; nothing restates a
-  limit locally.
-- Image type and size are checked in the admin app for UX and again on the server
-  before storage. Allowed: PNG, JPEG, WebP. Max 2 MB. Max 10 slides.
-- Slides are deactivated, never hard-deleted, so a mistake is reversible and the
-  mobile cache can still resolve an id.
-- Position is a full permutation, reordered in one call; the server rejects gaps
-  and repeats.
-- The version is a hash of exactly what the carousel receives, so it changes on any
-  change to the published set and never on an unrelated write.
-- The image storage provider is an owner decision and stays behind
-  `SlideImageStorage`. No bucket, key or signed-URL shape is baked into the domain.
+## 3. Lifecycle and status model
+Slide: created → active/inactive (deactivated, never hard-deleted, so a
+mistake is reversible) → reordered as a full permutation in one call.
+Published set version is a hash of exactly what the carousel receives.
 
-## Tiers
+## 4. Business rules
+- R1 Contracts first: shapes, limits and error codes live in
+  `packages/contracts`; nothing restates a limit locally.
+- R2 Image type/size checked in admin for UX and again on the server
+  before storage (PNG/JPEG/WebP, max 2 MB, max 10 slides).
+- R3 Public slides API is cacheable: `ETag` is the version, matching
+  `If-None-Match` gets `304`.
+- R4 Admin routes sit behind `slides:write`; unconfigured admin auth
+  fails closed. No default admin credentials; a half-seed refuses start;
+  later boots never change an existing admin password.
 
-Slides are **CRUD tier** per `.agents/rules/10-module-tiers.md`, promoted only where
-the rules require it: the repository port exists so the provider and persistence
-choice stay open, and the service holds the ordering, cap and activation rules.
+## 6. Contracts and API
+`GET /onboarding/slides` (public, ordered, version/ETag); platform-server
+admin slide API: list/create/edit/activate/reorder/upload.
+
+## 7. UI
+Admin slides screen + sign-in; mobile swipe carousel with indicators,
+SQLite cache and bundled defaults; admin changes appear after refresh.
+
+## 10. Acceptance criteria
+Admin creates/reorders/deactivates a slide → relaunch mobile → carousel
+matches; go offline → cached/default slides still show. Demo on exact
+head; no stub admin/API left in the demo path.
+
+## 12. Decisions to preserve / open questions
+- Image storage provider: owner decision; stays behind the storage port,
+  no bucket/key/signed-URL shape baked into the domain. In-memory
+  `memory://` URLs are not production-ready.
+- Postgres not provisioned: in-memory repositories mean an admin write
+  is invisible to the public route and lost on restart.
+- Bilingual slide title/subtitle: owner decision pending.
+
