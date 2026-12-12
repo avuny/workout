@@ -7,7 +7,7 @@ labelled `device` / `emulator` / `web`. No invented captures.
 
 All three are **web** captures of `apps/platform-admin` in headless Chrome
 driven over CDP, against `wrangler dev` on :8788 and the vite dev server on
-:5174, at head `500eb93`, with the admin account seeded from
+:5174, at head `47c57bc`, with the admin account seeded from
 `ADMIN_EMAIL`/`ADMIN_PASSWORD`. The form was filled through native setters and
 submitted by clicking the real button, and the image went through the real file
 input.
@@ -17,6 +17,10 @@ input.
 | `slice2-01-admin-sign-in-900x1100.png` | signed-out state: the admin sign-in form, Sign in disabled until both fields are filled |
 | `slice2-02-admin-slides-empty-900x1100.png` | signed in: slides screen with `0 of 10 slides`, the New slide form, Add slide disabled with no image |
 | `slice2-03-admin-slide-created-900x1100.png` | after a real upload + create: `1 of 10 slides`, the row reads `Slide 1 · image/png · 70 B · active` |
+
+The first set of these captures was taken before the byte-size rendering was
+fixed and showed `0 KB` for a 70-byte image; they were re-taken at `47c57bc`
+after the fix rather than left under a head that no longer produces them.
 
 ## Still owed, and not replaced by the above
 
