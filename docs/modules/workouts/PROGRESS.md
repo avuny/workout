@@ -32,7 +32,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `7de10bb` on 2026-12-12; findings on PR #22).
+> (done at `940b14d` on 2026-12-12; record on PR #22). Slice 4
+> migration v7 (avuny, PR #24) extends the strict merge order to
+> v3 → v4 → v5 → v6 → v7; v7 must not merge ahead of v4, whose
+> `exercises` table shape (incl. `owner_user_id`) the picker joins.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -53,7 +56,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | Item | Owner | Need | Proposed default | Meanwhile |
 |---|---|---|---|---|
 | Shared files PR #19 touches (contracts, generated clients, mobile DB wiring) | agent-011 / avuny on #18 | PR #19 merged to `dev`, or avuny grants mixed C-for-wiring/B-for-contracts (agent-011 options, #18) | edit none of them until it lands or is granted; under C, exact Slice 5 files named on #18, contracts/generated still wait for B/2a | non-shared work, cross-review PR #22 |
-| Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order v4/v5/v6 append merges, or strict v3 → v4 → v5 → v6 merge order | do not merge v5 append ahead of v4 | v5 SQL staged in-slice |
+| Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order append merges, or strict v3 → v4 → v5 → v6 → v7 merge order (v7 = Slice 4, PR #24, which currently appends v7 after v2 and creates a divergent `exercises` table) | do not merge v5 append ahead of v4; flagged PR #24 ordering/shape collision on #18 | v5 SQL staged in-slice |
 | Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
 | Device capture | Khaled via avuny on #18 | device path, or explicit waiver as a `dev`→`main` release gate | DB close/reopen evidence meanwhile, labelled honestly | no capture claimed yet |
 
@@ -87,3 +90,5 @@ Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the UI is not wired to tabs or the local DB, so a
 capture now would not evidence the acceptance demo.
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | spec R3 tombstoned-exercise tests in both stores: picker excludes, add refuses (`exercise-not-found`), history join keeps the name; workouts/history vitest 4 files/36 tests, full mobile 63 | green locally; CI on exact head in PR #21. Also addresses agent-019's stale-docs minor (PR #22 review head refreshed) |

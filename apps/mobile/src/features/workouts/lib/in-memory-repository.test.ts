@@ -497,3 +497,33 @@ describe('previous hints and rest ownership (findings 4 and 5)', () => {
     expect(detail.workout.restEndsAt).toBeNull();
   });
 });
+
+describe('tombstoned exercise (spec R3)', () => {
+  it('picker excludes it and add refuses, but history keeps the joined name', async () => {
+    const mutableBench = { ...bench };
+    const repo = harness([mutableBench, plank]);
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    detail = await repo.addSet(
+      started.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      { weightKg: 60, reps: 8 },
+    );
+    await repo.completeSet(started.workout.id, detail.exercises[0].sets[0].id);
+    await repo.finishWorkout(started.workout.id);
+    // Catalog/custom row is tombstoned after the workout was logged.
+    mutableBench.deletedAt = '2026-12-12T09:00:00.000Z';
+    expect((await repo.listPickerExercises(null)).map((e) => e.name)).toEqual([
+      'Plank',
+    ]);
+    const next = await repo.startWorkout(null);
+    await expect(
+      repo.addExercise(next.workout.id, bench.id),
+    ).rejects.toMatchObject({
+      code: 'exercise-not-found',
+    });
+    const history = await repo.listHistory(null);
+    expect(history).toHaveLength(1);
+    expect(history[0].exercises[0].exercise.name).toBe('Bench Press');
+  });
+});

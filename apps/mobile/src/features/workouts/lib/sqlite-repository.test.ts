@@ -465,3 +465,36 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     db.close();
   });
 });
+
+describe('tombstoned exercise (spec R3, SQLite store)', () => {
+  it('picker excludes it and add refuses, but history keeps the joined name', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    db.exec(WORKOUTS_MIGRATION_V5_SQL);
+    const repo = harness(db);
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    detail = await repo.addSet(
+      started.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      { weightKg: 60, reps: 8 },
+    );
+    await repo.completeSet(started.workout.id, detail.exercises[0].sets[0].id);
+    await repo.finishWorkout(started.workout.id);
+    db.prepare('UPDATE exercises SET deleted_at = ? WHERE id = ?').run(
+      '2026-12-12T09:00:00.000Z',
+      bench.id,
+    );
+    expect((await repo.listPickerExercises(null)).map((e) => e.name)).toEqual([
+      'Plank',
+    ]);
+    const next = await repo.startWorkout(null);
+    await expect(
+      repo.addExercise(next.workout.id, bench.id),
+    ).rejects.toMatchObject({ code: 'exercise-not-found' });
+    const history = await repo.listHistory(null);
+    expect(history).toHaveLength(1);
+    expect(history[0].exercises[0].exercise.name).toBe('Bench Press');
+    db.close();
+  });
+});
