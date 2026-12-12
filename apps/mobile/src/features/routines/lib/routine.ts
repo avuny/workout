@@ -280,6 +280,7 @@ export function routineToStartedWorkout(
     id: workoutId,
     ownerUserId: context.ownerUserId,
     title: routine.title,
+    notes: routine.notes,
     status: 'active',
     startedAt: context.now,
     finishedAt: null,
@@ -299,6 +300,7 @@ export function routineToStartedWorkout(
           exerciseId: exercise.exerciseId,
           position: exerciseIndex,
           restSeconds: exercise.restSeconds,
+          notes: exercise.notes,
           createdAt: context.now,
           updatedAt: context.now,
           deletedAt: null,
@@ -325,13 +327,13 @@ export function routineToStartedWorkout(
 function workoutToDraft(workout: WorkoutShape, title: string): RoutineDraft {
   return {
     title,
-    notes: null,
+    notes: workout.notes,
     exercises: [...workout.exercises]
       .sort((a, b) => a.position - b.position)
       .map((exercise) => ({
         exerciseId: exercise.exerciseId,
         restSeconds: exercise.restSeconds,
-        notes: null,
+        notes: exercise.notes,
         sets: [...exercise.sets]
           .sort((a, b) => a.position - b.position)
           .map((set) => ({
@@ -363,8 +365,9 @@ export function workoutToRoutine(
 /**
  * Optional update-routine prompt after finishing, default no.
  * Decline returns the routine untouched; accept replaces its
- * exercises and sets with the finished workout's, keeping the
- * routine identity, title, notes and creation time.
+ * exercises, sets and notes with the finished workout's (notes are
+ * lossless both ways, confirmed on #18), keeping the routine
+ * identity, title and creation time.
  */
 export function updateRoutineFromWorkout(
   routine: Routine,
@@ -377,17 +380,37 @@ export function updateRoutineFromWorkout(
     throw new Error('Only a finished workout can update a routine.');
   }
   const draft = workoutToDraft(workout, routine.title);
-  draft.notes = routine.notes;
-  const updated = draftToRoutine(draft, context, routine);
-  // Preserve per-exercise notes for exercises that stay in the routine.
-  const notesByExerciseId = new Map(
-    routine.exercises.map((exercise) => [exercise.exerciseId, exercise.notes]),
-  );
-  updated.exercises = updated.exercises.map((exercise) => ({
-    ...exercise,
-    notes: notesByExerciseId.get(exercise.exerciseId) ?? null,
-  }));
-  return updated;
+  return draftToRoutine(draft, context, routine);
+}
+
+/**
+ * Input for agent-020's atomic
+ * `WorkoutRepository.startWorkout(ownerUserId, input)` interface
+ * posted on #18, so Slice 6 never writes workout tables directly.
+ * Planned values prefill sets; the repository stamps completedAt.
+ */
+export interface StartWorkoutFromRoutineInput {
+  sourceRoutineId: string;
+  title: string;
+  notes: string | null;
+  exercises: {
+    exerciseId: string;
+    restSeconds: number;
+    notes: string | null;
+    sets: RoutineDraftSet[];
+  }[];
+}
+
+export function routineToStartWorkoutInput(
+  routine: Routine,
+): StartWorkoutFromRoutineInput {
+  const draft = routineToDraft(routine);
+  return {
+    sourceRoutineId: routine.id,
+    title: draft.title,
+    notes: draft.notes,
+    exercises: draft.exercises,
+  };
 }
 
 /** List semantics: tombstones excluded, newest edited first. */

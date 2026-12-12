@@ -9,6 +9,7 @@ import {
   normalizeRoutineDraft,
   routineToDraft,
   routineToStartedWorkout,
+  routineToStartWorkoutInput,
   summarizeRoutine,
   updateRoutineFromWorkout,
   validateRoutineDraft,
@@ -176,6 +177,18 @@ describe('routine acceptance flow (pure logic)', () => {
     const workout = routineToStartedWorkout(routine, ctx);
     expect(workout.status).toBe('active');
     expect(workout.sourceRoutineId).toBe(routine.id);
+    // Lossless notes: routine and per-exercise notes copy to the workout.
+    expect(workout.notes).toBe('Heavy');
+    expect(workout.exercises[1]?.notes).toBe('Brace');
+    expect(routineToStartWorkoutInput(routine)).toMatchObject({
+      sourceRoutineId: routine.id,
+      title: 'Leg day',
+      notes: 'Heavy',
+      exercises: [
+        { exerciseId: SQUAT, restSeconds: 180, notes: null },
+        { exerciseId: PLANK, restSeconds: 60, notes: 'Brace' },
+      ],
+    });
     expect(workout.exercises[0]?.sets[0]).toMatchObject({
       weightKg: 100,
       reps: 5,
@@ -187,11 +200,13 @@ describe('routine acceptance flow (pure logic)', () => {
     const finished: WorkoutShape = {
       ...workout,
       status: 'finished',
+      notes: 'Felt strong',
       finishedAt: '2026-12-12T10:00:00.000Z',
       exercises: workout.exercises
         .filter((exercise) => exercise.exerciseId === SQUAT)
         .map((exercise) => ({
           ...exercise,
+          notes: 'Belt on top set',
           sets: exercise.sets.map((set, index) => ({
             ...set,
             weightKg: index === 0 ? 110 : set.weightKg,
@@ -211,7 +226,8 @@ describe('routine acceptance flow (pure logic)', () => {
     const updated = updateRoutineFromWorkout(routine, finished, true, ctx);
     expect(updated.id).toBe(routine.id);
     expect(updated.title).toBe('Leg day');
-    expect(updated.notes).toBe('Heavy');
+    expect(updated.notes).toBe('Felt strong');
+    expect(updated.exercises[0]?.notes).toBe('Belt on top set');
     expect(updated.exercises).toHaveLength(1);
     expect(updated.exercises[0]?.sets[0]?.weightKg).toBe(110);
     expect(routineToDraft(updated).exercises[0]?.sets).toHaveLength(2);
@@ -232,6 +248,8 @@ describe('routine acceptance flow (pure logic)', () => {
     expect(saved.title).toBe('Copy of leg day');
     expect(saved.exercises).toHaveLength(2);
     expect(saved.exercises[1]?.sets[0]?.durationSeconds).toBe(60);
+    expect(saved.notes).toBe('Heavy');
+    expect(saved.exercises[1]?.notes).toBe('Brace');
   });
 });
 

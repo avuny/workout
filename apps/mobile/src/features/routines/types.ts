@@ -80,13 +80,19 @@ export interface WorkoutExerciseShape extends SyncColumns {
   exerciseId: string;
   position: number;
   restSeconds: number;
+  notes: string | null;
   sets: WorkoutSetShape[];
 }
 
-/** Agent-020's posted workout shape, plus sourceRoutineId named on #18. */
+/**
+ * Agent-020's posted workout shape, plus sourceRoutineId and the
+ * lossless notes amendment confirmed on #18 (workout and
+ * workout-exercise notes mirror routine and routine-exercise notes).
+ */
 export interface WorkoutShape extends SyncColumns {
   ownerUserId: string | null;
   title: string | null;
+  notes: string | null;
   status: 'active' | 'finished';
   startedAt: string;
   finishedAt: string | null;

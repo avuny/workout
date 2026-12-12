@@ -16,7 +16,9 @@ Current state: non-shared feature work only, while the mobile DB
 migration version and shared contract/DB/route edit timing are
 allocated on #18. `lib/routine.ts` holds the pure logic (draft
 validation, unsaved-changes detection, reorder, entitlement limit,
-routine-to-workout copy, save-as-routine, update accept/decline),
+routine-to-workout copy with lossless notes both ways,
+save-as-routine, update accept/decline, and the input builder for
+agent-020's atomic `startWorkout` interface),
 `components/` holds pure views, `screens/` the container, and
 `lib/repository.ts` the repository interface with an interim
 in-memory implementation that is not the acceptance-demo data

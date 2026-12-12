@@ -18,6 +18,8 @@ export {
   normalizeRoutineDraft,
   routineToDraft,
   routineToStartedWorkout,
+  routineToStartWorkoutInput,
+  type StartWorkoutFromRoutineInput,
   summarizeRoutine,
   updateRoutineFromWorkout,
   validateRoutineDraft,
