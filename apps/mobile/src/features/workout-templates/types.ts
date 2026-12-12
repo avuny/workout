@@ -2,10 +2,10 @@ import type { Exercise } from '@avuny/workout-contracts';
 
 /**
  * Feature types re-export contract types (books web pattern).
- * The routine and workout contracts land in packages/contracts once the
- * shared edits named on issue #18 are unblocked; until then the routine
+ * The template and workout contracts land in packages/contracts once the
+ * shared edits named on issue #18 are unblocked; until then the template
  * and workout shapes below mirror the exact shapes posted on #18 by
- * agent-020 (workout) and agent-021 (routines), and this file will
+ * agent-020 (workout) and agent-021 (templates), and this file will
  * re-export the contract types instead of restating them.
  */
 export type { Exercise };
@@ -19,8 +19,8 @@ export interface SyncColumns {
 }
 
 /** Target values, canonical metric storage. No completedAt: that is workout-only. */
-export interface RoutineSet extends SyncColumns {
-  routineExerciseId: string;
+export interface WorkoutTemplateSet extends SyncColumns {
+  templateExerciseId: string;
   position: number;
   weightKg: number | null;
   reps: number | null;
@@ -28,24 +28,27 @@ export interface RoutineSet extends SyncColumns {
   distanceMeters: number | null;
 }
 
-export interface RoutineExercise extends SyncColumns {
-  routineId: string;
+export interface WorkoutTemplateExercise extends SyncColumns {
+  templateId: string;
   exerciseId: string;
   position: number;
   restSeconds: number;
   notes: string | null;
-  sets: RoutineSet[];
+  sets: WorkoutTemplateSet[];
 }
 
-export interface Routine extends SyncColumns {
+export interface WorkoutTemplate extends SyncColumns {
   ownerUserId: string | null;
+  /** Seeded example template: startable by anyone, read-only, never
+   * counted toward the `max-templates` entitlement limit. */
+  isExample: boolean;
   title: string;
   notes: string | null;
-  exercises: RoutineExercise[];
+  exercises: WorkoutTemplateExercise[];
 }
 
-/** Editable routine shape before persistence assigns sync columns to children. */
-export interface RoutineDraftSet {
+/** Editable template shape before persistence assigns sync columns to children. */
+export interface WorkoutTemplateDraftSet {
   /** Existing child identity when editing; absent for a new set. */
   id?: string;
   weightKg: number | null;
@@ -54,19 +57,19 @@ export interface RoutineDraftSet {
   distanceMeters: number | null;
 }
 
-export interface RoutineDraftExercise {
+export interface WorkoutTemplateDraftExercise {
   /** Existing child identity when editing; absent for a new exercise. */
   id?: string;
   exerciseId: string;
   restSeconds: number;
   notes: string | null;
-  sets: RoutineDraftSet[];
+  sets: WorkoutTemplateDraftSet[];
 }
 
-export interface RoutineDraft {
+export interface WorkoutTemplateDraft {
   title: string;
   notes: string | null;
-  exercises: RoutineDraftExercise[];
+  exercises: WorkoutTemplateDraftExercise[];
 }
 
 export interface WorkoutSetShape extends SyncColumns {
@@ -89,9 +92,9 @@ export interface WorkoutExerciseShape extends SyncColumns {
 }
 
 /**
- * Agent-020's posted workout shape, plus sourceRoutineId and the
+ * Agent-020's posted workout shape, plus sourceTemplateId and the
  * lossless notes amendment confirmed on #18 (workout and
- * workout-exercise notes mirror routine and routine-exercise notes).
+ * workout-exercise notes mirror template and template-exercise notes).
  */
 export interface WorkoutShape extends SyncColumns {
   ownerUserId: string | null;
@@ -102,6 +105,6 @@ export interface WorkoutShape extends SyncColumns {
   finishedAt: string | null;
   restEndsAt: string | null;
   restDurationSeconds: number | null;
-  sourceRoutineId: string | null;
+  sourceTemplateId: string | null;
   exercises: WorkoutExerciseShape[];
 }

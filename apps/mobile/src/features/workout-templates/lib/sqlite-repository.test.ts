@@ -4,12 +4,12 @@ import { join } from 'node:path';
 // Real SQLite engine (Node built-in), same pattern as db migrations test.
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
-import type { RoutineDraft } from '../types';
-import { draftToRoutine, routineToDraft } from './routine';
+import type { WorkoutTemplateDraft } from '../types';
+import { draftToWorkoutTemplate, workoutTemplateToDraft } from './template';
 import {
-  createSqliteRoutineRepository,
-  ROUTINES_MIGRATION_V6_SQL,
-  type RoutineDb,
+  createSqliteWorkoutTemplateRepository,
+  WORKOUT_TEMPLATES_MIGRATION_V6_SQL,
+  type WorkoutTemplateDb,
 } from './sqlite-repository';
 
 const SQUAT = '11111111-1111-4111-8111-111111111111';
@@ -17,11 +17,11 @@ const PLANK = '22222222-2222-4222-8222-222222222222';
 const NOW = '2026-12-12T09:00:00.000Z';
 const LATER = '2026-12-12T11:00:00.000Z';
 
-const dir = mkdtempSync(join(tmpdir(), 'workout-routines-'));
+const dir = mkdtempSync(join(tmpdir(), 'workout-templates-'));
 const file = join(dir, 'workout.db');
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-function adapter(db: InstanceType<typeof DatabaseSync>): RoutineDb {
+function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutTemplateDb {
   return {
     async execAsync(sql) {
       db.exec(sql);
@@ -58,11 +58,11 @@ function openDb() {
   for (const id of [SQUAT, PLANK]) {
     db.prepare('INSERT OR IGNORE INTO exercises (id) VALUES (?)').run(id);
   }
-  db.exec(ROUTINES_MIGRATION_V6_SQL);
+  db.exec(WORKOUT_TEMPLATES_MIGRATION_V6_SQL);
   return db;
 }
 
-function draft(): RoutineDraft {
+function draft(): WorkoutTemplateDraft {
   return {
     title: 'Leg day',
     notes: 'Heavy',
@@ -106,13 +106,13 @@ function context(ownerUserId: string | null, now = NOW) {
   };
 }
 
-describe('staged migration v6 SQLite routine repository', () => {
+describe('staged migration v6 SQLite template repository', () => {
   it('persists across close/reopen, scopes by owner, tombstones diffs', async () => {
     let db = openDb();
-    let repo = createSqliteRoutineRepository(adapter(db));
-    const mine = draftToRoutine(draft(), context('u1'));
-    const guest = draftToRoutine(
-      { ...draft(), title: 'Guest routine' },
+    let repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const mine = draftToWorkoutTemplate(draft(), context('u1'));
+    const guest = draftToWorkoutTemplate(
+      { ...draft(), title: 'Guest template' },
       context(null),
     );
     await repo.save(mine);
@@ -125,24 +125,28 @@ describe('staged migration v6 SQLite routine repository', () => {
     );
 
     // Edit: drop plank; its rows tombstone instead of vanishing.
-    const edited = routineToDraft(mine);
+    const edited = workoutTemplateToDraft(mine);
     edited.exercises = edited.exercises.slice(0, 1);
-    await repo.save(draftToRoutine(edited, context('u1', LATER), mine));
+    await repo.save(draftToWorkoutTemplate(edited, context('u1', LATER), mine));
     const plankRow = db
-      .prepare('SELECT deleted_at FROM routine_exercises WHERE exercise_id = ?')
+      .prepare(
+        'SELECT deleted_at FROM workout_template_exercises WHERE exercise_id = ?',
+      )
       .get(PLANK) as { deleted_at: string | null };
     expect(plankRow.deleted_at).toBe(LATER);
     db.close();
 
     // Relaunch: reopen the same file, data and tombstones survive.
     db = openDb();
-    repo = createSqliteRoutineRepository(adapter(db));
+    repo = createSqliteWorkoutTemplateRepository(adapter(db));
     const reopened = await repo.get('u1', mine.id);
     expect(reopened?.title).toBe('Leg day');
     expect(
       reopened?.exercises.filter((e) => e.deletedAt === null),
     ).toHaveLength(1);
-    expect(routineToDraft(reopened!).exercises[0]?.sets[0]?.weightKg).toBe(100);
+    expect(
+      workoutTemplateToDraft(reopened!).exercises[0]?.sets[0]?.weightKg,
+    ).toBe(100);
 
     // Remove tombstones the aggregate; other owners unaffected.
     await repo.remove('u2', mine.id, LATER);
@@ -152,22 +156,25 @@ describe('staged migration v6 SQLite routine repository', () => {
     expect(await repo.get('u1', mine.id)).toBeNull();
     expect(await repo.count(null)).toBe(1);
     const tombstone = db
-      .prepare('SELECT deleted_at FROM routines WHERE id = ?')
+      .prepare('SELECT deleted_at FROM workout_templates WHERE id = ?')
       .get(mine.id) as { deleted_at: string | null };
     expect(tombstone.deleted_at).toBe(LATER);
     db.close();
   });
 
-  it('rejects child ids belonging to another routine', async () => {
+  it('rejects child ids belonging to another template', async () => {
     const db = openDb();
-    const repo = createSqliteRoutineRepository(adapter(db));
-    const mine = draftToRoutine(draft(), context('u1'));
-    const other = draftToRoutine({ ...draft(), title: 'Other' }, context('u1'));
+    const repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const mine = draftToWorkoutTemplate(draft(), context('u1'));
+    const other = draftToWorkoutTemplate(
+      { ...draft(), title: 'Other' },
+      context('u1'),
+    );
     await repo.save(mine);
     await repo.save(other);
     const stolenExercise = structuredClone(other);
     stolenExercise.exercises[0]!.id = mine.exercises[0]!.id;
-    await expect(repo.save(stolenExercise)).rejects.toThrow('another routine');
+    await expect(repo.save(stolenExercise)).rejects.toThrow('another template');
     const stolenSet = structuredClone(other);
     stolenSet.exercises[0]!.sets[0]!.id = mine.exercises[0]!.sets[0]!.id;
     await expect(repo.save(stolenSet)).rejects.toThrow('another exercise');
@@ -179,8 +186,8 @@ describe('staged migration v6 SQLite routine repository', () => {
 
   it('rejects duplicate child ids and tombstone resurrection', async () => {
     const db = openDb();
-    const repo = createSqliteRoutineRepository(adapter(db));
-    const mine = draftToRoutine(draft(), context('u1'));
+    const repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const mine = draftToWorkoutTemplate(draft(), context('u1'));
     const dupExercise = structuredClone(mine);
     dupExercise.exercises[1]!.id = dupExercise.exercises[0]!.id;
     await expect(repo.save(dupExercise)).rejects.toThrow('Duplicate');
@@ -191,44 +198,71 @@ describe('staged migration v6 SQLite routine repository', () => {
     await repo.save(mine);
     await repo.remove('u1', mine.id, LATER);
     await expect(repo.save({ ...mine, updatedAt: LATER })).rejects.toThrow(
-      'deleted routine',
+      'deleted template',
     );
     expect(await repo.get('u1', mine.id)).toBeNull();
 
     // A dropped (tombstoned) child cannot come back live either.
-    const other = draftToRoutine({ ...draft(), title: 'Other' }, context('u1'));
+    const other = draftToWorkoutTemplate(
+      { ...draft(), title: 'Other' },
+      context('u1'),
+    );
     await repo.save(other);
-    const trimmed = routineToDraft(other);
+    const trimmed = workoutTemplateToDraft(other);
     trimmed.exercises = trimmed.exercises.slice(0, 1);
-    await repo.save(draftToRoutine(trimmed, context('u1', LATER), other));
+    await repo.save(
+      draftToWorkoutTemplate(trimmed, context('u1', LATER), other),
+    );
     await expect(repo.save({ ...other, updatedAt: LATER })).rejects.toThrow(
-      'deleted routine exercise',
+      'deleted template exercise',
     );
     db.close();
   });
 
   it('rejects non-finite target values at the repository boundary', async () => {
     const db = openDb();
-    const repo = createSqliteRoutineRepository(adapter(db));
-    const routine = draftToRoutine(draft(), context('u1'));
-    routine.exercises[0]!.sets[0]!.weightKg = Number.POSITIVE_INFINITY;
-    await expect(repo.save(routine)).rejects.toThrow('finite');
+    const repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const template = draftToWorkoutTemplate(draft(), context('u1'));
+    template.exercises[0]!.sets[0]!.weightKg = Number.POSITIVE_INFINITY;
+    await expect(repo.save(template)).rejects.toThrow('finite');
     db.close();
   });
   it('rejects a live set under a tombstoned exercise', async () => {
     const db = openDb();
-    const repo = createSqliteRoutineRepository(adapter(db));
-    const routine = draftToRoutine(draft(), context('u1'));
-    const bad = structuredClone(routine);
+    const repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const template = draftToWorkoutTemplate(draft(), context('u1'));
+    const bad = structuredClone(template);
     bad.exercises[0]!.deletedAt = LATER;
     await expect(repo.save(bad)).rejects.toThrow(
-      'cannot hold a live routine set',
+      'cannot hold a live template set',
     );
-    const badRoutine = structuredClone(routine);
-    badRoutine.deletedAt = LATER;
-    await expect(repo.save(badRoutine)).rejects.toThrow(
-      'cannot hold a live routine exercise',
+    const badWorkoutTemplate = structuredClone(template);
+    badWorkoutTemplate.deletedAt = LATER;
+    await expect(repo.save(badWorkoutTemplate)).rejects.toThrow(
+      'cannot hold a live template exercise',
     );
+    db.close();
+  });
+  it('example templates list for any owner, uncounted and read-only', async () => {
+    const db = openDb();
+    const repo = createSqliteWorkoutTemplateRepository(adapter(db));
+    const countBefore = await repo.count('u1');
+    const example = draftToWorkoutTemplate(draft(), context(null));
+    db.prepare(
+      'INSERT INTO workout_templates (id, owner_user_id, is_example, title, notes, created_at, updated_at, deleted_at) VALUES (?, NULL, 1, ?, ?, ?, ?, NULL)',
+    ).run(example.id, example.title, example.notes, NOW, NOW);
+    const listed = await repo.list('u1');
+    expect(listed.some((row) => row.id === example.id && row.isExample)).toBe(
+      true,
+    );
+    expect((await repo.get('u1', example.id))?.isExample).toBe(true);
+    expect(await repo.count('u1')).toBe(countBefore);
+    await expect(repo.save({ ...example, isExample: true })).rejects.toThrow(
+      'read-only',
+    );
+    await expect(repo.save(example)).rejects.toThrow('read-only');
+    await repo.remove(null, example.id, LATER);
+    expect(await repo.get('u1', example.id)).not.toBeNull();
     db.close();
   });
 });

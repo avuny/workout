@@ -1,13 +1,13 @@
 import type {
   ExerciseType,
-  Routine,
-  RoutineDraft,
-  RoutineDraftSet,
+  WorkoutTemplate,
+  WorkoutTemplateDraft,
+  WorkoutTemplateDraftSet,
   WorkoutShape,
 } from '../types';
 
 /**
- * Pure routine logic against the shapes posted on issue #18.
+ * Pure template logic against the shapes posted on issue #18.
  * Local DB is the source of truth; this module never touches the
  * network, plan names, or another feature's internals. IDs and time
  * are injected so every write uses client-generated UUIDs and tests
@@ -38,12 +38,14 @@ const ALL_TARGET_FIELDS: readonly TargetField[] = [
   'distanceMeters',
 ];
 
-export function isEmptyTargetSet(set: RoutineDraftSet): boolean {
+export function isEmptyTargetSet(set: WorkoutTemplateDraftSet): boolean {
   return ALL_TARGET_FIELDS.every((field) => set[field] === null);
 }
 
 /** Trims text, drops all-null target sets, keeps exercise order as given. */
-export function normalizeRoutineDraft(draft: RoutineDraft): RoutineDraft {
+export function normalizeWorkoutTemplateDraft(
+  draft: WorkoutTemplateDraft,
+): WorkoutTemplateDraft {
   return {
     title: draft.title.trim(),
     notes: draft.notes?.trim() ? draft.notes.trim() : null,
@@ -59,16 +61,16 @@ export function normalizeRoutineDraft(draft: RoutineDraft): RoutineDraft {
   };
 }
 
-export interface RoutineValidationError {
+export interface WorkoutTemplateValidationError {
   path: string;
   message: string;
 }
 
 function validateTargetSet(
-  set: RoutineDraftSet,
+  set: WorkoutTemplateDraftSet,
   exerciseType: ExerciseType | undefined,
   path: string,
-  errors: RoutineValidationError[],
+  errors: WorkoutTemplateValidationError[],
 ): void {
   if (
     set.weightKg !== null &&
@@ -118,14 +120,14 @@ function validateTargetSet(
 
 /**
  * Validates a draft. Partial targets are allowed while editing; a
- * routine needs a title and at least one exercise to save.
+ * template needs a title and at least one exercise to save.
  */
-export function validateRoutineDraft(
-  draft: RoutineDraft,
+export function validateWorkoutTemplateDraft(
+  draft: WorkoutTemplateDraft,
   exerciseTypesById: Readonly<Record<string, ExerciseType>>,
-): RoutineValidationError[] {
-  const normalized = normalizeRoutineDraft(draft);
-  const errors: RoutineValidationError[] = [];
+): WorkoutTemplateValidationError[] {
+  const normalized = normalizeWorkoutTemplateDraft(draft);
+  const errors: WorkoutTemplateValidationError[] = [];
   if (!normalized.title) {
     errors.push({ path: 'title', message: 'Title is required.' });
   }
@@ -156,13 +158,13 @@ export function validateRoutineDraft(
 }
 
 /** Unsaved-changes check for the editor cancel confirmation. */
-export function isRoutineDraftDirty(
-  original: RoutineDraft,
-  draft: RoutineDraft,
+export function isWorkoutTemplateDraftDirty(
+  original: WorkoutTemplateDraft,
+  draft: WorkoutTemplateDraft,
 ): boolean {
   return (
-    JSON.stringify(normalizeRoutineDraft(original)) !==
-    JSON.stringify(normalizeRoutineDraft(draft))
+    JSON.stringify(normalizeWorkoutTemplateDraft(original)) !==
+    JSON.stringify(normalizeWorkoutTemplateDraft(draft))
   );
 }
 
@@ -176,11 +178,13 @@ export function liveExercises<T extends { deletedAt: string | null }>(
   return rows.filter((row) => row.deletedAt === null);
 }
 
-export function routineToDraft(routine: Routine): RoutineDraft {
+export function workoutTemplateToDraft(
+  template: WorkoutTemplate,
+): WorkoutTemplateDraft {
   return {
-    title: routine.title,
-    notes: routine.notes,
-    exercises: liveExercises(routine.exercises)
+    title: template.title,
+    notes: template.notes,
+    exercises: liveExercises(template.exercises)
       .sort(byPosition)
       .map((exercise) => ({
         id: exercise.id,
@@ -221,56 +225,59 @@ export function moveItem<T>(
   return next;
 }
 
-export interface RoutineLimitCheck {
+export interface WorkoutTemplateLimitCheck {
   allowed: boolean;
   limit: number | null;
   count: number;
 }
 
 /**
- * `max-routines` entitlement limit, never a plan name. An absent limit
+ * `max-templates` entitlement limit, never a plan name. An absent limit
  * does not block creation until Slice 7 supplies plan limits; a
  * supplied limit blocks only new creation beyond it.
  */
-export function canCreateRoutine(
+export function canCreateWorkoutTemplate(
   count: number,
   limits: Readonly<Partial<Record<string, number>>> | undefined,
-): RoutineLimitCheck {
-  const limit = limits?.['max-routines'];
+): WorkoutTemplateLimitCheck {
+  const limit = limits?.['max-templates'];
   if (limit === undefined) return { allowed: true, limit: null, count };
   return { allowed: count < limit, limit, count };
 }
 
-export interface RoutineWriteContext {
+export interface WorkoutTemplateWriteContext {
   newId: () => string;
   now: string;
   ownerUserId: string | null;
 }
 
 /**
- * Builds a persistable routine from a validated draft. Editing keeps
+ * Builds a persistable template from a validated draft. Editing keeps
  * child identity: a draft exercise/set carrying an existing id reuses
  * that row's id and createdAt, and children dropped from the draft are
  * returned as tombstones (deletedAt stamped) so sync sees the deletion
  * instead of the row vanishing. Copies filter tombstones out.
  */
-export function draftToRoutine(
-  draft: RoutineDraft,
-  context: RoutineWriteContext,
-  existing?: Routine,
-): Routine {
+export function draftToWorkoutTemplate(
+  draft: WorkoutTemplateDraft,
+  context: WorkoutTemplateWriteContext,
+  existing?: WorkoutTemplate,
+): WorkoutTemplate {
   if (existing && existing.deletedAt !== null) {
-    throw new Error('A deleted routine cannot be edited.');
+    throw new Error('A deleted template cannot be edited.');
   }
-  const normalized = normalizeRoutineDraft(draft);
-  const routineId = existing?.id ?? context.newId();
+  if (existing?.isExample) {
+    throw new Error('Example templates are read-only; copy one to edit it.');
+  }
+  const normalized = normalizeWorkoutTemplateDraft(draft);
+  const templateId = existing?.id ?? context.newId();
   const priorExercises = new Map(
     liveExercises(existing?.exercises ?? []).map((e) => [e.id, e]),
   );
   const keptExerciseIds = new Set<string>();
   const exercises = normalized.exercises.map((exercise, exerciseIndex) => {
     const prior = exercise.id ? priorExercises.get(exercise.id) : undefined;
-    const routineExerciseId = prior?.id ?? context.newId();
+    const templateExerciseId = prior?.id ?? context.newId();
     if (prior) keptExerciseIds.add(prior.id);
     const priorSets = new Map(
       liveExercises(prior?.sets ?? []).map((set) => [set.id, set]),
@@ -282,7 +289,7 @@ export function draftToRoutine(
       const { id: _draftId, ...values } = set;
       return {
         id: priorSet?.id ?? context.newId(),
-        routineExerciseId,
+        templateExerciseId,
         position: setIndex,
         ...values,
         createdAt: priorSet?.createdAt ?? context.now,
@@ -298,8 +305,8 @@ export function draftToRoutine(
         deletedAt: context.now,
       }));
     return {
-      id: routineExerciseId,
-      routineId,
+      id: templateExerciseId,
+      templateId,
       exerciseId: exercise.exerciseId,
       position: exerciseIndex,
       restSeconds: exercise.restSeconds,
@@ -323,8 +330,9 @@ export function draftToRoutine(
       ),
     }));
   return {
-    id: routineId,
+    id: templateId,
     ownerUserId: existing?.ownerUserId ?? context.ownerUserId,
+    isExample: false,
     title: normalized.title,
     notes: normalized.notes,
     createdAt: existing?.createdAt ?? context.now,
@@ -335,36 +343,36 @@ export function draftToRoutine(
 }
 
 /**
- * Start from routine: copies into a new active workout with fresh IDs.
+ * Start from template: copies into a new active workout with fresh IDs.
  * Target values prefill the workout sets with completedAt null; the
- * routine itself is never written by workout edits.
+ * template itself is never written by workout edits.
  */
-export function routineToStartedWorkout(
-  routine: Routine,
-  context: RoutineWriteContext,
+export function workoutTemplateToStartedWorkout(
+  template: WorkoutTemplate,
+  context: WorkoutTemplateWriteContext,
 ): WorkoutShape {
-  if (routine.deletedAt !== null) {
-    throw new Error('A deleted routine cannot be started.');
+  if (template.deletedAt !== null) {
+    throw new Error('A deleted template cannot be started.');
   }
-  if (routine.ownerUserId !== context.ownerUserId) {
-    throw new Error('A routine can only be started by its owner.');
+  if (!template.isExample && template.ownerUserId !== context.ownerUserId) {
+    throw new Error('A template can only be started by its owner.');
   }
   const workoutId = context.newId();
   return {
     id: workoutId,
     ownerUserId: context.ownerUserId,
-    title: routine.title,
-    notes: routine.notes,
+    title: template.title,
+    notes: template.notes,
     status: 'active',
     startedAt: context.now,
     finishedAt: null,
     restEndsAt: null,
     restDurationSeconds: null,
-    sourceRoutineId: routine.id,
+    sourceTemplateId: template.id,
     createdAt: context.now,
     updatedAt: context.now,
     deletedAt: null,
-    exercises: liveExercises(routine.exercises)
+    exercises: liveExercises(template.exercises)
       .sort(byPosition)
       .map((exercise, exerciseIndex) => {
         const workoutExerciseId = context.newId();
@@ -399,7 +407,10 @@ export function routineToStartedWorkout(
   };
 }
 
-function workoutToDraft(workout: WorkoutShape, title: string): RoutineDraft {
+function workoutToDraft(
+  workout: WorkoutShape,
+  title: string,
+): WorkoutTemplateDraft {
   return {
     title,
     notes: workout.notes,
@@ -423,60 +434,63 @@ function workoutToDraft(workout: WorkoutShape, title: string): RoutineDraft {
   };
 }
 
-/** Save a finished workout as a new routine in one tap. */
-export function workoutToRoutine(
+/** Save a finished workout as a new template in one tap. */
+export function workoutToWorkoutTemplate(
   workout: WorkoutShape,
-  context: RoutineWriteContext,
+  context: WorkoutTemplateWriteContext,
   title?: string,
-): Routine {
+): WorkoutTemplate {
   if (workout.status !== 'finished') {
-    throw new Error('Only a finished workout can be saved as a routine.');
+    throw new Error('Only a finished workout can be saved as a template.');
   }
   if (workout.deletedAt !== null) {
-    throw new Error('A deleted workout cannot be saved as a routine.');
+    throw new Error('A deleted workout cannot be saved as a template.');
   }
   if (workout.ownerUserId !== context.ownerUserId) {
     throw new Error('A workout can only be saved by its owner.');
   }
   const draft = workoutToDraft(
     workout,
-    title?.trim() || workout.title || 'Routine',
+    title?.trim() || workout.title || 'Workout template',
   );
-  return draftToRoutine(draft, context);
+  return draftToWorkoutTemplate(draft, context);
 }
 
 /**
- * Optional update-routine prompt after finishing, default no.
- * Decline returns the routine untouched; accept replaces its
+ * Optional update-template prompt after finishing, default no.
+ * Decline returns the template untouched; accept replaces its
  * exercises, sets and notes with the finished workout's (notes are
- * lossless both ways, confirmed on #18), keeping the routine
+ * lossless both ways, confirmed on #18), keeping the template
  * identity, title and creation time.
  */
-export function updateRoutineFromWorkout(
-  routine: Routine,
+export function updateWorkoutTemplateFromWorkout(
+  template: WorkoutTemplate,
   workout: WorkoutShape,
   accept: boolean,
-  context: RoutineWriteContext,
-): Routine {
-  if (!accept) return routine;
+  context: WorkoutTemplateWriteContext,
+): WorkoutTemplate {
+  if (!accept) return template;
+  if (template.isExample) {
+    throw new Error('Example templates are read-only and never updated.');
+  }
   if (workout.status !== 'finished') {
-    throw new Error('Only a finished workout can update a routine.');
+    throw new Error('Only a finished workout can update a template.');
   }
-  if (routine.deletedAt !== null || workout.deletedAt !== null) {
-    throw new Error('A deleted routine or workout cannot be updated.');
+  if (template.deletedAt !== null || workout.deletedAt !== null) {
+    throw new Error('A deleted template or workout cannot be updated.');
   }
-  if (workout.sourceRoutineId !== routine.id) {
-    throw new Error('Only a workout started from this routine can update it.');
+  if (workout.sourceTemplateId !== template.id) {
+    throw new Error('Only a workout started from this template can update it.');
   }
   if (
-    workout.ownerUserId !== routine.ownerUserId ||
-    context.ownerUserId !== routine.ownerUserId
+    workout.ownerUserId !== template.ownerUserId ||
+    context.ownerUserId !== template.ownerUserId
   ) {
-    throw new Error('A routine can only be updated by its owner.');
+    throw new Error('A template can only be updated by its owner.');
   }
-  const draft = workoutToDraft(workout, routine.title);
+  const draft = workoutToDraft(workout, template.title);
   // Retained exercises keep their row identity; dropped ones tombstone.
-  const unmatched = liveExercises(routine.exercises).filter(
+  const unmatched = liveExercises(template.exercises).filter(
     (exercise) => exercise.deletedAt === null,
   );
   for (const exercise of draft.exercises) {
@@ -494,7 +508,7 @@ export function updateRoutineFromWorkout(
       if (priorSet) set.id = priorSet.id;
     });
   }
-  return draftToRoutine(draft, context, routine);
+  return draftToWorkoutTemplate(draft, context, template);
 }
 
 /**
@@ -503,27 +517,27 @@ export function updateRoutineFromWorkout(
  * posted on #18, so Slice 6 never writes workout tables directly.
  * Planned values prefill sets; the repository stamps completedAt.
  */
-export interface StartWorkoutFromRoutineInput {
-  sourceRoutineId: string;
+export interface StartWorkoutFromTemplateInput {
+  sourceTemplateId: string;
   title: string;
   notes: string | null;
   exercises: {
     exerciseId: string;
     restSeconds: number;
     notes: string | null;
-    sets: RoutineDraftSet[];
+    sets: WorkoutTemplateDraftSet[];
   }[];
 }
 
-export function routineToStartWorkoutInput(
-  routine: Routine,
-): StartWorkoutFromRoutineInput {
-  if (routine.deletedAt !== null) {
-    throw new Error('A deleted routine cannot be started.');
+export function workoutTemplateToStartWorkoutInput(
+  template: WorkoutTemplate,
+): StartWorkoutFromTemplateInput {
+  if (template.deletedAt !== null) {
+    throw new Error('A deleted template cannot be started.');
   }
-  const draft = normalizeRoutineDraft(routineToDraft(routine));
+  const draft = normalizeWorkoutTemplateDraft(workoutTemplateToDraft(template));
   return {
-    sourceRoutineId: routine.id,
+    sourceTemplateId: template.id,
     title: draft.title,
     notes: draft.notes,
     exercises: draft.exercises.map((exercise) => ({
@@ -541,34 +555,37 @@ export function routineToStartWorkoutInput(
 }
 
 /** List semantics: tombstones excluded, newest edited first. */
-export function listRoutines(
-  routines: readonly Routine[],
+export function listWorkoutTemplates(
+  templates: readonly WorkoutTemplate[],
   ownerUserId: string | null,
-): Routine[] {
-  return routines
+): WorkoutTemplate[] {
+  return templates
     .filter(
-      (routine) =>
-        routine.deletedAt === null && routine.ownerUserId === ownerUserId,
+      (template) =>
+        template.deletedAt === null &&
+        (template.isExample || template.ownerUserId === ownerUserId),
     )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export interface RoutineSummary {
+export interface WorkoutTemplateSummary {
   id: string;
   title: string;
+  isExample: boolean;
   exerciseCount: number;
   setCount: number;
   exerciseNames: string[];
 }
 
-export function summarizeRoutine(
-  routine: Routine,
+export function summarizeWorkoutTemplate(
+  template: WorkoutTemplate,
   exerciseNamesById: Readonly<Record<string, string>>,
-): RoutineSummary {
-  const exercises = liveExercises(routine.exercises).sort(byPosition);
+): WorkoutTemplateSummary {
+  const exercises = liveExercises(template.exercises).sort(byPosition);
   return {
-    id: routine.id,
-    title: routine.title,
+    id: template.id,
+    title: template.title,
+    isExample: template.isExample,
     exerciseCount: exercises.length,
     setCount: exercises.reduce(
       (total, exercise) => total + liveExercises(exercise.sets).length,

@@ -1,18 +1,18 @@
-import type { Routine } from '../types';
-import { listRoutines } from './routine';
+import type { WorkoutTemplate } from '../types';
+import { listWorkoutTemplates } from './template';
 
 /**
- * Local routine data access. Screens read and write through this
+ * Local template data access. Screens read and write through this
  * interface only. Every operation is scoped by `ownerUserId`
- * (`null` is the guest-local owner) so another account's routines on
- * a shared device never list, open, count toward `max-routines`, or
+ * (`null` is the guest-local owner) so another account's templates on
+ * a shared device never list, open, count toward `max-templates`, or
  * get overwritten.
  *
  * Child-diff contract: `save` persists the whole aggregate in one
  * transaction — live children upsert by id, children absent from the
  * aggregate (or carrying `deletedAt`) tombstone rather than vanish,
  * so sync (Slice 8, LWW per record) sees deletions. `remove`
- * tombstones the routine and its children; nothing hard-deletes a
+ * tombstones the template and its children; nothing hard-deletes a
  * synced row.
  *
  * The SQLite implementation is staged in `sqlite-repository.ts`
@@ -26,17 +26,17 @@ import { listRoutines } from './routine';
  * Reject duplicate child ids inside one aggregate: upserts by id
  * would silently collapse two exercises/sets into one row.
  */
-export function assertUniqueChildIds(routine: Routine): void {
+export function assertUniqueChildIds(template: WorkoutTemplate): void {
   const exerciseIds = new Set<string>();
   const setIds = new Set<string>();
-  for (const exercise of routine.exercises) {
+  for (const exercise of template.exercises) {
     if (exerciseIds.has(exercise.id)) {
-      throw new Error('Duplicate routine exercise id in one save.');
+      throw new Error('Duplicate template exercise id in one save.');
     }
     exerciseIds.add(exercise.id);
     for (const set of exercise.sets) {
       if (setIds.has(set.id)) {
-        throw new Error('Duplicate routine set id in one save.');
+        throw new Error('Duplicate template set id in one save.');
       }
       setIds.add(set.id);
     }
@@ -48,29 +48,31 @@ export function assertUniqueChildIds(routine: Routine): void {
  * `940b14d`): a tombstoned parent implies tombstoned children, so
  * Slice 8 sync reading rows per-record (LWW) never sees a live set
  * under a deleted exercise or a live exercise under a deleted
- * routine. Both stores enforce it at the `save` boundary.
+ * template. Both stores enforce it at the `save` boundary.
  */
-export function assertTombstoneHierarchy(routine: Routine): void {
-  for (const exercise of routine.exercises) {
-    if (routine.deletedAt !== null && exercise.deletedAt === null) {
-      throw new Error('A deleted routine cannot hold a live routine exercise.');
+export function assertTombstoneHierarchy(template: WorkoutTemplate): void {
+  for (const exercise of template.exercises) {
+    if (template.deletedAt !== null && exercise.deletedAt === null) {
+      throw new Error(
+        'A deleted template cannot hold a live template exercise.',
+      );
     }
     if (exercise.deletedAt === null) continue;
     for (const set of exercise.sets) {
       if (set.deletedAt === null) {
         throw new Error(
-          'A deleted routine exercise cannot hold a live routine set.',
+          'A deleted template exercise cannot hold a live template set.',
         );
       }
     }
   }
 }
 
-export interface RoutineRepository {
-  list(ownerUserId: string | null): Promise<Routine[]>;
-  get(ownerUserId: string | null, id: string): Promise<Routine | null>;
-  save(routine: Routine): Promise<Routine>;
-  /** Tombstones the routine and its children. */
+export interface WorkoutTemplateRepository {
+  list(ownerUserId: string | null): Promise<WorkoutTemplate[]>;
+  get(ownerUserId: string | null, id: string): Promise<WorkoutTemplate | null>;
+  save(template: WorkoutTemplate): Promise<WorkoutTemplate>;
+  /** Tombstones the template and its children. */
   remove(
     ownerUserId: string | null,
     id: string,
@@ -79,38 +81,41 @@ export interface RoutineRepository {
   count(ownerUserId: string | null): Promise<number>;
 }
 
-export function createInMemoryRoutineRepository(
-  seed: readonly Routine[] = [],
-): RoutineRepository {
-  const rows = new Map(seed.map((routine) => [routine.id, routine]));
+export function createInMemoryWorkoutTemplateRepository(
+  seed: readonly WorkoutTemplate[] = [],
+): WorkoutTemplateRepository {
+  const rows = new Map(seed.map((template) => [template.id, template]));
   return {
     async list(ownerUserId) {
-      return listRoutines([...rows.values()], ownerUserId);
+      return listWorkoutTemplates([...rows.values()], ownerUserId);
     },
     async get(ownerUserId, id) {
-      const routine = rows.get(id);
-      return routine &&
-        routine.deletedAt === null &&
-        routine.ownerUserId === ownerUserId
-        ? routine
+      const template = rows.get(id);
+      return template &&
+        template.deletedAt === null &&
+        (template.isExample || template.ownerUserId === ownerUserId)
+        ? template
         : null;
     },
-    async save(routine) {
-      assertUniqueChildIds(routine);
-      assertTombstoneHierarchy(routine);
-      const existing = rows.get(routine.id);
-      if (existing && existing.ownerUserId !== routine.ownerUserId) {
-        throw new Error('A routine can only be saved by its owner.');
+    async save(template) {
+      if (template.isExample) {
+        throw new Error('Example templates are read-only.');
+      }
+      assertUniqueChildIds(template);
+      assertTombstoneHierarchy(template);
+      const existing = rows.get(template.id);
+      if (existing && existing.ownerUserId !== template.ownerUserId) {
+        throw new Error('A template can only be saved by its owner.');
       }
       if (
         existing &&
         existing.deletedAt !== null &&
-        routine.deletedAt === null
+        template.deletedAt === null
       ) {
-        throw new Error('A deleted routine cannot be saved back to life.');
+        throw new Error('A deleted template cannot be saved back to life.');
       }
       // Parity with the SQLite store: child ids must already belong
-      // to this routine/exercise, and a tombstoned child cannot be
+      // to this template/exercise, and a tombstoned child cannot be
       // saved back to life.
       const storedExercises = new Map(
         [...rows.values()].flatMap((row) =>
@@ -124,10 +129,10 @@ export function createInMemoryRoutineRepository(
           ),
         ),
       );
-      for (const exercise of routine.exercises) {
+      for (const exercise of template.exercises) {
         const stored = storedExercises.get(exercise.id);
-        if (stored && stored.routineId !== routine.id) {
-          throw new Error('A routine exercise belongs to another routine.');
+        if (stored && stored.templateId !== template.id) {
+          throw new Error('A template exercise belongs to another template.');
         }
         if (
           stored &&
@@ -135,13 +140,13 @@ export function createInMemoryRoutineRepository(
           exercise.deletedAt === null
         ) {
           throw new Error(
-            'A deleted routine exercise cannot be saved back to life.',
+            'A deleted template exercise cannot be saved back to life.',
           );
         }
         for (const set of exercise.sets) {
           const storedSet = storedSets.get(set.id);
-          if (storedSet && storedSet.routineExerciseId !== exercise.id) {
-            throw new Error('A routine set belongs to another exercise.');
+          if (storedSet && storedSet.templateExerciseId !== exercise.id) {
+            throw new Error('A template set belongs to another exercise.');
           }
           if (
             storedSet &&
@@ -149,7 +154,7 @@ export function createInMemoryRoutineRepository(
             set.deletedAt === null
           ) {
             throw new Error(
-              'A deleted routine set cannot be saved back to life.',
+              'A deleted template set cannot be saved back to life.',
             );
           }
         }
@@ -166,12 +171,12 @@ export function createInMemoryRoutineRepository(
         row.deletedAt === null
           ? {
               ...row,
-              deletedAt: routine.updatedAt,
-              updatedAt: routine.updatedAt,
+              deletedAt: template.updatedAt,
+              updatedAt: template.updatedAt,
             }
           : row;
-      const keptExerciseIds = new Set(routine.exercises.map((e) => e.id));
-      const exercises = routine.exercises.map((exercise) => {
+      const keptExerciseIds = new Set(template.exercises.map((e) => e.id));
+      const exercises = template.exercises.map((exercise) => {
         const keptSetIds = new Set(exercise.sets.map((set) => set.id));
         const droppedSets = (storedExercises.get(exercise.id)?.sets ?? [])
           .filter((set) => !keptSetIds.has(set.id))
@@ -183,20 +188,25 @@ export function createInMemoryRoutineRepository(
         .map((exercise) =>
           tombstone({ ...exercise, sets: exercise.sets.map(tombstone) }),
         );
-      rows.set(routine.id, {
-        ...routine,
+      rows.set(template.id, {
+        ...template,
         exercises: [...exercises, ...droppedExercises],
       });
-      return routine;
+      return template;
     },
     async remove(ownerUserId, id, deletedAt) {
-      const routine = rows.get(id);
-      if (!routine || routine.ownerUserId !== ownerUserId) return;
+      const template = rows.get(id);
+      if (
+        !template ||
+        template.isExample ||
+        template.ownerUserId !== ownerUserId
+      )
+        return;
       rows.set(id, {
-        ...routine,
+        ...template,
         deletedAt,
         updatedAt: deletedAt,
-        exercises: routine.exercises.map((exercise) => ({
+        exercises: template.exercises.map((exercise) => ({
           ...exercise,
           deletedAt: exercise.deletedAt ?? deletedAt,
           updatedAt: deletedAt,
@@ -209,7 +219,10 @@ export function createInMemoryRoutineRepository(
       });
     },
     async count(ownerUserId) {
-      return listRoutines([...rows.values()], ownerUserId).length;
+      // Examples never count toward the max-templates limit.
+      return listWorkoutTemplates([...rows.values()], ownerUserId).filter(
+        (template) => !template.isExample,
+      ).length;
     },
   };
 }

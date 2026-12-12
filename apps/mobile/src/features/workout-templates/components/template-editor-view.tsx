@@ -1,7 +1,7 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
-import type { RoutineDraft } from '../types';
+import type { WorkoutTemplateDraft } from '../types';
 
-export interface RoutineEditorCopy {
+export interface WorkoutTemplateEditorCopy {
   titleLabel: string;
   notesLabel: string;
   save: string;
@@ -14,9 +14,9 @@ export interface RoutineEditorCopy {
   emptyExercises: string;
 }
 
-export interface RoutineEditorViewProps {
-  copy: RoutineEditorCopy;
-  draft: RoutineDraft;
+export interface WorkoutTemplateEditorViewProps {
+  copy: WorkoutTemplateEditorCopy;
+  draft: WorkoutTemplateDraft;
   exerciseNamesById: Readonly<Record<string, string>>;
   errors: string[];
   saving: boolean;
@@ -32,7 +32,9 @@ export interface RoutineEditorViewProps {
  * Pure editor view: the container owns the draft, validation,
  * unsaved-changes confirmation and persistence.
  */
-export default function RoutineEditorView(props: RoutineEditorViewProps) {
+export default function WorkoutTemplateEditorView(
+  props: WorkoutTemplateEditorViewProps,
+) {
   const { copy, draft } = props;
   return (
     <View>
