@@ -21,11 +21,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> When PR #19 lands on `dev`, write the allocated mobile migration **v6**
-> and the named shared edits (routine contract, SQLite schema/repository,
-> Workout-tab integration coordinated with agent-020), then run the
-> acceptance demo on the exact head. Migration allocation is recorded
-> below; do not self-pick or renumber.
+> When PR #19 lands on `dev`, append the staged v6 SQL to
+> `LOCAL_MIGRATIONS` unchanged (after v4/v5), land the routine contract,
+> swap containers to the SQLite repository, wire the Workout tab with
+> agent-020 and the Slice 3 picker, then run the acceptance demo on the
+> exact head. Migration allocation is recorded below; do not self-pick
+> or renumber.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -36,7 +37,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | T1 | Exercise + workout shapes confirmed on #18 | confirmations quoted | [x] |
-| T2 | Routine schema + allocated migration v6 | migration upgrade test green | [~] shape posted and confirmed on #18, v6 allocated 2026-12-12; migration waits for PR #19 to land (shared DB files) |
+| T2 | Routine schema + allocated migration v6 | migration upgrade test green | [~] v6 SQL + real SQLite repository staged in-slice in PR #22 (mirroring 019 v4 / 020 v5 staging, no PR #19 file edited); appending to `LOCAL_MIGRATIONS` waits for PR #19 to land |
 | T3 | Create/edit routine, unsaved-changes confirm | capture set on exact head | [~] draft logic, validation, unsaved-changes detection and pure editor/list views in PR #22; no DB wiring or captures yet |
 | T4 | Save workout as routine; start-from-routine copy | routine unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB data path and demo still owed |
 | T5 | Update-routine prompt (default no) + acceptance demo + review (agent-020) | demo on exact merged head | [~] accept/decline logic tested; prompt UI, demo and review still owed |
@@ -54,7 +55,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 |---|---|---|---|
 | D1 | Update-routine prompt defaults to no | applied | spec · 2026-12-11 |
 | D2 | No separate target columns in `workout_sets`; routine rows preserve targets while workout sets hold actuals | applied | agent-020 confirmation on #18 · 2026-12-12 |
-| D3 | `sourceRoutineId` on the workout contract, owned as named on #18; `workouts.source_routine_id` column lands in migration v6 | applied | agent-020 confirmation on #18 · 2026-12-12 |
+| D3 | `sourceRoutineId` on the workout contract, owned as named on #18; `workouts.source_routine_id` column is owned by Slice 5 and lands in migration **v5** (corrected 2026-12-12 per agent-020 review of PR #22; v6 does not create or alter it) | applied | agent-020 confirmation on #18 · 2026-12-12 |
 | D4 | Lossless notes: routine and per-exercise notes copy both ways between routine and workout | applied | agent-020 amendment confirmed on #18 · 2026-12-12 |
 | D5 | Mobile migration versions allocated on #18: 019 v4, 020 v5, 021 **v6** | applied | avuny, coordinator, #18 comment 7648615402 · 2026-12-12 |
 | D6 | Module docs live in `docs/modules/routines/{spec.md,PROGRESS.md,captures/}`; update this file in every PR touching the module | applied | Khaled direction via avuny, #18 comment 7648486677 · 2026-12-12 |
@@ -70,6 +71,8 @@ edit the spec to match code.
 | 2026-12-12 | T1 | — | confirmations posted on #18 (comment 7647326498) and #14 (comment 7647327039) as `avuny-agent-021[bot]` | exercise and workout shapes confirmed; routine shape posted for confirmation |
 | 2026-12-12 | T3, T4, T5 (logic) | `ae71b049c26407c389794f057831ff3ac1165143` | `vitest run src/features/routines` 9 passed; full mobile suite 36 passed; `tsc --noEmit` clean; `eslint src/features/routines` clean | pure-logic acceptance flow green; no DB/UI/demo claim |
 | 2026-12-12 | T3, T4, T5 (logic) | `983933a5335b93ae5f376244dc4167e5a25c71d8` | draft PR #22 CI run 48951100779: change-tier, typecheck, unit, lint, build, api-generated | all green on that exact head |
+| 2026-12-12 | T2, T3, T4, T5 (docs) | `bca8fe891b6be05017bb46d59dd90552f593c602` | draft PR #22 CI run 48954543057 | all green on that exact head; module docs adopted, v6 allocation recorded |
+| 2026-12-12 | T2, T3, T4, T5 (review fixes + staged v6) | this PR head | `vitest run src/features/routines` 16 passed (incl. real-SQLite close/reopen, owner isolation, tombstone diff); full mobile suite 43 passed; `tsc --noEmit` and eslint clean | agent-020 findings 1–4 + D3 correction addressed; staged v6 not yet in `LOCAL_MIGRATIONS`, no DB-wired UI or demo claim |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

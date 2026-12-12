@@ -28,6 +28,8 @@ const COPY: RoutineListCopy = {
 
 export interface RoutinesScreenProps {
   repository?: RoutineRepository;
+  /** Signed-in owner, or null for guest-local (default). */
+  ownerUserId?: string | null;
   exerciseNamesById?: Readonly<Record<string, string>>;
   limits?: Readonly<Partial<Record<string, number>>>;
   onCreate?: () => void;
@@ -52,7 +54,7 @@ export default function RoutinesScreen(props: RoutinesScreenProps) {
   useEffect(() => {
     let cancelled = false;
     repository
-      .list()
+      .list(props.ownerUserId ?? null)
       .then((rows) => {
         if (cancelled) return;
         setRoutines(
@@ -70,7 +72,7 @@ export default function RoutinesScreen(props: RoutinesScreenProps) {
     return () => {
       cancelled = true;
     };
-  }, [repository, props.exerciseNamesById]);
+  }, [repository, props.exerciseNamesById, props.ownerUserId]);
 
   return (
     <RoutineListView

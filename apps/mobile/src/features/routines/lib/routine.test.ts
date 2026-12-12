@@ -228,7 +228,13 @@ describe('routine acceptance flow (pure logic)', () => {
     expect(updated.title).toBe('Leg day');
     expect(updated.notes).toBe('Felt strong');
     expect(updated.exercises[0]?.notes).toBe('Belt on top set');
-    expect(updated.exercises).toHaveLength(1);
+    // Plank is tombstoned, not vanished, so sync sees the deletion.
+    expect(updated.exercises.filter((e) => e.deletedAt === null)).toHaveLength(
+      1,
+    );
+    expect(updated.exercises.filter((e) => e.deletedAt !== null)).toHaveLength(
+      1,
+    );
     expect(updated.exercises[0]?.sets[0]?.weightKg).toBe(110);
     expect(routineToDraft(updated).exercises[0]?.sets).toHaveLength(2);
   });
@@ -242,6 +248,13 @@ describe('routine acceptance flow (pure logic)', () => {
       ...workout,
       status: 'finished',
       finishedAt: '2026-12-12T10:00:00.000Z',
+      exercises: workout.exercises.map((exercise) => ({
+        ...exercise,
+        sets: exercise.sets.map((set) => ({
+          ...set,
+          completedAt: '2026-12-12T09:30:00.000Z',
+        })),
+      })),
     };
     const saved = workoutToRoutine(finished, ctx, 'Copy of leg day');
     expect(saved.id).not.toBe(routine.id);
@@ -262,7 +275,9 @@ describe('routine list', () => {
     };
     const deleted = { ...first, id: 'deleted', deletedAt: NOW };
     expect(
-      listRoutines([first, deleted, second]).map((routine) => routine.title),
+      listRoutines([first, deleted, second], null).map(
+        (routine) => routine.title,
+      ),
     ).toEqual(['Second', 'Leg day']);
     expect(
       summarizeRoutine(first, { [SQUAT]: 'Squat', [PLANK]: 'Plank' }),
@@ -273,5 +288,148 @@ describe('routine list', () => {
       setCount: 3,
       exerciseNames: ['Squat', 'Plank'],
     });
+  });
+});
+
+describe('agent-020 draft-review findings', () => {
+  it('scopes list by owner, guest-local included', () => {
+    const mine = draftToRoutine(draft(), { ...context(), ownerUserId: 'u1' });
+    const theirs = draftToRoutine(draft(), {
+      ...context(),
+      ownerUserId: 'u2',
+    });
+    const guest = draftToRoutine(draft(), context());
+    expect(listRoutines([mine, theirs, guest], 'u1')).toEqual([mine]);
+    expect(listRoutines([mine, theirs, guest], null)).toEqual([guest]);
+  });
+
+  it('never resurrects tombstoned children into copies', () => {
+    const routine = draftToRoutine(draft(), context());
+    const withTombstones = {
+      ...routine,
+      exercises: routine.exercises.map((exercise, index) =>
+        index === 1
+          ? { ...exercise, deletedAt: NOW }
+          : {
+              ...exercise,
+              sets: exercise.sets.map((set, setIndex) =>
+                setIndex === 1 ? { ...set, deletedAt: NOW } : set,
+              ),
+            },
+      ),
+    };
+    expect(routineToDraft(withTombstones).exercises).toHaveLength(1);
+    expect(routineToDraft(withTombstones).exercises[0]?.sets).toHaveLength(1);
+    const workout = routineToStartedWorkout(withTombstones, context());
+    expect(workout.exercises).toHaveLength(1);
+    expect(workout.exercises[0]?.sets).toHaveLength(1);
+    expect(summarizeRoutine(withTombstones, {})).toMatchObject({
+      exerciseCount: 1,
+      setCount: 1,
+    });
+  });
+
+  it('keeps child identity on edit and tombstones removed children', () => {
+    const routine = draftToRoutine(draft(), context());
+    const edited = routineToDraft(routine);
+    edited.exercises = edited.exercises.slice(0, 1);
+    edited.exercises[0]!.sets = edited.exercises[0]!.sets.slice(0, 1);
+    const saved = draftToRoutine(edited, context(), routine);
+    const live = saved.exercises.filter((e) => e.deletedAt === null);
+    expect(live).toHaveLength(1);
+    expect(live[0]?.id).toBe(routine.exercises[0]?.id);
+    expect(live[0]?.createdAt).toBe(routine.exercises[0]?.createdAt);
+    expect(live[0]?.sets[0]?.id).toBe(routine.exercises[0]?.sets[0]?.id);
+    const removed = saved.exercises.filter((e) => e.deletedAt !== null);
+    expect(removed.map((e) => e.id)).toEqual([routine.exercises[1]?.id]);
+    expect(live[0]?.sets.filter((set) => set.deletedAt !== null)).toHaveLength(
+      1,
+    );
+  });
+
+  it('guards update/save against wrong source, owner and tombstones', () => {
+    const ctx = context();
+    const routine = draftToRoutine(draft(), ctx);
+    const workout = routineToStartedWorkout(routine, ctx);
+    const finished: WorkoutShape = {
+      ...workout,
+      status: 'finished',
+      finishedAt: NOW,
+      exercises: workout.exercises.map((exercise) => ({
+        ...exercise,
+        sets: exercise.sets.map((set) => ({ ...set, completedAt: NOW })),
+      })),
+    };
+    expect(() =>
+      updateRoutineFromWorkout(
+        routine,
+        { ...finished, sourceRoutineId: 'other' },
+        true,
+        ctx,
+      ),
+    ).toThrow('started from this routine');
+    expect(() =>
+      updateRoutineFromWorkout(
+        routine,
+        { ...finished, ownerUserId: 'u2' },
+        true,
+        ctx,
+      ),
+    ).toThrow('owner');
+    expect(() =>
+      updateRoutineFromWorkout(
+        { ...routine, deletedAt: NOW },
+        finished,
+        true,
+        ctx,
+      ),
+    ).toThrow('deleted');
+    expect(() =>
+      workoutToRoutine({ ...finished, deletedAt: NOW }, ctx),
+    ).toThrow('deleted');
+    expect(() =>
+      workoutToRoutine(finished, { ...ctx, ownerUserId: 'u2' }),
+    ).toThrow('owner');
+    // Incomplete sets never become targets on save-as-routine.
+    const partial: WorkoutShape = {
+      ...finished,
+      exercises: finished.exercises.map((exercise) => ({
+        ...exercise,
+        sets: exercise.sets.map((set, index) =>
+          index === 0 ? set : { ...set, completedAt: null },
+        ),
+      })),
+    };
+    expect(workoutToRoutine(partial, ctx).exercises[0]?.sets).toHaveLength(1);
+  });
+
+  it('normalises start input and rejects non-finite measurements', () => {
+    const routine = draftToRoutine(draft(), context());
+    const withEmpty = {
+      ...routine,
+      exercises: routine.exercises.map((exercise) => ({
+        ...exercise,
+        sets: [
+          ...exercise.sets,
+          {
+            ...exercise.sets[0]!,
+            id: 'empty-set',
+            position: 99,
+            weightKg: null,
+            reps: null,
+            durationSeconds: null,
+            distanceMeters: null,
+          },
+        ],
+      })),
+    };
+    const input = routineToStartWorkoutInput(withEmpty);
+    expect(input.exercises[0]?.sets).toHaveLength(2);
+    expect(input.exercises[0]).not.toHaveProperty('id');
+    const bad = draft();
+    bad.exercises[0]!.sets[0]!.weightKg = Number.POSITIVE_INFINITY;
+    expect(validateRoutineDraft(bad, TYPES).map((e) => e.path)).toContain(
+      'exercises.0.sets.0.weightKg',
+    );
   });
 });

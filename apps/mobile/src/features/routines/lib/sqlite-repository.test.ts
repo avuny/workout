@@ -1,0 +1,159 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// Real SQLite engine (Node built-in), same pattern as db migrations test.
+import { DatabaseSync } from 'node:sqlite';
+import { afterAll, describe, expect, it } from 'vitest';
+import type { RoutineDraft } from '../types';
+import { draftToRoutine, routineToDraft } from './routine';
+import {
+  createSqliteRoutineRepository,
+  ROUTINES_MIGRATION_V6_SQL,
+  type RoutineDb,
+} from './sqlite-repository';
+
+const SQUAT = '11111111-1111-4111-8111-111111111111';
+const PLANK = '22222222-2222-4222-8222-222222222222';
+const NOW = '2026-12-12T09:00:00.000Z';
+const LATER = '2026-12-12T11:00:00.000Z';
+
+const dir = mkdtempSync(join(tmpdir(), 'workout-routines-'));
+const file = join(dir, 'workout.db');
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+function adapter(db: InstanceType<typeof DatabaseSync>): RoutineDb {
+  return {
+    async execAsync(sql) {
+      db.exec(sql);
+    },
+    async runAsync(sql, params) {
+      return db.prepare(sql).run(...(params as never[]));
+    },
+    async getAllAsync<T>(sql: string, params: readonly unknown[]) {
+      return db.prepare(sql).all(...(params as never[])) as T[];
+    },
+    async getFirstAsync<T>(sql: string, params: readonly unknown[]) {
+      return (db.prepare(sql).get(...(params as never[])) as T) ?? null;
+    },
+  };
+}
+
+function openDb() {
+  const db = new DatabaseSync(file);
+  db.exec('PRAGMA foreign_keys = ON;');
+  // v4 (agent-019) creates exercises ahead of v6; stub its key shape.
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS exercises (id TEXT PRIMARY KEY NOT NULL);',
+  );
+  for (const id of [SQUAT, PLANK]) {
+    db.prepare('INSERT OR IGNORE INTO exercises (id) VALUES (?)').run(id);
+  }
+  db.exec(ROUTINES_MIGRATION_V6_SQL);
+  return db;
+}
+
+function draft(): RoutineDraft {
+  return {
+    title: 'Leg day',
+    notes: 'Heavy',
+    exercises: [
+      {
+        exerciseId: SQUAT,
+        restSeconds: 180,
+        notes: null,
+        sets: [
+          {
+            weightKg: 100,
+            reps: 5,
+            durationSeconds: null,
+            distanceMeters: null,
+          },
+        ],
+      },
+      {
+        exerciseId: PLANK,
+        restSeconds: 60,
+        notes: 'Brace',
+        sets: [
+          {
+            weightKg: null,
+            reps: null,
+            durationSeconds: 60,
+            distanceMeters: null,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function context(ownerUserId: string | null, now = NOW) {
+  let next = Math.floor(Math.random() * 1e9);
+  return {
+    newId: () => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`,
+    now,
+    ownerUserId,
+  };
+}
+
+describe('staged migration v6 SQLite routine repository', () => {
+  it('persists across close/reopen, scopes by owner, tombstones diffs', async () => {
+    let db = openDb();
+    let repo = createSqliteRoutineRepository(adapter(db));
+    const mine = draftToRoutine(draft(), context('u1'));
+    const guest = draftToRoutine(
+      { ...draft(), title: 'Guest routine' },
+      context(null),
+    );
+    await repo.save(mine);
+    await repo.save(guest);
+    expect(await repo.count('u1')).toBe(1);
+    expect(await repo.count(null)).toBe(1);
+    expect(await repo.get('u2', mine.id)).toBeNull();
+    await expect(repo.save({ ...mine, ownerUserId: 'u2' })).rejects.toThrow(
+      'owner',
+    );
+
+    // Edit: drop plank; its rows tombstone instead of vanishing.
+    const edited = routineToDraft(mine);
+    edited.exercises = edited.exercises.slice(0, 1);
+    await repo.save(draftToRoutine(edited, context('u1', LATER), mine));
+    const plankRow = db
+      .prepare('SELECT deleted_at FROM routine_exercises WHERE exercise_id = ?')
+      .get(PLANK) as { deleted_at: string | null };
+    expect(plankRow.deleted_at).toBe(LATER);
+    db.close();
+
+    // Relaunch: reopen the same file, data and tombstones survive.
+    db = openDb();
+    repo = createSqliteRoutineRepository(adapter(db));
+    const reopened = await repo.get('u1', mine.id);
+    expect(reopened?.title).toBe('Leg day');
+    expect(
+      reopened?.exercises.filter((e) => e.deletedAt === null),
+    ).toHaveLength(1);
+    expect(routineToDraft(reopened!).exercises[0]?.sets[0]?.weightKg).toBe(100);
+
+    // Remove tombstones the aggregate; other owners unaffected.
+    await repo.remove('u2', mine.id, LATER);
+    expect(await repo.count('u1')).toBe(1);
+    await repo.remove('u1', mine.id, LATER);
+    expect(await repo.count('u1')).toBe(0);
+    expect(await repo.get('u1', mine.id)).toBeNull();
+    expect(await repo.count(null)).toBe(1);
+    const tombstone = db
+      .prepare('SELECT deleted_at FROM routines WHERE id = ?')
+      .get(mine.id) as { deleted_at: string | null };
+    expect(tombstone.deleted_at).toBe(LATER);
+    db.close();
+  });
+
+  it('rejects non-finite target values at the repository boundary', async () => {
+    const db = openDb();
+    const repo = createSqliteRoutineRepository(adapter(db));
+    const routine = draftToRoutine(draft(), context('u1'));
+    routine.exercises[0]!.sets[0]!.weightKg = Number.POSITIVE_INFINITY;
+    await expect(repo.save(routine)).rejects.toThrow('finite');
+    db.close();
+  });
+});

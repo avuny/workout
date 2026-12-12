@@ -48,6 +48,7 @@ export function normalizeRoutineDraft(draft: RoutineDraft): RoutineDraft {
     title: draft.title.trim(),
     notes: draft.notes?.trim() ? draft.notes.trim() : null,
     exercises: draft.exercises.map((exercise) => ({
+      ...(exercise.id ? { id: exercise.id } : {}),
       exerciseId: exercise.exerciseId,
       restSeconds: exercise.restSeconds,
       notes: exercise.notes?.trim() ? exercise.notes.trim() : null,
@@ -69,7 +70,10 @@ function validateTargetSet(
   path: string,
   errors: RoutineValidationError[],
 ): void {
-  if (set.weightKg !== null && !(set.weightKg >= 0)) {
+  if (
+    set.weightKg !== null &&
+    !(Number.isFinite(set.weightKg) && set.weightKg >= 0)
+  ) {
     errors.push({
       path: `${path}.weightKg`,
       message: 'Weight must be zero or more.',
@@ -90,7 +94,10 @@ function validateTargetSet(
       message: 'Duration must be zero or more whole seconds.',
     });
   }
-  if (set.distanceMeters !== null && !(set.distanceMeters >= 0)) {
+  if (
+    set.distanceMeters !== null &&
+    !(Number.isFinite(set.distanceMeters) && set.distanceMeters >= 0)
+  ) {
     errors.push({
       path: `${path}.distanceMeters`,
       message: 'Distance must be zero or more.',
@@ -127,7 +134,11 @@ export function validateRoutineDraft(
   }
   normalized.exercises.forEach((exercise, exerciseIndex) => {
     const path = `exercises.${exerciseIndex}`;
-    if (!(Number.isInteger(exercise.restSeconds) && exercise.restSeconds > 0)) {
+    if (!(
+      Number.isFinite(exercise.restSeconds) &&
+      Number.isInteger(exercise.restSeconds) &&
+      exercise.restSeconds > 0
+    )) {
       errors.push({
         path: `${path}.restSeconds`,
         message: 'Rest must be a positive whole number of seconds.',
@@ -155,19 +166,31 @@ export function isRoutineDraftDirty(
   );
 }
 
+const byPosition = <T extends { position: number }>(a: T, b: T) =>
+  a.position - b.position;
+
+/** Live (non-tombstoned) children only: copies never resurrect deletions. */
+export function liveExercises<T extends { deletedAt: string | null }>(
+  rows: readonly T[],
+): T[] {
+  return rows.filter((row) => row.deletedAt === null);
+}
+
 export function routineToDraft(routine: Routine): RoutineDraft {
   return {
     title: routine.title,
     notes: routine.notes,
-    exercises: [...routine.exercises]
-      .sort((a, b) => a.position - b.position)
+    exercises: liveExercises(routine.exercises)
+      .sort(byPosition)
       .map((exercise) => ({
+        id: exercise.id,
         exerciseId: exercise.exerciseId,
         restSeconds: exercise.restSeconds,
         notes: exercise.notes,
-        sets: [...exercise.sets]
-          .sort((a, b) => a.position - b.position)
+        sets: liveExercises(exercise.sets)
+          .sort(byPosition)
           .map((set) => ({
+            id: set.id,
             weightKg: set.weightKg,
             reps: set.reps,
             durationSeconds: set.durationSeconds,
@@ -224,7 +247,13 @@ export interface RoutineWriteContext {
   ownerUserId: string | null;
 }
 
-/** Builds a persistable routine from a validated draft. */
+/**
+ * Builds a persistable routine from a validated draft. Editing keeps
+ * child identity: a draft exercise/set carrying an existing id reuses
+ * that row's id and createdAt, and children dropped from the draft are
+ * returned as tombstones (deletedAt stamped) so sync sees the deletion
+ * instead of the row vanishing. Copies filter tombstones out.
+ */
 export function draftToRoutine(
   draft: RoutineDraft,
   context: RoutineWriteContext,
@@ -232,6 +261,64 @@ export function draftToRoutine(
 ): Routine {
   const normalized = normalizeRoutineDraft(draft);
   const routineId = existing?.id ?? context.newId();
+  const priorExercises = new Map(
+    liveExercises(existing?.exercises ?? []).map((e) => [e.id, e]),
+  );
+  const keptExerciseIds = new Set<string>();
+  const exercises = normalized.exercises.map((exercise, exerciseIndex) => {
+    const prior = exercise.id ? priorExercises.get(exercise.id) : undefined;
+    const routineExerciseId = prior?.id ?? context.newId();
+    if (prior) keptExerciseIds.add(prior.id);
+    const priorSets = new Map(
+      liveExercises(prior?.sets ?? []).map((set) => [set.id, set]),
+    );
+    const keptSetIds = new Set<string>();
+    const sets = exercise.sets.map((set, setIndex) => {
+      const priorSet = set.id ? priorSets.get(set.id) : undefined;
+      if (priorSet) keptSetIds.add(priorSet.id);
+      const { id: _draftId, ...values } = set;
+      return {
+        id: priorSet?.id ?? context.newId(),
+        routineExerciseId,
+        position: setIndex,
+        ...values,
+        createdAt: priorSet?.createdAt ?? context.now,
+        updatedAt: context.now,
+        deletedAt: null,
+      };
+    });
+    const removedSets = [...priorSets.values()]
+      .filter((set) => !keptSetIds.has(set.id))
+      .map((set) => ({
+        ...set,
+        updatedAt: context.now,
+        deletedAt: context.now,
+      }));
+    return {
+      id: routineExerciseId,
+      routineId,
+      exerciseId: exercise.exerciseId,
+      position: exerciseIndex,
+      restSeconds: exercise.restSeconds,
+      notes: exercise.notes,
+      createdAt: prior?.createdAt ?? context.now,
+      updatedAt: context.now,
+      deletedAt: null,
+      sets: [...sets, ...removedSets],
+    };
+  });
+  const removedExercises = [...priorExercises.values()]
+    .filter((exercise) => !keptExerciseIds.has(exercise.id))
+    .map((exercise) => ({
+      ...exercise,
+      updatedAt: context.now,
+      deletedAt: context.now,
+      sets: exercise.sets.map((set) =>
+        set.deletedAt === null
+          ? { ...set, updatedAt: context.now, deletedAt: context.now }
+          : set,
+      ),
+    }));
   return {
     id: routineId,
     ownerUserId: existing?.ownerUserId ?? context.ownerUserId,
@@ -240,29 +327,7 @@ export function draftToRoutine(
     createdAt: existing?.createdAt ?? context.now,
     updatedAt: context.now,
     deletedAt: null,
-    exercises: normalized.exercises.map((exercise, exerciseIndex) => {
-      const routineExerciseId = context.newId();
-      return {
-        id: routineExerciseId,
-        routineId,
-        exerciseId: exercise.exerciseId,
-        position: exerciseIndex,
-        restSeconds: exercise.restSeconds,
-        notes: exercise.notes,
-        createdAt: context.now,
-        updatedAt: context.now,
-        deletedAt: null,
-        sets: exercise.sets.map((set, setIndex) => ({
-          id: context.newId(),
-          routineExerciseId,
-          position: setIndex,
-          ...set,
-          createdAt: context.now,
-          updatedAt: context.now,
-          deletedAt: null,
-        })),
-      };
-    }),
+    exercises: [...exercises, ...removedExercises],
   };
 }
 
@@ -275,6 +340,12 @@ export function routineToStartedWorkout(
   routine: Routine,
   context: RoutineWriteContext,
 ): WorkoutShape {
+  if (routine.deletedAt !== null) {
+    throw new Error('A deleted routine cannot be started.');
+  }
+  if (routine.ownerUserId !== context.ownerUserId) {
+    throw new Error('A routine can only be started by its owner.');
+  }
   const workoutId = context.newId();
   return {
     id: workoutId,
@@ -290,8 +361,8 @@ export function routineToStartedWorkout(
     createdAt: context.now,
     updatedAt: context.now,
     deletedAt: null,
-    exercises: [...routine.exercises]
-      .sort((a, b) => a.position - b.position)
+    exercises: liveExercises(routine.exercises)
+      .sort(byPosition)
       .map((exercise, exerciseIndex) => {
         const workoutExerciseId = context.newId();
         return {
@@ -304,8 +375,9 @@ export function routineToStartedWorkout(
           createdAt: context.now,
           updatedAt: context.now,
           deletedAt: null,
-          sets: [...exercise.sets]
-            .sort((a, b) => a.position - b.position)
+          sets: liveExercises(exercise.sets)
+            .filter((set) => !isEmptyTargetSet(set))
+            .sort(byPosition)
             .map((set, setIndex) => ({
               id: context.newId(),
               workoutExerciseId,
@@ -328,14 +400,16 @@ function workoutToDraft(workout: WorkoutShape, title: string): RoutineDraft {
   return {
     title,
     notes: workout.notes,
-    exercises: [...workout.exercises]
-      .sort((a, b) => a.position - b.position)
+    exercises: liveExercises(workout.exercises)
+      .sort(byPosition)
       .map((exercise) => ({
         exerciseId: exercise.exerciseId,
         restSeconds: exercise.restSeconds,
         notes: exercise.notes,
-        sets: [...exercise.sets]
-          .sort((a, b) => a.position - b.position)
+        // Performed values only: incomplete sets never become targets.
+        sets: liveExercises(exercise.sets)
+          .filter((set) => set.completedAt !== null)
+          .sort(byPosition)
           .map((set) => ({
             weightKg: set.weightKg,
             reps: set.reps,
@@ -354,6 +428,12 @@ export function workoutToRoutine(
 ): Routine {
   if (workout.status !== 'finished') {
     throw new Error('Only a finished workout can be saved as a routine.');
+  }
+  if (workout.deletedAt !== null) {
+    throw new Error('A deleted workout cannot be saved as a routine.');
+  }
+  if (workout.ownerUserId !== context.ownerUserId) {
+    throw new Error('A workout can only be saved by its owner.');
   }
   const draft = workoutToDraft(
     workout,
@@ -379,7 +459,29 @@ export function updateRoutineFromWorkout(
   if (workout.status !== 'finished') {
     throw new Error('Only a finished workout can update a routine.');
   }
+  if (routine.deletedAt !== null || workout.deletedAt !== null) {
+    throw new Error('A deleted routine or workout cannot be updated.');
+  }
+  if (workout.sourceRoutineId !== routine.id) {
+    throw new Error('Only a workout started from this routine can update it.');
+  }
+  if (
+    workout.ownerUserId !== routine.ownerUserId ||
+    context.ownerUserId !== routine.ownerUserId
+  ) {
+    throw new Error('A routine can only be updated by its owner.');
+  }
   const draft = workoutToDraft(workout, routine.title);
+  // Retained exercises keep their row identity; dropped ones tombstone.
+  const unmatched = liveExercises(routine.exercises).filter(
+    (exercise) => exercise.deletedAt === null,
+  );
+  for (const exercise of draft.exercises) {
+    const index = unmatched.findIndex(
+      (prior) => prior.exerciseId === exercise.exerciseId,
+    );
+    if (index >= 0) exercise.id = unmatched.splice(index, 1)[0]?.id;
+  }
   return draftToRoutine(draft, context, routine);
 }
 
@@ -404,19 +506,38 @@ export interface StartWorkoutFromRoutineInput {
 export function routineToStartWorkoutInput(
   routine: Routine,
 ): StartWorkoutFromRoutineInput {
-  const draft = routineToDraft(routine);
+  if (routine.deletedAt !== null) {
+    throw new Error('A deleted routine cannot be started.');
+  }
+  const draft = normalizeRoutineDraft(routineToDraft(routine));
   return {
     sourceRoutineId: routine.id,
     title: draft.title,
     notes: draft.notes,
-    exercises: draft.exercises,
+    exercises: draft.exercises.map((exercise) => ({
+      exerciseId: exercise.exerciseId,
+      restSeconds: exercise.restSeconds,
+      notes: exercise.notes,
+      sets: exercise.sets.map((set) => ({
+        weightKg: set.weightKg,
+        reps: set.reps,
+        durationSeconds: set.durationSeconds,
+        distanceMeters: set.distanceMeters,
+      })),
+    })),
   };
 }
 
 /** List semantics: tombstones excluded, newest edited first. */
-export function listRoutines(routines: readonly Routine[]): Routine[] {
+export function listRoutines(
+  routines: readonly Routine[],
+  ownerUserId: string | null,
+): Routine[] {
   return routines
-    .filter((routine) => routine.deletedAt === null)
+    .filter(
+      (routine) =>
+        routine.deletedAt === null && routine.ownerUserId === ownerUserId,
+    )
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -432,15 +553,13 @@ export function summarizeRoutine(
   routine: Routine,
   exerciseNamesById: Readonly<Record<string, string>>,
 ): RoutineSummary {
-  const exercises = [...routine.exercises].sort(
-    (a, b) => a.position - b.position,
-  );
+  const exercises = liveExercises(routine.exercises).sort(byPosition);
   return {
     id: routine.id,
     title: routine.title,
     exerciseCount: exercises.length,
     setCount: exercises.reduce(
-      (total, exercise) => total + exercise.sets.length,
+      (total, exercise) => total + liveExercises(exercise.sets).length,
       0,
     ),
     exerciseNames: exercises.map(

@@ -12,14 +12,17 @@ Local DB is the source of truth; screens read/write locally and
 sync is background (Slice 8 attaches via sync columns and client
 UUIDs).
 
-Current state: non-shared feature work only, while the mobile DB
-migration version and shared contract/DB/route edit timing are
-allocated on #18. `lib/routine.ts` holds the pure logic (draft
-validation, unsaved-changes detection, reorder, entitlement limit,
-routine-to-workout copy with lossless notes both ways,
+Current state: draft PR #22. Migration **v6** is allocated to Slice 6
+on #18; its SQL and the real SQLite repository are staged in
+`lib/sqlite-repository.ts` (mirroring agent-019 v4 / agent-020 v5
+staging, no PR #19 file edited) and append to `LOCAL_MIGRATIONS`
+unchanged once PR #19 lands. `lib/routine.ts` holds the pure logic
+(draft validation, unsaved-changes detection, reorder, entitlement
+limit, routine-to-workout copy with lossless notes both ways,
 save-as-routine, update accept/decline, and the input builder for
-agent-020's atomic `startWorkout` interface),
+agent-020's atomic `startWorkout` interface), owner-scoped throughout
+with tombstone-filtered copies and child-identity-preserving saves.
 `components/` holds pure views, `screens/` the container, and
-`lib/repository.ts` the repository interface with an interim
-in-memory implementation that is not the acceptance-demo data
-path. The demo runs on the local DB once the migration lands.
+`lib/repository.ts` the owner-scoped repository interface with an
+interim in-memory implementation that is not the acceptance-demo
+data path. The demo runs on the local DB once v6 is wired in.

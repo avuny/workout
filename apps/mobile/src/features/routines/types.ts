@@ -46,6 +46,8 @@ export interface Routine extends SyncColumns {
 
 /** Editable routine shape before persistence assigns sync columns to children. */
 export interface RoutineDraftSet {
+  /** Existing child identity when editing; absent for a new set. */
+  id?: string;
   weightKg: number | null;
   reps: number | null;
   durationSeconds: number | null;
@@ -53,6 +55,8 @@ export interface RoutineDraftSet {
 }
 
 export interface RoutineDraftExercise {
+  /** Existing child identity when editing; absent for a new exercise. */
+  id?: string;
   exerciseId: string;
   restSeconds: number;
   notes: string | null;

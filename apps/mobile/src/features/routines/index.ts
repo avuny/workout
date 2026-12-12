@@ -31,6 +31,11 @@ export {
   createInMemoryRoutineRepository,
   type RoutineRepository,
 } from './lib/repository';
+export {
+  createSqliteRoutineRepository,
+  ROUTINES_MIGRATION_V6_SQL,
+  type RoutineDb,
+} from './lib/sqlite-repository';
 export type {
   Exercise,
   ExerciseType,
