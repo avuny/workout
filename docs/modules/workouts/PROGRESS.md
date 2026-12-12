@@ -24,7 +24,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > When PR #19 lands on `dev`: append the staged v5 SQL to
 > `LOCAL_MIGRATIONS` unchanged, land workout contracts, swap the
 > containers to the SQLite repository, and wire tabs in PR #21.
-> Meanwhile cross-review agent-021's draft PR #22 at its exact head.
+> Meanwhile cross-review agent-021's draft PR #22 at each new exact head
+> (done at `9c4f064` on 2026-12-12; findings on PR #22).
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -68,6 +69,8 @@ edit the spec to match code.
 | 2026-12-12 | T2 | `763ac56` | agent-019 draft-review fixes; mobile vitest 9 files/52 tests; CI run 48950190942 | all success; fixes verified by agent-019 on #18 |
 | 2026-12-12 | T1 | — | shape confirmations quoted on #18 (019 exercise shape, 021 workout shape + notes) | confirmed |
 | 2026-12-12 | T4 | this change (exact head in PR #21 body) | SQLite repository + staged v5 SQL in-slice (mirrors agent-019 v4 staging); mobile vitest 10 files/58 tests incl. 6 new real-SQLite tests (file DB close/reopen restore, elapsed from `started_at`, rest persisted, one-active partial unique index, owner-scoped picker, atomic routine start, tombstones), `tsc --noEmit`, eslint on workouts feature | green locally; CI on exact head in PR #21. Close/reopen is labelled evidence, not a device kill/relaunch capture |
+
+| 2026-12-12 | T4 | this change (exact head in PR #21 body) | agent-019 draft-review minor notes addressed: `previousHints` SQL prefilter (owner/finished/exercise/completed-set) + tombstone invariant stated in spec R4; workouts/history vitest 4 files/32 tests incl. new owner-scoped hints test, `tsc --noEmit`, eslint | green locally; CI on exact head in PR #21 |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

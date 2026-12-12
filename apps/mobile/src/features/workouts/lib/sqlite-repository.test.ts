@@ -357,4 +357,60 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
     expect(await repo.listHistory(null)).toEqual([]);
     db.close();
   });
+
+  it('scopes previous hints by owner in SQL, ignoring incomplete newer work', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    // Owner A finishes bench 60x8 (the hint source).
+    const a = await repo.startWorkout(ownerA);
+    let detail = await repo.addExercise(a.workout.id, bench.id);
+    detail = await repo.addSet(
+      a.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      {
+        weightKg: 60,
+        reps: 8,
+      },
+    );
+    await repo.completeSet(a.workout.id, detail.exercises[0].sets[0].id);
+    await repo.finishWorkout(a.workout.id);
+    // Owner B finishes bench heavier, later: must not leak into A's hints.
+    const b = await repo.startWorkout(ownerB);
+    detail = await repo.addExercise(b.workout.id, bench.id);
+    detail = await repo.addSet(
+      b.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      {
+        weightKg: 100,
+        reps: 5,
+      },
+    );
+    await repo.completeSet(b.workout.id, detail.exercises[0].sets[0].id);
+    await repo.finishWorkout(b.workout.id);
+    // A finishes a newer bench workout with no completed set, and a
+    // plank workout: neither shadows the completed bench hint.
+    const incomplete = await repo.startWorkout(ownerA);
+    detail = await repo.addExercise(incomplete.workout.id, bench.id);
+    await repo.addSet(
+      incomplete.workout.id,
+      detail.exercises[0].workoutExercise.id,
+      {
+        weightKg: 70,
+        reps: 6,
+      },
+    );
+    await repo.finishWorkout(incomplete.workout.id);
+    const current = await repo.startWorkout(ownerA);
+    expect(
+      await repo.previousHints(ownerA, bench.id, current.workout.id),
+    ).toEqual([
+      { weightKg: 60, reps: 8, durationSeconds: null, distanceMeters: null },
+    ]);
+    expect(
+      await repo.previousHints(null, bench.id, current.workout.id),
+    ).toEqual([]);
+    db.close();
+  });
 });

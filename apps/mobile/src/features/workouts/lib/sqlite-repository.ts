@@ -933,8 +933,23 @@ export function createSqliteWorkoutRepository(
     },
 
     async previousHints(ownerUserId, exerciseId, currentWorkoutId) {
+      // Prefilter in SQL (agent-019 draft-review note on PR #21): only
+      // this owner's finished workouts that contain the exercise with
+      // at least one completed set can supply hints, newest first.
+      // The pure previousHints logic stays the authority on which
+      // entry wins; this just stops loading all of History to find it.
       const rows = await db.getAllAsync<WorkoutRow>(
-        'SELECT * FROM workouts WHERE deleted_at IS NULL;',
+        `SELECT w.* FROM workouts w
+         WHERE w.deleted_at IS NULL AND w.status = 'finished'
+           AND w.owner_user_id IS ? AND w.id <> ?
+           AND EXISTS (
+             SELECT 1 FROM workout_exercises we
+             JOIN workout_sets ws ON ws.workout_exercise_id = we.id
+             WHERE we.workout_id = w.id AND we.exercise_id = ?
+               AND we.deleted_at IS NULL AND ws.deleted_at IS NULL
+               AND ws.completed_at IS NOT NULL)
+         ORDER BY w.started_at DESC;`,
+        [ownerUserId, currentWorkoutId, exerciseId],
       );
       const details = [];
       for (const row of rows) details.push(await detail(rowToWorkout(row)));

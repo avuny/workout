@@ -46,7 +46,14 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   confirm first and close only on success. Set measurements are
   validated at the repository boundary against the exercise type's
   field matrix, and a completed set cannot be edited into an
-  incomplete or invalid state.
+  incomplete or invalid state. Invariant (agent-019 review, PR #21):
+  `updateSet`/`renameWorkout` need no explicit status check because
+  the repository lookup filters `deleted_at IS NULL`, so a
+  discarded/tombstoned workout is unreachable through them, and
+  editing a finished workout's measurements/title is the intended
+  History edit. Likewise `exerciseById` deliberately ignores
+  `deleted_at` for History joins; the picker/add paths must keep
+  pairing it with the visibility check and picker tombstone filter.
 - R5 Limits checked through entitlements (`max-exercises-per-workout`),
   never plan names; an absent limit does not block until Slice 7.
 - R6 Routine-started workouts copy routine data atomically and carry
