@@ -19,3 +19,14 @@ export const localSessions = sqliteTable('sessions', {
   updatedAt: text('updated_at').notNull(),
   deletedAt: text('deleted_at'),
 });
+
+/**
+ * Small key/value store for cached server payloads that are not user data and
+ * do not sync (Slice 2, #10). The onboarding carousel lives here so a relaunch
+ * shows the last published slides before the network answers.
+ */
+export const localCacheEntries = sqliteTable('cache_entries', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});

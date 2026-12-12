@@ -6,3 +6,4 @@ dist/
 .expo/
 *.log
 .wrangler/
+.dev.vars

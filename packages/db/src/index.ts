@@ -1,3 +1,5 @@
 export * from './schema/sync-columns';
 export * from './schema/exercises';
 export * from './schema/users';
+export * from './schema/slides';
+export * from './schema/admin-users';

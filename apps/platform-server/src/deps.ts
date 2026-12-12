@@ -1,3 +1,105 @@
+import {
+  InMemorySlideImageStorage,
+  InMemorySlideRepository,
+  createSlideService,
+  type SlideService,
+} from '@avuny/workout-slides';
+import {
+  InMemoryAdminAuthRepository,
+  type AdminAuthRepository,
+} from './modules/admin-auth/repository';
+import { createAdminAuthService, type AdminAuthService } from './modules/admin-auth/service';
+
 // Single composition root. Wire db/services here; no per-module deps files.
-export type Deps = Record<string, never>; /* db, services added per module */
-export const createDeps = (): Deps => ({});
+export interface Deps {
+  slides: SlideService;
+  adminAuth: AdminAuthService;
+  adminAuthRepository: AdminAuthRepository;
+  /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
+  appEnv: string;
+}
+
+export interface ServerEnv {
+  APP_ENV?: string;
+  NODE_ENV?: string;
+  DATABASE_URL?: string;
+  /** Seed path for the admin account: the first admin is created from these. */
+  ADMIN_EMAIL?: string;
+  ADMIN_PASSWORD?: string;
+}
+
+const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
+
+/** True for an explicit development/test run; deployed environments are not. */
+export const isLocalEnv = (appEnv: string | undefined): boolean =>
+  LOCAL_ENVS.has((appEnv ?? '').toLowerCase());
+
+function processEnv(): ServerEnv {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env;
+  return {
+    APP_ENV: env?.APP_ENV,
+    NODE_ENV: env?.NODE_ENV,
+    DATABASE_URL: env?.DATABASE_URL,
+    ADMIN_EMAIL: env?.ADMIN_EMAIL,
+    ADMIN_PASSWORD: env?.ADMIN_PASSWORD,
+  };
+}
+
+/**
+ * Fail closed, same rule as the mobile API: the in-memory admin repository, the
+ * in-memory slide repository and the local image adapter are dev/test only.
+ * Outside an explicit development/test environment this throws rather than
+ * quietly serving admin accounts from per-isolate memory. Production waits for
+ * Postgres and a storage provider, both owner decisions, bound here only.
+ */
+export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> => {
+  // Worker bindings win; the process environment fills anything they do not
+  // carry, so `pnpm dev` with exported variables behaves like deployed bindings.
+  env = {
+    ...processEnv(),
+    ...Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)),
+  };
+  const appEnv = (env.APP_ENV ?? env.NODE_ENV ?? '').toLowerCase();
+  if (!LOCAL_ENVS.has(appEnv)) {
+    throw new Error(
+      'Refusing to start: no production admin repository, slide repository or image ' +
+        'storage is bound. Set APP_ENV=development for local dev/test, or provision ' +
+        'Postgres (DATABASE_URL) and an image storage provider and bind them in createDeps().',
+    );
+  }
+  const adminAuthRepository = new InMemoryAdminAuthRepository();
+  const adminAuth = createAdminAuthService({ repository: adminAuthRepository });
+
+  // One-time seed, and only that. ADMIN_EMAIL/ADMIN_PASSWORD create the first
+  // admin account; once it exists, boot does nothing to it. Changing the two
+  // values later does NOT change that account's password. There is no default
+  // for either value, and setting one without the other is a configuration
+  // error rather than a half-seed.
+  const hasEmail = Boolean(env.ADMIN_EMAIL);
+  const hasPassword = Boolean(env.ADMIN_PASSWORD);
+  if (hasEmail !== hasPassword) {
+    throw new Error(
+      'Refusing to start: ADMIN_EMAIL and ADMIN_PASSWORD must be set together or not at all. ' +
+        'Setting one alone would half-seed an admin account.',
+    );
+  }
+  if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD) {
+    const { created } = await adminAuth.seed({ email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD });
+    console.info(
+      created
+        ? `[platform-server] created the first admin account ${env.ADMIN_EMAIL} from ADMIN_EMAIL/ADMIN_PASSWORD`
+        : `[platform-server] admin account ${env.ADMIN_EMAIL} already exists; the seed values are ignored and its password is unchanged`,
+    );
+  }
+
+  return {
+    appEnv,
+    slides: createSlideService({
+      repository: new InMemorySlideRepository(),
+      storage: new InMemorySlideImageStorage(),
+    }),
+    adminAuth,
+    adminAuthRepository,
+  };
+};

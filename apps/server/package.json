@@ -17,9 +17,12 @@
     "@avuny/workout-contracts": "workspace:*",
     "@avuny/workout-db": "workspace:*",
     "@avuny/workout-entitlements": "workspace:*",
-    "hono": "^4.10.7",
     "@hono/zod-openapi": "^1.1.5",
-    "zod": "^4.0.5"
+    "drizzle-orm": "^0.38.0",
+    "hono": "^4.10.7",
+    "zod": "^4.0.5",
+    "@avuny/workout-slides": "workspace:*",
+    "@avuny/workout-utils": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6.0.2",

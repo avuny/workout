@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "wrangler dev --port 8788",
+    "dev": "wrangler dev --port 8788 --var APP_ENV:development",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint ."
@@ -18,7 +18,9 @@
     "@avuny/workout-entitlements": "workspace:*",
     "hono": "^4.10.7",
     "@hono/zod-openapi": "^1.1.5",
-    "zod": "^4.0.5"
+    "zod": "^4.0.5",
+    "@avuny/workout-slides": "workspace:*",
+    "@avuny/workout-utils": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6.0.2",
