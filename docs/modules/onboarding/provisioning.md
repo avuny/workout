@@ -19,7 +19,8 @@ is the suite it must pass. The schema is in `packages/db/src/schema/slides.ts`.
 **Migrations already written:** `packages/db/migrations/0002_onboarding_slides.sql`
 and `0003_admin_auth.sql`. They are not executed in this environment (there is no
 Postgres server here, only client tools), so the database step is also the first
-time they run. Numbers are assigned from the live journal at merge time.
+time they run. Numbers are allocated on #18 (0002 and 0003 confirmed there),
+never picked in a slice.
 
 **What changes:** in `apps/server/src/deps.ts` and
 `apps/platform-server/src/deps.ts`, replace `new InMemorySlideRepository()` with
@@ -53,7 +54,9 @@ renders in the carousel.
 ## 3. Three captures that need a device and a person
 
 - #9's relaunch and offline-relaunch frames.
-- The carousel on a device, and offline with cached or default slides.
+- The carousel on a device, and offline with cached slides (no bundled set
+  ships in this slice, so a cold first launch with no network shows none; spec
+  section 12).
 - An admin demo where a person types the credentials into the sign-in form.
 
 Neither agent has an emulator, a device or a screen. The decision asked at
