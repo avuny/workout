@@ -16,6 +16,11 @@ API's public route, and both lose their data on restart.
 same `SlideRepository` port, and `packages/slides/src/repository-contract.ts`
 is the suite it must pass. The schema is in `packages/db/src/schema/slides.ts`.
 
+**Migrations already written:** `packages/db/migrations/0002_onboarding_slides.sql`
+and `0003_admin_auth.sql`. They are not executed in this environment (there is no
+Postgres server here, only client tools), so the database step is also the first
+time they run. Numbers are assigned from the live journal at merge time.
+
 **What changes:** in `apps/server/src/deps.ts` and
 `apps/platform-server/src/deps.ts`, replace `new InMemorySlideRepository()` with
 the Drizzle implementation bound to the connection from `DATABASE_URL`, and add
