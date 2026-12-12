@@ -4,8 +4,10 @@ import { getLocalDb } from '../../../db/client';
 import { localExercises } from '../../../db/schema';
 import { createCustomExercise, searchExercises, validateCustomExercise } from '../lib/custom-exercise';
 
+type ExerciseRow = typeof localExercises.$inferSelect;
+
 export default function ExercisesScreen() {
-  const [items, setItems] = useState<any[]>([]); const [query, setQuery] = useState('');
+  const [items, setItems] = useState<ExerciseRow[]>([]); const [query, setQuery] = useState('');
   const [name, setName] = useState(''); const [equipment, setEquipment] = useState(''); const [primaryMuscle, setPrimaryMuscle] = useState('');
   const valid = validateCustomExercise({ name, equipment, primaryMuscle }).length === 0;
   async function load() { const db = await getLocalDb(); setItems(await db.select().from(localExercises)); }
