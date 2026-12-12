@@ -3,7 +3,10 @@
 Offline-first mobile app plus platform admin. Local DB is source of truth; every
 screen reads/writes locally, sync runs in background. Configurable content lives in
 platform admin (onboarding slides, exercise catalog, plans, features, limits).
-Client-generated UUIDs; synced tables have `updated_at`/`deleted_at`. Features and
+Client-generated UUIDs; synced tables have `updated_at`/`deleted_at`. Per-module
+specs, progress and captures live in `docs/modules/<module>/` (see
+`docs/modules/README.md` and `.agents/rules/60-module-docs.md`); this file
+stays the product-level spec. Features and
 limits checked through entitlements, never plan names. Tabs: Profile, History,
 Workout, Exercises, Measure (deferrable).
 

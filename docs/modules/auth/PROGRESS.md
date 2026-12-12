@@ -1,0 +1,68 @@
+# PROGRESS — Auth
+
+| | |
+|---|---|
+| Spec | [`spec.md`](./spec.md) v1.1 · 2026-12-12 |
+| Last updated | 2026-12-12 |
+| Owner | avuny |
+| Slice / epic | Slice 1 · epic #2 |
+| Current phase | Slice 1 core merged to `dev`; release gates + extensions open |
+| Tasks done | 3 / 7 |
+| Gates passed | 0 / 1 (dev→main release gate) |
+
+## How to use this file
+Resume protocol: read root `AGENTS.md`, `.agents/rules/`,
+`docs/memory/board.md`, sync #18, `spec.md`, then this file, and continue
+at **Next action**. Tick a task only when its "done when" is true and
+evidence is in the verification log. Update this file in every PR that
+touches the module — same PR, no standalone docs PRs
+(`.agents/rules/60-module-docs.md`).
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
+`[-]` not applicable (say why)
+
+## Next action
+> Owner decisions: device kill/relaunch + offline-relaunch captures (record or waive to the `dev`→`main` release gate), real email provider, Postgres. Then extensions #5 → #4 → #6 → #7.
+
+## Status board
+| Phase | Title | Tasks | Gate | Status |
+|---|---|---|---|---|
+| Slice 1 core | Sign-up/sign-in/sign-out, protected tabs, local DB | 3/3 | independent review + CI on exact head | done on `dev` |
+| Release gate | Device captures, email provider, Postgres | 0/1 | Khaled record/waive + provisioning | blocked (owner) |
+| Extensions | Social, linking, guest | 0/3 | per-issue acceptance | todo |
+
+## Tasks
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| #3 | Email/password registration + email OTP verification | demo path runs, reviewed exact head | [x] PR #9 merged to `dev` |
+| #8 | Sign-in (email/username), forgot-password OTP, sessions, silent refresh | demo path runs, reviewed exact head | [x] PR #9 merged to `dev` |
+| — | Protected tabs + Drizzle/expo-sqlite local DB, offline relaunch | tabs guarded, data survives relaunch/upgrade | [x] PR #9 merged to `dev` |
+| — | Device kill/relaunch + offline-relaunch captures | frames recorded, or Khaled waives to release gate | [!] owner decision |
+| #5 | Instagram/Apple decision | decision recorded on #18/#5 | [ ] |
+| #4/#6/#7 | Social sign-in, account linking, guest mode | per-issue acceptance demo | [ ] |
+
+## Blocked / owner decisions
+| Item | Owner | Need | Proposed default | Meanwhile |
+|---|---|---|---|---|
+| Device captures | Khaled | record, or waive in writing to `dev`→`main` gate | waive to release gate | extensions proceed |
+| Email provider | Khaled | choose + configure provider | none — do not invent | honest stub, UI says not sent |
+| Postgres | Khaled | provision `DATABASE_URL` | none | in-memory dev/test only, fail closed in production |
+
+## Decision log
+| ID | Decision (default applied) | Status | Owner response · date |
+|---|---|---|---|
+| D1 | Email verification by OTP, books auth logic reused | applied | Khaled · 2026-12-11 |
+| D2 | Orval generated clients restored (books keep-list) | applied | Khaled · 2026-12-11 |
+| D3 | Codex removed as merge gate; agent-011 approval suffices for `dev` | applied | Khaled · 2026-12-11 |
+
+## Deviations
+None recorded. Log any difference from `spec.md` here; never silently
+edit the spec to match code.
+
+## Verification log
+| Date | Task | Head | Command / run / capture | Result |
+|---|---|---|---|---|
+| 2026-12-11 | Slice 1 core | `085f3f26` | CI all six checks; agent-011 review record naming exact head; PR #9 merged to `dev` as `e92424fb` | pass (code); not Slice 1 done sign-off |
+| 2026-12-11 | Captures | `085f3f26` | [`captures/slice1-01…06-*-390x844.png`](./captures/) web-export/headless, local server | inspected; device frames still owed |
+
+Captures live in [`captures/`](./captures/); link each set with its head
+SHA and label its source (device / emulator / web-export) honestly.
