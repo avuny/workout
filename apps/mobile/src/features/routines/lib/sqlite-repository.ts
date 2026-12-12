@@ -1,5 +1,5 @@
 import type { Routine, RoutineExercise, RoutineSet } from '../types';
-import type { RoutineRepository } from './repository';
+import { assertUniqueChildIds, type RoutineRepository } from './repository';
 
 /**
  * Staged migration v6 (allocated to agent-021 on issue #18, final)
@@ -193,35 +193,70 @@ export function createSqliteRoutineRepository(
 
     async save(routine) {
       assertFinite(routine);
-      const existing = await db.getFirstAsync<RoutineRow>(
-        'SELECT * FROM routines WHERE id = ?',
-        [routine.id],
-      );
-      if (existing && existing.owner_user_id !== routine.ownerUserId) {
-        throw new Error('A routine can only be saved by its owner.');
-      }
-      // Child ids must already belong to this routine/exercise; an
-      // upsert must never rewrite another routine's child in place.
-      for (const exercise of routine.exercises) {
-        const stored = await db.getFirstAsync<{ routine_id: string }>(
-          'SELECT routine_id FROM routine_exercises WHERE id = ?',
-          [exercise.id],
+      assertUniqueChildIds(routine);
+      // Owner, tombstone and parentage checks run inside the
+      // transaction so no concurrent write slips between check
+      // and upsert.
+      await db.withTransactionAsync(async () => {
+        const existing = await db.getFirstAsync<RoutineRow>(
+          'SELECT * FROM routines WHERE id = ?',
+          [routine.id],
         );
-        if (stored && stored.routine_id !== routine.id) {
-          throw new Error('A routine exercise belongs to another routine.');
+        if (existing && existing.owner_user_id !== routine.ownerUserId) {
+          throw new Error('A routine can only be saved by its owner.');
         }
-        for (const set of exercise.sets) {
-          const storedSet = await db.getFirstAsync<{
-            routine_exercise_id: string;
-          }>('SELECT routine_exercise_id FROM routine_sets WHERE id = ?', [
-            set.id,
-          ]);
-          if (storedSet && storedSet.routine_exercise_id !== exercise.id) {
-            throw new Error('A routine set belongs to another exercise.');
+        if (
+          existing &&
+          existing.deleted_at !== null &&
+          routine.deletedAt === null
+        ) {
+          throw new Error('A deleted routine cannot be saved back to life.');
+        }
+        // Child ids must already belong to this routine/exercise; an
+        // upsert must never rewrite another routine's child in place
+        // or resurrect a tombstoned child.
+        for (const exercise of routine.exercises) {
+          const stored = await db.getFirstAsync<{
+            routine_id: string;
+            deleted_at: string | null;
+          }>(
+            'SELECT routine_id, deleted_at FROM routine_exercises WHERE id = ?',
+            [exercise.id],
+          );
+          if (stored && stored.routine_id !== routine.id) {
+            throw new Error('A routine exercise belongs to another routine.');
+          }
+          if (
+            stored &&
+            stored.deleted_at !== null &&
+            exercise.deletedAt === null
+          ) {
+            throw new Error(
+              'A deleted routine exercise cannot be saved back to life.',
+            );
+          }
+          for (const set of exercise.sets) {
+            const storedSet = await db.getFirstAsync<{
+              routine_exercise_id: string;
+              deleted_at: string | null;
+            }>(
+              'SELECT routine_exercise_id, deleted_at FROM routine_sets WHERE id = ?',
+              [set.id],
+            );
+            if (storedSet && storedSet.routine_exercise_id !== exercise.id) {
+              throw new Error('A routine set belongs to another exercise.');
+            }
+            if (
+              storedSet &&
+              storedSet.deleted_at !== null &&
+              set.deletedAt === null
+            ) {
+              throw new Error(
+                'A deleted routine set cannot be saved back to life.',
+              );
+            }
           }
         }
-      }
-      await db.withTransactionAsync(async () => {
         await db.runAsync(
           `INSERT INTO routines (id, owner_user_id, title, notes, created_at, updated_at, deleted_at)
            VALUES (?, ?, ?, ?, ?, ?, ?)

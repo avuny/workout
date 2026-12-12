@@ -177,6 +177,36 @@ describe('staged migration v6 SQLite routine repository', () => {
     db.close();
   });
 
+  it('rejects duplicate child ids and tombstone resurrection', async () => {
+    const db = openDb();
+    const repo = createSqliteRoutineRepository(adapter(db));
+    const mine = draftToRoutine(draft(), context('u1'));
+    const dupExercise = structuredClone(mine);
+    dupExercise.exercises[1]!.id = dupExercise.exercises[0]!.id;
+    await expect(repo.save(dupExercise)).rejects.toThrow('Duplicate');
+    const dupSet = structuredClone(mine);
+    dupSet.exercises[1]!.sets[0]!.id = dupSet.exercises[0]!.sets[0]!.id;
+    await expect(repo.save(dupSet)).rejects.toThrow('Duplicate');
+
+    await repo.save(mine);
+    await repo.remove('u1', mine.id, LATER);
+    await expect(repo.save({ ...mine, updatedAt: LATER })).rejects.toThrow(
+      'deleted routine',
+    );
+    expect(await repo.get('u1', mine.id)).toBeNull();
+
+    // A dropped (tombstoned) child cannot come back live either.
+    const other = draftToRoutine({ ...draft(), title: 'Other' }, context('u1'));
+    await repo.save(other);
+    const trimmed = routineToDraft(other);
+    trimmed.exercises = trimmed.exercises.slice(0, 1);
+    await repo.save(draftToRoutine(trimmed, context('u1', LATER), other));
+    await expect(repo.save({ ...other, updatedAt: LATER })).rejects.toThrow(
+      'deleted routine exercise',
+    );
+    db.close();
+  });
+
   it('rejects non-finite target values at the repository boundary', async () => {
     const db = openDb();
     const repo = createSqliteRoutineRepository(adapter(db));

@@ -22,6 +22,27 @@ import { listRoutines } from './routine';
  * implementation below remains the interim screen default and is
  * not the acceptance-demo data path.
  */
+/**
+ * Reject duplicate child ids inside one aggregate: upserts by id
+ * would silently collapse two exercises/sets into one row.
+ */
+export function assertUniqueChildIds(routine: Routine): void {
+  const exerciseIds = new Set<string>();
+  const setIds = new Set<string>();
+  for (const exercise of routine.exercises) {
+    if (exerciseIds.has(exercise.id)) {
+      throw new Error('Duplicate routine exercise id in one save.');
+    }
+    exerciseIds.add(exercise.id);
+    for (const set of exercise.sets) {
+      if (setIds.has(set.id)) {
+        throw new Error('Duplicate routine set id in one save.');
+      }
+      setIds.add(set.id);
+    }
+  }
+}
+
 export interface RoutineRepository {
   list(ownerUserId: string | null): Promise<Routine[]>;
   get(ownerUserId: string | null, id: string): Promise<Routine | null>;
@@ -52,9 +73,17 @@ export function createInMemoryRoutineRepository(
         : null;
     },
     async save(routine) {
+      assertUniqueChildIds(routine);
       const existing = rows.get(routine.id);
       if (existing && existing.ownerUserId !== routine.ownerUserId) {
         throw new Error('A routine can only be saved by its owner.');
+      }
+      if (
+        existing &&
+        existing.deletedAt !== null &&
+        routine.deletedAt === null
+      ) {
+        throw new Error('A deleted routine cannot be saved back to life.');
       }
       rows.set(routine.id, routine);
       return routine;

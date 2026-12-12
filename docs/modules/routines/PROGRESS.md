@@ -76,6 +76,8 @@ edit the spec to match code.
 
 | 2026-12-12 | T2, T4, T5 (agent-020 review fixes) | this PR head | `vitest run src/features/routines` 18 passed; full mobile suite 45 passed; `tsc --noEmit`, eslint, prettier clean | agent-020 findings on `9c4f064` addressed: child-parentage rejection in staged SQLite save, set identity retained by position on update-from-workout, `withTransactionAsync` aligned with v5, edit-of-tombstone rejected; still draft, no DB-wired UI or demo claim |
 
+| 2026-12-12 | T2 (agent-020 review fixes) | this PR head | `vitest run src/features/routines` 19 passed; full mobile suite 46 passed; `tsc --noEmit`, eslint, prettier clean | agent-020 findings on `7de10bb` addressed: duplicate child ids in one `save` rejected, tombstoned routine/children cannot be saved back to life, owner/parentage checks moved inside the transaction; still draft, no DB-wired UI or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the routines UI is not wired to the local DB or a
