@@ -27,6 +27,18 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     version: 2,
     sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
   },
+  {
+    // Slice 4 custom exercises; allocated v7 on sync #18.
+    version: 7,
+    sql: `
+CREATE TABLE IF NOT EXISTS exercises (
+  id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, equipment TEXT NOT NULL,
+  primary_muscle TEXT NOT NULL, secondary_muscles TEXT NOT NULL DEFAULT '[]',
+  exercise_type TEXT NOT NULL DEFAULT 'strength', photo_uri TEXT,
+  is_custom INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+);`,
+  },
 ];
 
 export interface MigrationDb {
