@@ -77,6 +77,9 @@ export function OnboardingCarousel({
   storage = expoCarouselStorage,
   fetchFn = fetch,
   baseUrl = API_BASE_URL,
+  // No bundled set ships in this slice (a content decision, spec section 12),
+  // so a cold first launch with no network renders no carousel rather than
+  // inventing slide copy. Pass `bundled` here once the set exists.
   bundled = [],
 }: OnboardingCarouselProps): React.JSX.Element | null {
   const [slides, setSlides] = useState<PublicSlide[]>([]);

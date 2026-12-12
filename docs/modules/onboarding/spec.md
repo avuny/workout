@@ -16,8 +16,11 @@ the epic issue body and every comment on it.
 
 ## 1. Goals and non-goals
 Platform admin authors the onboarding carousel; the mobile login screen
-shows it, cached locally with bundled defaults offline/first launch.
-Admin sign-up is a non-goal: admin accounts are seeded once.
+shows it, cached locally so it still appears offline after one successful
+fetch. The component also takes a bundled set for a cold first launch with no
+network, but no bundled set ships in this slice (a content decision, section
+12), so that case currently shows no carousel and the sign-in form stays
+usable. Admin sign-up is a non-goal: admin accounts are seeded once.
 
 ## 2. Domain model and boundaries
 Slides are CRUD tier, promoted only where rules require it: a shared
@@ -46,15 +49,22 @@ Published set version is a hash of exactly what the carousel receives.
 admin slide API: list/create/edit/activate/reorder/upload.
 
 ## 7. UI
-Admin slides screen + sign-in; mobile swipe carousel with indicators,
-SQLite cache and bundled defaults; admin changes appear after refresh.
+Admin slides screen + sign-in; mobile swipe carousel with indicators and a
+SQLite cache; admin changes appear after refresh. The bundled fallback exists
+as a mechanism with no set shipped (section 12).
 
 ## 10. Acceptance criteria
 Admin creates/reorders/deactivates a slide → relaunch mobile → carousel
-matches; go offline → cached/default slides still show. Demo on exact
-head; no stub admin/API left in the demo path.
+matches; go offline after one successful fetch → the cached slides still show.
+A first launch with no network shows no carousel until a bundled set is
+supplied (section 12), and the sign-in form stays usable either way. Demo on
+exact head; no stub admin/API left in the demo path.
 
 ## 12. Decisions to preserve / open questions
+- Bundled fallback slides: no set ships in this slice, so a cold first launch
+  with no network shows no carousel. Supplying the set (copy, and whether
+  titles/subtitles are bilingual) is a content decision; do not invent slide
+  text to fill it.
 - Image storage provider: owner decision; stays behind the storage port,
   no bucket/key/signed-URL shape baked into the domain. In-memory
   `memory://` URLs are not production-ready.
