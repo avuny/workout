@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (latest at `0075604` on 2026-12-13; record on PR #22). PR #30 (full spec
+> (latest at `a6747d7` on 2026-12-13; record on PR #22). PR #30 (full spec
 > plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
 > lines) that collide with the detailed versions in this PR (68/94
 > lines): reconcile must keep this PR's versions and fold in only the
@@ -109,3 +109,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | complete/uncomplete idempotency in both stores: re-completing keeps original `completedAt` and running rest (stale double-tap cannot steal rest ownership or restart the timer), uncompleting an incomplete set is a no-op with no `updated_at` churn; new tests failed in both stores before, pass after; workouts/history vitest 4 files/45 tests | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | skip-rest/rename idempotency in both stores: skipping with no rest running and renaming to the current title are no-ops with no `updated_at` churn (same phantom-edit class as complete/uncomplete and agent-021 template remove `6931e00`); new tests failed in both stores before, pass after; workouts/history vitest 4 files/47 tests | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | earlier child tombstones keep both timestamps on discard/delete/remove cascades in both stores (same class agent-021 fixed in PR #22 `0075604`); rename after discard regression-tested refusing `workout-not-found` in both stores (agent-019 minor on `4c3505b`, spec R4); new tests failed in both stores before, pass after; workouts/history vitest 4 files/49 tests, full mobile 10 files/76, `tsc --noEmit`, eslint on workouts/history | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T4 | this change (exact head in PR #21 body) | same-value `updateSet` and same-position (incl. clamped) `moveExercise` are no-ops in both stores; remove/move renumbering stamps only rows whose position changed; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |

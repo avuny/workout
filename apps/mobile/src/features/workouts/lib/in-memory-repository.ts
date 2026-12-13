@@ -423,8 +423,10 @@ export function createInMemoryWorkoutRepository(
           (candidate) => candidate.workoutId === workoutId,
         ),
       ).forEach((sibling, position) => {
-        sibling.position = position;
-        sibling.updatedAt = at;
+        if (sibling.position !== position) {
+          sibling.position = position;
+          sibling.updatedAt = at;
+        }
       });
       touch(workout);
       return detail(workout);
@@ -443,14 +445,21 @@ export function createInMemoryWorkoutRepository(
         workoutExerciseId,
         toIndex,
       );
-      for (const row of moved) {
+      // Moving to the position already occupied changes nothing:
+      // no updated_at churn on any row or the workout.
+      const changed = moved.filter((row) => {
         const stored = store.workoutExercises.find(
           (candidate) => candidate.id === row.id,
         );
-        if (stored) {
-          stored.position = row.position;
-          stored.updatedAt = at;
-        }
+        return stored !== undefined && stored.position !== row.position;
+      });
+      if (changed.length === 0) return detail(workout);
+      for (const row of changed) {
+        const stored = store.workoutExercises.find(
+          (candidate) => candidate.id === row.id,
+        )!;
+        stored.position = row.position;
+        stored.updatedAt = at;
       }
       touch(workout);
       return detail(workout);
@@ -502,6 +511,14 @@ export function createInMemoryWorkoutRepository(
         merged,
         set.completedAt !== null,
       );
+      // Re-saving identical measurements is not an edit.
+      if (
+        merged.weightKg === set.weightKg &&
+        merged.reps === set.reps &&
+        merged.durationSeconds === set.durationSeconds &&
+        merged.distanceMeters === set.distanceMeters
+      )
+        return detail(workout);
       Object.assign(set, merged);
       set.updatedAt = isoNow();
       touch(workout);
@@ -522,8 +539,10 @@ export function createInMemoryWorkoutRepository(
           (row) => row.workoutExerciseId === set.workoutExerciseId,
         ),
       ).forEach((sibling, position) => {
-        sibling.position = position;
-        sibling.updatedAt = at;
+        if (sibling.position !== position) {
+          sibling.position = position;
+          sibling.updatedAt = at;
+        }
       });
       touch(workout);
       return detail(workout);

@@ -44,8 +44,10 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   as template rest in Slice 6); completing an already-completed
   set is an idempotent no-op (original `completedAt` and running
   rest kept), as is uncompleting an incomplete set, skipping rest
-  with none running, and renaming to the current title (no
-  `updated_at` churn on no-ops); a reorder
+  with none running, renaming to the current title, re-saving
+  identical set measurements, and moving an exercise to its
+  current position (no `updated_at` churn on no-ops; renumbering
+  stamps only rows whose position changed); a reorder
   target must be a finite
   integer index, refused otherwise, with out-of-range integers
   clamping to the ends;

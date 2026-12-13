@@ -507,10 +507,11 @@ export function createSqliteWorkoutRepository(
       [workoutId],
     );
     for (const [position, row] of rows.entries())
-      await db.runAsync(
-        'UPDATE workout_exercises SET position = ?, updated_at = ? WHERE id = ?;',
-        [position, at, row.id],
-      );
+      if (row.position !== position)
+        await db.runAsync(
+          'UPDATE workout_exercises SET position = ?, updated_at = ? WHERE id = ?;',
+          [position, at, row.id],
+        );
   }
 
   async function renumberSets(
@@ -524,10 +525,11 @@ export function createSqliteWorkoutRepository(
       [workoutExerciseId],
     );
     for (const [position, row] of rows.entries())
-      await db.runAsync(
-        'UPDATE workout_sets SET position = ?, updated_at = ? WHERE id = ?;',
-        [position, at, row.id],
-      );
+      if (row.position !== position)
+        await db.runAsync(
+          'UPDATE workout_sets SET position = ?, updated_at = ? WHERE id = ?;',
+          [position, at, row.id],
+        );
   }
 
   return {
@@ -746,13 +748,17 @@ export function createSqliteWorkoutRepository(
          ORDER BY position ASC;`,
         [workoutId],
       );
-      const moved = moveToPosition(
-        rows.map(rowToWorkoutExercise),
-        workoutExerciseId,
-        toIndex,
+      const current = rows.map(rowToWorkoutExercise);
+      const moved = moveToPosition(current, workoutExerciseId, toIndex);
+      // Moving to the position already occupied changes nothing.
+      const changed = moved.filter(
+        (row) =>
+          current.find((candidate) => candidate.id === row.id)?.position !==
+          row.position,
       );
+      if (changed.length === 0) return detail(await workoutById(workoutId));
       await db.withTransactionAsync(async () => {
-        for (const row of moved)
+        for (const row of changed)
           await db.runAsync(
             'UPDATE workout_exercises SET position = ?, updated_at = ? WHERE id = ?;',
             [row.position, at, row.id],
@@ -806,6 +812,14 @@ export function createSqliteWorkoutRepository(
         merged,
         set.completedAt !== null,
       );
+      // Re-saving identical measurements is not an edit.
+      if (
+        merged.weightKg === set.weightKg &&
+        merged.reps === set.reps &&
+        merged.durationSeconds === set.durationSeconds &&
+        merged.distanceMeters === set.distanceMeters
+      )
+        return detail(await workoutById(workoutId));
       const at = isoNow();
       await db.withTransactionAsync(async () => {
         await db.runAsync(

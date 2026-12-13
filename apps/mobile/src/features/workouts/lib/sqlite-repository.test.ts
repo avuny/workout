@@ -776,3 +776,70 @@ describe('earlier child tombstones keep their timestamps (SQLite store)', () => 
     db.close();
   });
 });
+
+describe('same-value update / same-position move are no-ops (SQLite store)', () => {
+  it('does not churn updated_at when nothing changes', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    let detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    detail = await repo.addSet(
+      started.workout.id,
+      benchEntry.workoutExercise.id,
+      {
+        weightKg: 60,
+        reps: 8,
+      },
+    );
+    const setId = detail.exercises[0].sets[0].id;
+    const before = detail;
+
+    // Re-saving identical measurements (e.g. a form blur) is not an
+    // edit: per-record sync must not see a phantom change.
+    detail = await repo.updateSet(started.workout.id, setId, {
+      weightKg: 60,
+      reps: 8,
+    });
+    expect(detail.exercises[0].sets[0].updatedAt).toBe(
+      before.exercises[0].sets[0].updatedAt,
+    );
+    expect(detail.workout.updatedAt).toBe(before.workout.updatedAt);
+
+    // Moving an exercise to the position it already occupies (or a
+    // clamped index that lands there) likewise changes nothing.
+    detail = await repo.moveExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+      99,
+    );
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Bench Press',
+      'Plank',
+    ]);
+    expect(detail.exercises[0].workoutExercise.updatedAt).toBe(
+      before.exercises[0].workoutExercise.updatedAt,
+    );
+    expect(detail.exercises[1].workoutExercise.updatedAt).toBe(
+      before.exercises[1].workoutExercise.updatedAt,
+    );
+    expect(detail.workout.updatedAt).toBe(before.workout.updatedAt);
+
+    // A real move still applies; only rows whose position changed
+    // get a new updated_at.
+    detail = await repo.moveExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+      0,
+    );
+    expect(detail.exercises.map((e) => e.exercise.name)).toEqual([
+      'Plank',
+      'Bench Press',
+    ]);
+    expect(detail.workout.updatedAt).not.toBe(before.workout.updatedAt);
+    db.close();
+  });
+});
