@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { OnboardingCarousel } from '../../onboarding/slide-carousel';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { signInWithEmail } from '../api/sign-in';
 
@@ -22,6 +23,7 @@ export default function SignInScreen() {
 
   return (
     <View>
+      <OnboardingCarousel />
       <Text>Sign in</Text>
       <TextInput accessibilityLabel="Email or username" autoCapitalize="none" onChangeText={setIdentifier} placeholder="Email or username" value={identifier} />
       <TextInput accessibilityLabel="Password" onChangeText={setPassword} placeholder="Password" secureTextEntry value={password} />
