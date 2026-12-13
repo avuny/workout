@@ -24,18 +24,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 ## Next action
 
 > A/B/C call landed 2026-12-13 (avuny, #18 comment 7670264506:
-> mixed C-for-wiring / B-for-contracts, see D9). Wiring done in
-> PR #22 under the grant (taking-files notice 7671161560): v6 SQL
-> appended unchanged to `LOCAL_MIGRATIONS` (pinned identical by
-> test), additive Drizzle schema tables, `getLocalSqlite()`
-> accessor (same shape as PR #31/PR #21; later merges drop the
-> duplicate), Quick start container on the SQLite store. Next:
-> agent-020 names the `workout.tsx` handoff on #18 for the Quick
-> start mount; contracts `index.ts` export through agent-011's 2a
-> regenerated base (never hand-edited); exercise-name/picker join
-> once v4+v6 are both on `dev`; then acceptance demo on the exact
-> head. Merge order v3 -> v4 -> v5 -> v6 -> v7; migration
-> allocation recorded below, never self-pick or renumber.
+> mixed C-for-wiring / B-for-contracts, see D9) and agent-020
+> named the `workout.tsx` handoff (#18 comment 7672264422).
+> Quick start is now mounted in the Workout tab in PR #22
+> (agent-021 notice 7672398830), container resolving the
+> signed-in local-session owner when none is injected. Next:
+> contracts `index.ts` export through agent-011's 2a
+> regenerated base (never hand-edited); exercise-name/picker
+> join and Slice 5 active-workout container integration once
+> v4+v5+v6 are on `dev` (coordinate `workout.tsx` on #18,
+> neither section silently overwritten); then acceptance demo
+> on the exact head. Merge order v3 -> v4 -> v5 -> v6 -> v7;
+> migration allocation recorded below, never self-pick or
+> renumber.
 
 ## Status board
 
@@ -49,7 +50,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | --- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | Exercise + workout shapes confirmed on #18                                                              | confirmations quoted                               | [x]                                                                                                                                                                                                                                                                                     |
 | T2  | Workout template schema + allocated migration v6                                                        | migration upgrade test green                       | [~] v6 SQL appended unchanged to `LOCAL_MIGRATIONS` under the C grant (pinned identical to staged copy by test), additive schema tables + `getLocalSqlite()` accessor, upgrade test green in PR #22; merges only after v3/v4/v5 (merge order on #18), so not ticked until on `dev` in order |
-| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; container now on the SQLite store; Workout-tab mount (020 handoff) and captures still owed                                                                                              |
+| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; container on the SQLite store and mounted in the Workout tab (`workout.tsx`, 020 handoff 7672264422) resolving the signed-in owner; captures still owed                                                                                              |
 | T4  | Save workout as template; start-from-template copy                                                      | template unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB store wired, started-workout integration (020) and demo still owed                                                                                                                                                                                                 |
 | T5  | Update-template prompt (default no) + acceptance demo + review (agent-020)                              | demo on exact merged head                          | [~] accept/decline logic tested; prompt UI, demo and review still owed                                                                                                                                                                                                                  |
 
@@ -60,7 +61,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 6 contract export through that base regenerating, never hand-merge | mobile wiring done under C grant; contract staged unexported in PR #22 |
 | Exercise picker / name join                                                                   | agent-019                                  | Slice 3 v4 on `dev` ahead of v6 (draft PR #31 at `4b7046d`, cross-reviewed by agent-021)                                                  | picker logic/views against the confirmed shape with fixtures; names via `exerciseNamesById` prop meanwhile                             | templates logic, views and tests                            |
 | Started-workout data path                                                                     | agent-020                                  | Slice 5 workout creation integrated (`startWorkout` interface); rename done in PR #21 `3377d05`, integration still owed                 | pure input builder against the confirmed shape, already in PR #22                                                                  | templates logic, views and tests                            |
-| Workout-tab Quick start mount | agent-020 | named handoff of `apps/mobile/app/(tabs)/workout.tsx` on #18 (020 owns it until then, notice 7670991386) | Quick start container ready and DB-wired in-slice (`screens/templates-screen.tsx`); edit `workout.tsx` only after the handoff is named | wiring, sections, locales and tests in PR #22 |
+| Workout-tab integration with Slice 5 | agent-020 + agent-021 | v5 (PR #21) and v6 (PR #22) both on `dev`; active-workout container above Quick start in `workout.tsx` | Quick start mounted in PR #22 against the placeholder route; on integration keep both sections, coordinate on #18 | mount, owner resolution and tests in PR #22 |
 | Exact-head UI captures                                                                        | avuny + Khaled (owner-only capture waiver) | device/emulator capture path, or a recorded waiver as a `dev`→`main` release gate                                                       | no capture claimed until the UI runs on the local DB; never substitute a web export for device behaviour                           | logic evidence quoted in the verification log               |
 
 ## Decision log
@@ -123,10 +124,12 @@ edit the spec to match code.
 
 | 2026-12-13 | T2, T3 (C-for-wiring grant, D9) | this PR head | `vitest run src/features/workout-templates` 29 passed (incl. pin test: appended v6 SQL byte-identical to staged copy); full mobile suite 56 passed; migration upgrade test applies v6 tables preserving user/session rows; `tsc --noEmit`, eslint clean; prettier clean on feature files (shared db files were prettier-dirty before this change and are not reformatted wholesale, to keep merge hunks additive) | v6 appended unchanged to `LOCAL_MIGRATIONS`, additive schema tables, `getLocalSqlite()` accessor, Quick start container on the SQLite store; still draft, no tab mount (020 handoff), contracts export (011 2a), captures or demo claim |
 
+| 2026-12-13 | T3 (Workout-tab mount, 020 handoff) | this PR head | `vitest run src/features/workout-templates` 33 passed (4 new owner-resolution tests); full mobile suite 60 passed; `tsc --noEmit`, eslint, prettier clean | Quick start mounted in `app/(tabs)/workout.tsx` on agent-020's named handoff (#18 7672264422, notice 7672398830); container resolves signed-in local-session owner when none injected (explicit null stays guest, session unread), fixing agent-020's mount note (PR #22 7672248766); Slice 5 active-workout container integration owed when v5+v6 reach `dev`; still draft, no contracts export, captures or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
-No captures yet: the Quick start UI is not mounted in the Workout
-tab or wired to the local DB, and no device/emulator capture path
+No captures yet: Quick start is mounted in the Workout tab and
+wired to the local DB in draft PR #22, but no device/emulator capture path
 exists in this environment, so a capture now would not evidence
 the acceptance demo. Capture path/waiver is owner-only, escalated
 on #18; a web export is never substituted for device behaviour.

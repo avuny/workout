@@ -5,14 +5,21 @@ import {
   summarizeWorkoutTemplate,
   type WorkoutTemplateSummary,
 } from '../lib/template';
+import { loadLocalSession } from '../../auth';
 import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
+import { resolveWorkoutTemplateOwner } from '../lib/owner';
 import type { WorkoutTemplateRepository } from '../lib/repository';
 import { workoutTemplatesAr } from '../locales/ar';
 import { workoutTemplatesEn } from '../locales/en';
 
 export interface WorkoutTemplatesScreenProps {
   repository?: WorkoutTemplateRepository;
-  /** Signed-in owner, or null for guest-local (default). */
+  /**
+   * Signed-in owner, or explicit null for guest-local. When
+   * omitted (the Workout tab app path), the container resolves
+   * the signed-in local-session owner before loading, so My
+   * Templates never reads guest rows for a signed-in user.
+   */
   ownerUserId?: string | null;
   exerciseNamesById?: Readonly<Record<string, string>>;
   limits?: Readonly<Partial<Record<string, number>>>;
@@ -27,8 +34,9 @@ export interface WorkoutTemplatesScreenProps {
  * Example Templates sections, no separate tab (Khaled's model
  * change, 2026-12-12). Owns data and error state, exposes
  * callbacks; the Workout tab route decides navigation and mounts
- * this section (agent-020 owns `workout.tsx` until they name the
- * handoff on sync #18). Reads locally only, never the network.
+ * this section (mounted in `workout.tsx` on agent-020's named
+ * handoff, #18 comment 7672264422). Reads locally only, never
+ * the network.
  * The default repository is the SQLite store on the local DB
  * (migration v6, C-for-wiring grant #18 comment 7670264506); an
  * injected repository prop still wins for tests/fixtures.
@@ -45,10 +53,14 @@ export default function WorkoutTemplatesScreen(
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      const ownerUserId = await resolveWorkoutTemplateOwner(
+        props.ownerUserId,
+        loadLocalSession,
+      );
       const repo =
         props.repository ?? (await getLocalWorkoutTemplateRepository());
       if (cancelled) return [];
-      return repo.list(props.ownerUserId ?? null);
+      return repo.list(ownerUserId);
     })()
       .then((rows) => {
         if (cancelled) return;
