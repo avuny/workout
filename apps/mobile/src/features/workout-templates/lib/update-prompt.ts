@@ -76,7 +76,10 @@ export function shouldPromptUpdateWorkoutTemplate(
     workout.deletedAt !== null ||
     workout.status !== 'finished' ||
     workout.sourceTemplateId !== template.id ||
-    workout.ownerUserId !== template.ownerUserId
+    workout.ownerUserId !== template.ownerUserId ||
+    // Accepting must never empty the template (exercises-required):
+    // a workout with every exercise removed does not prompt.
+    liveExercises(workout.exercises).length === 0
   ) {
     return false;
   }
@@ -107,7 +110,10 @@ export async function resolveUpdateWorkoutTemplatePrompt(input: {
   outcome: UpdateWorkoutTemplatePromptOutcome;
   template: WorkoutTemplate;
 }> {
-  if (!shouldPromptUpdateWorkoutTemplate(input.template, input.workout)) {
+  if (
+    input.ownerUserId !== input.template.ownerUserId ||
+    !shouldPromptUpdateWorkoutTemplate(input.template, input.workout)
+  ) {
     return { outcome: 'not-eligible', template: input.template };
   }
   if (!input.accept) {

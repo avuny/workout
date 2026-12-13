@@ -132,6 +132,8 @@ edit the spec to match code.
 
 | 2026-12-13 | T5 (update-template prompt) | this PR head | new tests failed before (module missing), pass after: `vitest run src/features/workout-templates` 44 passed; full mobile suite 71 passed; `tsc --noEmit`, eslint, prettier clean | prompt only when the finished workout's performed values differ from its own non-example template (unchanged, active, foreign, other-source and example workouts never prompt); decline is the default and writes nothing, accept persists through the local repository, ineligible accept writes nothing; pure prompt view + en/ar copy; still draft, no finish-flow mount (agent-020), contracts export, captures or demo claim |
 
+| 2026-12-13 | T4, T5 (agent-020 finding on `8c2e5f1`) | this PR head | new tests failed before (3), pass after: `vitest run src/features/workout-templates` 46 passed; full mobile suite 73 passed; `tsc --noEmit`, eslint, prettier clean on code | accepting the update prompt can no longer empty a template: a finished workout with every exercise removed never prompts and resolve writes nothing (`not-eligible`); mismatched `ownerUserId` in resolve returns `not-eligible` instead of throwing; same exercises-required guard on direct update and save-as-template paths; still draft, no finish-flow mount (agent-020), contracts export, captures or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: Quick start is mounted in the Workout tab and

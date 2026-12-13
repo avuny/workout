@@ -145,6 +145,42 @@ describe('update-template prompt (spec R4, default no)', () => {
     expect(stored?.id).toBe(mine.id);
   });
 
+  it('never prompts or writes when every exercise was removed', async () => {
+    const mine = template();
+    const emptied = { ...finished(mine, 110), exercises: [] };
+    expect(shouldPromptUpdateWorkoutTemplate(mine, emptied)).toBe(false);
+    const repository = createInMemoryWorkoutTemplateRepository([mine]);
+    const result = await resolveUpdateWorkoutTemplatePrompt({
+      template: mine,
+      workout: emptied,
+      accept: true,
+      repository,
+      ownerUserId: 'user-a',
+      newId: ids(),
+      now: NOW,
+    });
+    expect(result.outcome).toBe('not-eligible');
+    const stored = await repository.get('user-a', mine.id);
+    expect(stored?.exercises).toHaveLength(1);
+  });
+
+  it('returns not-eligible for a mismatched owner instead of throwing', async () => {
+    const mine = template();
+    const repository = createInMemoryWorkoutTemplateRepository([mine]);
+    const result = await resolveUpdateWorkoutTemplatePrompt({
+      template: mine,
+      workout: finished(mine, 110),
+      accept: true,
+      repository,
+      ownerUserId: 'user-b',
+      newId: ids(),
+      now: NOW,
+    });
+    expect(result.outcome).toBe('not-eligible');
+    const stored = await repository.get('user-a', mine.id);
+    expect(stored?.exercises[0]?.sets[0]?.weightKg).toBe(100);
+  });
+
   it('never writes for an ineligible prompt, even when accepted', async () => {
     const example = template(true);
     const repository = createInMemoryWorkoutTemplateRepository([example]);

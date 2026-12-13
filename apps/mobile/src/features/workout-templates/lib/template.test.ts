@@ -482,6 +482,15 @@ describe('agent-020 draft-review findings', () => {
     expect(() =>
       workoutToWorkoutTemplate(finished, { ...ctx, ownerUserId: 'u2' }),
     ).toThrow('owner');
+    // A workout with no live exercises can neither update nor become a
+    // template: the exercises-required rule holds on every write path.
+    const emptied = { ...finished, exercises: [] };
+    expect(() =>
+      updateWorkoutTemplateFromWorkout(template, emptied, true, ctx),
+    ).toThrow('at least one exercise');
+    expect(() => workoutToWorkoutTemplate(emptied, ctx)).toThrow(
+      'at least one exercise',
+    );
     // Editing an existing template is owner-only too: the repository
     // save check compares template vs stored owner, so the draft
     // builder must reject a foreign editor before that.

@@ -524,6 +524,11 @@ export function workoutToWorkoutTemplate(
   if (workout.ownerUserId !== context.ownerUserId) {
     throw new Error('A workout can only be saved by its owner.');
   }
+  if (liveExercises(workout.exercises).length === 0) {
+    throw new Error(
+      'A workout needs at least one exercise to become a template.',
+    );
+  }
   const draft = workoutToDraft(
     workout,
     title?.trim() || workout.title || 'Workout template',
@@ -562,6 +567,11 @@ export function updateWorkoutTemplateFromWorkout(
     context.ownerUserId !== template.ownerUserId
   ) {
     throw new Error('A template can only be updated by its owner.');
+  }
+  if (liveExercises(workout.exercises).length === 0) {
+    throw new Error(
+      'A workout needs at least one exercise to update a template.',
+    );
   }
   const draft = workoutToDraft(workout, template.title);
   // Retained exercises keep their row identity; dropped ones tombstone.
