@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS exercise_image_cache (
 export interface MigrationDb {
   execAsync(sql: string): Promise<void>;
   getFirstAsync<T>(sql: string): Promise<T | null>;
+  /** expo-sqlite provides this; tests may omit it (BEGIN fallback). */
+  withTransactionAsync?(task: () => Promise<void>): Promise<void>;
 }
 
 /**
@@ -104,8 +106,25 @@ export async function applyLocalMigrations(
       `SELECT version FROM _migrations WHERE version = ${migration.version};`,
     );
     if (!applied) {
-      await db.execAsync(migration.sql);
-      await db.execAsync(`INSERT INTO _migrations (version) VALUES (${migration.version});`);
+      // DDL + its _migrations record in one transaction (agent-021
+      // PR #31 review): a crash between them would re-run a
+      // non-idempotent migration (v2 ADD COLUMN) on every launch.
+      const apply = async () => {
+        await db.execAsync(migration.sql);
+        await db.execAsync(`INSERT INTO _migrations (version) VALUES (${migration.version});`);
+      };
+      if (db.withTransactionAsync) {
+        await db.withTransactionAsync(apply);
+      } else {
+        await db.execAsync('BEGIN;');
+        try {
+          await apply();
+          await db.execAsync('COMMIT;');
+        } catch (error) {
+          await db.execAsync('ROLLBACK;');
+          throw error;
+        }
+      }
     }
     highest = Math.max(highest, migration.version);
   }

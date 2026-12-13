@@ -3,6 +3,7 @@ import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
 import type { Equipment, Muscle } from '../lib/enums';
 import { filterExercises, type ExerciseRecents } from '../lib/exercise-list';
+import { loadLocalSession } from '../../auth/lib/session';
 import { getLocalExerciseRepository } from '../lib/local-repository';
 import type { ExerciseRepository } from '../lib/repository';
 import type { ExerciseListMode, LocalExercise } from '../types';
@@ -14,8 +15,11 @@ import type { ExerciseListMode, LocalExercise } from '../types';
  */
 export default function ExercisesScreen({
   repository: injectedRepository,
+  ownerUserId: injectedOwnerUserId,
 }: {
   repository?: ExerciseRepository;
+  /** Owner for custom-row scoping; defaults to the local session. */
+  ownerUserId?: string | null;
 }) {
   const [repository, setRepository] = useState<ExerciseRepository | null>(
     injectedRepository ?? null,
@@ -38,9 +42,18 @@ export default function ExercisesScreen({
         // Default path: SQLite catalog store on the local DB, seeded
         // once on first launch. Local only; never waits on network.
         const repo = injectedRepository ?? (await getLocalExerciseRepository());
+        // Custom rows are owner-scoped; guest (no session) sees
+        // catalog + guest-owned custom only. Local session read only.
+        const ownerUserId =
+          injectedOwnerUserId ??
+          (await loadLocalSession().catch(() => null))?.userId ??
+          null;
         if (cancelled) return;
         setRepository(repo);
-        const [rows, viewed] = await Promise.all([repo.list(), repo.recents()]);
+        const [rows, viewed] = await Promise.all([
+          repo.list(ownerUserId),
+          repo.recents(ownerUserId),
+        ]);
         if (cancelled) return;
         setExercises(rows);
         setRecents(viewed);
@@ -54,7 +67,7 @@ export default function ExercisesScreen({
     return () => {
       cancelled = true;
     };
-  }, [injectedRepository]);
+  }, [injectedRepository, injectedOwnerUserId]);
 
   const visible = useMemo(
     () =>
@@ -66,7 +79,7 @@ export default function ExercisesScreen({
     const viewedAt = new Date().toISOString();
     if (repository) {
       await repository.recordView(exercise.id, viewedAt);
-      setSelectedImageUri(await repository.cachedImageUri(exercise));
+      setSelectedImageUri(await repository.cachedImageUri(exercise, viewedAt));
     }
     setRecents((current) => ({ ...current, [exercise.id]: viewedAt }));
     setSelected(exercise);

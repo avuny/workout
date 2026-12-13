@@ -114,4 +114,25 @@ describe('per-version migration runner (#18 C-for-wiring grant)', () => {
     ]));
     db.close();
   });
+
+  it('migration DDL and its record are atomic: failure rolls both back', async () => {
+    const db = new DatabaseSync(':memory:');
+    const broken = [
+      {
+        version: 2,
+        sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL); ALTER TABLE missing ADD COLUMN x TEXT;',
+      },
+    ];
+    await expect(applyLocalMigrations(adapter(db), broken)).rejects.toThrow();
+    // No partial DDL, no record: a fixed migration can apply cleanly
+    // instead of throwing duplicate-column on every launch.
+    expect(
+      db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t2'").get(),
+    ).toBeUndefined();
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([]);
+    const fixed = [{ version: 2, sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL);' }];
+    expect(await applyLocalMigrations(adapter(db), fixed)).toBe(2);
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([{ version: 2 }]);
+    db.close();
+  });
 });

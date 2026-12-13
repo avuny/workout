@@ -14,11 +14,32 @@ import type { ExerciseRecents } from './exercise-list';
  * demo runs on the local DB.
  */
 export interface ExerciseRepository {
-  list(): Promise<LocalExercise[]>;
-  recents(): Promise<ExerciseRecents>;
+  /**
+   * Catalog rows plus the given owner's custom rows (guest = null
+   * owner). Another owner's custom rows never list on a shared
+   * device (agent-021 PR #31 review finding 2).
+   */
+  list(ownerUserId: string | null): Promise<LocalExercise[]>;
+  /** Recents for rows visible to the owner (same scoping as list). */
+  recents(ownerUserId: string | null): Promise<ExerciseRecents>;
   recordView(exerciseId: string, viewedAt: string): Promise<void>;
-  /** Cached image file URI for the exercise, or null for placeholder. */
-  cachedImageUri(exercise: LocalExercise): Promise<string | null>;
+  /**
+   * Cached image file URI for the exercise, or null for placeholder.
+   * A hit stamps last-accessed at `accessedAt` so eviction is truly
+   * least-recently-used, not download order.
+   */
+  cachedImageUri(
+    exercise: LocalExercise,
+    accessedAt?: string,
+  ): Promise<string | null>;
+}
+
+/** Catalog rows are device-global; custom rows belong to their owner. */
+export function isVisibleToOwner(
+  exercise: LocalExercise,
+  ownerUserId: string | null,
+): boolean {
+  return !exercise.isCustom || exercise.ownerUserId === ownerUserId;
 }
 
 export function createSeedExerciseRepository(
@@ -26,11 +47,18 @@ export function createSeedExerciseRepository(
 ): ExerciseRepository {
   const recents: Record<string, string> = {};
   return {
-    async list() {
-      return [...seed];
+    async list(ownerUserId) {
+      return seed.filter((row) => isVisibleToOwner(row, ownerUserId));
     },
-    async recents() {
-      return { ...recents };
+    async recents(ownerUserId) {
+      const visible = new Set(
+        seed
+          .filter((row) => isVisibleToOwner(row, ownerUserId))
+          .map((row) => row.id),
+      );
+      return Object.fromEntries(
+        Object.entries(recents).filter(([id]) => visible.has(id)),
+      );
     },
     async recordView(exerciseId, viewedAt) {
       recents[exerciseId] = viewedAt;

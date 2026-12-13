@@ -91,7 +91,7 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
     expect(await repo.ensureCatalogSeeded(NOW)).toBe(CATALOG_SEED.length);
     expect(await repo.ensureCatalogSeeded(NOW)).toBe(0);
     expect(await repo.catalogVersion()).toBe(1);
-    const rows = await repo.list();
+    const rows = await repo.list(null);
     expect(rows).toHaveLength(CATALOG_SEED.length);
     expect(rows.every((row) => !row.isCustom && row.ownerUserId === null)).toBe(
       true,
@@ -146,7 +146,7 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
     expect(plan.skippedCustomIds).toContain(custom.id);
     expect(await repo.catalogVersion()).toBe(2);
 
-    const rows = await repo.list();
+    const rows = await repo.list(custom.ownerUserId);
     const byId = new Map(rows.map((row) => [row.id, row]));
     expect(byId.get(edited.id)?.name).toBe('Barbell Bench Press (admin edit)');
     expect(byId.get(edited.id)?.assetUrl).toBe(
@@ -171,7 +171,7 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
 
     await repo.recordView(first!.id, '2026-12-12T09:05:00.000Z');
     await repo.recordView(first!.id, '2026-12-12T09:06:00.000Z');
-    expect(await repo.recents()).toEqual({
+    expect(await repo.recents(null)).toEqual({
       [first!.id]: '2026-12-12T09:06:00.000Z',
     });
 
@@ -184,9 +184,19 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
       lastAccessedAt: NOW,
     });
     expect(recorded).toEqual({ cached: true, evictedExerciseIds: [] });
-    expect(await repo.cachedImageUri({ ...first!, assetUrl: url })).toBe(
-      'file:///cache/first.png',
-    );
+    expect(
+      await repo.cachedImageUri(
+        { ...first!, assetUrl: url },
+        '2026-12-12T11:00:00.000Z',
+      ),
+    ).toBe('file:///cache/first.png');
+    // Hit stamps last-accessed so eviction is LRU, not download order.
+    const stamp = db
+      .prepare(
+        'SELECT last_accessed_at FROM exercise_image_cache WHERE exercise_id = ?',
+      )
+      .get(first!.id) as { last_accessed_at: string };
+    expect(stamp.last_accessed_at).toBe('2026-12-12T11:00:00.000Z');
     // URL changed in the catalog: stale file is not served.
     expect(
       await repo.cachedImageUri({
@@ -225,6 +235,76 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
       'exercise_recents',
       'exercises',
     ]);
+    db.close();
+  });
+});
+
+describe('agent-021 PR #31 review findings', () => {
+  it('stale or duplicate delta does not regress rows or tombstone', async () => {
+    const db = new DatabaseSync(':memory:');
+    const repo = createSqliteExerciseRepository(adapter(db));
+    await repo.ensureSchema();
+    await repo.ensureCatalogSeeded(NOW);
+    const edited = {
+      ...CATALOG_SEED[0]!,
+      name: 'V5 name',
+      catalogVersion: 5,
+      updatedAt: '2026-12-12T12:00:00.000Z',
+    };
+    await repo.applyCatalogDelta(
+      { version: 5, sinceVersion: 1, upserts: [edited], deletedIds: [] },
+      '2026-12-12T12:00:00.000Z',
+    );
+    const stale = await repo.applyCatalogDelta(
+      {
+        version: 3,
+        sinceVersion: 1,
+        upserts: [{ ...edited, name: 'Stale v3 name', catalogVersion: 3 }],
+        deletedIds: [edited.id],
+      },
+      '2026-12-12T13:00:00.000Z',
+    );
+    expect(stale).toEqual({
+      upserts: [],
+      deleteIds: [],
+      skippedCustomIds: [],
+      nextVersion: 5,
+    });
+    const row = (await repo.list(null)).find((r) => r.id === edited.id)!;
+    expect(row.name).toBe('V5 name');
+    expect(row.deletedAt).toBeNull();
+    expect(await repo.catalogVersion()).toBe(5);
+    db.close();
+  });
+
+  it("lists catalog + own custom only, never another owner's custom", async () => {
+    const db = new DatabaseSync(':memory:');
+    const repo = createSqliteExerciseRepository(adapter(db));
+    await repo.ensureSchema();
+    await repo.ensureCatalogSeeded(NOW);
+    const insert = (id: string, owner: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO exercises (id, name, equipment, primary_muscle,
+             secondary_muscles, exercise_type, asset_url, is_custom,
+             owner_user_id, created_at, updated_at, deleted_at, catalog_version)
+           VALUES (?, 'Custom', 'dumbbell', 'chest', '[]', 'weight-reps',
+                   NULL, 1, ?, ?, ?, NULL, 0)`,
+        )
+        .run(id, owner, NOW, NOW);
+    insert('custom-a', 'user-A');
+    insert('custom-b', 'user-B');
+    insert('custom-guest', null);
+    await repo.recordView('custom-b', NOW);
+    const forA = await repo.list('user-A');
+    expect(forA.map((r) => r.id)).toContain('custom-a');
+    expect(forA.map((r) => r.id)).not.toContain('custom-b');
+    expect(forA.map((r) => r.id)).not.toContain('custom-guest');
+    expect(forA).toHaveLength(CATALOG_SEED.length + 1);
+    expect(await repo.recents('user-A')).toEqual({});
+    const guest = await repo.list(null);
+    expect(guest.map((r) => r.id)).toContain('custom-guest');
+    expect(guest.map((r) => r.id)).not.toContain('custom-a');
     db.close();
   });
 });

@@ -70,6 +70,27 @@ describe('catalog delta planning', () => {
     expect(plan.upserts).toEqual([]);
   });
 
+  it('stale or duplicate delta is a no-op against current version', () => {
+    const { rows, plan } = applyCatalogDelta(
+      CATALOG_SEED,
+      {
+        version: 3,
+        sinceVersion: 1,
+        upserts: [{ ...CATALOG_SEED[0]!, name: 'Stale name' }],
+        deletedIds: [CATALOG_SEED[0]!.id],
+      },
+      '2026-12-12T13:00:00.000Z',
+      5,
+    );
+    expect(plan).toEqual({
+      upserts: [],
+      deleteIds: [],
+      skippedCustomIds: [],
+      nextVersion: 5,
+    });
+    expect(rows).toEqual([...CATALOG_SEED]);
+  });
+
   it('never moves the local catalog version backwards', () => {
     const plan = planCatalogDelta([], {
       version: 1,

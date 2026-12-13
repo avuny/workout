@@ -231,7 +231,8 @@ export function createSqliteExerciseRepository(
       let plan: CatalogDeltaPlan | undefined;
       await db.withTransactionAsync(async () => {
         const existing = await listAll();
-        plan = planCatalogDelta(existing, delta);
+        // Stale/duplicate deltas no-op against the stored version.
+        plan = planCatalogDelta(existing, delta, await readCatalogVersion());
         for (const row of plan.upserts) {
           await db.runAsync(UPSERT_CATALOG_ROW_SQL, catalogRowParams(row));
         }
@@ -250,13 +251,29 @@ export function createSqliteExerciseRepository(
       return plan!;
     },
 
-    list: listAll,
+    async list(ownerUserId) {
+      const rows = await db.getAllAsync<ExerciseRow>(
+        `SELECT * FROM exercises
+         WHERE is_custom = 0 OR owner_user_id IS ?
+         ORDER BY name COLLATE NOCASE ASC;`,
+        [ownerUserId],
+      );
+      return rows.map(rowToExercise);
+    },
 
-    async recents(): Promise<ExerciseRecents> {
+    async recents(ownerUserId): Promise<ExerciseRecents> {
+      // exercise_recents has no owner column (v4): catalog recents are
+      // device-global, but a foreign custom row's recent never surfaces.
       const rows = await db.getAllAsync<{
         exercise_id: string;
         viewed_at: string;
-      }>('SELECT exercise_id, viewed_at FROM exercise_recents;');
+      }>(
+        `SELECT r.exercise_id, r.viewed_at
+         FROM exercise_recents r
+         JOIN exercises e ON e.id = r.exercise_id
+         WHERE e.is_custom = 0 OR e.owner_user_id IS ?;`,
+        [ownerUserId],
+      );
       return Object.fromEntries(
         rows.map((row) => [row.exercise_id, row.viewed_at]),
       );
@@ -270,7 +287,7 @@ export function createSqliteExerciseRepository(
       );
     },
 
-    async cachedImageUri(exercise) {
+    async cachedImageUri(exercise, accessedAt) {
       const row = await db.getFirstAsync<{
         exercise_id: string;
         asset_url: string;
@@ -281,7 +298,7 @@ export function createSqliteExerciseRepository(
         exercise.id,
       ]);
       if (!row) return null;
-      return cachedImageUri(
+      const uri = cachedImageUri(
         {
           exerciseId: row.exercise_id,
           assetUrl: row.asset_url,
@@ -291,6 +308,13 @@ export function createSqliteExerciseRepository(
         },
         exercise.assetUrl,
       );
+      if (uri !== null && accessedAt) {
+        await db.runAsync(
+          'UPDATE exercise_image_cache SET last_accessed_at = ? WHERE exercise_id = ?;',
+          [accessedAt, exercise.id],
+        );
+      }
+      return uri;
     },
 
     async recordCachedImage(entry) {

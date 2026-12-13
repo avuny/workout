@@ -31,7 +31,19 @@ export interface CatalogDeltaPlan {
 export function planCatalogDelta(
   existing: readonly LocalExercise[],
   delta: CatalogDeltaInput,
+  currentVersion = 0,
 ): CatalogDeltaPlan {
+  // Stale or duplicate delivery (retry after a newer delta landed)
+  // must not regress rows or tombstone newer catalog state: only the
+  // version counter was monotonic before agent-021's PR #31 review.
+  if (delta.version <= currentVersion) {
+    return {
+      upserts: [],
+      deleteIds: [],
+      skippedCustomIds: [],
+      nextVersion: currentVersion,
+    };
+  }
   const customIds = new Set(
     existing.filter((row) => row.isCustom).map((row) => row.id),
   );
@@ -60,9 +72,8 @@ export function planCatalogDelta(
     upserts,
     deleteIds,
     skippedCustomIds,
-    // Never move the local version backwards, even if a stale delta
-    // arrives after a newer one.
-    nextVersion: Math.max(delta.version, delta.sinceVersion),
+    // Never move the local version backwards.
+    nextVersion: Math.max(delta.version, delta.sinceVersion, currentVersion),
   };
 }
 
@@ -76,8 +87,9 @@ export function applyCatalogDelta(
   existing: readonly LocalExercise[],
   delta: CatalogDeltaInput,
   appliedAt: string,
+  currentVersion = 0,
 ): { rows: LocalExercise[]; plan: CatalogDeltaPlan } {
-  const plan = planCatalogDelta(existing, delta);
+  const plan = planCatalogDelta(existing, delta, currentVersion);
   const byId = new Map(existing.map((row) => [row.id, row]));
 
   for (const row of plan.upserts) byId.set(row.id, row);
