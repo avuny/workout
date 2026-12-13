@@ -597,6 +597,41 @@ describe('rest ownership on removal (SQLite store)', () => {
   });
 });
 
+describe('rest ownership at equal completion timestamps (SQLite store)', () => {
+  it('completions in the same millisecond stay ordered, so clearing the earlier set keeps the later rest', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    let id = 0;
+    const repo = createSqliteWorkoutRepository(adapter(db), {
+      now: () => new Date(NOW),
+      newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
+    });
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    const entryId = detail.exercises[0].workoutExercise.id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 8,
+    });
+    const firstSet = detail.exercises[0].sets[0].id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 6,
+    });
+    const secondSet = detail.exercises[0].sets[1].id;
+    await repo.completeSet(started.workout.id, firstSet);
+    detail = await repo.completeSet(started.workout.id, secondSet);
+    const [first, second] = detail.exercises[0].sets;
+    expect(second.completedAt! > first.completedAt!).toBe(true);
+    detail = await repo.uncompleteSet(started.workout.id, firstSet);
+    expect(detail.workout.restEndsAt).not.toBeNull();
+    detail = await repo.uncompleteSet(started.workout.id, secondSet);
+    expect(detail.workout.restEndsAt).toBeNull();
+    db.close();
+  });
+});
+
 describe('rest duration validation (SQLite store)', () => {
   it('refuses non-finite, non-integer and non-positive restSeconds on add and template start', async () => {
     const db = new DatabaseSync(':memory:');

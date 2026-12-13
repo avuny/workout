@@ -62,7 +62,10 @@ export interface StartWorkoutOptions {
  * - elapsed and rest time derive from persisted timestamps; the
  *   running rest belongs to the most recently completed set, so
  *   uncompleting/removing that set (or removing its exercise) clears
- *   it and clearing an earlier set keeps it;
+ *   it and clearing an earlier set keeps it; completion timestamps
+ *   are strictly increasing within a workout (a same-millisecond or
+ *   backwards-clock completion is stamped 1ms after the latest live
+ *   completion), so that ownership is never ambiguous;
  * - status guards are explicit: structural edits (add/remove/move
  *   exercise, add/remove set), complete/uncomplete, skip-rest, finish
  *   and discard are active-only; history edit on a finished workout
@@ -200,4 +203,22 @@ export function assertMoveIndex(toIndex: number): void {
       'position-invalid',
       'Move target must be a whole-number position.',
     );
+}
+
+/**
+ * Completion instant for a newly completed set. Rest ownership is
+ * derived from `completed_at` alone (no extra column), so completions
+ * within one workout must be strictly ordered: a completion in the
+ * same millisecond as — or, after a backwards clock jump, before —
+ * the latest live completion is stamped 1ms after it instead of
+ * tying with it, which would let clearing the earlier set kill the
+ * later set's running rest.
+ */
+export function nextCompletionTime(
+  now: Date,
+  latestCompletedAt: string | null,
+): Date {
+  if (latestCompletedAt === null) return now;
+  const latest = Date.parse(latestCompletedAt);
+  return now.getTime() > latest ? now : new Date(latest + 1);
 }

@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import {
   assertMoveIndex,
+  nextCompletionTime,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -882,9 +883,25 @@ export function createSqliteWorkoutRepository(
           'set-incomplete',
           'Fill in this set before completing it.',
         );
-      const completedAt = now();
-      const at = completedAt.toISOString();
       await db.withTransactionAsync(async () => {
+        // Strictly ordered completions (parity with in-memory): rest
+        // ownership derives from completed_at, so a same-millisecond
+        // completion must not tie with the latest live one.
+        const latest = await db.getFirstAsync<{
+          completed_at: string | null;
+        }>(
+          `SELECT MAX(s.completed_at) AS completed_at
+           FROM workout_sets s
+           JOIN workout_exercises e ON e.id = s.workout_exercise_id
+           WHERE e.workout_id = ? AND e.deleted_at IS NULL
+             AND s.deleted_at IS NULL;`,
+          [workoutId],
+        );
+        const completedAt = nextCompletionTime(
+          now(),
+          latest?.completed_at ?? null,
+        );
+        const at = completedAt.toISOString();
         await db.runAsync(
           'UPDATE workout_sets SET completed_at = ?, updated_at = ? WHERE id = ?;',
           [at, at, setId],

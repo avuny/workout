@@ -9,6 +9,7 @@ import type {
 } from '../types';
 import {
   assertMoveIndex,
+  nextCompletionTime,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -103,8 +104,8 @@ export function createInMemoryWorkoutRepository(
     return { workout: { ...workout }, exercises };
   }
 
-  function touch(workout: Workout): void {
-    workout.updatedAt = isoNow();
+  function touch(workout: Workout, at?: string): void {
+    workout.updatedAt = at ?? isoNow();
   }
 
   function workoutExerciseById(
@@ -570,12 +571,31 @@ export function createInMemoryWorkoutRepository(
           'set-incomplete',
           'Fill in this set before completing it.',
         );
-      const completedAt = now();
+      const latestCompletedAt = store.sets
+        .filter(
+          (candidate) =>
+            candidate.deletedAt === null &&
+            candidate.completedAt !== null &&
+            store.workoutExercises.some(
+              (row) =>
+                row.id === candidate.workoutExerciseId &&
+                row.workoutId === workoutId &&
+                row.deletedAt === null,
+            ),
+        )
+        .reduce<string | null>(
+          (acc, candidate) =>
+            acc === null || candidate.completedAt! > acc
+              ? candidate.completedAt
+              : acc,
+          null,
+        );
+      const completedAt = nextCompletionTime(now(), latestCompletedAt);
       set.completedAt = completedAt.toISOString();
       set.updatedAt = set.completedAt;
       workout.restDurationSeconds = parent.restSeconds;
       workout.restEndsAt = restEndsAt(completedAt, parent.restSeconds);
-      touch(workout);
+      touch(workout, set.completedAt);
       return detail(workout);
     },
 

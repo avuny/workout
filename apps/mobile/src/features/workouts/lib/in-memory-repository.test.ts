@@ -539,6 +539,38 @@ describe('previous hints and rest ownership (findings 4 and 5)', () => {
   });
 });
 
+describe('rest ownership at equal completion timestamps', () => {
+  it('completions in the same millisecond stay ordered, so clearing the earlier set keeps the later rest', async () => {
+    let id = 0;
+    const repo = createInMemoryWorkoutRepository({
+      exercises: [bench],
+      now: () => new Date('2026-12-12T07:00:00.000Z'),
+      newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
+    });
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    const entryId = detail.exercises[0].workoutExercise.id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 8,
+    });
+    const firstSet = detail.exercises[0].sets[0].id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 6,
+    });
+    const secondSet = detail.exercises[0].sets[1].id;
+    await repo.completeSet(started.workout.id, firstSet);
+    detail = await repo.completeSet(started.workout.id, secondSet);
+    const [first, second] = detail.exercises[0].sets;
+    expect(second.completedAt! > first.completedAt!).toBe(true);
+    detail = await repo.uncompleteSet(started.workout.id, firstSet);
+    expect(detail.workout.restEndsAt).not.toBeNull();
+    detail = await repo.uncompleteSet(started.workout.id, secondSet);
+    expect(detail.workout.restEndsAt).toBeNull();
+  });
+});
+
 describe('tombstoned exercise (spec R3)', () => {
   it('picker excludes it and add refuses, but history keeps the joined name', async () => {
     const mutableBench = { ...bench };

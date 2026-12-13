@@ -39,6 +39,10 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   and the running rest belongs to the most recently completed set: uncompleting,
   removing that set, or removing its exercise ends the rest, while
   clearing an earlier set keeps it;
+  completion timestamps are strictly increasing within a workout
+  (a same-millisecond or backwards-clock completion stamps 1ms after
+  the latest live completion), so rest ownership derived from
+  `completed_at` is never ambiguous between two sets;
   a supplied rest duration must be a finite positive integer of
   seconds, refused at the repository boundary otherwise (same rule
   as template rest in Slice 6); completing an already-completed
