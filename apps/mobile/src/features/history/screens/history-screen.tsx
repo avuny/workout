@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  createSingleFlight,
   getLocalWorkoutRepository,
   parseWeightInput,
   useOwnerUserId,
@@ -43,6 +44,11 @@ export default function HistoryScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  // Delete confirm is single-flight, same double-tap class as the
+  // workout discard confirm: a second tap while the first delete
+  // persists is dropped, so it cannot surface a not-found error
+  // after the delete succeeded.
+  const deleteFlight = useRef(createSingleFlight()).current;
   const [repository, setRepository] = useState<WorkoutRepository | null>(
     injectedRepository ?? null,
   );
@@ -147,11 +153,13 @@ export default function HistoryScreen({
         onCancelDelete={() => setConfirmingDelete(false)}
         onConfirmDelete={() => {
           const workoutId = selected.detail.workout.id;
-          void run(async () => {
-            await repository!.deleteHistoryWorkout(workoutId);
-            setSelectedId(null);
-            setConfirmingDelete(false);
-          });
+          void deleteFlight(() =>
+            run(async () => {
+              await repository!.deleteHistoryWorkout(workoutId);
+              setSelectedId(null);
+              setConfirmingDelete(false);
+            }),
+          );
         }}
         onDelete={() => setConfirmingDelete(true)}
         onSaveTitle={() => {

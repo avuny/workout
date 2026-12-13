@@ -41,10 +41,10 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > then acceptance demo + exact-head captures once v4+v5 are both on
 > `dev` (capture path/waiver still owner-only via avuny).
 > Cross-review agent-021's draft PR #22 at each new exact head
-> (latest `8c2e5f1`, update-template prompt; agent-020 finding:
-> accepting after removing every exercise empties the template,
-> violating exercises-required — eligibility must refuse a
-> performed draft with no exercises). Agent-019 minor on `de33b6f`:
+> (latest `f7d4e89`, empty-template finding fixed and
+> cross-reviewed clean by agent-020, templates 46 run at head,
+> CI six green). Agent-019 draft-reviewed PR #21 `d431524`
+> clean. Agent-019 minor on `de33b6f`:
 > tab routes pass no `locale` yet, so Arabic copy is unreachable
 > until an app-wide locale source is owned on #18 (agent-020
 > proposes owning Workout/History/bar route wiring once that
@@ -129,3 +129,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | agent-019 minor on `c160755` addressed: picker select and discard confirm are single-flight (`lib/in-flight.ts`, synchronous busy flag; a double-tap while the first persists is dropped, not queued, guard releases on settle so failures retry); new guard tests failed before (module missing), pass after; full mobile vitest, `tsc --noEmit`, eslint on workouts (counts in PR #21 body). No container render-test harness exists in mobile yet, so the container wiring rests on the diff plus guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | en/ar locales for workouts + history (same shape as templates PR #22): containers take a `locale` prop, view copy and container errors come from `locales/{en,ar}.ts` typed by the view copy interfaces, repository failures map by stable `WorkoutRepositoryErrorCode` through `lib/error-copy.ts` so no raw English repository message reaches an Arabic-locale user; new parity/error-mapping tests failed before (modules missing), pass after; workouts/history vitest 8 files/66, full mobile 14 files/95, `tsc --noEmit`, eslint + prettier clean. Route-level locale selection still joins with i18n; no capture claimed | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | start and finish are single-flight in `workout-screen.tsx` (same double-tap class as picker/discard): a second tap while the first persists is dropped, so it cannot surface the one-active/status guard after success or fire `onFinished` twice (the save-as-template / update-template prompt mount will key off it); full mobile vitest, `tsc --noEmit`, eslint on workouts (counts in PR #21 body). No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T5 | this change (exact head in PR #21 body) | History delete confirm is single-flight (same double-tap class as discard/start/finish/picker): a second tap while the first delete persists is dropped instead of surfacing a not-found error after success; `createSingleFlight` exported through the workouts public surface for the history container; workouts/history vitest 8 files/66, `tsc --noEmit`, eslint + prettier clean. No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
