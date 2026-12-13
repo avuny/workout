@@ -183,13 +183,17 @@ export function createInMemoryWorkoutRepository(
     for (const row of store.workoutExercises.filter(
       (candidate) => candidate.workoutId === workout.id,
     )) {
-      row.deletedAt ??= at;
-      row.updatedAt = at;
+      if (row.deletedAt === null) {
+        row.deletedAt = at;
+        row.updatedAt = at;
+      }
       for (const set of store.sets.filter(
         (candidate) => candidate.workoutExerciseId === row.id,
       )) {
-        set.deletedAt ??= at;
-        set.updatedAt = at;
+        if (set.deletedAt === null) {
+          set.deletedAt = at;
+          set.updatedAt = at;
+        }
       }
     }
   }
@@ -409,8 +413,10 @@ export function createInMemoryWorkoutRepository(
       for (const set of store.sets.filter(
         (candidate) => candidate.workoutExerciseId === row.id,
       )) {
-        set.deletedAt ??= at;
-        set.updatedAt = at;
+        if (set.deletedAt === null) {
+          set.deletedAt = at;
+          set.updatedAt = at;
+        }
       }
       orderedByPosition(
         store.workoutExercises.filter(

@@ -719,3 +719,60 @@ describe('skip-rest/rename idempotency (SQLite store)', () => {
     db.close();
   });
 });
+
+describe('earlier child tombstones keep their timestamps (SQLite store)', () => {
+  it('discard does not re-stamp children removed earlier, and rename after discard refuses', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    const detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    await repo.addSet(started.workout.id, benchEntry.workoutExercise.id, {
+      weightKg: 60,
+      reps: 8,
+    });
+    await repo.addSet(started.workout.id, plankEntry.workoutExercise.id, {
+      durationSeconds: 45,
+    });
+
+    await repo.removeExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+    );
+    const childRows = () =>
+      db
+        .prepare(
+          `SELECT e.deleted_at AS entry_deleted, e.updated_at AS entry_updated,
+                  s.deleted_at AS set_deleted, s.updated_at AS set_updated
+           FROM workout_exercises e
+           JOIN workout_sets s ON s.workout_exercise_id = e.id
+           WHERE e.id = ?`,
+        )
+        .get(plankEntry.workoutExercise.id) as {
+        entry_deleted: string;
+        entry_updated: string;
+        set_deleted: string;
+        set_updated: string;
+      };
+    const removed = childRows();
+    expect(removed.entry_deleted).not.toBeNull();
+
+    await repo.discardWorkout(started.workout.id);
+    // Both timestamps preserved: re-stamping updated_at would make
+    // per-record sync see a newer child deletion than happened.
+    expect(childRows()).toEqual(removed);
+    const benchRow = db
+      .prepare('SELECT deleted_at FROM workout_exercises WHERE id = ?')
+      .get(benchEntry.workoutExercise.id) as { deleted_at: string | null };
+    expect(benchRow.deleted_at).not.toBeNull();
+    expect(benchRow.deleted_at).not.toBe(removed.entry_deleted);
+
+    await expect(
+      repo.renameWorkout(started.workout.id, 'Ghost'),
+    ).rejects.toMatchObject({ code: 'workout-not-found' });
+    db.close();
+  });
+});

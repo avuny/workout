@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise } from '../types';
-import { createInMemoryWorkoutRepository } from './in-memory-repository';
+import {
+  createInMemoryWorkoutRepository,
+  type InMemoryWorkoutStore,
+} from './in-memory-repository';
 import { canAddExercise, historyEntries } from './workout-logic';
 
 const bench: Exercise = {
@@ -677,5 +680,71 @@ describe('skip-rest/rename idempotency at the repository boundary', () => {
     detail = await repo.renameWorkout(started.workout.id, 'Pull day');
     expect(detail.workout.title).toBe('Pull day');
     expect(detail.workout.updatedAt).not.toBe(before);
+  });
+});
+
+describe('earlier child tombstones keep their timestamps', () => {
+  it('discard does not re-stamp children removed earlier, and rename after discard refuses', async () => {
+    const store: InMemoryWorkoutStore = {
+      exercises: [bench, plank],
+      workouts: [],
+      workoutExercises: [],
+      sets: [],
+      weightUnit: 'kg',
+    };
+    let tick = 0;
+    let id = 0;
+    const base = Date.parse('2026-12-12T07:00:00.000Z');
+    const repo = createInMemoryWorkoutRepository({
+      store,
+      now: () => new Date(base + tick++ * 60_000),
+      newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
+    });
+    const started = await repo.startWorkout(null);
+    await repo.addExercise(started.workout.id, bench.id);
+    const detail = await repo.addExercise(started.workout.id, plank.id);
+    const [benchEntry, plankEntry] = detail.exercises;
+    await repo.addSet(started.workout.id, benchEntry.workoutExercise.id, {
+      weightKg: 60,
+      reps: 8,
+    });
+    await repo.addSet(started.workout.id, plankEntry.workoutExercise.id, {
+      durationSeconds: 45,
+    });
+
+    // Plank entry + set tombstoned here; discard later must keep both
+    // timestamps, or per-record sync sees a newer child deletion than
+    // the one that happened (same class agent-021 fixed in PR #22).
+    await repo.removeExercise(
+      started.workout.id,
+      plankEntry.workoutExercise.id,
+    );
+    const plankRow = store.workoutExercises.find(
+      (row) => row.id === plankEntry.workoutExercise.id,
+    )!;
+    const plankSet = store.sets.find(
+      (row) => row.workoutExerciseId === plankEntry.workoutExercise.id,
+    )!;
+    const removedAt = plankRow.deletedAt;
+    expect(removedAt).not.toBeNull();
+    expect(plankSet.deletedAt).toBe(removedAt);
+
+    await repo.discardWorkout(started.workout.id);
+    expect(plankRow.deletedAt).toBe(removedAt);
+    expect(plankRow.updatedAt).toBe(removedAt);
+    expect(plankSet.deletedAt).toBe(removedAt);
+    expect(plankSet.updatedAt).toBe(removedAt);
+    // Live children still tombstone at discard time.
+    const benchRow = store.workoutExercises.find(
+      (row) => row.id === benchEntry.workoutExercise.id,
+    )!;
+    expect(benchRow.deletedAt).not.toBeNull();
+    expect(benchRow.deletedAt).not.toBe(removedAt);
+
+    // A discarded workout is a tombstone: rename refuses, it does not
+    // silently edit a deleted record (agent-019 minor on PR #21).
+    await expect(
+      repo.renameWorkout(started.workout.id, 'Ghost'),
+    ).rejects.toMatchObject({ code: 'workout-not-found' });
   });
 });

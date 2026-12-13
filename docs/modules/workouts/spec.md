@@ -70,6 +70,9 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   Tombstone hierarchy: a deleted workout/entry never holds live
   children at row level (remove/discard/delete cascade), so Slice 8
   per-record sync cannot resurrect a live set under a deleted parent.
+  Children tombstoned earlier keep both `deleted_at` and `updated_at`
+  when a parent cascade reaches them, so sync keeps the original
+  child deletion time (same rule agent-021 applies in PR #22).
 - R5 Limits checked through entitlements (`max-exercises-per-workout`),
   never plan names; an absent limit does not block until Slice 7.
 - R6 Template-started workouts copy template data atomically and carry

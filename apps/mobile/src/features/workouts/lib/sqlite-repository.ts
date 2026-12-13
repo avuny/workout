@@ -393,14 +393,16 @@ export function createSqliteWorkoutRepository(
       );
       await db.runAsync(
         `UPDATE workout_sets
-         SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+         SET deleted_at = COALESCE(deleted_at, ?),
+             updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
          WHERE workout_exercise_id IN
            (SELECT id FROM workout_exercises WHERE workout_id = ?);`,
         [at, at, workoutId],
       );
       await db.runAsync(
         `UPDATE workout_exercises
-         SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+         SET deleted_at = COALESCE(deleted_at, ?),
+             updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
          WHERE workout_id = ?;`,
         [at, at, workoutId],
       );
@@ -715,7 +717,8 @@ export function createSqliteWorkoutRepository(
       await db.withTransactionAsync(async () => {
         await db.runAsync(
           `UPDATE workout_sets
-           SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+           SET deleted_at = COALESCE(deleted_at, ?),
+             updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE workout_exercise_id = ?;`,
           [at, at, workoutExerciseId],
         );

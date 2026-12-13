@@ -57,7 +57,8 @@ export interface StartWorkoutOptions {
  *   tombstones its sets, discarding/deleting a workout tombstones
  *   every entry and set, so per-record sync never sees a live child
  *   under a deleted parent (same invariant agent-021 enforces at the
- *   templates `save` boundary, PR #22);
+ *   templates `save` boundary, PR #22); children tombstoned earlier
+ *   keep both timestamps when a cascade reaches them;
  * - elapsed and rest time derive from persisted timestamps; the
  *   running rest belongs to the most recently completed set, so
  *   uncompleting/removing that set (or removing its exercise) clears
