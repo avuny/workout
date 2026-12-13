@@ -1,7 +1,8 @@
 /**
  * Single-flight guard for container actions that must not fire twice
  * from a double-tap while the first call is still persisting (picker
- * select, discard confirm — agent-019 review of PR #21 at `c160755`).
+ * select, discard confirm — agent-019 review of PR #21 at `c160755`;
+ * start and finish, same double-tap class).
  * The busy flag flips synchronously, unlike React state, so a second
  * tap in the same tick is dropped rather than queued: queueing a
  * duplicate discard would surface a status-guard error after the

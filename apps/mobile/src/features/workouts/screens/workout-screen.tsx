@@ -71,6 +71,8 @@ export default function WorkoutScreen({
   // second tap while the first is persisting (see lib/in-flight).
   const pickerSelectFlight = useRef(createSingleFlight()).current;
   const discardFlight = useRef(createSingleFlight()).current;
+  const startFlight = useRef(createSingleFlight()).current;
+  const finishFlight = useRef(createSingleFlight()).current;
   const [repository, setRepository] = useState<WorkoutRepository | null>(
     injectedRepository ?? null,
   );
@@ -283,11 +285,19 @@ export default function WorkoutScreen({
       onDiscard={() => setConfirmingDiscard(true)}
       onFinish={() => {
         if (!detail) return;
-        void run(async () => {
-          const finished = await repo!.finishWorkout(detail.workout.id);
-          onFinished?.(finished);
-          return null;
-        });
+        const workoutId = detail.workout.id;
+        // Single-flight like picker/discard: a double-tap while the
+        // finish persists is dropped, so it cannot surface a
+        // status-guard error (or fire onFinished twice, which the
+        // save-as-template / update-template prompt mount will key
+        // off) after the first finish succeeded.
+        void finishFlight(() =>
+          run(async () => {
+            const finished = await repo!.finishWorkout(workoutId);
+            onFinished?.(finished);
+            return null;
+          }),
+        );
       }}
       onMoveExercise={(workoutExerciseId, toIndex) => {
         if (detail)
@@ -308,7 +318,11 @@ export default function WorkoutScreen({
       onSkipRest={() => {
         if (detail) void run(() => repo!.skipRest(detail.workout.id));
       }}
-      onStart={() => void run(() => repo!.startWorkout(ownerUserId))}
+      onStart={() =>
+        // Single-flight: a double-tap must not surface the
+        // one-active-workout guard after the first start succeeded.
+        void startFlight(() => run(() => repo!.startWorkout(ownerUserId)))
+      }
       onToggleSetComplete={(set: WorkoutSet) => {
         if (!detail) return;
         void run(() =>
