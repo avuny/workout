@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (latest at `7c6980a` on 2026-12-13; record on PR #22). PR #30 (full spec
+> (latest at `d464040` on 2026-12-13; record on PR #22). PR #30 (full spec
 > plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
 > lines) that collide with the detailed versions in this PR (68/94
 > lines): reconcile must keep this PR's versions and fold in only the
@@ -112,3 +112,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | same-value `updateSet` and same-position (incl. clamped) `moveExercise` are no-ops in both stores; remove/move renumbering stamps only rows whose position changed; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | template-model alignment audit (Khaled via avuny, PR #30 plan + #18 7656787739): grep `routine` over Slice 5 code/tests/docs matches only the D5 rename record and the `max-routines` entitlement fixture mirroring the current `dev` contracts enum until PR #22's `max-templates` rename merges (shared contracts, not Slice 5-owned); spec R6 now states Quick start, save-as-template, update-template default no, and routine programme out of scope; no i18n resources exist in the slice yet (copy props only, en/ar land with i18n), no reference photos in the diff | aligned; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | strictly ordered completion timestamps in both stores: a same-millisecond (or backwards-clock) completion stamps 1ms after the latest live completion, so rest ownership derived from `completed_at` cannot tie and clearing the earlier set no longer kills the later set's rest; new fixed-clock tests failed in both stores before, pass after; workouts/history vitest 4 files/53 tests | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T4 | this change (exact head in PR #21 body) | title/notes normalisation in both stores (same rule agent-021 applies to template drafts, PR #22): start/finish/rename titles and workout/exercise notes trimmed, blank stored as null, padded rename a no-op with no `updated_at` churn, blank finish title clears so History derives one; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |

@@ -86,6 +86,11 @@ export interface StartWorkoutOptions {
  *   after a removal/move stamps only rows whose position changed,
  *   so `updated_at` only moves on a real change (per-record sync
  *   never sees phantom edits);
+ * - title/notes text is normalised at this boundary (same rule
+ *   agent-021 applies to template drafts, PR #22): trimmed, with
+ *   blank stored as null, so a whitespace title never defeats the
+ *   derived History title, a padded rename is a no-op, and
+ *   template start / save-as-template copy text losslessly;
  * - reorder targets are validated at this boundary: a non-finite or
  *   non-integer `toIndex` is refused (`position-invalid`) rather than
  *   silently reordering; out-of-range integers clamp to the ends;
@@ -221,4 +226,17 @@ export function nextCompletionTime(
   if (latestCompletedAt === null) return now;
   const latest = Date.parse(latestCompletedAt);
   return now.getTime() > latest ? now : new Date(latest + 1);
+}
+
+/**
+ * Normalises optional title/notes text at the repository boundary:
+ * trimmed, blank means absent (null). Mirrors agent-021's template
+ * draft normalisation so text copied between a template and a
+ * workout compares equal instead of differing by padding.
+ */
+export function normalizeWorkoutText(
+  text: string | null | undefined,
+): string | null {
+  const trimmed = text?.trim();
+  return trimmed ? trimmed : null;
 }

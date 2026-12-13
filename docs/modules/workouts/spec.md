@@ -51,7 +51,11 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   with none running, renaming to the current title, re-saving
   identical set measurements, and moving an exercise to its
   current position (no `updated_at` churn on no-ops; renumbering
-  stamps only rows whose position changed); a reorder
+  stamps only rows whose position changed);
+  title/notes text is normalised at the repository boundary
+  (trimmed, blank stored as null — same rule as template drafts in
+  Slice 6), so a whitespace title never defeats the derived History
+  title and a padded rename is a no-op; a reorder
   target must be a finite
   integer index, refused otherwise, with out-of-range integers
   clamping to the ends;

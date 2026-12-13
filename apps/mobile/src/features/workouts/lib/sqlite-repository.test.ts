@@ -878,3 +878,39 @@ describe('same-value update / same-position move are no-ops (SQLite store)', () 
     db.close();
   });
 });
+
+describe('title/notes normalisation (SQLite store)', () => {
+  it('trims text, stores blank as null, and padded rename is a no-op', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench, plank]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null, {
+      title: '  Push day  ',
+      notes: '   ',
+      exercises: [{ exerciseId: bench.id, notes: '  Pause at chest ' }],
+    });
+    expect(started.workout.title).toBe('Push day');
+    expect(started.workout.notes).toBeNull();
+    expect(started.exercises[0].workoutExercise.notes).toBe('Pause at chest');
+
+    const before = started.workout.updatedAt;
+    let detail = await repo.renameWorkout(started.workout.id, ' Push day ');
+    expect(detail.workout.title).toBe('Push day');
+    expect(detail.workout.updatedAt).toBe(before);
+
+    detail = await repo.addExercise(started.workout.id, plank.id, {
+      notes: '  ',
+    });
+    expect(detail.exercises[1].workoutExercise.notes).toBeNull();
+
+    const finished = await repo.finishWorkout(started.workout.id, '   ');
+    expect(finished.workout.title).toBeNull();
+    const entries = historyEntries(
+      await repo.listHistory(null),
+      new Date('2026-12-12T09:00:00.000Z'),
+    );
+    expect(entries[0].title).toBe('Workout 2026-12-12');
+    db.close();
+  });
+});

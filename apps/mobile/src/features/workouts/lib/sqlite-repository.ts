@@ -10,6 +10,7 @@ import type {
 import {
   assertMoveIndex,
   nextCompletionTime,
+  normalizeWorkoutText,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -607,8 +608,8 @@ export function createSqliteWorkoutRepository(
               at,
               ownerUserId,
               startOptions.sourceTemplateId ?? null,
-              startOptions.title ?? null,
-              startOptions.notes ?? null,
+              normalizeWorkoutText(startOptions.title),
+              normalizeWorkoutText(startOptions.notes),
               at,
             ],
           );
@@ -620,7 +621,7 @@ export function createSqliteWorkoutRepository(
               entry.exerciseId,
               position,
               resolveRestSeconds(entry.restSeconds),
-              entry.notes ?? null,
+              normalizeWorkoutText(entry.notes),
               at,
             );
             for (const [setPosition, planned] of (entry.sets ?? []).entries())
@@ -693,7 +694,7 @@ export function createSqliteWorkoutRepository(
           exerciseId,
           siblings.length,
           resolveRestSeconds(addOptions.restSeconds),
-          addOptions.notes ?? null,
+          normalizeWorkoutText(addOptions.notes),
           at,
         );
         await touch(workoutId, at);
@@ -970,7 +971,13 @@ export function createSqliteWorkoutRepository(
              rest_duration_seconds = NULL,
              title = CASE WHEN ? THEN ? ELSE title END, updated_at = ?
          WHERE id = ?;`,
-        [at, title !== undefined ? 1 : 0, title ?? null, at, workoutId],
+        [
+          at,
+          title !== undefined ? 1 : 0,
+          normalizeWorkoutText(title),
+          at,
+          workoutId,
+        ],
       );
       return detail(await workoutById(workoutId));
     },
@@ -997,12 +1004,14 @@ export function createSqliteWorkoutRepository(
 
     async renameWorkout(workoutId, title) {
       const workout = await workoutById(workoutId);
-      // Idempotent: renaming to the current title changes nothing.
-      if (workout.title === title) return detail(workout);
+      // Idempotent: renaming to the current title (padding aside)
+      // changes nothing.
+      const normalized = normalizeWorkoutText(title);
+      if (workout.title === normalized) return detail(workout);
       const at = isoNow();
       await db.runAsync(
         'UPDATE workouts SET title = ?, updated_at = ? WHERE id = ?;',
-        [title, at, workoutId],
+        [normalized, at, workoutId],
       );
       return detail(await workoutById(workoutId));
     },

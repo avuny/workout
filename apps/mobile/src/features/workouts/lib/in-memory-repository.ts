@@ -10,6 +10,7 @@ import type {
 import {
   assertMoveIndex,
   nextCompletionTime,
+  normalizeWorkoutText,
   resolveRestSeconds,
   WorkoutRepositoryError,
   type ExercisePickerSource,
@@ -305,8 +306,8 @@ export function createInMemoryWorkoutRepository(
         deletedAt: null,
         ownerUserId,
         sourceTemplateId: options.sourceTemplateId ?? null,
-        title: options.title ?? null,
-        notes: options.notes ?? null,
+        title: normalizeWorkoutText(options.title),
+        notes: normalizeWorkoutText(options.notes),
         status: 'active',
         startedAt: at,
         finishedAt: null,
@@ -324,7 +325,7 @@ export function createInMemoryWorkoutRepository(
           exerciseId: entry.exerciseId,
           position,
           restSeconds: resolveRestSeconds(entry.restSeconds),
-          notes: entry.notes ?? null,
+          notes: normalizeWorkoutText(entry.notes),
         };
         store.workoutExercises.push(workoutExercise);
         (entry.sets ?? []).forEach((measurements, setPosition) => {
@@ -387,7 +388,7 @@ export function createInMemoryWorkoutRepository(
         exerciseId,
         position: siblings.length,
         restSeconds: resolveRestSeconds(options.restSeconds),
-        notes: options.notes ?? null,
+        notes: normalizeWorkoutText(options.notes),
       });
       touch(workout);
       return detail(workout);
@@ -636,7 +637,7 @@ export function createInMemoryWorkoutRepository(
       workout.finishedAt = at;
       workout.restEndsAt = null;
       workout.restDurationSeconds = null;
-      if (title !== undefined) workout.title = title;
+      if (title !== undefined) workout.title = normalizeWorkoutText(title);
       workout.updatedAt = at;
       return detail(workout);
     },
@@ -663,9 +664,11 @@ export function createInMemoryWorkoutRepository(
 
     async renameWorkout(workoutId, title) {
       const workout = workoutById(workoutId);
-      // Idempotent: renaming to the current title changes nothing.
-      if (workout.title === title) return detail(workout);
-      workout.title = title;
+      // Idempotent: renaming to the current title (padding aside)
+      // changes nothing.
+      const normalized = normalizeWorkoutText(title);
+      if (workout.title === normalized) return detail(workout);
+      workout.title = normalized;
       touch(workout);
       return detail(workout);
     },
