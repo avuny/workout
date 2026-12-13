@@ -3,6 +3,9 @@ import {
   getLocalWorkoutRepository,
   parseWeightInput,
   useOwnerUserId,
+  workoutErrorMessage,
+  workoutsAr,
+  workoutsEn,
   type SetField,
   type WeightUnit,
   type WorkoutDetail,
@@ -11,6 +14,8 @@ import {
 import { HistoryDetailView } from '../components/history-detail-view';
 import { HistoryListView } from '../components/history-list-view';
 import { historyEntries, type HistoryEntry } from '../lib/history';
+import { historyAr } from '../locales/ar';
+import { historyEn } from '../locales/en';
 
 /**
  * History tab container: owns local data and error state, renders
@@ -21,11 +26,15 @@ import { historyEntries, type HistoryEntry } from '../lib/history';
 export default function HistoryScreen({
   repository: injectedRepository,
   ownerUserId: injectedOwnerUserId,
+  locale,
 }: {
   repository?: WorkoutRepository;
   /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
+  locale?: 'en' | 'ar';
 }) {
+  const copy = locale === 'ar' ? historyAr : historyEn;
+  const workoutErrors = (locale === 'ar' ? workoutsAr : workoutsEn).errors;
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [details, setDetails] = useState<WorkoutDetail[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,14 +56,14 @@ export default function HistoryScreen({
       })
       .catch(() => {
         if (!cancelled) {
-          setError('History could not be loaded from this device.');
+          setError(copy.errors.loadError);
           setLoading(false);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [injectedRepository]);
+  }, [copy.errors.loadError, injectedRepository]);
 
   const reload = useCallback(async () => {
     if (!repository || !ownerReady) return;
@@ -72,8 +81,7 @@ export default function HistoryScreen({
       try {
         await reload();
       } catch {
-        if (!cancelled)
-          setError('History could not be loaded from this device.');
+        if (!cancelled) setError(copy.errors.loadError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -81,7 +89,7 @@ export default function HistoryScreen({
     return () => {
       cancelled = true;
     };
-  }, [reload]);
+  }, [copy.errors.loadError, reload]);
 
   const entries = historyEntries(details, new Date());
   const selected: HistoryEntry | null =
@@ -94,11 +102,7 @@ export default function HistoryScreen({
       setError(null);
       await reload();
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'That change could not be saved on this device.',
-      );
+      setError(workoutErrorMessage(caught, workoutErrors));
     }
   }
 
@@ -108,7 +112,7 @@ export default function HistoryScreen({
     if (field === 'weightKg') {
       const parsed = parseWeightInput(input, weightUnit);
       if (!parsed.ok) {
-        setError('Enter a valid weight.');
+        setError(workoutErrors.invalidWeight);
         return;
       }
       void run(async () => {
@@ -121,7 +125,7 @@ export default function HistoryScreen({
     const trimmed = input.trim();
     const value = trimmed === '' ? null : Number(trimmed.replace(',', '.'));
     if (value !== null && (!Number.isFinite(value) || value < 0)) {
-      setError('Enter a valid value.');
+      setError(workoutErrors.invalidValue);
       return;
     }
     void run(async () => {
@@ -133,21 +137,7 @@ export default function HistoryScreen({
     return (
       <HistoryDetailView
         confirmingDelete={confirmingDelete}
-        copy={{
-          back: 'Back to history',
-          titleLabel: 'Title',
-          saveTitle: 'Save title',
-          delete: 'Delete workout',
-          deleteConfirm: 'Delete this workout from history?',
-          deleteYes: 'Delete',
-          deleteNo: 'Keep workout',
-          completed: 'Done',
-          weightKg: 'kg',
-          weightLb: 'lb',
-          reps: 'Reps',
-          durationSeconds: 'Seconds',
-          distanceMeters: 'Metres',
-        }}
+        copy={copy.detail}
         entry={selected}
         error={error}
         onBack={() => {
@@ -181,14 +171,7 @@ export default function HistoryScreen({
 
   return (
     <HistoryListView
-      copy={{
-        title: 'History',
-        loading: 'Loading history…',
-        empty: 'No finished workouts yet. Finish a workout and it lands here.',
-        exercises: 'exercises',
-        sets: 'sets',
-        volume: 'Volume',
-      }}
+      copy={copy.list}
       entries={entries}
       error={error}
       loading={loading}

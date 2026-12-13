@@ -11,6 +11,9 @@ import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { SetField } from '../lib/set-inputs';
 import { parseWeightInput } from '../lib/units';
 import { canAddExercise } from '../lib/workout-logic';
+import { workoutErrorMessage } from '../lib/error-copy';
+import { workoutsAr } from '../locales/ar';
+import { workoutsEn } from '../locales/en';
 import type {
   Entitlements,
   Exercise,
@@ -37,6 +40,7 @@ export default function WorkoutScreen({
   pickerSource: injectedPickerSource,
   ownerUserId: injectedOwnerUserId,
   entitlements = null,
+  locale,
   onFinished,
 }: {
   repository?: WorkoutRepository;
@@ -44,8 +48,10 @@ export default function WorkoutScreen({
   /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
   entitlements?: Entitlements | null;
+  locale?: 'en' | 'ar';
   onFinished?: (detail: WorkoutDetail) => void;
 }) {
+  const copy = locale === 'ar' ? workoutsAr : workoutsEn;
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [detail, setDetail] = useState<WorkoutDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,14 +89,14 @@ export default function WorkoutScreen({
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Your workout could not be loaded from this device.');
+          setError(copy.errors.loadError);
           setLoading(false);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [injectedPickerSource, injectedRepository]);
+  }, [copy.errors.loadError, injectedPickerSource, injectedRepository]);
 
   useEffect(() => {
     mounted.current = true;
@@ -153,8 +159,7 @@ export default function WorkoutScreen({
         setWeightUnit(unit);
         await apply(active);
       } catch {
-        if (!cancelled)
-          setError('Your workout could not be loaded from this device.');
+        if (!cancelled) setError(copy.errors.loadError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -162,18 +167,14 @@ export default function WorkoutScreen({
     return () => {
       cancelled = true;
     };
-  }, [apply, ownerReady, ownerUserId, repository]);
+  }, [apply, copy.errors.loadError, ownerReady, ownerUserId, repository]);
 
   async function run(action: () => Promise<WorkoutDetail | null>) {
     if (!repository) return;
     try {
       await apply(await action());
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'That change could not be saved on this device.',
-      );
+      setError(workoutErrorMessage(caught, copy.errors));
     }
   }
 
@@ -181,9 +182,7 @@ export default function WorkoutScreen({
     if (!detail || !pickerSource) return;
     const decision = canAddExercise(detail.exercises.length, entitlements);
     if (!decision.allowed) {
-      setError(
-        `Your plan allows ${decision.limit} exercises per workout. Upgrade to add more.`,
-      );
+      setError(copy.errors.exerciseLimit(decision.limit));
       return;
     }
     setError(null);
@@ -192,7 +191,7 @@ export default function WorkoutScreen({
     try {
       setPickerExercises(await pickerSource.listPickerExercises(ownerUserId));
     } catch {
-      setError('Exercises could not be loaded from this device.');
+      setError(copy.errors.pickerLoadError);
     } finally {
       setPickerLoading(false);
     }
@@ -204,7 +203,7 @@ export default function WorkoutScreen({
     if (field === 'weightKg') {
       const parsed = parseWeightInput(input, weightUnit);
       if (!parsed.ok) {
-        setError('Enter a valid weight.');
+        setError(copy.errors.invalidWeight);
         return;
       }
       void run(() =>
@@ -215,7 +214,7 @@ export default function WorkoutScreen({
     const trimmed = input.trim();
     const value = trimmed === '' ? null : Number(trimmed.replace(',', '.'));
     if (value !== null && (!Number.isFinite(value) || value < 0)) {
-      setError('Enter a valid value.');
+      setError(copy.errors.invalidValue);
       return;
     }
     void run(() => repository.updateSet(workoutId, setId, { [field]: value }));
@@ -225,14 +224,7 @@ export default function WorkoutScreen({
   if (pickerOpen) {
     return (
       <ExercisePickerView
-        copy={{
-          title: 'Add exercise',
-          searchPlaceholder: 'Search exercises',
-          loading: 'Loading exercises…',
-          empty: 'No exercises match. Try a different search.',
-          custom: 'Custom',
-          close: 'Close',
-        }}
+        copy={copy.picker}
         error={error}
         exercises={pickerExercises}
         loading={pickerLoading}
@@ -260,32 +252,7 @@ export default function WorkoutScreen({
   return (
     <WorkoutView
       confirmingDiscard={confirmingDiscard}
-      copy={{
-        title: 'Workout',
-        loading: 'Loading workout…',
-        empty: 'No workout in progress.',
-        start: 'Start workout',
-        addExercise: 'Add exercise',
-        addSet: 'Add set',
-        remove: 'Remove',
-        moveUp: 'Up',
-        moveDown: 'Down',
-        complete: 'Complete',
-        completed: 'Done',
-        finish: 'Finish workout',
-        discard: 'Discard workout',
-        discardConfirm: 'Discard this workout? This cannot be undone.',
-        discardYes: 'Discard',
-        discardNo: 'Keep workout',
-        rest: 'Rest',
-        skipRest: 'Skip rest',
-        previous: 'Prev',
-        weightKg: 'kg',
-        weightLb: 'lb',
-        reps: 'Reps',
-        durationSeconds: 'Seconds',
-        distanceMeters: 'Metres',
-      }}
+      copy={copy.workout}
       detail={detail}
       error={error}
       hintsByExerciseId={hints}
@@ -357,7 +324,7 @@ export default function WorkoutScreen({
           // Persisted setting is the truth: revert the optimistic
           // toggle (unless a newer toggle superseded it).
           setWeightUnit((current) => (current === unit ? previous : current));
-          setError('That setting could not be saved on this device.');
+          setError(copy.errors.settingSaveError);
         });
       }}
       weightUnit={weightUnit}

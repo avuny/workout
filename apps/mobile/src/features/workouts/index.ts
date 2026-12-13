@@ -7,6 +7,9 @@
  * contracts, never deep imports into this module's internals.
  */
 export { default as WorkoutScreen } from './screens/workout-screen';
+export { workoutsAr } from './locales/ar';
+export { workoutsEn } from './locales/en';
+export { workoutErrorMessage, type WorkoutErrorCopy } from './lib/error-copy';
 export { MinimizedWorkoutBarContainer } from './screens/minimized-workout-bar-container';
 export { useOwnerUserId } from './hooks/use-owner-user-id';
 export { getLocalWorkoutRepository } from './lib/local-repository';
@@ -26,6 +29,7 @@ export {
 } from './lib/sqlite-repository';
 export {
   WorkoutRepositoryError,
+  type WorkoutRepositoryErrorCode,
   type ExercisePickerSource,
   type StartWorkoutExercise,
   type StartWorkoutOptions,

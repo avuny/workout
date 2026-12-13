@@ -4,6 +4,8 @@ import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { WorkoutRepository } from '../lib/repository';
 import type { Workout } from '../types';
+import { workoutsAr } from '../locales/ar';
+import { workoutsEn } from '../locales/en';
 
 /**
  * Minimized bar container mounted by the tabs layout: reads the
@@ -15,13 +17,16 @@ import type { Workout } from '../types';
 export function MinimizedWorkoutBarContainer({
   repository: injectedRepository,
   ownerUserId: injectedOwnerUserId,
+  locale,
   onPress,
 }: {
   repository?: WorkoutRepository;
   /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
+  locale?: 'en' | 'ar';
   onPress: () => void;
 }) {
+  const copy = (locale === 'ar' ? workoutsAr : workoutsEn).bar;
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [now, setNow] = useState(() => new Date());
@@ -56,7 +61,7 @@ export function MinimizedWorkoutBarContainer({
 
   return (
     <MinimizedWorkoutBar
-      copy={{ inProgress: 'Workout in progress', rest: 'Rest' }}
+      copy={copy}
       now={now}
       onPress={onPress}
       workout={workout}
