@@ -10,12 +10,14 @@ import {
 } from './repository';
 
 /**
- * Staged migration v6 (allocated to agent-021 on issue #18, final)
- * and the real SQLite template repository, mirroring agent-019's v4
- * and agent-020's v5 staging: no file PR #19 touches is edited here.
- * When PR #19 lands on `dev`, `WORKOUT_TEMPLATES_MIGRATION_V6_SQL` appends to
- * `LOCAL_MIGRATIONS` unchanged as version 6, after v4 (exercises)
- * and v5 (workouts); containers then swap to this repository.
+ * Migration v6 (allocated to agent-021 on issue #18, final) and
+ * the real SQLite template repository. Under avuny's C-for-wiring
+ * grant (#18 comment 7670264506) this SQL is appended unchanged to
+ * `LOCAL_MIGRATIONS` as version 6 in `src/db/migrations.ts` (a test
+ * pins the two copies identical), and the Quick start container
+ * reads through this store via lib/local-repository.ts. Merge
+ * order v3 -> v4 -> v5 -> v6 stands: v6 foreign keys reference
+ * `exercises` (v4), so it must not merge ahead of v4/v5.
  *
  * Workout templates reference `exercises.id` only (agent-019's confirmed
  * shape). `workouts.source_template_id` is agent-020's column in

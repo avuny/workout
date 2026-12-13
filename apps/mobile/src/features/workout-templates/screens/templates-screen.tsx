@@ -5,10 +5,8 @@ import {
   summarizeWorkoutTemplate,
   type WorkoutTemplateSummary,
 } from '../lib/template';
-import {
-  createInMemoryWorkoutTemplateRepository,
-  type WorkoutTemplateRepository,
-} from '../lib/repository';
+import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
+import type { WorkoutTemplateRepository } from '../lib/repository';
 import { workoutTemplatesAr } from '../locales/ar';
 import { workoutTemplatesEn } from '../locales/en';
 
@@ -29,27 +27,29 @@ export interface WorkoutTemplatesScreenProps {
  * Example Templates sections, no separate tab (Khaled's model
  * change, 2026-12-12). Owns data and error state, exposes
  * callbacks; the Workout tab route decides navigation and mounts
- * this section (mount named on sync #18 for agent-020). Reads
- * locally only, never the network. The default repository is the
- * interim in-memory one until the allocated v6 migration lands
- * the SQLite implementation in `LOCAL_MIGRATIONS`.
+ * this section (agent-020 owns `workout.tsx` until they name the
+ * handoff on sync #18). Reads locally only, never the network.
+ * The default repository is the SQLite store on the local DB
+ * (migration v6, C-for-wiring grant #18 comment 7670264506); an
+ * injected repository prop still wins for tests/fixtures.
  */
 export default function WorkoutTemplatesScreen(
   props: WorkoutTemplatesScreenProps,
 ) {
   const copy = (props.locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn)
     .list;
-  const [repository] = useState(
-    () => props.repository ?? createInMemoryWorkoutTemplateRepository(),
-  );
   const [templates, setTemplates] = useState<WorkoutTemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    repository
-      .list(props.ownerUserId ?? null)
+    (async () => {
+      const repo =
+        props.repository ?? (await getLocalWorkoutTemplateRepository());
+      if (cancelled) return [];
+      return repo.list(props.ownerUserId ?? null);
+    })()
       .then((rows) => {
         if (cancelled) return;
         setTemplates(
@@ -67,7 +67,12 @@ export default function WorkoutTemplatesScreen(
     return () => {
       cancelled = true;
     };
-  }, [repository, props.exerciseNamesById, props.ownerUserId, copy.loadError]);
+  }, [
+    props.repository,
+    props.exerciseNamesById,
+    props.ownerUserId,
+    copy.loadError,
+  ]);
 
   const mine = templates.filter((template) => !template.isExample);
   const examples = templates.filter((template) => template.isExample);

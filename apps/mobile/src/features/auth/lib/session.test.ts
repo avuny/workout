@@ -47,17 +47,17 @@ describe('tabs guard + local migrations', () => {
       },
       async getFirstAsync<T>() { return { version } as T; },
     };
-    expect(await applyLocalMigrations(db)).toBe(2);
+    expect(await applyLocalMigrations(db)).toBe(6);
     const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS users');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS sessions');
     expect(ddl).toContain('updated_at');
     expect(ddl).toContain('deleted_at');
     const count = executed.length;
-    expect(await applyLocalMigrations(db)).toBe(2);
+    expect(await applyLocalMigrations(db)).toBe(6);
     // Second run applies no migration DDL again (upgrade preserves data).
     expect(executed.slice(count).join('\n')).not.toContain('CREATE TABLE IF NOT EXISTS users');
-    expect(LOCAL_MIGRATIONS).toHaveLength(2);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 6]);
   });
 });
 

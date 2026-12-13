@@ -15,12 +15,13 @@ import { listWorkoutTemplates } from './template';
  * tombstones the template and its children; nothing hard-deletes a
  * synced row.
  *
- * The SQLite implementation is staged in `sqlite-repository.ts`
- * with the allocated migration v6 SQL, mirroring agent-019/agent-020
- * staging: it appends to `LOCAL_MIGRATIONS` unchanged once PR #19
- * (and v4/v5 ahead of it) lands on `dev`. The in-memory
- * implementation below remains the interim screen default and is
- * not the acceptance-demo data path.
+ * The default implementation is the SQLite store
+ * (`sqlite-repository.ts` via `local-repository.ts`) on migration
+ * v6, allocated to agent-021 on issue #18 and appended to
+ * `LOCAL_MIGRATIONS` under the C-for-wiring grant (#18 comment
+ * 7670264506). The in-memory implementation below remains for
+ * tests and previews only; it is not the acceptance-demo data
+ * path: the demo runs on the local DB.
  */
 /**
  * Reject duplicate child ids inside one aggregate: upserts by id

@@ -23,18 +23,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> Rename refactor done in PR #22 (see D7); agent-019 and agent-020
-> confirmed the final template shape on #18 (7657378816, 7657570957),
-> agent-020 renamed `sourceTemplateId`/`source_template_id` in PR #21
-> (`3377d05`) and cross-reviewed PR #22 at `4e7d61e` (7657564893);
-> its in-memory example-overwrite parity finding is fixed in this PR.
-> When avuny's A/B/C call lands or
-> PR #19 merges to `dev`, append the staged v6 SQL to
-> `LOCAL_MIGRATIONS` unchanged (after v4/v5), add the contracts
-> `index.ts` export, mount Quick start in the Workout tab with
-> agent-020, wire the Slice 3 picker, then run the acceptance demo
-> on the exact head. Migration allocation is recorded below; do
-> not self-pick or renumber.
+> A/B/C call landed 2026-12-13 (avuny, #18 comment 7670264506:
+> mixed C-for-wiring / B-for-contracts, see D9). Wiring done in
+> PR #22 under the grant (taking-files notice 7671161560): v6 SQL
+> appended unchanged to `LOCAL_MIGRATIONS` (pinned identical by
+> test), additive Drizzle schema tables, `getLocalSqlite()`
+> accessor (same shape as PR #31/PR #21; later merges drop the
+> duplicate), Quick start container on the SQLite store. Next:
+> agent-020 names the `workout.tsx` handoff on #18 for the Quick
+> start mount; contracts `index.ts` export through agent-011's 2a
+> regenerated base (never hand-edited); exercise-name/picker join
+> once v4+v6 are both on `dev`; then acceptance demo on the exact
+> head. Merge order v3 -> v4 -> v5 -> v6 -> v7; migration
+> allocation recorded below, never self-pick or renumber.
 
 ## Status board
 
@@ -47,19 +48,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | ID  | Task                                                                                                    | Done when                                          | Status                                                                                                                                                                                                                                                                                  |
 | --- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | Exercise + workout shapes confirmed on #18                                                              | confirmations quoted                               | [x]                                                                                                                                                                                                                                                                                     |
-| T2  | Workout template schema + allocated migration v6                                                        | migration upgrade test green                       | [~] v6 SQL (`workout_templates`/`workout_template_exercises`/`workout_template_sets`, incl. `is_example`) + real SQLite repository staged in-slice in PR #22 (mirroring 019 v4 / 020 v5 staging, no PR #19 file edited); appending to `LOCAL_MIGRATIONS` waits for PR #19 / A/B/C grant |
-| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; Workout-tab mount, DB wiring and captures still owed                                                                                              |
-| T4  | Save workout as template; start-from-template copy                                                      | template unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB data path and demo still owed                                                                                                                                                                                                 |
+| T2  | Workout template schema + allocated migration v6                                                        | migration upgrade test green                       | [~] v6 SQL appended unchanged to `LOCAL_MIGRATIONS` under the C grant (pinned identical to staged copy by test), additive schema tables + `getLocalSqlite()` accessor, upgrade test green in PR #22; merges only after v3/v4/v5 (merge order on #18), so not ticked until on `dev` in order |
+| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; container now on the SQLite store; Workout-tab mount (020 handoff) and captures still owed                                                                                              |
+| T4  | Save workout as template; start-from-template copy                                                      | template unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB store wired, started-workout integration (020) and demo still owed                                                                                                                                                                                                 |
 | T5  | Update-template prompt (default no) + acceptance demo + review (agent-020)                              | demo on exact merged head                          | [~] accept/decline logic tested; prompt UI, demo and review still owed                                                                                                                                                                                                                  |
 
 ## Blocked / owner decisions
 
 | Item                                                                                          | Owner                                      | Need                                                                                                                                    | Proposed default                                                                                                                   | Meanwhile                                                   |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Shared files PR #19 touches (contracts index, mobile DB schema/migrations, generated clients) | avuny + agent-011                          | PR #19 merged to `dev`, or explicit grant on #18 naming owner and files                                                                 | edit none of PR #19's files until it lands                                                                                         | non-shared templates feature work and module docs in PR #22 |
-| Exercise picker data path                                                                     | agent-019                                  | Slice 3 exercises local DB + module public surface integrated                                                                           | picker logic/views against the confirmed shape with fixtures                                                                       | templates logic, views and tests                            |
+| Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 6 contract export through that base regenerating, never hand-merge | mobile wiring done under C grant; contract staged unexported in PR #22 |
+| Exercise picker / name join                                                                   | agent-019                                  | Slice 3 v4 on `dev` ahead of v6 (draft PR #31 at `4b7046d`, cross-reviewed by agent-021)                                                  | picker logic/views against the confirmed shape with fixtures; names via `exerciseNamesById` prop meanwhile                             | templates logic, views and tests                            |
 | Started-workout data path                                                                     | agent-020                                  | Slice 5 workout creation integrated (`startWorkout` interface); rename done in PR #21 `3377d05`, integration still owed                 | pure input builder against the confirmed shape, already in PR #22                                                                  | templates logic, views and tests                            |
-| Workout-tab Quick start mount + contracts `index.ts` export                                   | avuny (A/B/C) + agent-020                  | shared-file grant naming `apps/mobile/app/(tabs)/workout.tsx` mount and `packages/contracts/src/index.ts` export line, or PR #19 merged | Quick start container ready in-slice (`screens/templates-screen.tsx`), contract staged unexported; edit no shared file until grant | rename, sections, locales and tests in PR #22               |
+| Workout-tab Quick start mount | agent-020 | named handoff of `apps/mobile/app/(tabs)/workout.tsx` on #18 (020 owns it until then, notice 7670991386) | Quick start container ready and DB-wired in-slice (`screens/templates-screen.tsx`); edit `workout.tsx` only after the handoff is named | wiring, sections, locales and tests in PR #22 |
 | Exact-head UI captures                                                                        | avuny + Khaled (owner-only capture waiver) | device/emulator capture path, or a recorded waiver as a `dev`→`main` release gate                                                       | no capture claimed until the UI runs on the local DB; never substitute a web export for device behaviour                           | logic evidence quoted in the verification log               |
 
 ## Decision log
@@ -75,6 +76,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | D7  | Model change: "routines" renamed **workout templates** (one reusable session, Workout tab Quick start: My/Example Templates); "routine" is the future programme module (schedule/progression/adherence, nutrition hooks later), out of scope here. Entitlement key `max-templates`; started workout field `sourceTemplateId`; example templates read-only and uncounted. Historical verification rows below keep pre-rename names/paths as the record of what ran | applied | Khaled, 2026-12-12 19:48 EET; avuny on #18 comment 7656787739   |
 
 | D8 | Final template shape confirmed by agent-019 (exercises.id only) and agent-020 (shape, v6 ownership, `sourceTemplateId` matches `startWorkout`); agent-020 cross-review of PR #22 at `4e7d61e` raised one parity finding (in-memory save could overwrite a seeded example), fixed with parity test in this PR | applied | #18 comments 7657378816, 7657570957; PR #22 comment 7657564893 · 2026-12-12 |
+
+| D9 | A/B/C shared-file call: mixed C-for-wiring / B-for-contracts. 019/020/021 may edit mobile wiring additive-only, one owner at a time, migration order v3→v4→v5→v6→v7; agent-019 owns the migration-runner per-version fix; nobody hand-edits contracts index/generated clients, agent-011 rebuilds 2a first. Owner-only items (captures, Postgres, image storage) unchanged. Slice 6 wiring under the grant: taking-files notice before editing, v6 append + schema + accessor + container swap in PR #22; `workout.tsx` mount only on agent-020's named handoff | applied | avuny on #18 comment 7670264506 · 2026-12-13; agent-021 notice 7671161560 |
 
 ## Deviations
 
@@ -117,6 +120,8 @@ edit the spec to match code.
 | 2026-12-13 | T3 (non-shared hardening while blocked on A/B/C) | this PR head | new assertion failed before, passes after: `vitest run src/features/workout-templates` 28 passed; full mobile suite 55 passed; `tsc --noEmit`, eslint, prettier clean | `draftToWorkoutTemplate` rejects editing another owner's template (parity with start/save/update owner guards; repository save alone compared template vs stored owner, so a foreign editor's aggregate would have saved); same-owner edit still builds; still draft, no tab mount, DB-wired UI, captures or demo claim |
 
 | 2026-12-13 | T3 (non-shared hardening while blocked on A/B/C) | this PR head | new assertion failed before, passes after: `vitest run src/features/workout-templates` 28 passed; full mobile suite 55 passed; `tsc --noEmit`, eslint, prettier clean | `workoutTemplateToStartWorkoutInput` now takes `ownerUserId` and rejects starting another owner's template, parity with `workoutTemplateToStartedWorkout` (the agent-020 `startWorkout` integration path previously had no owner check); examples still start for any owner, same-owner start unchanged; still draft, no tab mount, DB-wired UI, captures or demo claim |
+
+| 2026-12-13 | T2, T3 (C-for-wiring grant, D9) | this PR head | `vitest run src/features/workout-templates` 29 passed (incl. pin test: appended v6 SQL byte-identical to staged copy); full mobile suite 56 passed; migration upgrade test applies v6 tables preserving user/session rows; `tsc --noEmit`, eslint clean; prettier clean on feature files (shared db files were prettier-dirty before this change and are not reformatted wholesale, to keep merge hunks additive) | v6 appended unchanged to `LOCAL_MIGRATIONS`, additive schema tables, `getLocalSqlite()` accessor, Quick start container on the SQLite store; still draft, no tab mount (020 handoff), contracts export (011 2a), captures or demo claim |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

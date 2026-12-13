@@ -31,6 +31,7 @@ export {
   createInMemoryWorkoutTemplateRepository,
   type WorkoutTemplateRepository,
 } from './lib/repository';
+export { getLocalWorkoutTemplateRepository } from './lib/local-repository';
 export {
   createSqliteWorkoutTemplateRepository,
   WORKOUT_TEMPLATES_MIGRATION_V6_SQL,

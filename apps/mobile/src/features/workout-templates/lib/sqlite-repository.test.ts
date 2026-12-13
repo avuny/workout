@@ -4,6 +4,7 @@ import { join } from 'node:path';
 // Real SQLite engine (Node built-in), same pattern as db migrations test.
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
+import { LOCAL_MIGRATIONS } from '../../../db/migrations';
 import type { WorkoutTemplateDraft } from '../types';
 import { draftToWorkoutTemplate, workoutTemplateToDraft } from './template';
 import {
@@ -106,7 +107,15 @@ function context(ownerUserId: string | null, now = NOW) {
   };
 }
 
-describe('staged migration v6 SQLite template repository', () => {
+describe('migration v6 SQLite template repository', () => {
+  it('appends the staged v6 SQL unchanged to LOCAL_MIGRATIONS (C grant)', () => {
+    // C-for-wiring grant, #18 comment 7670264506: the shared
+    // migrations file carries the staged SQL byte-for-byte, so the
+    // two copies can never drift.
+    const v6 = LOCAL_MIGRATIONS.find((m) => m.version === 6);
+    expect(v6?.sql).toBe(WORKOUT_TEMPLATES_MIGRATION_V6_SQL);
+  });
+
   it('persists across close/reopen, scopes by owner, tombstones diffs', async () => {
     let db = openDb();
     let repo = createSqliteWorkoutTemplateRepository(adapter(db));

@@ -20,14 +20,19 @@ and sync is background (Slice 8 attaches via sync columns and
 client UUIDs).
 
 Current state: draft PR #22. Migration **v6** is allocated to
-Slice 6 on #18; its SQL (`workout_templates`,
-`workout_template_exercises`, `workout_template_sets`) and the real
-SQLite repository are staged in `lib/sqlite-repository.ts`
-(mirroring agent-019 v4 / agent-020 v5 staging, no PR #19 file
-edited) and append to `LOCAL_MIGRATIONS` unchanged once PR #19
-lands. The contract is staged in
+Slice 6 on #18; under avuny's C-for-wiring grant (#18 comment
+7670264506) its SQL (`workout_templates`,
+`workout_template_exercises`, `workout_template_sets`) is appended
+unchanged to `LOCAL_MIGRATIONS` (pinned identical to the staged
+copy in `lib/sqlite-repository.ts` by test), the Drizzle schema
+tables and `getLocalSqlite()` accessor are additive in `src/db/`,
+and the Quick start container reads through the SQLite store via
+`lib/local-repository.ts`. Merge order v3 -> v4 -> v5 -> v6 stands
+(v6 references `exercises` from v4). The contract is staged in
 `packages/contracts/src/workout-template.ts`; its `index.ts`
-export line and the Workout-tab mount are named on #18.
+export lands through agent-011's 2a regenerated base
+(B-for-contracts, never hand-edited), and the Workout-tab mount
+waits for agent-020 to name the `workout.tsx` handoff on #18.
 `lib/template.ts` holds the pure logic (draft validation,
 unsaved-changes detection, reorder, entitlement limit,
 template-to-workout copy with lossless notes both ways,
@@ -37,6 +42,6 @@ throughout with tombstone-filtered copies and
 child-identity-preserving saves. `components/` holds pure views,
 `screens/` the Quick start container, `locales/` en/ar strings
 with identical keys, and `lib/repository.ts` the owner-scoped
-repository interface with an interim in-memory implementation
-that is not the acceptance-demo data path. The demo runs on the
-local DB once v6 and the Workout-tab mount are wired in.
+repository interface with an in-memory implementation for tests
+and previews only; it is not the acceptance-demo data path. The
+demo runs on the local DB once the Workout-tab mount lands.
