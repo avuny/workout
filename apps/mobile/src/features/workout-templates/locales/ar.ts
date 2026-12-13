@@ -1,10 +1,12 @@
 import type { WorkoutTemplateEditorCopy } from '../components/template-editor-view';
 import type { WorkoutTemplateListCopy } from '../components/template-list-view';
+import type { WorkoutTemplateUpdatePromptCopy } from '../components/update-template-prompt-view';
 
 /** Arabic strings; identical keys to `en.ts` (en/ar parity). */
 export const workoutTemplatesAr: {
   list: WorkoutTemplateListCopy;
   editor: WorkoutTemplateEditorCopy;
+  updatePrompt: WorkoutTemplateUpdatePromptCopy;
 } = {
   list: {
     quickStart: 'بدء سريع',
@@ -53,5 +55,11 @@ export const workoutTemplatesAr: {
       'owner-mismatch': 'ينتمي هذا القالب إلى حساب آخر.',
       'template-deleted': 'حُذف هذا القالب ولا يمكن تعديله.',
     },
+  },
+  updatePrompt: {
+    title: (templateTitle) => `تحديث "${templateTitle}"؟`,
+    body: 'اختلف هذا التمرين عن القالب. هل تريد تحديث القالب ليطابقه؟',
+    update: 'تحديث القالب',
+    keep: 'الاحتفاظ بالقالب',
   },
 };

@@ -17,6 +17,15 @@ export {
 export { default as WorkoutTemplateListView } from './components/template-list-view';
 export { default as WorkoutTemplateEditorView } from './components/template-editor-view';
 export {
+  default as WorkoutTemplateUpdatePromptView,
+  type WorkoutTemplateUpdatePromptCopy,
+} from './components/update-template-prompt-view';
+export {
+  resolveUpdateWorkoutTemplatePrompt,
+  shouldPromptUpdateWorkoutTemplate,
+  type UpdateWorkoutTemplatePromptOutcome,
+} from './lib/update-prompt';
+export {
   canCreateWorkoutTemplate,
   draftToWorkoutTemplate,
   isWorkoutTemplateDraftDirty,

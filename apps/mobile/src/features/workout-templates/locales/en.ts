@@ -1,10 +1,12 @@
 import type { WorkoutTemplateEditorCopy } from '../components/template-editor-view';
 import type { WorkoutTemplateListCopy } from '../components/template-list-view';
+import type { WorkoutTemplateUpdatePromptCopy } from '../components/update-template-prompt-view';
 
 /** English strings; `ar.ts` carries identical keys (en/ar parity). */
 export const workoutTemplatesEn: {
   list: WorkoutTemplateListCopy;
   editor: WorkoutTemplateEditorCopy;
+  updatePrompt: WorkoutTemplateUpdatePromptCopy;
 } = {
   list: {
     quickStart: 'Quick start',
@@ -54,5 +56,11 @@ export const workoutTemplatesEn: {
       'owner-mismatch': 'This template belongs to another account.',
       'template-deleted': 'This template was deleted and cannot be edited.',
     },
+  },
+  updatePrompt: {
+    title: (templateTitle) => `Update "${templateTitle}"?`,
+    body: 'This workout differed from the template. Update the template to match?',
+    update: 'Update template',
+    keep: 'Keep template',
   },
 };
