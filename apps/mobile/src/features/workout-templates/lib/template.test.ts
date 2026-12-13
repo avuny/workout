@@ -153,6 +153,36 @@ describe('template draft', () => {
     expect(moveItem(items, 0.5, 2)).toEqual(items);
     expect(moveItem(items, 0, Number.POSITIVE_INFINITY)).toEqual(items);
   });
+
+  it('re-saving an unchanged draft stamps no phantom edits', () => {
+    const existing = draftToWorkoutTemplate(draft(), context());
+    const later = { ...context(), now: '2026-12-12T11:00:00.000Z' };
+    const resaved = draftToWorkoutTemplate(
+      workoutTemplateToDraft(existing),
+      later,
+      existing,
+    );
+    expect(resaved.updatedAt).toBe(existing.updatedAt);
+    expect(resaved.exercises.map((e) => e.updatedAt)).toEqual(
+      existing.exercises.map((e) => e.updatedAt),
+    );
+    expect(
+      resaved.exercises.flatMap((e) => e.sets.map((set) => set.updatedAt)),
+    ).toEqual(
+      existing.exercises.flatMap((e) => e.sets.map((set) => set.updatedAt)),
+    );
+    // A real change stamps only the changed set, its exercise and the
+    // template; untouched siblings keep their sync timestamps.
+    const edited = workoutTemplateToDraft(existing);
+    const firstSet = edited.exercises[0]?.sets[0];
+    if (firstSet) firstSet.reps = 6;
+    const changed = draftToWorkoutTemplate(edited, later, existing);
+    expect(changed.updatedAt).toBe(later.now);
+    expect(changed.exercises[0]?.updatedAt).toBe(later.now);
+    expect(changed.exercises[0]?.sets[0]?.updatedAt).toBe(later.now);
+    expect(changed.exercises[0]?.sets[1]?.updatedAt).toBe(NOW);
+    expect(changed.exercises[1]?.updatedAt).toBe(NOW);
+  });
 });
 
 describe('entitlement limit', () => {

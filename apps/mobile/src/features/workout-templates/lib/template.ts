@@ -293,13 +293,19 @@ export function draftToWorkoutTemplate(
       const priorSet = set.id ? priorSets.get(set.id) : undefined;
       if (priorSet) keptSetIds.add(priorSet.id);
       const { id: _draftId, ...values } = set;
+      // Phantom-edit guard: an unchanged set keeps its sync timestamp,
+      // so re-saving a draft never churns per-record last-write-wins.
+      const unchanged =
+        priorSet !== undefined &&
+        priorSet.position === setIndex &&
+        ALL_TARGET_FIELDS.every((field) => priorSet[field] === values[field]);
       return {
         id: priorSet?.id ?? context.newId(),
         templateExerciseId,
         position: setIndex,
         ...values,
         createdAt: priorSet?.createdAt ?? context.now,
-        updatedAt: context.now,
+        updatedAt: unchanged ? priorSet.updatedAt : context.now,
         deletedAt: null,
       };
     });
@@ -310,6 +316,14 @@ export function draftToWorkoutTemplate(
         updatedAt: context.now,
         deletedAt: context.now,
       }));
+    const exerciseUnchanged =
+      prior !== undefined &&
+      prior.exerciseId === exercise.exerciseId &&
+      prior.position === exerciseIndex &&
+      prior.restSeconds === exercise.restSeconds &&
+      prior.notes === exercise.notes &&
+      removedSets.length === 0 &&
+      sets.every((set) => priorSets.get(set.id)?.updatedAt === set.updatedAt);
     return {
       id: templateExerciseId,
       templateId,
@@ -318,7 +332,7 @@ export function draftToWorkoutTemplate(
       restSeconds: exercise.restSeconds,
       notes: exercise.notes,
       createdAt: prior?.createdAt ?? context.now,
-      updatedAt: context.now,
+      updatedAt: exerciseUnchanged ? prior.updatedAt : context.now,
       deletedAt: null,
       sets: [...sets, ...removedSets],
     };
@@ -335,6 +349,15 @@ export function draftToWorkoutTemplate(
           : set,
       ),
     }));
+  const templateUnchanged =
+    existing !== undefined &&
+    existing.title === normalized.title &&
+    existing.notes === normalized.notes &&
+    removedExercises.length === 0 &&
+    exercises.every(
+      (exercise) =>
+        priorExercises.get(exercise.id)?.updatedAt === exercise.updatedAt,
+    );
   return {
     id: templateId,
     ownerUserId: existing?.ownerUserId ?? context.ownerUserId,
@@ -342,7 +365,7 @@ export function draftToWorkoutTemplate(
     title: normalized.title,
     notes: normalized.notes,
     createdAt: existing?.createdAt ?? context.now,
-    updatedAt: context.now,
+    updatedAt: templateUnchanged ? existing.updatedAt : context.now,
     deletedAt: null,
     exercises: [...exercises, ...removedExercises],
   };
