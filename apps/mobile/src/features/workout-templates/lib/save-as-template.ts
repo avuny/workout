@@ -58,3 +58,22 @@ export async function saveWorkoutAsTemplate(input: {
   );
   return { ok: true, template: await input.repository.save(template) };
 }
+
+/**
+ * Single-flight wrapper for the finish-flow mount (agent-020 note on
+ * PR #22 at `8369429`): a double tap while a save is in flight joins
+ * the same save instead of creating a duplicate template (the
+ * count-then-save check is not atomic across concurrent calls).
+ * After the save settles, a later intentional save runs normally.
+ */
+export function createSaveWorkoutAsTemplateAction(): (
+  input: Parameters<typeof saveWorkoutAsTemplate>[0],
+) => Promise<SaveWorkoutAsTemplateResult> {
+  let inFlight: Promise<SaveWorkoutAsTemplateResult> | null = null;
+  return (input) => {
+    inFlight ??= saveWorkoutAsTemplate(input).finally(() => {
+      inFlight = null;
+    });
+    return inFlight;
+  };
+}

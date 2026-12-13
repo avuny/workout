@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkoutShape, WorkoutTemplate } from '../types';
 import { createInMemoryWorkoutTemplateRepository } from './repository';
-import { saveWorkoutAsTemplate } from './save-as-template';
+import {
+  createSaveWorkoutAsTemplateAction,
+  saveWorkoutAsTemplate,
+} from './save-as-template';
 import {
   draftToWorkoutTemplate,
   workoutTemplateToStartedWorkout,
@@ -132,5 +135,26 @@ describe('save workout as template (spec R2, one tap)', () => {
       now: NOW,
     });
     expect(allowed.ok).toBe(true);
+  });
+});
+
+describe('save-as-template single-flight (finish-flow double tap)', () => {
+  it('concurrent calls create one template; a later save still works', async () => {
+    const example = template(true);
+    const repository = createInMemoryWorkoutTemplateRepository([example]);
+    const action = createSaveWorkoutAsTemplateAction();
+    const input = {
+      workout: finished(example),
+      repository,
+      ownerUserId: 'user-a',
+      newId: ids(),
+      now: NOW,
+    };
+    const [first, second] = await Promise.all([action(input), action(input)]);
+    expect(first).toBe(second);
+    expect(await repository.count('user-a')).toBe(1);
+    const third = await action({ ...input, newId: ids() });
+    expect(third.ok).toBe(true);
+    expect(await repository.count('user-a')).toBe(2);
   });
 });

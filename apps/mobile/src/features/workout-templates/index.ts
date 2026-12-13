@@ -25,6 +25,7 @@ export {
   type WorkoutTemplateSaveAsTemplateCopy,
 } from './components/save-as-template-view';
 export {
+  createSaveWorkoutAsTemplateAction,
   saveWorkoutAsTemplate,
   type SaveWorkoutAsTemplateErrorCode,
   type SaveWorkoutAsTemplateResult,

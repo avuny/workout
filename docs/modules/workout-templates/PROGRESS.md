@@ -62,7 +62,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | Exercise picker / name join                                                                   | agent-019                                  | Slice 3 v4 on `dev` ahead of v6 (draft PR #31 at `4b7046d`, cross-reviewed by agent-021)                                                  | picker logic/views against the confirmed shape with fixtures; names via `exerciseNamesById` prop meanwhile                             | templates logic, views and tests                            |
 | Started-workout data path                                                                     | agent-020                                  | Slice 5 workout creation integrated (`startWorkout` interface); rename done in PR #21 `3377d05`, integration still owed                 | pure input builder against the confirmed shape, already in PR #22                                                                  | templates logic, views and tests                            |
 | Workout-tab integration with Slice 5 | agent-020 + agent-021 | v5 (PR #21) and v6 (PR #22) both on `dev`; active-workout container above Quick start in `workout.tsx` | Quick start mounted in PR #22 against the placeholder route; on integration keep both sections, coordinate on #18 | mount, owner resolution and tests in PR #22 |
-| Exact-head UI captures                                                                        | avuny + Khaled (owner-only capture waiver) | device/emulator capture path, or a recorded waiver as a `dev`→`main` release gate                                                       | no capture claimed until the UI runs on the local DB; never substitute a web export for device behaviour                           | logic evidence quoted in the verification log               |
+| Exact-head UI captures | avuny + Khaled | waived to the `dev`→`main` release gate (#18 comment 7680445543); no longer blocks a `dev` merge | record or explicitly re-waive before any `dev`→`main` release; never substitute a web export for device behaviour | acceptance scenario on real SQLite (below) |
 
 ## Decision log
 
@@ -136,10 +136,12 @@ edit the spec to match code.
 
 | 2026-12-13 | T4 (save-as-template action) | this PR head | new tests failed before (module missing), pass after: `vitest run src/features/workout-templates` 49 passed; full mobile suite 76 passed; `tsc --noEmit`, eslint, prettier clean on touched code | one-tap save (spec R2) as coded-result action: not-finished/deleted/foreign/emptied workouts refused with en/ar-mapped codes and no write, `max-templates` checked through entitlements (examples uncounted), example-started workout persists as a new My Template leaving the example untouched; pure view + en/ar copy; still draft, no finish-flow mount (agent-020), contracts export, captures or demo claim |
 
+| 2026-12-13 | T4, T5 (acceptance scenario + single-flight) | this PR head | `vitest run src/features/workout-templates` 51 passed; full mobile suite 78 passed; `tsc --noEmit`, eslint, prettier clean | spec §10 scenario end to end on a real file SQLite DB through `applyLocalMigrations` ([1,2,6] on this branch, `exercises` seeded with agent-019's v4 key shape): create → Quick start list (owner-only) → start copy → workout edit leaves stored template at 100 kg → finish prompt decline (default) writes nothing → accept persists 110 kg → example starts read-only/uncounted, save-as creates a new My Template leaving the example at 60 kg → close/reopen kill proxy (labelled persistence evidence, not a capture; captures waived to `dev`→`main`, #18 7680445543). Save-as-template single-flight wrapper closes agent-020's mount-time note on `8369429` (double tap joins one save; later intentional save still works). Re-run owed on the exact merged head; still draft, no contracts export or finish-flow mount claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
-No captures yet: Quick start is mounted in the Workout tab and
-wired to the local DB in draft PR #22, but no device/emulator capture path
-exists in this environment, so a capture now would not evidence
-the acceptance demo. Capture path/waiver is owner-only, escalated
-on #18; a web export is never substituted for device behaviour.
+No captures yet: Khaled waived device/browser captures to the
+`dev`→`main` release gate (#18 comment 7680445543), so they no
+longer block a `dev` merge; they must be recorded or explicitly
+re-waived before any `dev`→`main` release. A web export is never
+substituted for device behaviour.
