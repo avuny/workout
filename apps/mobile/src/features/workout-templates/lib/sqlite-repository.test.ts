@@ -151,14 +151,14 @@ describe('staged migration v6 SQLite template repository', () => {
     // Remove tombstones the aggregate; other owners unaffected.
     await repo.remove('u2', mine.id, LATER);
     expect(await repo.count('u1')).toBe(1);
-    await repo.remove('u1', mine.id, LATER);
+    await repo.remove('u1', mine.id, '2026-12-12T11:30:00.000Z');
     expect(await repo.count('u1')).toBe(0);
     expect(await repo.get('u1', mine.id)).toBeNull();
     expect(await repo.count(null)).toBe(1);
     const tombstone = db
       .prepare('SELECT deleted_at FROM workout_templates WHERE id = ?')
       .get(mine.id) as { deleted_at: string | null };
-    expect(tombstone.deleted_at).toBe(LATER);
+    expect(tombstone.deleted_at).toBe('2026-12-12T11:30:00.000Z');
     // Remove is idempotent: a repeat (stale double-tap/retry) must not
     // re-stamp the tombstone, or per-record sync sees a newer deletion
     // than the one that actually happened.
@@ -168,8 +168,19 @@ describe('staged migration v6 SQLite template repository', () => {
         'SELECT deleted_at, updated_at FROM workout_templates WHERE id = ?',
       )
       .get(mine.id) as { deleted_at: string | null; updated_at: string };
-    expect(restamped.deleted_at).toBe(LATER);
-    expect(restamped.updated_at).toBe(LATER);
+    expect(restamped.deleted_at).toBe('2026-12-12T11:30:00.000Z');
+    expect(restamped.updated_at).toBe('2026-12-12T11:30:00.000Z');
+    // Children tombstoned earlier (plank dropped at LATER) keep both
+    // timestamps on the template remove: re-stamping updated_at would
+    // make per-record sync see a newer child deletion than happened
+    // (agent-020 minor note on PR #22 at `6931e00`).
+    const plankAfter = db
+      .prepare(
+        'SELECT deleted_at, updated_at FROM workout_template_exercises WHERE exercise_id = ?',
+      )
+      .get(PLANK) as { deleted_at: string | null; updated_at: string };
+    expect(plankAfter.deleted_at).toBe(LATER);
+    expect(plankAfter.updated_at).toBe(LATER);
     db.close();
   });
 

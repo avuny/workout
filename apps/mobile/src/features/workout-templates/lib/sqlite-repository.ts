@@ -387,12 +387,14 @@ export function createSqliteWorkoutTemplateRepository(
       if (!row || row.deleted_at !== null) return;
       await db.withTransactionAsync(async () => {
         await db.runAsync(
-          `UPDATE workout_template_sets SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+          `UPDATE workout_template_sets SET deleted_at = COALESCE(deleted_at, ?),
+               updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE template_exercise_id IN (SELECT id FROM workout_template_exercises WHERE template_id = ?)`,
           [deletedAt, deletedAt, id],
         );
         await db.runAsync(
-          `UPDATE workout_template_exercises SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?
+          `UPDATE workout_template_exercises SET deleted_at = COALESCE(deleted_at, ?),
+               updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE template_id = ?`,
           [deletedAt, deletedAt, id],
         );

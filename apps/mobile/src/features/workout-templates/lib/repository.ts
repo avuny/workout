@@ -76,6 +76,7 @@ export interface WorkoutTemplateRepository {
    * Tombstones the template and its children. Idempotent: removing an
    * already-deleted template is a no-op and never re-stamps the
    * tombstone, so per-record sync keeps the original deletion time.
+   * Children tombstoned earlier keep both timestamps too.
    */
   remove(
     ownerUserId: string | null,
@@ -222,11 +223,12 @@ export function createInMemoryWorkoutTemplateRepository(
         exercises: template.exercises.map((exercise) => ({
           ...exercise,
           deletedAt: exercise.deletedAt ?? deletedAt,
-          updatedAt: deletedAt,
+          updatedAt:
+            exercise.deletedAt === null ? deletedAt : exercise.updatedAt,
           sets: exercise.sets.map((set) => ({
             ...set,
             deletedAt: set.deletedAt ?? deletedAt,
-            updatedAt: deletedAt,
+            updatedAt: set.deletedAt === null ? deletedAt : set.updatedAt,
           })),
         })),
       });
