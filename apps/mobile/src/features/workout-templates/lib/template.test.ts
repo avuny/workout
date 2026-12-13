@@ -245,7 +245,7 @@ describe('template acceptance flow (pure logic)', () => {
     // Lossless notes: template and per-exercise notes copy to the workout.
     expect(workout.notes).toBe('Heavy');
     expect(workout.exercises[1]?.notes).toBe('Brace');
-    expect(workoutTemplateToStartWorkoutInput(template)).toMatchObject({
+    expect(workoutTemplateToStartWorkoutInput(template, null)).toMatchObject({
       sourceTemplateId: template.id,
       title: 'Leg day',
       notes: 'Heavy',
@@ -491,6 +491,14 @@ describe('agent-020 draft-review findings', () => {
       draftToWorkoutTemplate(draft(), { ...ctx, ownerUserId: 'u1' }, owned)
         .ownerUserId,
     ).toBe('u1');
+    // Both start paths are owner-only: the start-workout input builder
+    // must not bypass the guard in workoutTemplateToStartedWorkout.
+    expect(() => workoutTemplateToStartWorkoutInput(owned, null)).toThrow(
+      'owner',
+    );
+    expect(
+      workoutTemplateToStartWorkoutInput(owned, 'u1').sourceTemplateId,
+    ).toBe(owned.id);
     // Incomplete sets never become targets on save-as-template.
     const partial: WorkoutShape = {
       ...finished,
@@ -526,7 +534,7 @@ describe('agent-020 draft-review findings', () => {
         ],
       })),
     };
-    const input = workoutTemplateToStartWorkoutInput(withEmpty);
+    const input = workoutTemplateToStartWorkoutInput(withEmpty, null);
     expect(input.exercises[0]?.sets).toHaveLength(2);
     expect(input.exercises[0]).not.toHaveProperty('id');
     const bad = draft();
@@ -653,6 +661,9 @@ describe('example templates (Quick start, Example Templates)', () => {
     expect(workout.sourceTemplateId).toBe(example.id);
     expect(workout.ownerUserId).toBe('u1');
     expect(listWorkoutTemplates([example], 'u1')).toHaveLength(1);
+    expect(
+      workoutTemplateToStartWorkoutInput(example, 'u1').sourceTemplateId,
+    ).toBe(example.id);
     expect(summarizeWorkoutTemplate(example, {}).isExample).toBe(true);
     const finished = { ...workout, status: 'finished' as const };
     expect(() =>

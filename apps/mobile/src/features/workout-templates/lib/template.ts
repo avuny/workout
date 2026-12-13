@@ -575,9 +575,15 @@ export interface StartWorkoutFromTemplateInput {
 
 export function workoutTemplateToStartWorkoutInput(
   template: WorkoutTemplate,
+  ownerUserId: string | null,
 ): StartWorkoutFromTemplateInput {
   if (template.deletedAt !== null) {
     throw new Error('A deleted template cannot be started.');
+  }
+  // Parity with workoutTemplateToStartedWorkout: examples start for
+  // anyone, a user's own template only for its owner.
+  if (!template.isExample && template.ownerUserId !== ownerUserId) {
+    throw new Error('A template can only be started by its owner.');
   }
   const draft = normalizeWorkoutTemplateDraft(workoutTemplateToDraft(template));
   return {
