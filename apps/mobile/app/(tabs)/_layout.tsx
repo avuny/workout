@@ -15,7 +15,7 @@ export default function TabsLayout() {
   if (!session) return <Redirect href="/sign-in" />;
   return (
     <>
-    <MinimizedWorkoutBarContainer onPress={() => router.push('/(tabs)/workout')} />
+    <MinimizedWorkoutBarContainer ownerUserId={session.userId} onPress={() => router.push('/(tabs)/workout')} />
     <Tabs>
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
       <Tabs.Screen name="history" options={{ title: 'History' }} />

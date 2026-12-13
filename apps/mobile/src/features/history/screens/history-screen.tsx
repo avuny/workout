@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   getLocalWorkoutRepository,
   parseWeightInput,
+  useOwnerUserId,
   type SetField,
   type WeightUnit,
   type WorkoutDetail,
@@ -19,11 +20,13 @@ import { historyEntries, type HistoryEntry } from '../lib/history';
  */
 export default function HistoryScreen({
   repository: injectedRepository,
-  ownerUserId = null,
+  ownerUserId: injectedOwnerUserId,
 }: {
   repository?: WorkoutRepository;
+  /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
 }) {
+  const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [details, setDetails] = useState<WorkoutDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,14 +57,14 @@ export default function HistoryScreen({
   }, [injectedRepository]);
 
   const reload = useCallback(async () => {
-    if (!repository) return;
+    if (!repository || !ownerReady) return;
     const [history, unit] = await Promise.all([
       repository.listHistory(ownerUserId),
       repository.getWeightUnit(),
     ]);
     setDetails(history);
     setWeightUnit(unit);
-  }, [ownerUserId, repository]);
+  }, [ownerReady, ownerUserId, repository]);
 
   useEffect(() => {
     let cancelled = false;

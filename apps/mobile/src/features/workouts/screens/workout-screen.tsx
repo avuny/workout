@@ -5,6 +5,7 @@ import type {
   ExercisePickerSource,
   WorkoutRepository,
 } from '../lib/repository';
+import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { SetField } from '../lib/set-inputs';
 import { parseWeightInput } from '../lib/units';
@@ -33,16 +34,18 @@ import type {
 export default function WorkoutScreen({
   repository: injectedRepository,
   pickerSource: injectedPickerSource,
-  ownerUserId = null,
+  ownerUserId: injectedOwnerUserId,
   entitlements = null,
   onFinished,
 }: {
   repository?: WorkoutRepository;
   pickerSource?: ExercisePickerSource;
+  /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
   entitlements?: Entitlements | null;
   onFinished?: (detail: WorkoutDetail) => void;
 }) {
+  const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [detail, setDetail] = useState<WorkoutDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +136,7 @@ export default function WorkoutScreen({
   );
 
   useEffect(() => {
-    if (!repository) return;
+    if (!repository || !ownerReady) return;
     let cancelled = false;
     (async () => {
       try {
@@ -154,7 +157,7 @@ export default function WorkoutScreen({
     return () => {
       cancelled = true;
     };
-  }, [apply, ownerUserId, repository]);
+  }, [apply, ownerReady, ownerUserId, repository]);
 
   async function run(action: () => Promise<WorkoutDetail | null>) {
     if (!repository) return;

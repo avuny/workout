@@ -8,6 +8,7 @@
  */
 export { default as WorkoutScreen } from './screens/workout-screen';
 export { MinimizedWorkoutBarContainer } from './screens/minimized-workout-bar-container';
+export { useOwnerUserId } from './hooks/use-owner-user-id';
 export { getLocalWorkoutRepository } from './lib/local-repository';
 export { ExercisePickerView } from './components/exercise-picker-view';
 export { MinimizedWorkoutBar } from './components/minimized-workout-bar';

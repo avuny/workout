@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { MinimizedWorkoutBar } from '../components/minimized-workout-bar';
+import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { WorkoutRepository } from '../lib/repository';
 import type { Workout } from '../types';
@@ -13,17 +14,20 @@ import type { Workout } from '../types';
  */
 export function MinimizedWorkoutBarContainer({
   repository: injectedRepository,
-  ownerUserId = null,
+  ownerUserId: injectedOwnerUserId,
   onPress,
 }: {
   repository?: WorkoutRepository;
+  /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
   onPress: () => void;
 }) {
+  const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
+    if (!ownerReady) return;
     let cancelled = false;
     async function refresh() {
       try {
@@ -36,15 +40,19 @@ export function MinimizedWorkoutBarContainer({
       }
     }
     void refresh();
+    // 1s display tick; re-read the DB only every 5th tick (5s), so
+    // the bar picks up start/finish/discard without a read per second.
+    let ticks = 0;
     const timer = setInterval(() => {
       setNow(new Date());
-      void refresh();
+      ticks += 1;
+      if (ticks % 5 === 0) void refresh();
     }, 1000);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [injectedRepository, ownerUserId]);
+  }, [injectedRepository, ownerReady, ownerUserId]);
 
   return (
     <MinimizedWorkoutBar

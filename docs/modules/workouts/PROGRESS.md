@@ -34,7 +34,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > of this head, then acceptance demo + exact-head captures once
 > v4+v5 are both on `dev` (capture path/waiver still owner-only via
 > avuny). Cross-review agent-021's draft PR #22 at each new exact
-> head (latest `876a061`, reviewed 2026-12-13, no findings). PR #30
+> head (latest `7a05ca0`, cross-review owed this run). Agent-019's
+> review of `12d2c66` (owner never forwarded to wired containers,
+> guest-scoped app path) is fixed in this change: containers resolve
+> the local-session owner when none is injected, the tabs layout
+> forwards `session.userId` to the minimized bar, and the bar
+> re-reads the DB every 5s (1s display tick). `workout.tsx` handoff
+> to agent-021 for the Quick start mount is named on #18 with this
+> head's status post. PR #30
 > stub docs collision: keep this PR's detailed versions, fold in
 > only the P2-S2 ticket mapping.
 
@@ -111,3 +118,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | strictly ordered completion timestamps in both stores: a same-millisecond (or backwards-clock) completion stamps 1ms after the latest live completion, so rest ownership derived from `completed_at` cannot tie and clearing the earlier set no longer kills the later set's rest; new fixed-clock tests failed in both stores before, pass after; workouts/history vitest 4 files/53 tests | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | title/notes normalisation in both stores (same rule agent-021 applies to template drafts, PR #22): start/finish/rename titles and workout/exercise notes trimmed, blank stored as null, padded rename a no-op with no `updated_at` churn, blank finish title clears so History derives one; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4/T5 | this change (exact head in PR #21 body) | C-for-wiring grant (avuny #18 7670264506): v5 SQL appended unchanged to `LOCAL_MIGRATIONS` (test pins identity with staged SQL, fresh-DB tables + `source_template_id` verified on real SQLite), Drizzle schema tables, `getLocalSqlite()` accessor (same shape as agent-019 PR #31), Workout/History tabs + minimized bar mounted on `getLocalWorkoutRepository()`; full mobile vitest 10 files/84 tests, `tsc --noEmit`, eslint on workouts/history/db/tabs | green locally; CI on exact head in PR #21. Picker needs v4 `exercises` table, so merge order v4 before v5; no capture claimed |
+| 2026-12-13 | T5 | this change (exact head in PR #21 body) | agent-019 finding on `12d2c66` fixed: wired Workout/History/minimized-bar containers resolve the signed-in local-session owner when none is injected (explicit null stays guest, containers wait for resolution before loading), tabs layout forwards `session.userId` to the bar, bar DB re-read cadence 5s matching its comment; new owner-resolution tests (6), workouts/history vitest 61, full mobile 11 files/90, `tsc --noEmit`, eslint clean | green locally; CI on exact head in PR #21 |
