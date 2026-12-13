@@ -846,6 +846,9 @@ export function createSqliteWorkoutRepository(
       const workout = await workoutById(workoutId);
       assertActive(workout);
       const set = await setById(workoutId, setId);
+      // Idempotent, parity with the in-memory store: re-completing
+      // keeps the original completedAt and running rest.
+      if (set.completedAt !== null) return detail(await workoutById(workoutId));
       const parent = await workoutExerciseById(
         workoutId,
         set.workoutExerciseId,
@@ -888,6 +891,7 @@ export function createSqliteWorkoutRepository(
       const workout = await workoutById(workoutId);
       assertActive(workout);
       const set = await setById(workoutId, setId);
+      if (set.completedAt === null) return detail(await workoutById(workoutId));
       const wasLatest = await ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
       await db.withTransactionAsync(async () => {

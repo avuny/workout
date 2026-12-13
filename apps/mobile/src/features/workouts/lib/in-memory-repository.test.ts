@@ -619,3 +619,40 @@ describe('move index validation at the repository boundary', () => {
     ]);
   });
 });
+
+describe('complete/uncomplete idempotency at the repository boundary', () => {
+  it('re-completing keeps the original completedAt and running rest; uncompleting an incomplete set is a no-op', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null);
+    let detail = await repo.addExercise(started.workout.id, bench.id);
+    const entryId = detail.exercises[0].workoutExercise.id;
+    detail = await repo.addSet(started.workout.id, entryId, {
+      weightKg: 60,
+      reps: 8,
+    });
+    const setId = detail.exercises[0].sets[0].id;
+
+    // Uncomplete before complete: nothing changes, no updated_at churn.
+    const beforeUncomplete = detail;
+    detail = await repo.uncompleteSet(started.workout.id, setId);
+    expect(detail.exercises[0].sets[0].completedAt).toBeNull();
+    expect(detail.exercises[0].sets[0].updatedAt).toBe(
+      beforeUncomplete.exercises[0].sets[0].updatedAt,
+    );
+    expect(detail.workout.updatedAt).toBe(beforeUncomplete.workout.updatedAt);
+
+    detail = await repo.completeSet(started.workout.id, setId);
+    const completedAt = detail.exercises[0].sets[0].completedAt;
+    const restEndsAt = detail.workout.restEndsAt;
+    const workoutUpdatedAt = detail.workout.updatedAt;
+    expect(completedAt).not.toBeNull();
+    expect(restEndsAt).not.toBeNull();
+
+    // A stale double-tap/retry must not re-stamp completion (which
+    // would also steal rest ownership) or restart the rest timer.
+    detail = await repo.completeSet(started.workout.id, setId);
+    expect(detail.exercises[0].sets[0].completedAt).toBe(completedAt);
+    expect(detail.workout.restEndsAt).toBe(restEndsAt);
+    expect(detail.workout.updatedAt).toBe(workoutUpdatedAt);
+  });
+});

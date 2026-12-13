@@ -72,6 +72,10 @@ export interface StartWorkoutOptions {
  *   `restSeconds` must be a finite positive integer (same rule
  *   agent-021 enforces for template rest, PR #22), so a NaN or
  *   negative rest can never reach `rest_ends_at` derivation;
+ * - complete/uncomplete are idempotent: re-completing a completed
+ *   set keeps its original `completedAt` and the running rest (a
+ *   stale double-tap must not steal rest ownership or restart the
+ *   timer), and uncompleting an incomplete set changes nothing;
  * - reorder targets are validated at this boundary: a non-finite or
  *   non-integer `toIndex` is refused (`position-invalid`) rather than
  *   silently reordering; out-of-range integers clamp to the ends;

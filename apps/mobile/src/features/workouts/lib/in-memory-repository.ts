@@ -527,6 +527,11 @@ export function createInMemoryWorkoutRepository(
       const workout = workoutById(workoutId);
       assertActive(workout);
       const set = setById(workoutId, setId);
+      // Idempotent: a stale double-tap/retry on an already-completed
+      // set keeps the original completedAt and running rest instead
+      // of re-stamping completion (which would steal rest ownership)
+      // and restarting the timer.
+      if (set.completedAt !== null) return detail(workout);
       const parent = workoutExerciseById(workoutId, set.workoutExerciseId);
       const exercise = exerciseById(parent.exerciseId);
       const measurements: SetMeasurements = {
@@ -553,6 +558,7 @@ export function createInMemoryWorkoutRepository(
       const workout = workoutById(workoutId);
       assertActive(workout);
       const set = setById(workoutId, setId);
+      if (set.completedAt === null) return detail(workout);
       const wasLatest = ownsRunningRest(workoutId, [set.completedAt]);
       set.completedAt = null;
       set.updatedAt = isoNow();
