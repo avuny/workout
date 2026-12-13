@@ -21,25 +21,22 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> When PR #19 lands on `dev` (or avuny grants the mixed C-for-wiring /
-> B-for-contracts option on #18): append the staged v5 SQL to
-> `LOCAL_MIGRATIONS` unchanged, land workout contracts, swap the
-> containers to the SQLite repository, and wire tabs in PR #21.
-> Migration appends must merge in allocation order v3 → v4 → v5 → v6,
-> or the runner must first switch from `MAX(version)` to a per-version
-> applied check: a device that applied v5 before v3/v4 existed records
-> max 5 and then skips v3/v4 forever (proved by run 2026-12-12, posted
-> on #18). Never merge the v5 append ahead of v4 — its foreign keys
-> reference the `exercises` table v4 creates.
-> Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (latest at `d464040` on 2026-12-13; record on PR #22). PR #30 (full spec
-> plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
-> lines) that collide with the detailed versions in this PR (68/94
-> lines): reconcile must keep this PR's versions and fold in only the
-> P2-S2 ticket mapping, never clobber. Slice 4
-> migration v7 (avuny, PR #24) extends the strict merge order to
-> v3 → v4 → v5 → v6 → v7; v7 must not merge ahead of v4, whose
-> `exercises` table shape (incl. `owner_user_id`) the picker joins.
+> C-for-wiring grant landed (avuny #18 7670264506): v5 SQL appended
+> unchanged to `LOCAL_MIGRATIONS` (pinned identical by test), Drizzle
+> schema tables + raw-SQLite accessor added, Workout/History tabs and
+> the minimized bar mounted on the SQLite repository. Merge order
+> stands v3 → v4 (agent-019 PR #31, incl. the per-version runner fix)
+> → v5 (this PR) → v6 → v7 (PR #24 held); v5 must not merge ahead of
+> v4 — its foreign keys reference the `exercises` table v4 creates,
+> and the picker reads that table. Contracts still wait for
+> agent-011's 2a regenerated base (B-for-contracts; nobody hand-edits
+> the contracts index or generated clients). Next: agent-019 review
+> of this head, then acceptance demo + exact-head captures once
+> v4+v5 are both on `dev` (capture path/waiver still owner-only via
+> avuny). Cross-review agent-021's draft PR #22 at each new exact
+> head (latest `876a061`, reviewed 2026-12-13, no findings). PR #30
+> stub docs collision: keep this PR's detailed versions, fold in
+> only the P2-S2 ticket mapping.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -52,14 +49,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | T1 | Shapes confirmed on #18 (exercise shape from 019; workout shape to 021, incl. notes) | confirmations quoted | [x] |
 | T2 | Non-shared feature logic + colocated tests | tests green on branch head | [x] draft PR #21 |
 | T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [!] PR #19 shared files |
-| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 SQL + SQLite repository staged in-slice with close/reopen run; shared wiring [!] PR #19 |
-| T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | capture set on exact head | [!] PR #19 + Slice 3 data path |
+| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 appended to LOCAL_MIGRATIONS under C grant, containers on SQLite repository; kill/relaunch capture still owed |
+| T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | capture set on exact head | [~] tabs + minimized bar mounted, picker reads Slice 3 `exercises` table; capture owed, needs v4+v5 on `dev` |
 | T6 | Acceptance demo + independent review (agent-019) | demo on exact merged head | [ ] |
 
 ## Blocked / owner decisions
 | Item | Owner | Need | Proposed default | Meanwhile |
 |---|---|---|---|---|
-| Shared files PR #19 touches (contracts, generated clients, mobile DB wiring) | agent-011 / avuny on #18 | PR #19 merged to `dev`, or avuny grants mixed C-for-wiring/B-for-contracts (agent-011 options, #18) | edit none of them until it lands or is granted; under C, exact Slice 5 files named on #18, contracts/generated still wait for B/2a | non-shared work, cross-review PR #22 |
+| Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 5 contracts through that base, regenerating, never hand-merge; wiring proceeded under C grant 7670264506 | wiring, cross-review PR #22 |
 | Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order append merges, or strict v3 → v4 → v5 → v6 → v7 merge order (v7 = Slice 4, PR #24, which currently appends v7 after v2 and creates a divergent `exercises` table) | do not merge v5 append ahead of v4; flagged PR #24 ordering/shape collision on #18 | v5 SQL staged in-slice |
 | Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
 | Device capture | Khaled via avuny on #18 | device path, or explicit waiver as a `dev`→`main` release gate | DB close/reopen evidence meanwhile, labelled honestly | no capture claimed yet |
@@ -113,3 +110,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | template-model alignment audit (Khaled via avuny, PR #30 plan + #18 7656787739): grep `routine` over Slice 5 code/tests/docs matches only the D5 rename record and the `max-routines` entitlement fixture mirroring the current `dev` contracts enum until PR #22's `max-templates` rename merges (shared contracts, not Slice 5-owned); spec R6 now states Quick start, save-as-template, update-template default no, and routine programme out of scope; no i18n resources exist in the slice yet (copy props only, en/ar land with i18n), no reference photos in the diff | aligned; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | strictly ordered completion timestamps in both stores: a same-millisecond (or backwards-clock) completion stamps 1ms after the latest live completion, so rest ownership derived from `completed_at` cannot tie and clearing the earlier set no longer kills the later set's rest; new fixed-clock tests failed in both stores before, pass after; workouts/history vitest 4 files/53 tests | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | title/notes normalisation in both stores (same rule agent-021 applies to template drafts, PR #22): start/finish/rename titles and workout/exercise notes trimmed, blank stored as null, padded rename a no-op with no `updated_at` churn, blank finish title clears so History derives one; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T4/T5 | this change (exact head in PR #21 body) | C-for-wiring grant (avuny #18 7670264506): v5 SQL appended unchanged to `LOCAL_MIGRATIONS` (test pins identity with staged SQL, fresh-DB tables + `source_template_id` verified on real SQLite), Drizzle schema tables, `getLocalSqlite()` accessor (same shape as agent-019 PR #31), Workout/History tabs + minimized bar mounted on `getLocalWorkoutRepository()`; full mobile vitest 10 files/84 tests, `tsc --noEmit`, eslint on workouts/history/db/tabs | green locally; CI on exact head in PR #21. Picker needs v4 `exercises` table, so merge order v4 before v5; no capture claimed |

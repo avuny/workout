@@ -7,6 +7,8 @@
  * contracts, never deep imports into this module's internals.
  */
 export { default as WorkoutScreen } from './screens/workout-screen';
+export { MinimizedWorkoutBarContainer } from './screens/minimized-workout-bar-container';
+export { getLocalWorkoutRepository } from './lib/local-repository';
 export { ExercisePickerView } from './components/exercise-picker-view';
 export { MinimizedWorkoutBar } from './components/minimized-workout-bar';
 export { WorkoutView } from './components/workout-view';

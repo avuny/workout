@@ -25,14 +25,13 @@ import { moveToPosition, previousHints } from './workout-logic';
  *
  * Mobile migration version v5 was allocated to agent-020 by avuny on
  * sync issue #18 (comment 7648615402: 019 v4, 020 v5, 021 v6);
- * versions are never self-picked. The v5 SQL lives here, inside the
- * workouts slice, until PR #19 lands: PR #19 touches the shared
- * mobile DB wiring (`src/db/migrations.ts`, `src/db/schema.ts`), and
- * nobody edits files PR #19 touches until it is on dev. When it
- * lands, this SQL is appended to LOCAL_MIGRATIONS as version 5
- * unchanged (after agent-019's v4, which creates the `exercises`
- * table these foreign keys reference) and the screen containers swap
- * the interim in-memory repository for this one.
+ * versions are never self-picked. Under avuny's C-for-wiring grant
+ * (#18 comment 7670264506) this SQL is appended unchanged to
+ * LOCAL_MIGRATIONS as version 5 (pinned identical by test); merge
+ * order is v3 -> v4 -> v5 -> v6 -> v7, and v5 must not merge ahead
+ * of agent-019's v4, which creates the `exercises` table these
+ * foreign keys reference. The Workout/History containers use this
+ * store via `getLocalWorkoutRepository()`.
  *
  * The local DB is the source of truth: every change writes here
  * immediately in a transaction, elapsed and rest time derive from

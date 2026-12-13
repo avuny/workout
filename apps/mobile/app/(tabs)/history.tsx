@@ -1,2 +1,5 @@
-import { Text, View } from 'react-native';
-export default function Screen() { return <View><Text>history</Text></View>; }
+import { HistoryScreen } from '../../src/features/history';
+
+export default function Screen() {
+  return <HistoryScreen />;
+}

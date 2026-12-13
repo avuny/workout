@@ -5,6 +5,7 @@ import type {
   ExercisePickerSource,
   WorkoutRepository,
 } from '../lib/repository';
+import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { SetField } from '../lib/set-inputs';
 import { parseWeightInput } from '../lib/units';
 import { canAddExercise } from '../lib/workout-logic';
@@ -23,20 +24,21 @@ import type {
  * first and renders the persisted detail it returns; no screen state
  * is the source of truth and nothing here awaits the network.
  *
- * The repository and picker source are injected so the SQLite
- * implementation and Slice 3's exercises module can replace the
- * interim implementations without touching this screen. Routes stay
- * thin and decide navigation through `onFinished`.
+ * The repository and picker source are injectable for tests; by
+ * default both are the SQLite workout store on the local DB
+ * (migration v5), whose picker reads the Slice 3 `exercises` table
+ * (migration v4) owner-scoped. Routes stay thin and decide
+ * navigation through `onFinished`.
  */
 export default function WorkoutScreen({
-  repository,
-  pickerSource,
+  repository: injectedRepository,
+  pickerSource: injectedPickerSource,
   ownerUserId = null,
   entitlements = null,
   onFinished,
 }: {
-  repository: WorkoutRepository;
-  pickerSource: ExercisePickerSource;
+  repository?: WorkoutRepository;
+  pickerSource?: ExercisePickerSource;
   ownerUserId?: string | null;
   entitlements?: Entitlements | null;
   onFinished?: (detail: WorkoutDetail) => void;
@@ -55,6 +57,32 @@ export default function WorkoutScreen({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const mounted = useRef(true);
+  const [repository, setRepository] = useState<WorkoutRepository | null>(
+    injectedRepository ?? null,
+  );
+  const [pickerSource, setPickerSource] = useState<ExercisePickerSource | null>(
+    injectedPickerSource ?? null,
+  );
+
+  useEffect(() => {
+    if (injectedRepository && injectedPickerSource) return;
+    let cancelled = false;
+    getLocalWorkoutRepository()
+      .then((local) => {
+        if (cancelled) return;
+        setRepository((current) => current ?? local);
+        setPickerSource((current) => current ?? local);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('Your workout could not be loaded from this device.');
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [injectedPickerSource, injectedRepository]);
 
   useEffect(() => {
     mounted.current = true;
@@ -72,7 +100,7 @@ export default function WorkoutScreen({
 
   const loadHints = useCallback(
     async (next: WorkoutDetail | null) => {
-      if (!next) {
+      if (!next || !repository) {
         setHints({});
         return;
       }
@@ -105,6 +133,7 @@ export default function WorkoutScreen({
   );
 
   useEffect(() => {
+    if (!repository) return;
     let cancelled = false;
     (async () => {
       try {
@@ -128,6 +157,7 @@ export default function WorkoutScreen({
   }, [apply, ownerUserId, repository]);
 
   async function run(action: () => Promise<WorkoutDetail | null>) {
+    if (!repository) return;
     try {
       await apply(await action());
     } catch (caught) {
@@ -140,7 +170,7 @@ export default function WorkoutScreen({
   }
 
   async function openPicker() {
-    if (!detail) return;
+    if (!detail || !pickerSource) return;
     const decision = canAddExercise(detail.exercises.length, entitlements);
     if (!decision.allowed) {
       setError(
@@ -160,7 +190,7 @@ export default function WorkoutScreen({
   }
 
   function onSetFieldChange(setId: string, field: SetField, input: string) {
-    if (!detail) return;
+    if (!detail || !repository) return;
     const workoutId = detail.workout.id;
     if (field === 'weightKg') {
       const parsed = parseWeightInput(input, weightUnit);
@@ -182,6 +212,7 @@ export default function WorkoutScreen({
     void run(() => repository.updateSet(workoutId, setId, { [field]: value }));
   }
 
+  const repo = repository;
   if (pickerOpen) {
     return (
       <ExercisePickerView
@@ -201,9 +232,7 @@ export default function WorkoutScreen({
         onSelect={(exercise) => {
           setPickerOpen(false);
           if (detail)
-            void run(() =>
-              repository.addExercise(detail.workout.id, exercise.id),
-            );
+            void run(() => repo!.addExercise(detail.workout.id, exercise.id));
         }}
         query={pickerQuery}
       />
@@ -247,16 +276,14 @@ export default function WorkoutScreen({
       onAddExercise={() => void openPicker()}
       onAddSet={(workoutExerciseId) => {
         if (detail)
-          void run(() =>
-            repository.addSet(detail.workout.id, workoutExerciseId),
-          );
+          void run(() => repo!.addSet(detail.workout.id, workoutExerciseId));
       }}
       onCancelDiscard={() => setConfirmingDiscard(false)}
       onConfirmDiscard={() => {
         setConfirmingDiscard(false);
         if (detail)
           void run(async () => {
-            await repository.discardWorkout(detail.workout.id);
+            await repo!.discardWorkout(detail.workout.id);
             return null;
           });
       }}
@@ -264,7 +291,7 @@ export default function WorkoutScreen({
       onFinish={() => {
         if (!detail) return;
         void run(async () => {
-          const finished = await repository.finishWorkout(detail.workout.id);
+          const finished = await repo!.finishWorkout(detail.workout.id);
           onFinished?.(finished);
           return null;
         });
@@ -272,39 +299,34 @@ export default function WorkoutScreen({
       onMoveExercise={(workoutExerciseId, toIndex) => {
         if (detail)
           void run(() =>
-            repository.moveExercise(
-              detail.workout.id,
-              workoutExerciseId,
-              toIndex,
-            ),
+            repo!.moveExercise(detail.workout.id, workoutExerciseId, toIndex),
           );
       }}
       onRemoveExercise={(workoutExerciseId) => {
         if (detail)
           void run(() =>
-            repository.removeExercise(detail.workout.id, workoutExerciseId),
+            repo!.removeExercise(detail.workout.id, workoutExerciseId),
           );
       }}
       onRemoveSet={(setId) => {
-        if (detail)
-          void run(() => repository.removeSet(detail.workout.id, setId));
+        if (detail) void run(() => repo!.removeSet(detail.workout.id, setId));
       }}
       onSetFieldChange={onSetFieldChange}
       onSkipRest={() => {
-        if (detail) void run(() => repository.skipRest(detail.workout.id));
+        if (detail) void run(() => repo!.skipRest(detail.workout.id));
       }}
-      onStart={() => void run(() => repository.startWorkout(ownerUserId))}
+      onStart={() => void run(() => repo!.startWorkout(ownerUserId))}
       onToggleSetComplete={(set: WorkoutSet) => {
         if (!detail) return;
         void run(() =>
           set.completedAt
-            ? repository.uncompleteSet(detail.workout.id, set.id)
-            : repository.completeSet(detail.workout.id, set.id),
+            ? repo!.uncompleteSet(detail.workout.id, set.id)
+            : repo!.completeSet(detail.workout.id, set.id),
         );
       }}
       onWeightUnitChange={(unit) => {
         setWeightUnit(unit);
-        void repository.setWeightUnit(unit).catch(() => {
+        void repo!.setWeightUnit(unit).catch(() => {
           setError('That setting could not be saved on this device.');
         });
       }}

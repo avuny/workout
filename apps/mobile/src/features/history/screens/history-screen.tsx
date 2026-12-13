@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  getLocalWorkoutRepository,
   parseWeightInput,
   type SetField,
   type WeightUnit,
@@ -12,14 +13,15 @@ import { historyEntries, type HistoryEntry } from '../lib/history';
 
 /**
  * History tab container: owns local data and error state, renders
- * pure views. Reads and writes local data only through the injected
- * workout repository; routes stay thin.
+ * pure views. Reads and writes local data only through the workout
+ * repository (injectable for tests; by default the SQLite store on
+ * the local DB, migration v5); routes stay thin.
  */
 export default function HistoryScreen({
-  repository,
+  repository: injectedRepository,
   ownerUserId = null,
 }: {
-  repository: WorkoutRepository;
+  repository?: WorkoutRepository;
   ownerUserId?: string | null;
 }) {
   const [details, setDetails] = useState<WorkoutDetail[]>([]);
@@ -29,8 +31,30 @@ export default function HistoryScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [repository, setRepository] = useState<WorkoutRepository | null>(
+    injectedRepository ?? null,
+  );
+
+  useEffect(() => {
+    if (injectedRepository) return;
+    let cancelled = false;
+    getLocalWorkoutRepository()
+      .then((local) => {
+        if (!cancelled) setRepository(local);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('History could not be loaded from this device.');
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [injectedRepository]);
 
   const reload = useCallback(async () => {
+    if (!repository) return;
     const [history, unit] = await Promise.all([
       repository.listHistory(ownerUserId),
       repository.getWeightUnit(),
@@ -61,6 +85,7 @@ export default function HistoryScreen({
     entries.find((entry) => entry.detail.workout.id === selectedId) ?? null;
 
   async function run(action: () => Promise<void>) {
+    if (!repository) return;
     try {
       await action();
       setError(null);
@@ -84,7 +109,7 @@ export default function HistoryScreen({
         return;
       }
       void run(async () => {
-        await repository.updateSet(workoutId, setId, {
+        await repository!.updateSet(workoutId, setId, {
           weightKg: parsed.weightKg,
         });
       });
@@ -97,7 +122,7 @@ export default function HistoryScreen({
       return;
     }
     void run(async () => {
-      await repository.updateSet(workoutId, setId, { [field]: value });
+      await repository!.updateSet(workoutId, setId, { [field]: value });
     });
   }
 
@@ -130,7 +155,7 @@ export default function HistoryScreen({
         onConfirmDelete={() => {
           const workoutId = selected.detail.workout.id;
           void run(async () => {
-            await repository.deleteHistoryWorkout(workoutId);
+            await repository!.deleteHistoryWorkout(workoutId);
             setSelectedId(null);
             setConfirmingDelete(false);
           });
@@ -140,7 +165,7 @@ export default function HistoryScreen({
           const workoutId = selected.detail.workout.id;
           const title = titleDraft.trim();
           void run(async () => {
-            await repository.renameWorkout(workoutId, title || null);
+            await repository!.renameWorkout(workoutId, title || null);
           });
         }}
         onSetFieldChange={onSetFieldChange}
