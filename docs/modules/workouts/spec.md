@@ -77,11 +77,17 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   child deletion time (same rule agent-021 applies in PR #22).
 - R5 Limits checked through entitlements (`max-exercises-per-workout`),
   never plan names; an absent limit does not block until Slice 7.
-- R6 Template-started workouts copy template data atomically and carry
-  `sourceTemplateId`; editing the workout never writes template rows.
-  `workouts.notes` and `workout_exercises.notes` mirror the template
-  notes so template start, save-as-template and accepted
-  update-from-workout are lossless (confirmed with agent-021 on #18).
+- R6 A workout template is one reusable session in the Workout tab
+  under Quick start (Slice 6, agent-021); "routine" is the future
+  programme module across days and is not built in this slice.
+  Template-started workouts copy the template atomically and carry
+  `sourceTemplateId`; edits during the workout never change the
+  template. Finishing offers "Save as template"; "Update template
+  from workout" defaults to no update and applies only on explicit
+  accept. `workouts.notes` and `workout_exercises.notes` mirror the
+  template notes so template start, save-as-template and accepted
+  update-from-workout are lossless (shape confirmed with agent-021
+  on #18; no second template shape is invented here).
 
 ## 10. Acceptance criteria
 Start workout → add 2 exercises, log sets, rest timer runs → kill app →
