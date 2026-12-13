@@ -89,7 +89,7 @@ export default function WorkoutTemplateEditorScreen(
       if (result.ok) {
         props.onSaved(result.template);
       } else {
-        setErrors(result.errors);
+        setErrors(result.errors.map((code) => copy.errors[code]));
       }
     } catch {
       setErrors([copy.saveError]);

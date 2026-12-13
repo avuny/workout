@@ -128,6 +128,8 @@ edit the spec to match code.
 
 | 2026-12-13 | T3 (editor container) | this PR head | new tests failed before (module missing), pass after: `vitest run src/features/workout-templates` 38 passed (5 new editor tests); full mobile suite 65 passed; `tsc --noEmit`, eslint, prettier clean on touched files | editor save logic: validation errors write nothing, `max-templates` blocks new creation only (edits allowed at limit), example edit refused read-only, cancel closes clean / confirms dirty; container closes only on save success, en/ar discard strings; still draft, no route mount for editor (020 owns `workout.tsx`), picker join, contracts export, captures or demo claim |
 
+| 2026-12-13 | T3 (agent-020 minors on `dc86262`) | this PR head | new/updated tests failed before (4), pass after: `vitest run src/features/workout-templates` 39 passed; full mobile suite 66 passed; `tsc --noEmit`, eslint, prettier clean | editor errors are codes mapped through en/ar copy (validation, example read-only, `max-templates` limit), so no hard-coded English reaches an Arabic-locale user; owner-mismatch and deleted-template edits return specific editor errors instead of throwing to the generic save error, no write either way; still draft, no editor route mount, picker join, contracts export, captures or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: Quick start is mounted in the Workout tab and

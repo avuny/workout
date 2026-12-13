@@ -9,6 +9,7 @@ import {
   draftToWorkoutTemplate,
   isWorkoutTemplateDraftDirty,
   validateWorkoutTemplateDraft,
+  type WorkoutTemplateValidationErrorCode,
 } from './template';
 
 /**
@@ -18,8 +19,17 @@ import {
  * refused here as well as in the repository, so the editor can show
  * the reason instead of failing on save. Local DB only, no network.
  */
+/** Error codes only; the screen maps them to localised copy (en/ar). */
+export type WorkoutTemplateEditorErrorCode =
+  | WorkoutTemplateValidationErrorCode
+  | 'example-read-only'
+  | 'template-limit'
+  | 'owner-mismatch'
+  | 'template-deleted';
+
 export type SaveWorkoutTemplateDraftResult =
-  { ok: true; template: WorkoutTemplate } | { ok: false; errors: string[] };
+  | { ok: true; template: WorkoutTemplate }
+  | { ok: false; errors: WorkoutTemplateEditorErrorCode[] };
 
 export async function saveWorkoutTemplateDraft(input: {
   draft: WorkoutTemplateDraft;
@@ -32,19 +42,25 @@ export async function saveWorkoutTemplateDraft(input: {
   now: string;
 }): Promise<SaveWorkoutTemplateDraftResult> {
   if (input.existing?.isExample) {
-    return { ok: false, errors: ['Example templates are read-only.'] };
+    return { ok: false, errors: ['example-read-only'] };
+  }
+  if (input.existing && input.existing.deletedAt !== null) {
+    return { ok: false, errors: ['template-deleted'] };
+  }
+  if (input.existing && input.existing.ownerUserId !== input.ownerUserId) {
+    return { ok: false, errors: ['owner-mismatch'] };
   }
   const errors = validateWorkoutTemplateDraft(
     input.draft,
     input.exerciseTypesById,
   );
   if (errors.length > 0) {
-    return { ok: false, errors: errors.map((error) => error.message) };
+    return { ok: false, errors: errors.map((error) => error.code) };
   }
   if (!input.existing) {
     const count = await input.repository.count(input.ownerUserId);
     if (!canCreateWorkoutTemplate(count, input.limits).allowed) {
-      return { ok: false, errors: ['Template limit reached.'] };
+      return { ok: false, errors: ['template-limit'] };
     }
   }
   const template = draftToWorkoutTemplate(

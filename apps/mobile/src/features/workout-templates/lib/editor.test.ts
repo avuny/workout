@@ -76,7 +76,7 @@ describe('workout template editor save/cancel', () => {
       repository,
       newId: ids(),
     });
-    expect(result).toEqual({ ok: false, errors: ['Title is required.'] });
+    expect(result).toEqual({ ok: false, errors: ['title-required'] });
     await expect(repository.count('user-a')).resolves.toBe(0);
   });
 
@@ -92,7 +92,7 @@ describe('workout template editor save/cancel', () => {
         limits,
         newId: ids(),
       }),
-    ).resolves.toEqual({ ok: false, errors: ['Template limit reached.'] });
+    ).resolves.toEqual({ ok: false, errors: ['template-limit'] });
     const edit = await saveWorkoutTemplateDraft({
       ...base,
       draft: draft('Renamed'),
@@ -118,8 +118,33 @@ describe('workout template editor save/cancel', () => {
       }),
     ).resolves.toEqual({
       ok: false,
-      errors: ['Example templates are read-only.'],
+      errors: ['example-read-only'],
     });
+  });
+
+  it('returns a specific error for another owner or a deleted template', async () => {
+    const mine = existing();
+    const repository = createInMemoryWorkoutTemplateRepository([mine]);
+    await expect(
+      saveWorkoutTemplateDraft({
+        ...base,
+        ownerUserId: 'user-b',
+        draft: draft('Hijack'),
+        existing: mine,
+        repository,
+        newId: ids(),
+      }),
+    ).resolves.toEqual({ ok: false, errors: ['owner-mismatch'] });
+    await expect(
+      saveWorkoutTemplateDraft({
+        ...base,
+        draft: draft('Revive'),
+        existing: { ...mine, deletedAt: NOW },
+        repository,
+        newId: ids(),
+      }),
+    ).resolves.toEqual({ ok: false, errors: ['template-deleted'] });
+    await expect(repository.count('user-a')).resolves.toBe(1);
   });
 
   it('cancel closes when clean and confirms when dirty', () => {

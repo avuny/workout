@@ -61,8 +61,21 @@ export function normalizeWorkoutTemplateDraft(
   };
 }
 
+export type WorkoutTemplateValidationErrorCode =
+  | 'title-required'
+  | 'exercises-required'
+  | 'rest-invalid'
+  | 'unknown-exercise'
+  | 'weight-invalid'
+  | 'reps-invalid'
+  | 'duration-invalid'
+  | 'distance-invalid'
+  | 'target-field-not-used';
+
 export interface WorkoutTemplateValidationError {
   path: string;
+  /** Stable code; the editor maps it to localised copy (en/ar). */
+  code: WorkoutTemplateValidationErrorCode;
   message: string;
 }
 
@@ -78,12 +91,14 @@ function validateTargetSet(
   ) {
     errors.push({
       path: `${path}.weightKg`,
+      code: 'weight-invalid',
       message: 'Weight must be zero or more.',
     });
   }
   if (set.reps !== null && !(Number.isInteger(set.reps) && set.reps > 0)) {
     errors.push({
       path: `${path}.reps`,
+      code: 'reps-invalid',
       message: 'Reps must be a positive whole number.',
     });
   }
@@ -93,6 +108,7 @@ function validateTargetSet(
   ) {
     errors.push({
       path: `${path}.durationSeconds`,
+      code: 'duration-invalid',
       message: 'Duration must be zero or more whole seconds.',
     });
   }
@@ -102,6 +118,7 @@ function validateTargetSet(
   ) {
     errors.push({
       path: `${path}.distanceMeters`,
+      code: 'distance-invalid',
       message: 'Distance must be zero or more.',
     });
   }
@@ -111,6 +128,7 @@ function validateTargetSet(
       if (set[field] !== null && !allowed.includes(field)) {
         errors.push({
           path: `${path}.${field}`,
+          code: 'target-field-not-used',
           message: `This exercise type does not use ${field}.`,
         });
       }
@@ -129,10 +147,18 @@ export function validateWorkoutTemplateDraft(
   const normalized = normalizeWorkoutTemplateDraft(draft);
   const errors: WorkoutTemplateValidationError[] = [];
   if (!normalized.title) {
-    errors.push({ path: 'title', message: 'Title is required.' });
+    errors.push({
+      path: 'title',
+      code: 'title-required',
+      message: 'Title is required.',
+    });
   }
   if (normalized.exercises.length === 0) {
-    errors.push({ path: 'exercises', message: 'Add at least one exercise.' });
+    errors.push({
+      path: 'exercises',
+      code: 'exercises-required',
+      message: 'Add at least one exercise.',
+    });
   }
   normalized.exercises.forEach((exercise, exerciseIndex) => {
     const path = `exercises.${exerciseIndex}`;
@@ -143,12 +169,17 @@ export function validateWorkoutTemplateDraft(
     )) {
       errors.push({
         path: `${path}.restSeconds`,
+        code: 'rest-invalid',
         message: 'Rest must be a positive whole number of seconds.',
       });
     }
     const exerciseType = exerciseTypesById[exercise.exerciseId];
     if (!exerciseType) {
-      errors.push({ path: `${path}.exerciseId`, message: 'Unknown exercise.' });
+      errors.push({
+        path: `${path}.exerciseId`,
+        code: 'unknown-exercise',
+        message: 'Unknown exercise.',
+      });
     }
     exercise.sets.forEach((set, setIndex) => {
       validateTargetSet(set, exerciseType, `${path}.sets.${setIndex}`, errors);

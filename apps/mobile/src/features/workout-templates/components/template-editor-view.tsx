@@ -1,4 +1,5 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
+import type { WorkoutTemplateEditorErrorCode } from '../lib/editor';
 import type { WorkoutTemplateDraft } from '../types';
 
 export interface WorkoutTemplateEditorCopy {
@@ -17,6 +18,7 @@ export interface WorkoutTemplateEditorCopy {
   keepEditing: string;
   discard: string;
   saveError: string;
+  errors: Record<WorkoutTemplateEditorErrorCode, string>;
 }
 
 export interface WorkoutTemplateEditorViewProps {

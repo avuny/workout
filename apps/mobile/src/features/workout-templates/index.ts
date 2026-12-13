@@ -12,6 +12,7 @@ export {
   cancelWorkoutTemplateEditor,
   saveWorkoutTemplateDraft,
   type SaveWorkoutTemplateDraftResult,
+  type WorkoutTemplateEditorErrorCode,
 } from './lib/editor';
 export { default as WorkoutTemplateListView } from './components/template-list-view';
 export { default as WorkoutTemplateEditorView } from './components/template-editor-view';
