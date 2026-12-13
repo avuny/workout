@@ -1,3 +1,5 @@
+> Pointer only: templates progress lives in `docs/modules/workout-templates/PROGRESS.md`; routine programme progress in `docs/modules/routine-programme/PROGRESS.md`.
+
 # routines progress
 
 Update in every PR touching this module; tick only with exact-head evidence (run/capture/response) in verification log. Captures in `captures/`.

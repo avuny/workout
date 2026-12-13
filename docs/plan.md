@@ -1,6 +1,8 @@
 # Workout full plan — spec ticket map
 
-Rebuilt 12 Dec 2026 from Khaled's starter spec. Every ticket maps to one module (`docs/modules/<module>/spec.md` + `PROGRESS.md` + `captures/`), an issue/epic, state and dependencies. No ticket lives only in chat.
+Rebuilt 12 Dec 2026 from Khaled's starter spec. Every ticket maps to one module (`docs/modules/<module>/spec.md` + `PROGRESS.md` + `captures/`), an issue/epic, state and dependencies. No ticket lives only in chat. Ticket ids (P1/P2/P3-…) come from Khaled's starter spec as recorded in the epic bodies and single-ticket issues; `docs/spec.md` carries the prose without ids.
+
+Landing order: PR #23 (module-docs structure, rule and templates) lands first; this PR is then rebased onto the updated `dev` before merge, so shared module-doc paths are reconciled once, not merged as parallel copies. Onboarding module docs are owned by PR #19 and are not duplicated here.
 
 ## Order
 1. Auth core done on dev; finish providers/decisions (#5→#4→#6/#7), app-shell #25.
