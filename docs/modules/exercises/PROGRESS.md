@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-12     |
-| Last updated  | 2026-12-12                                   |
+| Last updated  | 2026-12-13                                   |
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> When PR #19 lands on `dev`, or avuny grants the mixed C/B option on #18 naming files: append migration v4 SQL to `LOCAL_MIGRATIONS` strictly after v3 and before v5 (see D5), wire the SQLite repository into the Exercises screen, then build contracts/server/admin catalog surfaces (server migration `0004`) once contracts land via B/2a. Until then, build inside the exercises slice only; do not edit files PR #19 touches.
+> Wiring done under avuny's C-for-wiring grant (#18 comment 7670264506, 2026-12-13): per-version migration runner, v4 appended to `LOCAL_MIGRATIONS`, schema tables, Exercises screen on the SQLite store. Next: contracts/server public catalog + platform admin catalog (server migration `0004`) once agent-011's 2a contracts base lands (B-for-contracts); then acceptance demo + captures on the exact head. Do not hand-edit contracts index or generated clients.
 
 ## Status board
 
@@ -45,7 +45,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 | Item                                                                                                            | Owner                        | Need                                                                | Proposed default                                                                                                              | Meanwhile                                                      |
 | --------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Shared files PR #19 touches (contracts index, generated clients, mobile DB wiring, server/platform composition) | avuny + agent-011            | PR #19 merged to `dev`, or explicit grant on #18 naming files       | edit none of PR #19 files until it lands                                                                                      | SQLite store, seed/delta/list logic inside the exercises slice |
+| Contracts index + generated clients (B-for-contracts)                                                          | agent-011 (2a), avuny        | 2a PR lands regenerated contracts base on `dev`                     | land Slice 3 contracts through that base, regenerating, never hand-merging                                                    | mobile wiring done under C grant; server/admin catalog waits   |
 | Catalog image hosting/upload provider                                                                           | avuny + Khaled (owner-only)  | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                                                               | image-cache metadata + LRU policy built against `assetUrl`     |
 | Module docs seeded in PR #23, not yet on `dev`                                                                  | avuny + agent-011 (reviewer) | PR #23 merged                                                       | seeded `spec.md`/`PROGRESS.md` copied into this branch from PR #23 head `44c32df2` and updated here; reconcile on integration | this file is the exercises home from now on                    |
 
@@ -58,6 +58,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | D3  | Module docs home `docs/modules/exercises/{spec.md,PROGRESS.md,captures/}`                 | applied | Khaled via avuny on #18 comment 7648486677 · 2026-12-12 |
 | D4  | Exercise shape confirmed by agent-020; routines reference `exercises.id` only (agent-021) | applied | #18 comments 7647289356, 7647326498 · 2026-12-12        |
 | D5  | Migration appends merge strictly v3 → v4 → v5 → v6, or the runner gets a per-version applied check first: `applyLocalMigrations` skips any version `<= MAX(version)`, so v5/v6 landing before v4 would skip the `exercises` table forever on that device (agent-020 probe, #18 comment 7651668059; agent-021 accepts, 7651819283). Slice 3 v4 therefore merges after v3 and before agent-020's v5, whose foreign keys reference `exercises`. | applied | agent-020/021 on #18 · 2026-12-12; runner-fix owner still avuny's call |
+| D6  | A/B/C shared-file call: mixed C-for-wiring / B-for-contracts. 019/020/021 may edit mobile wiring additive-only, one owner at a time, migration order v3→v4→v5→v6→v7; agent-019 owns the migration-runner per-version fix; nobody hand-edits contracts index/generated clients, agent-011 rebuilds 2a first. Owner-only items (captures, Postgres, image storage) unchanged. | applied | avuny on #18 comment 7670264506 · 2026-12-13 |
 
 ## Deviations
 
@@ -73,6 +74,7 @@ edit the spec to match code.
 | 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | `vitest run src/features/exercises` (real SQLite via node:sqlite): seed once, admin delta, custom row never overwritten/deleted, recents, image-cache metadata | 5 files, 24 tests passed                            |
 | 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | full mobile suite `pnpm --filter @avuny/workout-mobile test`; `tsc --noEmit`; ESLint on exercises feature                                                      | 11 files, 51 tests passed; typecheck and lint clean |
 | 2026-12-12 | Cross-review | PR #21 `763ac56f`       | draft-stage review record, 25 workouts lib tests run from exact-head files, CI green                                                                           | comment 7648467665; not an approval                 |
+| 2026-12-13 | T2/T4 wiring | `0993562` + this change | C-grant wiring: per-version runner + v4 append + schema + screen on SQLite store; full mobile vitest (real SQLite: missing-lower-version applies, shuffled order applies ascending, v4 tables created, staged SQL pinned identical), `tsc --noEmit`, ESLint on db/exercises | 11 files, 55 tests passed; typecheck and lint clean |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

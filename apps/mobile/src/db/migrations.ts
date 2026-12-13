@@ -27,6 +27,55 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     version: 2,
     sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
   },
+  {
+    // Exercises catalog + offline list (Slice 3, #11). Version v4 was
+    // allocated to agent-019 by avuny on sync issue #18 (comment
+    // 7648615402); SQL appended unchanged from the staged
+    // EXERCISES_MIGRATION_V4_SQL in the exercises slice under the
+    // C-for-wiring grant (#18 comment 7670264506). v3 (Slice 2 cache)
+    // may land before or after this on a given device; the per-version
+    // runner below applies whichever is missing, so neither is skipped.
+    version: 4,
+    sql: `
+CREATE TABLE IF NOT EXISTS exercises (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  equipment TEXT NOT NULL,
+  primary_muscle TEXT NOT NULL,
+  secondary_muscles TEXT NOT NULL DEFAULT '[]',
+  exercise_type TEXT NOT NULL,
+  asset_url TEXT,
+  is_custom INTEGER NOT NULL DEFAULT 0,
+  owner_user_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT,
+  catalog_version INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS exercises_deleted_name_idx
+  ON exercises(deleted_at, name);
+CREATE INDEX IF NOT EXISTS exercises_equipment_idx
+  ON exercises(equipment);
+CREATE INDEX IF NOT EXISTS exercises_primary_muscle_idx
+  ON exercises(primary_muscle);
+CREATE TABLE IF NOT EXISTS catalog_state (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  version INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exercise_recents (
+  exercise_id TEXT PRIMARY KEY NOT NULL REFERENCES exercises(id),
+  viewed_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exercise_image_cache (
+  exercise_id TEXT PRIMARY KEY NOT NULL REFERENCES exercises(id),
+  asset_url TEXT NOT NULL,
+  local_uri TEXT NOT NULL,
+  byte_size INTEGER NOT NULL,
+  last_accessed_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 export interface MigrationDb {
@@ -34,16 +83,31 @@ export interface MigrationDb {
   getFirstAsync<T>(sql: string): Promise<T | null>;
 }
 
-/** Applies pending migrations in order; preserves existing data on upgrade. */
-export async function applyLocalMigrations(db: MigrationDb): Promise<number> {
+/**
+ * Applies pending migrations in ascending version order; preserves
+ * existing data on upgrade. Each version is checked against its own
+ * `_migrations` row (per-version fix, agent-019 under the #18
+ * C-for-wiring grant, comment 7670264506): slices append staged
+ * migrations in allocation order v3 -> v4 -> v5 -> v6, but a device
+ * may receive them out of order across app releases, and a
+ * `version <= MAX(version)` skip would then drop the missing lower
+ * migration forever. Returns the highest version in the list.
+ */
+export async function applyLocalMigrations(
+  db: MigrationDb,
+  migrations: ReadonlyArray<{ version: number; sql: string }> = LOCAL_MIGRATIONS,
+): Promise<number> {
   await db.execAsync('CREATE TABLE IF NOT EXISTS _migrations (version INTEGER PRIMARY KEY NOT NULL);');
-  const row = await db.getFirstAsync<{ version: number | null }>('SELECT MAX(version) AS version FROM _migrations;');
-  let current = row?.version ?? 0;
-  for (const migration of LOCAL_MIGRATIONS) {
-    if (migration.version <= current) continue;
-    await db.execAsync(migration.sql);
-    await db.execAsync(`INSERT INTO _migrations (version) VALUES (${migration.version});`);
-    current = migration.version;
+  let highest = 0;
+  for (const migration of [...migrations].sort((a, b) => a.version - b.version)) {
+    const applied = await db.getFirstAsync<{ version: number }>(
+      `SELECT version FROM _migrations WHERE version = ${migration.version};`,
+    );
+    if (!applied) {
+      await db.execAsync(migration.sql);
+      await db.execAsync(`INSERT INTO _migrations (version) VALUES (${migration.version});`);
+    }
+    highest = Math.max(highest, migration.version);
   }
-  return current;
+  return highest;
 }

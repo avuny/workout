@@ -3,10 +3,8 @@ import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
 import type { Equipment, Muscle } from '../lib/enums';
 import { filterExercises, type ExerciseRecents } from '../lib/exercise-list';
-import {
-  createSeedExerciseRepository,
-  type ExerciseRepository,
-} from '../lib/repository';
+import { getLocalExerciseRepository } from '../lib/local-repository';
+import type { ExerciseRepository } from '../lib/repository';
 import type { ExerciseListMode, LocalExercise } from '../types';
 
 /**
@@ -15,10 +13,13 @@ import type { ExerciseListMode, LocalExercise } from '../types';
  * work that lands with the server catalog and never blocks this screen.
  */
 export default function ExercisesScreen({
-  repository = createSeedExerciseRepository(),
+  repository: injectedRepository,
 }: {
   repository?: ExerciseRepository;
 }) {
+  const [repository, setRepository] = useState<ExerciseRepository | null>(
+    injectedRepository ?? null,
+  );
   const [exercises, setExercises] = useState<LocalExercise[]>([]);
   const [recents, setRecents] = useState<ExerciseRecents>({});
   const [loading, setLoading] = useState(true);
@@ -34,10 +35,12 @@ export default function ExercisesScreen({
     let cancelled = false;
     (async () => {
       try {
-        const [rows, viewed] = await Promise.all([
-          repository.list(),
-          repository.recents(),
-        ]);
+        // Default path: SQLite catalog store on the local DB, seeded
+        // once on first launch. Local only; never waits on network.
+        const repo = injectedRepository ?? (await getLocalExerciseRepository());
+        if (cancelled) return;
+        setRepository(repo);
+        const [rows, viewed] = await Promise.all([repo.list(), repo.recents()]);
         if (cancelled) return;
         setExercises(rows);
         setRecents(viewed);
@@ -51,7 +54,7 @@ export default function ExercisesScreen({
     return () => {
       cancelled = true;
     };
-  }, [repository]);
+  }, [injectedRepository]);
 
   const visible = useMemo(
     () =>
@@ -61,9 +64,11 @@ export default function ExercisesScreen({
 
   async function onSelect(exercise: LocalExercise) {
     const viewedAt = new Date().toISOString();
-    await repository.recordView(exercise.id, viewedAt);
+    if (repository) {
+      await repository.recordView(exercise.id, viewedAt);
+      setSelectedImageUri(await repository.cachedImageUri(exercise));
+    }
     setRecents((current) => ({ ...current, [exercise.id]: viewedAt }));
-    setSelectedImageUri(await repository.cachedImageUri(exercise));
     setSelected(exercise);
   }
 

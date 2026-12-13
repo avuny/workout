@@ -19,12 +19,11 @@ import type { ExerciseRepository } from './repository';
  *
  * Migration version v4 and server migration 0004 were allocated to
  * agent-019 by avuny on sync issue #18 (comment 7648615402); versions
- * are never self-picked. The v4 SQL lives here, inside the exercises
- * slice, until PR #19 lands: PR #19 touches the shared mobile DB
- * wiring (`src/db/migrations.ts`, `src/db/schema.ts`), and nobody
- * edits files PR #19 touches until it is on dev. When it lands, this
- * SQL is appended to LOCAL_MIGRATIONS as version 4 unchanged and the
- * screen container swaps the interim seed repository for this one.
+ * are never self-picked. Under avuny's C-for-wiring grant (#18
+ * comment 7670264506) this SQL is appended unchanged to
+ * LOCAL_MIGRATIONS as version 4 in `src/db/migrations.ts` (a test
+ * pins the two copies identical), and the screen container reads
+ * through this store via lib/local-repository.ts.
  *
  * Local DB is the source of truth: list, search, filters and detail
  * read these tables only; catalog deltas apply in the background in

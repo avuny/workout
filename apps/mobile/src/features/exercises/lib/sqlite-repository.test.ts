@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { LOCAL_MIGRATIONS } from '../../../db/migrations';
 import type { LocalExercise } from '../types';
 import { CATALOG_SEED } from './catalog-seed';
 import {
@@ -225,5 +226,15 @@ describe('exercises SQLite catalog store (migration v4, allocated on #18)', () =
       'exercises',
     ]);
     db.close();
+  });
+});
+
+describe('migration v4 wiring', () => {
+  it('LOCAL_MIGRATIONS v4 is the staged exercises SQL, unchanged', () => {
+    const v4 = LOCAL_MIGRATIONS.find(
+      (m) => m.version === EXERCISES_MIGRATION_VERSION,
+    );
+    expect(v4).toBeDefined();
+    expect(v4!.sql.trim()).toBe(EXERCISES_MIGRATION_V4_SQL.trim());
   });
 });

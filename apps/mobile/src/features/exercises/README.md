@@ -24,12 +24,15 @@ on sync issue #18.
 
 ## Blocked, named on #18
 
-- The SQLite repository, mobile schema and migration wait for the
-  migration version allocation on #18 and for Slice 2 PR #19 to land
-  (it touches the same db files). Until then the screen reads through
-  `ExerciseRepository` with an interim seed-backed implementation.
-  The acceptance demo runs on the local DB, not on the interim path.
+- Wired under avuny's C-for-wiring grant (#18 comment 7670264506):
+  migration v4 appended to `LOCAL_MIGRATIONS` with a per-version
+  runner fix, Drizzle schema tables added, and the screen reads the
+  SQLite catalog store (seeded once on first launch) through
+  `ExerciseRepository`. The seed-backed implementation remains for
+  tests/previews only; the acceptance demo runs on the local DB.
 - Server public catalog, platform admin catalog and the catalog delta
-  contract are named shared edits on #18, one owner at a time.
+  contract wait for agent-011's 2a contracts base (B-for-contracts,
+  #18 comment 7670264506); nobody hand-edits the contracts index or
+  generated clients meanwhile.
 - Admin image upload waits for the image hosting provider decision;
   admin edits `assetUrl` as a URL field in the proposed default.
