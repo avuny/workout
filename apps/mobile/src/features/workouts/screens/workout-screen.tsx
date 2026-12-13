@@ -6,6 +6,7 @@ import type {
   WorkoutRepository,
 } from '../lib/repository';
 import { useOwnerUserId } from '../hooks/use-owner-user-id';
+import { createSingleFlight } from '../lib/in-flight';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { SetField } from '../lib/set-inputs';
 import { parseWeightInput } from '../lib/units';
@@ -60,6 +61,10 @@ export default function WorkoutScreen({
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const mounted = useRef(true);
+  // Double-tap guards: picker select and discard confirm drop a
+  // second tap while the first is persisting (see lib/in-flight).
+  const pickerSelectFlight = useRef(createSingleFlight()).current;
+  const discardFlight = useRef(createSingleFlight()).current;
   const [repository, setRepository] = useState<WorkoutRepository | null>(
     injectedRepository ?? null,
   );
@@ -237,12 +242,15 @@ export default function WorkoutScreen({
           if (!detail) return;
           const workoutId = detail.workout.id;
           // Close only on success (spec R4 pattern): a failed add
-          // keeps the picker open with the error in context.
-          void run(async () => {
-            const next = await repo!.addExercise(workoutId, exercise.id);
-            setPickerOpen(false);
-            return next;
-          });
+          // keeps the picker open with the error in context. A
+          // double-tap while the add persists is dropped.
+          void pickerSelectFlight(() =>
+            run(async () => {
+              const next = await repo!.addExercise(workoutId, exercise.id);
+              setPickerOpen(false);
+              return next;
+            }),
+          );
         }}
         query={pickerQuery}
       />
@@ -294,12 +302,16 @@ export default function WorkoutScreen({
         const workoutId = detail.workout.id;
         // Destructive confirm closes only on success (spec R4,
         // same pattern as History delete): a failed discard keeps
-        // the confirm open with the error shown.
-        void run(async () => {
-          await repo!.discardWorkout(workoutId);
-          setConfirmingDiscard(false);
-          return null;
-        });
+        // the confirm open with the error shown. A double-tap while
+        // the discard persists is dropped, so no status-guard error
+        // surfaces after the first discard succeeded.
+        void discardFlight(() =>
+          run(async () => {
+            await repo!.discardWorkout(workoutId);
+            setConfirmingDiscard(false);
+            return null;
+          }),
+        );
       }}
       onDiscard={() => setConfirmingDiscard(true)}
       onFinish={() => {
