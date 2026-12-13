@@ -482,6 +482,15 @@ describe('agent-020 draft-review findings', () => {
     expect(() =>
       workoutToWorkoutTemplate(finished, { ...ctx, ownerUserId: 'u2' }),
     ).toThrow('owner');
+    // Editing an existing template is owner-only too: the repository
+    // save check compares template vs stored owner, so the draft
+    // builder must reject a foreign editor before that.
+    const owned = { ...template, ownerUserId: 'u1' };
+    expect(() => draftToWorkoutTemplate(draft(), ctx, owned)).toThrow('owner');
+    expect(
+      draftToWorkoutTemplate(draft(), { ...ctx, ownerUserId: 'u1' }, owned)
+        .ownerUserId,
+    ).toBe('u1');
     // Incomplete sets never become targets on save-as-template.
     const partial: WorkoutShape = {
       ...finished,

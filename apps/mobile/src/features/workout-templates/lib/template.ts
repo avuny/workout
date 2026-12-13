@@ -275,6 +275,9 @@ export function draftToWorkoutTemplate(
   if (existing?.isExample) {
     throw new Error('Example templates are read-only; copy one to edit it.');
   }
+  if (existing && existing.ownerUserId !== context.ownerUserId) {
+    throw new Error('A template can only be edited by its owner.');
+  }
   const normalized = normalizeWorkoutTemplateDraft(draft);
   // A draft repeating a child id would build two rows with one identity;
   // reject here instead of relying on the repository duplicate check.

@@ -114,6 +114,8 @@ edit the spec to match code.
 
 | 2026-12-13 | T2 (non-shared hardening while blocked on A/B/C) | this PR head | new test failed before, passes after: `vitest run src/features/workout-templates` 28 passed; full mobile suite 55 passed; `tsc --noEmit`, eslint, prettier clean | `draftToWorkoutTemplate` rejects a draft repeating an exercise or set child id, instead of building two rows with one identity and relying on the repository duplicate check; still draft, no tab mount, DB-wired UI, captures or demo claim |
 
+| 2026-12-13 | T3 (non-shared hardening while blocked on A/B/C) | this PR head | new assertion failed before, passes after: `vitest run src/features/workout-templates` 28 passed; full mobile suite 55 passed; `tsc --noEmit`, eslint, prettier clean | `draftToWorkoutTemplate` rejects editing another owner's template (parity with start/save/update owner guards; repository save alone compared template vs stored owner, so a foreign editor's aggregate would have saved); same-owner edit still builds; still draft, no tab mount, DB-wired UI, captures or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the Quick start UI is not mounted in the Workout
