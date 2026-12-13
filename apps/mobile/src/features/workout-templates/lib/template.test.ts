@@ -183,6 +183,24 @@ describe('template draft', () => {
     expect(changed.exercises[0]?.sets[1]?.updatedAt).toBe(NOW);
     expect(changed.exercises[1]?.updatedAt).toBe(NOW);
   });
+
+  it('rejects a draft repeating a child id instead of duplicating rows', () => {
+    const existing = draftToWorkoutTemplate(draft(), context());
+    const duplicatedExercise = workoutTemplateToDraft(existing);
+    const firstExercise = duplicatedExercise.exercises[0];
+    if (firstExercise) duplicatedExercise.exercises.push({ ...firstExercise });
+    expect(() =>
+      draftToWorkoutTemplate(duplicatedExercise, context(), existing),
+    ).toThrow(/duplicate/i);
+
+    const duplicatedSet = workoutTemplateToDraft(existing);
+    const firstSet = duplicatedSet.exercises[0]?.sets[0];
+    const otherExercise = duplicatedSet.exercises[1];
+    if (firstSet && otherExercise) otherExercise.sets.push({ ...firstSet });
+    expect(() =>
+      draftToWorkoutTemplate(duplicatedSet, context(), existing),
+    ).toThrow(/duplicate/i);
+  });
 });
 
 describe('entitlement limit', () => {

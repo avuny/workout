@@ -276,6 +276,18 @@ export function draftToWorkoutTemplate(
     throw new Error('Example templates are read-only; copy one to edit it.');
   }
   const normalized = normalizeWorkoutTemplateDraft(draft);
+  // A draft repeating a child id would build two rows with one identity;
+  // reject here instead of relying on the repository duplicate check.
+  const seenChildIds = new Set<string>();
+  for (const exercise of normalized.exercises) {
+    for (const id of [exercise.id, ...exercise.sets.map((set) => set.id)]) {
+      if (!id) continue;
+      if (seenChildIds.has(id)) {
+        throw new Error('Duplicate child id in template draft.');
+      }
+      seenChildIds.add(id);
+    }
+  }
   const templateId = existing?.id ?? context.newId();
   const priorExercises = new Map(
     liveExercises(existing?.exercises ?? []).map((e) => [e.id, e]),
