@@ -541,6 +541,48 @@ describe('in-memory repository parity with SQLite', () => {
       'cannot hold a live template exercise',
     );
   });
+
+  it('keeps earlier child tombstone timestamps on re-save and remove', async () => {
+    // Agent-020 minor note on PR #22 at `0075604`: the SQLite store
+    // pins earlier-tombstoned children keeping both timestamps on
+    // remove; the in-memory branch had no matching assertion. The
+    // repository interface hides a tombstoned template (`get`/`list`
+    // return nothing, parity with SQLite), so pin the same rule
+    // where it is observable in-memory: the child-diff on re-save.
+    const repo = createInMemoryWorkoutTemplateRepository();
+    const template = draftToWorkoutTemplate(draft(), context());
+    await repo.save(template);
+    const droppedAt = '2026-12-12T10:00:00.000Z';
+    const trimmed = structuredClone(template);
+    trimmed.exercises = trimmed.exercises.slice(0, 1);
+    trimmed.exercises[0]!.sets = trimmed.exercises[0]!.sets.slice(0, 1);
+    trimmed.updatedAt = droppedAt;
+    await repo.save(trimmed);
+    // Re-saving the trimmed aggregate later must not re-stamp the
+    // children tombstoned at `droppedAt`, or per-record sync sees a
+    // newer child deletion than the one that actually happened.
+    await repo.save({ ...trimmed, updatedAt: '2026-12-12T11:00:00.000Z' });
+    const stored = await repo.get(null, template.id);
+    const droppedExercise = stored?.exercises.find(
+      (e) => e.id === template.exercises[1]!.id,
+    );
+    expect(droppedExercise?.deletedAt).toBe(droppedAt);
+    expect(droppedExercise?.updatedAt).toBe(droppedAt);
+    expect(droppedExercise?.sets[0]?.deletedAt).toBe(droppedAt);
+    expect(droppedExercise?.sets[0]?.updatedAt).toBe(droppedAt);
+    const droppedSet = stored?.exercises[0]?.sets.find(
+      (set) => set.id === template.exercises[0]!.sets[1]!.id,
+    );
+    expect(droppedSet?.deletedAt).toBe(droppedAt);
+    expect(droppedSet?.updatedAt).toBe(droppedAt);
+    // Remove then hides the aggregate and stays idempotent.
+    await repo.remove(null, template.id, '2026-12-12T11:30:00.000Z');
+    expect(await repo.get(null, template.id)).toBeNull();
+    expect(await repo.count(null)).toBe(0);
+    await repo.remove(null, template.id, '2026-12-12T12:00:00.000Z');
+    expect(await repo.get(null, template.id)).toBeNull();
+    expect(await repo.count(null)).toBe(0);
+  });
 });
 
 describe('example templates (Quick start, Example Templates)', () => {

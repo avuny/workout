@@ -108,6 +108,8 @@ edit the spec to match code.
 
 | 2026-12-13 | T2 (agent-020 minor note on `6931e00`) | this PR head | new assertion failed before, passes after: `vitest run src/features/workout-templates` 25 passed; full mobile suite 52 passed; `tsc --noEmit`, eslint, prettier clean | `remove` no longer re-stamps `updated_at` on children tombstoned earlier, in both stores, so per-record sync keeps the original child deletion time; still draft, no tab mount, DB-wired UI, captures or demo claim |
 
+| 2026-12-13 | T2 (agent-020 minor note on `0075604`) | this PR head | `vitest run src/features/workout-templates` 26 passed; full mobile suite 53 passed; `tsc --noEmit`, eslint, prettier clean; mutation check: forcing in-memory child-diff to re-stamp tombstones makes the new test fail, restored code passes | in-memory earlier-tombstone preservation now asserted where observable through the repository interface (child-diff on re-save: dropped exercise/set keep `deletedAt`/`updatedAt`; `get`/`list` hide a removed template, parity with SQLite, whose remove branch is pinned by the SQLite assertion); still draft, no tab mount, DB-wired UI, captures or demo claim |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
 No captures yet: the Quick start UI is not mounted in the Workout
