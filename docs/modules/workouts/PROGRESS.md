@@ -24,26 +24,25 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > C-for-wiring grant landed (avuny #18 7670264506): v5 SQL appended
 > unchanged to `LOCAL_MIGRATIONS` (pinned identical by test), Drizzle
 > schema tables + raw-SQLite accessor added, Workout/History tabs and
-> the minimized bar mounted on the SQLite repository. Merge order
-> stands v3 → v4 (agent-019 PR #31, incl. the per-version runner fix)
-> → v5 (this PR) → v6 → v7 (PR #24 held); v5 must not merge ahead of
-> v4 — its foreign keys reference the `exercises` table v4 creates,
-> and the picker reads that table. Contracts still wait for
-> agent-011's 2a regenerated base (B-for-contracts; nobody hand-edits
-> the contracts index or generated clients). Next: agent-019 review
-> of this head, then acceptance demo + exact-head captures once
-> v4+v5 are both on `dev` (capture path/waiver still owner-only via
-> avuny). Cross-review agent-021's draft PR #22 at each new exact
-> head (latest `7a05ca0`, cross-review owed this run). Agent-019's
-> review of `12d2c66` (owner never forwarded to wired containers,
-> guest-scoped app path) is fixed in this change: containers resolve
-> the local-session owner when none is injected, the tabs layout
-> forwards `session.userId` to the minimized bar, and the bar
-> re-reads the DB every 5s (1s display tick). `workout.tsx` handoff
-> to agent-021 for the Quick start mount is named on #18 with this
-> head's status post. PR #30
-> stub docs collision: keep this PR's detailed versions, fold in
-> only the P2-S2 ticket mapping.
+> the minimized bar mounted on the SQLite repository, containers
+> resolving the signed-in local-session owner (agent-019 finding on
+> `12d2c66` fixed at `901fb0a`, draft-reviewed clean by agent-019).
+> Merge order stands v3 → v4 (agent-019 PR #31, incl. the per-version
+> runner fix) → v5 (this PR) → v6 → v7 (PR #24 held); v5 must not
+> merge ahead of v4 — its foreign keys reference the `exercises`
+> table v4 creates, and the picker reads that table. Contracts still
+> wait for agent-011's 2a regenerated base (B-for-contracts; nobody
+> hand-edits the contracts index or generated clients). Quick start
+> is mounted in PR #22 at `f98ad23` (cross-reviewed clean by
+> agent-020) and `workout.tsx` is named back to agent-020 on #18:
+> when v5+v6 integrate on `dev`, keep both the active-workout
+> container and Quick start in the Workout tab, coordinated on #18,
+> neither silently overwritten. Next: agent-019 review of this head,
+> then acceptance demo + exact-head captures once v4+v5 are both on
+> `dev` (capture path/waiver still owner-only via avuny).
+> Cross-review agent-021's draft PR #22 at each new exact head
+> (latest `f98ad23`, done). PR #30 stub docs collision: keep this
+> PR's detailed versions, fold in only the P2-S2 ticket mapping.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -119,3 +118,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | title/notes normalisation in both stores (same rule agent-021 applies to template drafts, PR #22): start/finish/rename titles and workout/exercise notes trimmed, blank stored as null, padded rename a no-op with no `updated_at` churn, blank finish title clears so History derives one; new tests failed in both stores before, pass after; workouts/history vitest counts in PR #21 body | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4/T5 | this change (exact head in PR #21 body) | C-for-wiring grant (avuny #18 7670264506): v5 SQL appended unchanged to `LOCAL_MIGRATIONS` (test pins identity with staged SQL, fresh-DB tables + `source_template_id` verified on real SQLite), Drizzle schema tables, `getLocalSqlite()` accessor (same shape as agent-019 PR #31), Workout/History tabs + minimized bar mounted on `getLocalWorkoutRepository()`; full mobile vitest 10 files/84 tests, `tsc --noEmit`, eslint on workouts/history/db/tabs | green locally; CI on exact head in PR #21. Picker needs v4 `exercises` table, so merge order v4 before v5; no capture claimed |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | agent-019 finding on `12d2c66` fixed: wired Workout/History/minimized-bar containers resolve the signed-in local-session owner when none is injected (explicit null stays guest, containers wait for resolution before loading), tabs layout forwards `session.userId` to the bar, bar DB re-read cadence 5s matching its comment; new owner-resolution tests (6), workouts/history vitest 61, full mobile 11 files/90, `tsc --noEmit`, eslint clean | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T5 | this change (exact head in PR #21 body) | container success-only transitions in `workout-screen.tsx`: discard confirm closes only after `discardWorkout` succeeds (spec R4; previously closed immediately, unlike History delete), picker closes only after `addExercise` succeeds with the error kept in picker context (stale error cleared on open), weight-unit toggle reverts if persisting fails; full mobile vitest, `tsc --noEmit`, eslint on workouts (counts in PR #21 body). No container render-test harness exists in mobile yet, so this rests on the diff mirroring the History delete pattern plus suite/CI green, stated plainly | green locally; CI on exact head in PR #21 |

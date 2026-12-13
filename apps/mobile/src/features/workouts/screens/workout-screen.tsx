@@ -181,6 +181,7 @@ export default function WorkoutScreen({
       );
       return;
     }
+    setError(null);
     setPickerOpen(true);
     setPickerLoading(true);
     try {
@@ -233,9 +234,15 @@ export default function WorkoutScreen({
         onClose={() => setPickerOpen(false)}
         onQueryChange={setPickerQuery}
         onSelect={(exercise) => {
-          setPickerOpen(false);
-          if (detail)
-            void run(() => repo!.addExercise(detail.workout.id, exercise.id));
+          if (!detail) return;
+          const workoutId = detail.workout.id;
+          // Close only on success (spec R4 pattern): a failed add
+          // keeps the picker open with the error in context.
+          void run(async () => {
+            const next = await repo!.addExercise(workoutId, exercise.id);
+            setPickerOpen(false);
+            return next;
+          });
         }}
         query={pickerQuery}
       />
@@ -283,12 +290,16 @@ export default function WorkoutScreen({
       }}
       onCancelDiscard={() => setConfirmingDiscard(false)}
       onConfirmDiscard={() => {
-        setConfirmingDiscard(false);
-        if (detail)
-          void run(async () => {
-            await repo!.discardWorkout(detail.workout.id);
-            return null;
-          });
+        if (!detail) return;
+        const workoutId = detail.workout.id;
+        // Destructive confirm closes only on success (spec R4,
+        // same pattern as History delete): a failed discard keeps
+        // the confirm open with the error shown.
+        void run(async () => {
+          await repo!.discardWorkout(workoutId);
+          setConfirmingDiscard(false);
+          return null;
+        });
       }}
       onDiscard={() => setConfirmingDiscard(true)}
       onFinish={() => {
@@ -328,8 +339,12 @@ export default function WorkoutScreen({
         );
       }}
       onWeightUnitChange={(unit) => {
+        const previous = weightUnit;
         setWeightUnit(unit);
         void repo!.setWeightUnit(unit).catch(() => {
+          // Persisted setting is the truth: revert the optimistic
+          // toggle (unless a newer toggle superseded it).
+          setWeightUnit((current) => (current === unit ? previous : current));
           setError('That setting could not be saved on this device.');
         });
       }}
