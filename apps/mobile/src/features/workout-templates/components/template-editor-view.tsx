@@ -12,6 +12,11 @@ export interface WorkoutTemplateEditorCopy {
   restSeconds: (seconds: number) => string;
   targetSets: (count: number) => string;
   emptyExercises: string;
+  discardTitle: string;
+  discardBody: string;
+  keepEditing: string;
+  discard: string;
+  saveError: string;
 }
 
 export interface WorkoutTemplateEditorViewProps {

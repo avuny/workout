@@ -34,5 +34,10 @@ export const workoutTemplatesEn: {
     restSeconds: (seconds) => `Rest ${seconds}s`,
     targetSets: (count) => `${count} ${count === 1 ? 'set' : 'sets'}`,
     emptyExercises: 'Add an exercise to this template.',
+    discardTitle: 'Discard changes?',
+    discardBody: 'This template has unsaved changes.',
+    keepEditing: 'Keep editing',
+    discard: 'Discard',
+    saveError: 'Template could not be saved on this device.',
   },
 };

@@ -33,5 +33,10 @@ export const workoutTemplatesAr: {
     restSeconds: (seconds) => `راحة ${seconds} ث`,
     targetSets: (count) => `${count} مجموعة`,
     emptyExercises: 'أضف تمرينًا إلى هذا القالب.',
+    discardTitle: 'تجاهل التغييرات؟',
+    discardBody: 'يحتوي هذا القالب على تغييرات غير محفوظة.',
+    keepEditing: 'متابعة التعديل',
+    discard: 'تجاهل',
+    saveError: 'تعذّر حفظ القالب على هذا الجهاز.',
   },
 };

@@ -7,6 +7,12 @@
  * contracts, never deep imports into another module's internals.
  */
 export { default as WorkoutTemplatesScreen } from './screens/templates-screen';
+export { default as WorkoutTemplateEditorScreen } from './screens/template-editor-screen';
+export {
+  cancelWorkoutTemplateEditor,
+  saveWorkoutTemplateDraft,
+  type SaveWorkoutTemplateDraftResult,
+} from './lib/editor';
 export { default as WorkoutTemplateListView } from './components/template-list-view';
 export { default as WorkoutTemplateEditorView } from './components/template-editor-view';
 export {
