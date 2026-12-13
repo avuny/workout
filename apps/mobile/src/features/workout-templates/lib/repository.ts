@@ -72,7 +72,11 @@ export interface WorkoutTemplateRepository {
   list(ownerUserId: string | null): Promise<WorkoutTemplate[]>;
   get(ownerUserId: string | null, id: string): Promise<WorkoutTemplate | null>;
   save(template: WorkoutTemplate): Promise<WorkoutTemplate>;
-  /** Tombstones the template and its children. */
+  /**
+   * Tombstones the template and its children. Idempotent: removing an
+   * already-deleted template is a no-op and never re-stamps the
+   * tombstone, so per-record sync keeps the original deletion time.
+   */
   remove(
     ownerUserId: string | null,
     id: string,
@@ -207,6 +211,7 @@ export function createInMemoryWorkoutTemplateRepository(
       if (
         !template ||
         template.isExample ||
+        template.deletedAt !== null ||
         template.ownerUserId !== ownerUserId
       )
         return;

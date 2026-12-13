@@ -146,6 +146,12 @@ describe('template draft', () => {
     expect(moveItem(items, 0, 2)).toEqual(['b', 'c', 'a']);
     expect(items).toEqual(['a', 'b', 'c']);
     expect(moveItem(items, 5, 0)).toEqual(items);
+    // Non-integer indices are no-ops, never splice coercion: NaN would
+    // silently move the first item, 0.5 would truncate to index 0.
+    expect(moveItem(items, Number.NaN, 2)).toEqual(items);
+    expect(moveItem(items, 0, Number.NaN)).toEqual(items);
+    expect(moveItem(items, 0.5, 2)).toEqual(items);
+    expect(moveItem(items, 0, Number.POSITIVE_INFINITY)).toEqual(items);
   });
 });
 

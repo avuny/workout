@@ -159,6 +159,17 @@ describe('staged migration v6 SQLite template repository', () => {
       .prepare('SELECT deleted_at FROM workout_templates WHERE id = ?')
       .get(mine.id) as { deleted_at: string | null };
     expect(tombstone.deleted_at).toBe(LATER);
+    // Remove is idempotent: a repeat (stale double-tap/retry) must not
+    // re-stamp the tombstone, or per-record sync sees a newer deletion
+    // than the one that actually happened.
+    await repo.remove('u1', mine.id, '2026-12-12T12:00:00.000Z');
+    const restamped = db
+      .prepare(
+        'SELECT deleted_at, updated_at FROM workout_templates WHERE id = ?',
+      )
+      .get(mine.id) as { deleted_at: string | null; updated_at: string };
+    expect(restamped.deleted_at).toBe(LATER);
+    expect(restamped.updated_at).toBe(LATER);
     db.close();
   });
 

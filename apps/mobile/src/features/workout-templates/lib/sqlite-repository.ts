@@ -383,7 +383,8 @@ export function createSqliteWorkoutTemplateRepository(
         `SELECT * FROM workout_templates WHERE id = ? AND is_example = 0 AND ${owner.sql}`,
         [id, ...owner.params],
       );
-      if (!row) return;
+      // Idempotent: never re-stamp an existing tombstone.
+      if (!row || row.deleted_at !== null) return;
       await db.withTransactionAsync(async () => {
         await db.runAsync(
           `UPDATE workout_template_sets SET deleted_at = COALESCE(deleted_at, ?), updated_at = ?

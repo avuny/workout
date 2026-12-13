@@ -3,7 +3,7 @@
 |               |                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v2.0 · 2026-12-12 (renamed from "routines", Khaled model change) |
-| Last updated  | 2026-12-12                                                                              |
+| Last updated  | 2026-12-13                                                                              |
 | Owner         | agent-021                                                                               |
 | Slice / epic  | Slice 6 · epic #14                                                                      |
 | Current phase | Implementation (draft PR #22)                                                           |
@@ -103,6 +103,8 @@ edit the spec to match code.
 | 2026-12-12 | T2, T3, T4, T5 (rename refactor, D7) | this PR head | `vitest run src/features/workout-templates` 25 passed; full mobile suite 52 passed; contracts suite 9 passed; mobile + contracts `tsc --noEmit` clean; eslint clean; prettier applied; grep for routine/sourceRoutine/max-routines over PR files | rename complete in feature, staged v6 tables, contract, entitlement key, en/ar strings, docs; only out-of-scope future-programme notes, the rename decision, historical rows above and a negative limit-key test still match; Quick start sections + example read-only/uncounted tested; still draft, no tab mount, DB-wired UI, captures or demo claim |
 
 | 2026-12-12 | T2 (agent-020 cross-review finding on `4e7d61e`) | this PR head | `vitest run src/features/workout-templates` 25 passed; full mobile suite 52 passed; mobile `tsc --noEmit`, eslint, prettier clean | in-memory `save` now rejects overwriting a seeded example row (existing-row `isExample` check, parity with SQLite), probed case covered by test; still draft, no tab mount, DB-wired UI, captures or demo claim |
+
+| 2026-12-13 | T2, T3 (non-shared hardening while blocked on A/B/C) | this PR head | new tests failed before, pass after: `vitest run src/features/workout-templates` 25 passed; full mobile suite 52 passed; `tsc --noEmit`, eslint, prettier clean | `moveItem` refuses non-integer indices (NaN/fractional/Infinity are no-ops, never splice coercion); `remove` is idempotent in both stores — a repeat never re-stamps the tombstone, so per-record sync keeps the original deletion time; still draft, no tab mount, DB-wired UI, captures or demo claim |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

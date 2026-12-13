@@ -204,7 +204,11 @@ export function workoutTemplateToDraft(
   };
 }
 
-/** Moves one item, returning a new array. Out-of-range moves are no-ops. */
+/**
+ * Moves one item, returning a new array. Out-of-range and non-integer
+ * moves are no-ops: NaN/fractional indices must never reach splice,
+ * which would coerce them and silently move the wrong item.
+ */
 export function moveItem<T>(
   items: readonly T[],
   from: number,
@@ -212,6 +216,8 @@ export function moveItem<T>(
 ): T[] {
   const next = [...items];
   if (
+    !Number.isInteger(from) ||
+    !Number.isInteger(to) ||
     from < 0 ||
     from >= next.length ||
     to < 0 ||
