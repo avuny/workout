@@ -21,6 +21,15 @@ export {
   type WorkoutTemplateUpdatePromptCopy,
 } from './components/update-template-prompt-view';
 export {
+  default as WorkoutTemplateSaveAsTemplateView,
+  type WorkoutTemplateSaveAsTemplateCopy,
+} from './components/save-as-template-view';
+export {
+  saveWorkoutAsTemplate,
+  type SaveWorkoutAsTemplateErrorCode,
+  type SaveWorkoutAsTemplateResult,
+} from './lib/save-as-template';
+export {
   resolveUpdateWorkoutTemplatePrompt,
   shouldPromptUpdateWorkoutTemplate,
   type UpdateWorkoutTemplatePromptOutcome,

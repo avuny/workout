@@ -1,4 +1,5 @@
 import type { WorkoutTemplateEditorCopy } from '../components/template-editor-view';
+import type { WorkoutTemplateSaveAsTemplateCopy } from '../components/save-as-template-view';
 import type { WorkoutTemplateListCopy } from '../components/template-list-view';
 import type { WorkoutTemplateUpdatePromptCopy } from '../components/update-template-prompt-view';
 
@@ -7,6 +8,7 @@ export const workoutTemplatesAr: {
   list: WorkoutTemplateListCopy;
   editor: WorkoutTemplateEditorCopy;
   updatePrompt: WorkoutTemplateUpdatePromptCopy;
+  saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy;
 } = {
   list: {
     quickStart: 'بدء سريع',
@@ -61,5 +63,18 @@ export const workoutTemplatesAr: {
     body: 'اختلف هذا التمرين عن القالب. هل تريد تحديث القالب ليطابقه؟',
     update: 'تحديث القالب',
     keep: 'الاحتفاظ بالقالب',
+  },
+  saveAsTemplate: {
+    title: 'حفظ كقالب؟',
+    body: 'احفظ هذا التمرين كقالب يمكنك بدؤه مرة أخرى من البدء السريع.',
+    save: 'حفظ القالب',
+    dismiss: 'ليس الآن',
+    errors: {
+      'workout-not-finished': 'أنهِ التمرين قبل حفظه كقالب.',
+      'workout-deleted': 'حُذف هذا التمرين ولا يمكن حفظه.',
+      'owner-mismatch': 'ينتمي هذا التمرين إلى حساب آخر.',
+      'exercises-required': 'أضف تمرينًا واحدًا على الأقل قبل الحفظ.',
+      'template-limit': 'تم الوصول إلى حد القوالب.',
+    },
   },
 };

@@ -1,4 +1,5 @@
 import type { WorkoutTemplateEditorCopy } from '../components/template-editor-view';
+import type { WorkoutTemplateSaveAsTemplateCopy } from '../components/save-as-template-view';
 import type { WorkoutTemplateListCopy } from '../components/template-list-view';
 import type { WorkoutTemplateUpdatePromptCopy } from '../components/update-template-prompt-view';
 
@@ -7,6 +8,7 @@ export const workoutTemplatesEn: {
   list: WorkoutTemplateListCopy;
   editor: WorkoutTemplateEditorCopy;
   updatePrompt: WorkoutTemplateUpdatePromptCopy;
+  saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy;
 } = {
   list: {
     quickStart: 'Quick start',
@@ -62,5 +64,19 @@ export const workoutTemplatesEn: {
     body: 'This workout differed from the template. Update the template to match?',
     update: 'Update template',
     keep: 'Keep template',
+  },
+  saveAsTemplate: {
+    title: 'Save as template?',
+    body: 'Save this workout as a template you can start again from Quick start.',
+    save: 'Save template',
+    dismiss: 'Not now',
+    errors: {
+      'workout-not-finished':
+        'Finish the workout before saving it as a template.',
+      'workout-deleted': 'This workout was deleted and cannot be saved.',
+      'owner-mismatch': 'This workout belongs to another account.',
+      'exercises-required': 'Add at least one exercise before saving.',
+      'template-limit': 'Template limit reached.',
+    },
   },
 };
