@@ -1,31 +1,79 @@
-# Auth module — spec
+# Auth — spec
 
-Scope: identity, sessions, guest mode (Phase 1 Slices 1–2, epic #2).
+| | |
+|---|---|
+| Version | 1.1 · 2026-12-12 |
+| Status | implemented on `dev` (Slice 1 core); extensions open |
+| Owner | avuny |
+| Slice / epic | Slice 1 · epic #2 (#3–#8) |
+| Depends on | local DB foundation; email provider + Postgres (owner decisions) for production |
+| Progress | [`PROGRESS.md`](./PROGRESS.md) · captures in [`captures/`](./captures/) |
+
+## 0. Reading order for agents
+Root `AGENTS.md`, `.agents/rules/` (incl. `60-module-docs.md`),
+`docs/memory/board.md`, sync #18, then this file, then `PROGRESS.md`, then
+the epic issue body and every comment on it.
+
+## 1. Goals and non-goals
+Sign-up, sign-in, sign-out and protected tabs a user can run end to end
+(Slice 1). Non-blocking extensions after Slice 1: social sign-in (#4),
+Instagram/Apple decision (#5), account linking (#6), guest mode (#7).
+Admin auth is a separate boundary (platform-server), never mixed here.
+
+## 2. Domain model and boundaries
 Tier: domain (security/state) — contracts → service → repository → mobile.
+Local DB (Drizzle + expo-sqlite) is the source of truth on device;
+session/user tables with versioned migrations and sync columns; token
+secrets in secure storage, never plain SQLite.
 
-## Invariants
-- Local DB is the source of truth; an unverified account and an expired
-  session never block offline use of local data.
-- Features/limits are gated by entitlements, never plan names.
-- Credential errors are generic where they could leak account existence
-  (sign-in); registration duplicate-email is explicit per P1-S1-T1.
-- Passwords: PBKDF2-HMAC-SHA256 hashes only, never logged or returned.
-  Verification/reset tokens: SHA-256 hashes only, expiring.
-- The last remaining sign-in method cannot be unlinked (#6).
-- Admin auth is a separate boundary (platform-server), never mixed here.
-- Session refresh is rotation with compare-and-set revocation: the old
-  token's row must transition to revoked before a new session is issued, so
-  concurrent refreshes of one token yield exactly one new session and 401
-  for the rest. Known residual risk: bearer-token reuse detection is not
-  implemented — presenting an already-rotated/revoked token is rejected but
-  does not yet revoke the whole session family or alert, so a stolen token
-  replayed after legitimate rotation fails, but the theft itself is not
-  detected. Family revocation on reuse is a follow-up before production.
+## 3. Lifecycle and status model
+Register (unverified account usable locally) → email OTP verification →
+protected tabs; sign-in by email or username; silent refresh rotates the
+session; sign-out revokes server-side and explains the local-data effect;
+an expired session never blocks offline use of local data.
 
-## Open blockers / decisions
-- Email provider not configured: `VerificationMailer` port + stub in
-  `apps/server/src/deps.ts`. Real provider is an owner decision.
-- Postgres not provisioned: `AuthRepository` interface + in-memory
-  implementation (dev/test only); `users` schema/migration in packages/db
-  ready for the Drizzle implementation.
+## 4. Business rules
+- R1 Credential errors are generic where they could leak account existence
+  (sign-in); registration duplicate-email is explicit per #3.
+- R2 Passwords: PBKDF2-HMAC-SHA256 hashes only, never logged or returned.
+  Verification/reset tokens and OTP codes: hashed only, expiring
+  (books OTP logic: 6-digit, HMAC, 10-minute TTL, resend cooldown,
+  attempt/send limits, en/ar errors).
+- R3 Session refresh is rotation with compare-and-set revocation: the old
+  token's row must transition to revoked before a new session is issued,
+  so concurrent refreshes yield exactly one new session and 401 for the
+  rest. Client refreshes proactively and on 401 (single-flight mutator,
+  retry-original-once); refresh failure never gates offline local access.
+- R4 The last remaining sign-in method cannot be unlinked (#6).
+- R5 Features/limits are gated by entitlements, never plan names.
+- Known residual risk: bearer-token reuse detection is not implemented —
+  an already-rotated/revoked token is rejected but does not revoke the
+  session family or alert. Family revocation on reuse is a follow-up
+  before production.
+
+## 5. Data design
+Server `users`/sessions schema + migrations in `packages/db`; mobile
+`users`/`sessions` tables, versioned migrations preserving data on
+upgrade, sync columns (client UUID, `updated_at`, `deleted_at`).
+
+## 6. Contracts and API
+Contracts-first Zod schemas; Orval generated clients for mobile and
+platform-admin; `GET /auth/me` validates the session; route permissions
+enforced in the route builder; production fails closed rather than
+silently using in-memory repositories or a stub mailer.
+
+## 10. Acceptance criteria
+Fresh install → sign up → protected tabs → kill/relaunch → still signed
+in → sign out → tabs unreachable → sign in → tabs again; wrong password
+gives a generic error; offline relaunch keeps local access; upgrading
+preserves local session/user data. Device kill/relaunch and
+offline-relaunch frames are owed (see `PROGRESS.md`).
+
+## 12. Decisions to preserve / open questions
+- Email provider not configured: mailer port + honest stub. Real
+  provider is an owner decision; UI never claims an email was sent when
+  it was not.
+- Postgres not provisioned: repository interface + in-memory
+  implementation (dev/test only); Drizzle schema ready.
 - Instagram/Apple decision (#5) before social sign-up (#4) is finalised.
+
