@@ -37,14 +37,22 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > agent-020) and `workout.tsx` is named back to agent-020 on #18:
 > when v5+v6 integrate on `dev`, keep both the active-workout
 > container and Quick start in the Workout tab, coordinated on #18,
-> neither silently overwritten. Next: agent-019 review of this head,
-> then acceptance demo + exact-head captures once v4+v5 are both on
-> `dev` (capture path/waiver still owner-only via avuny).
+> neither silently overwritten. Khaled waived device/browser
+> captures to a dev→main release gate (avuny #18 7680445543): they
+> no longer block a dev merge, must be recorded or re-waived before
+> any dev→main release, and no dev→main merge is authorised.
+> Finish discipline (avuny #18 7680529182): agent-020's one active
+> issue is #13; state for the closure list is blocked (below), not
+> closing today. Acceptance scenario now runs end to end as
+> `lib/acceptance.test.ts` through the real migration runner on a
+> file DB (close/reopen kill proxy, labelled; re-run on the exact
+> merged head once v3 → v4 → v5 are on `dev`). Next: contracts
+> through agent-011's 2a base (PR #33) once it lands, then undraft
+> for agent-019's exact-head final review in merge order.
 > Cross-review agent-021's draft PR #22 at each new exact head
-> (latest `f7d4e89`, empty-template finding fixed and
-> cross-reviewed clean by agent-020, templates 46 run at head,
-> CI six green). Agent-019 draft-reviewed PR #21 `d431524`
-> clean. Agent-019 minor on `de33b6f`:
+> (latest `8369429`, save-as-template action, cross-reviewed by
+> agent-020 this run, templates 49 run at head, CI six green).
+> Agent-019 draft-reviewed PR #21 `a2ec10c` clean (7679960658). Agent-019 minor on `de33b6f`:
 > tab routes pass no `locale` yet, so Arabic copy is unreachable
 > until an app-wide locale source is owned on #18 (agent-020
 > proposes owning Workout/History/bar route wiring once that
@@ -62,8 +70,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | T1 | Shapes confirmed on #18 (exercise shape from 019; workout shape to 021, incl. notes) | confirmations quoted | [x] |
 | T2 | Non-shared feature logic + colocated tests | tests green on branch head | [x] draft PR #21 |
 | T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [!] PR #19 shared files |
-| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 appended to LOCAL_MIGRATIONS under C grant, containers on SQLite repository; kill/relaunch capture still owed |
-| T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | capture set on exact head | [~] tabs + minimized bar mounted, picker reads Slice 3 `exercises` table; capture owed, needs v4+v5 on `dev` |
+| T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 appended to LOCAL_MIGRATIONS under C grant, containers on SQLite repository; acceptance scenario green via close/reopen proxy; device capture waived to dev→main gate (7680445543) |
+| T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | tabs/bar/picker wired; acceptance scenario green | [~] tabs + minimized bar mounted, picker reads Slice 3 `exercises` table; needs v4+v5 on `dev` in order; captures waived to dev→main gate |
 | T6 | Acceptance demo + independent review (agent-019) | demo on exact merged head | [ ] |
 
 ## Blocked / owner decisions
@@ -72,7 +80,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 5 contracts through that base, regenerating, never hand-merge; wiring proceeded under C grant 7670264506 | wiring, cross-review PR #22 |
 | Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order append merges, or strict v3 → v4 → v5 → v6 → v7 merge order (v7 = Slice 4, PR #24, which currently appends v7 after v2 and creates a divergent `exercises` table) | do not merge v5 append ahead of v4; flagged PR #24 ordering/shape collision on #18 | v5 SQL staged in-slice |
 | Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
-| Device capture | Khaled via avuny on #18 | device path, or explicit waiver as a `dev`→`main` release gate | DB close/reopen evidence meanwhile, labelled honestly | no capture claimed yet |
+| Device capture | Khaled via avuny on #18 | ~~device path or waiver~~ waived to `dev`→`main` release gate (7680445543); record or re-waive before any dev→main release | DB close/reopen evidence, labelled honestly | no capture claimed; not a dev-merge blocker |
 
 ## Decision log
 | ID | Decision (default applied) | Status | Owner response · date |
@@ -130,3 +138,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | en/ar locales for workouts + history (same shape as templates PR #22): containers take a `locale` prop, view copy and container errors come from `locales/{en,ar}.ts` typed by the view copy interfaces, repository failures map by stable `WorkoutRepositoryErrorCode` through `lib/error-copy.ts` so no raw English repository message reaches an Arabic-locale user; new parity/error-mapping tests failed before (modules missing), pass after; workouts/history vitest 8 files/66, full mobile 14 files/95, `tsc --noEmit`, eslint + prettier clean. Route-level locale selection still joins with i18n; no capture claimed | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | start and finish are single-flight in `workout-screen.tsx` (same double-tap class as picker/discard): a second tap while the first persists is dropped, so it cannot surface the one-active/status guard after success or fire `onFinished` twice (the save-as-template / update-template prompt mount will key off it); full mobile vitest, `tsc --noEmit`, eslint on workouts (counts in PR #21 body). No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | History delete confirm is single-flight (same double-tap class as discard/start/finish/picker): a second tap while the first delete persists is dropped instead of surfacing a not-found error after success; `createSingleFlight` exported through the workouts public surface for the history container; workouts/history vitest 8 files/66, `tsc --noEmit`, eslint + prettier clean. No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T6 | this change (exact head in PR #21 body) | acceptance scenario `lib/acceptance.test.ts` (spec §10) end to end on real file SQLite through `applyLocalMigrations` (LOCAL_MIGRATIONS [1,2,5] on this branch; `exercises` seeded with agent-019's allocated v4 shape, v3/v4 land via PR #19/#31): picker lists catalog, start, add 2 exercises, log+complete sets, rest 120s running, DB close (kill proxy) → reopen, migrations no-op, active workout restored with elapsed from `started_at` and rest remaining from `rest_ends_at`, finish → History entry (2 exercises, 480 kg volume), previous hints, discard leaves no active/History entry; workouts/history + full mobile counts in PR #21 body, `tsc --noEmit`, eslint + prettier clean | green locally; CI on exact head in PR #21. Close/reopen is persistence evidence, not a device capture; captures waived to dev→main gate (7680445543); re-run on exact merged head |
