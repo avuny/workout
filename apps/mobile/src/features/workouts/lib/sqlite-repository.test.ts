@@ -695,3 +695,27 @@ describe('complete/uncomplete idempotency (SQLite store)', () => {
     db.close();
   });
 });
+
+describe('skip-rest/rename idempotency (SQLite store)', () => {
+  it('skipping with no rest running and renaming to the same title are no-ops', async () => {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null, { title: 'Push day' });
+    const before = started.workout.updatedAt;
+
+    let detail = await repo.skipRest(started.workout.id);
+    expect(detail.workout.restEndsAt).toBeNull();
+    expect(detail.workout.updatedAt).toBe(before);
+
+    detail = await repo.renameWorkout(started.workout.id, 'Push day');
+    expect(detail.workout.title).toBe('Push day');
+    expect(detail.workout.updatedAt).toBe(before);
+
+    detail = await repo.renameWorkout(started.workout.id, 'Pull day');
+    expect(detail.workout.title).toBe('Pull day');
+    expect(detail.workout.updatedAt).not.toBe(before);
+    db.close();
+  });
+});

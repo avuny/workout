@@ -43,7 +43,9 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
   seconds, refused at the repository boundary otherwise (same rule
   as template rest in Slice 6); completing an already-completed
   set is an idempotent no-op (original `completedAt` and running
-  rest kept), as is uncompleting an incomplete set; a reorder
+  rest kept), as is uncompleting an incomplete set, skipping rest
+  with none running, and renaming to the current title (no
+  `updated_at` churn on no-ops); a reorder
   target must be a finite
   integer index, refused otherwise, with out-of-range integers
   clamping to the ends;

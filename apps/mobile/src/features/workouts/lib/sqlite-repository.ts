@@ -908,6 +908,9 @@ export function createSqliteWorkoutRepository(
     async skipRest(workoutId) {
       const workout = await workoutById(workoutId);
       assertActive(workout);
+      // Idempotent: skipping with no rest running changes nothing.
+      if (workout.restEndsAt === null && workout.restDurationSeconds === null)
+        return detail(workout);
       const at = isoNow();
       await db.runAsync(
         `UPDATE workouts
@@ -959,7 +962,9 @@ export function createSqliteWorkoutRepository(
     },
 
     async renameWorkout(workoutId, title) {
-      await workoutById(workoutId);
+      const workout = await workoutById(workoutId);
+      // Idempotent: renaming to the current title changes nothing.
+      if (workout.title === title) return detail(workout);
       const at = isoNow();
       await db.runAsync(
         'UPDATE workouts SET title = ?, updated_at = ? WHERE id = ?;',

@@ -656,3 +656,26 @@ describe('complete/uncomplete idempotency at the repository boundary', () => {
     expect(detail.workout.updatedAt).toBe(workoutUpdatedAt);
   });
 });
+
+describe('skip-rest/rename idempotency at the repository boundary', () => {
+  it('skipping with no rest running and renaming to the same title are no-ops', async () => {
+    const repo = harness();
+    const started = await repo.startWorkout(null, { title: 'Push day' });
+    const before = started.workout.updatedAt;
+
+    // No rest is running: a stale double-tap must not churn updated_at,
+    // or per-record sync sees a change that never happened.
+    let detail = await repo.skipRest(started.workout.id);
+    expect(detail.workout.restEndsAt).toBeNull();
+    expect(detail.workout.updatedAt).toBe(before);
+
+    detail = await repo.renameWorkout(started.workout.id, 'Push day');
+    expect(detail.workout.title).toBe('Push day');
+    expect(detail.workout.updatedAt).toBe(before);
+
+    // Real changes still apply and bump updated_at.
+    detail = await repo.renameWorkout(started.workout.id, 'Pull day');
+    expect(detail.workout.title).toBe('Pull day');
+    expect(detail.workout.updatedAt).not.toBe(before);
+  });
+});

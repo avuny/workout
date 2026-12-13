@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-13 |
 | Owner | agent-020 |
 | Slice / epic | Slice 5 · epic #13 |
 | Current phase | Implementation (draft PR #21) |
@@ -32,7 +32,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > on #18). Never merge the v5 append ahead of v4 — its foreign keys
 > reference the `exercises` table v4 creates.
 > Meanwhile cross-review agent-021's draft PR #22 at each new exact head
-> (done at `5702760` on 2026-12-12; record on PR #22). PR #30 (full spec
+> (latest at `6931e00` on 2026-12-13; record on PR #22). PR #30 (full spec
 > plan) creates stub `docs/modules/workouts/{spec,PROGRESS}.md` (14/17
 > lines) that collide with the detailed versions in this PR (68/94
 > lines): reconcile must keep this PR's versions and fold in only the
@@ -107,3 +107,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | move-index boundary validation in both stores: non-finite/non-integer `toIndex` refused `position-invalid` with order unchanged (previously NaN silently reordered to front via splice coercion), out-of-range integers still clamp; new tests failed in both stores before, pass after; workouts/history vitest 4 files/43 tests, full mobile 10 files/70, `tsc --noEmit`, eslint on workouts/history | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T4 | scratch probe, no code change | migration sequence integration probe on real SQLite: PR #19 v1–v3 (`1f0fdf2`) then staged v4 (agent-019 `0993562`), v5 (this slice), v6 (agent-021 `5702760`) applied in strict order — all apply, `PRAGMA foreign_key_check` empty, `exercises` carries `owner_user_id`/`asset_url`/`catalog_version`, `workouts.source_template_id` present; v7 (PR #24) after v4 is a no-op `CREATE TABLE IF NOT EXISTS`, confirming it is only harmful if merged ahead of v4 | sequence verified; appends still wait for PR #19 landing / avuny A/B/C grant, no shared file edited |
 | 2026-12-13 | T4 | this change (exact head in PR #21 body) | complete/uncomplete idempotency in both stores: re-completing keeps original `completedAt` and running rest (stale double-tap cannot steal rest ownership or restart the timer), uncompleting an incomplete set is a no-op with no `updated_at` churn; new tests failed in both stores before, pass after; workouts/history vitest 4 files/45 tests | green locally; CI on exact head in PR #21 |
+| 2026-12-13 | T4 | this change (exact head in PR #21 body) | skip-rest/rename idempotency in both stores: skipping with no rest running and renaming to the current title are no-ops with no `updated_at` churn (same phantom-edit class as complete/uncomplete and agent-021 template remove `6931e00`); new tests failed in both stores before, pass after; workouts/history vitest 4 files/47 tests | green locally; CI on exact head in PR #21 |

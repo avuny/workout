@@ -570,6 +570,9 @@ export function createInMemoryWorkoutRepository(
     async skipRest(workoutId) {
       const workout = workoutById(workoutId);
       assertActive(workout);
+      // Idempotent: skipping with no rest running changes nothing.
+      if (workout.restEndsAt === null && workout.restDurationSeconds === null)
+        return detail(workout);
       workout.restEndsAt = null;
       workout.restDurationSeconds = null;
       touch(workout);
@@ -615,6 +618,8 @@ export function createInMemoryWorkoutRepository(
 
     async renameWorkout(workoutId, title) {
       const workout = workoutById(workoutId);
+      // Idempotent: renaming to the current title changes nothing.
+      if (workout.title === title) return detail(workout);
       workout.title = title;
       touch(workout);
       return detail(workout);

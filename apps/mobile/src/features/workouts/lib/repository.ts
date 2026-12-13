@@ -76,6 +76,9 @@ export interface StartWorkoutOptions {
  *   set keeps its original `completedAt` and the running rest (a
  *   stale double-tap must not steal rest ownership or restart the
  *   timer), and uncompleting an incomplete set changes nothing;
+ *   likewise skip-rest with no rest running and renaming to the
+ *   current title are no-ops, so `updated_at` only moves on a real
+ *   change (per-record sync never sees phantom edits);
  * - reorder targets are validated at this boundary: a non-finite or
  *   non-integer `toIndex` is refused (`position-invalid`) rather than
  *   silently reordering; out-of-range integers clamp to the ends;
