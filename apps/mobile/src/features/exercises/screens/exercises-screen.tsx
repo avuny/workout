@@ -3,7 +3,8 @@ import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
 import type { Equipment, Muscle } from '../lib/enums';
 import { filterExercises, type ExerciseRecents } from '../lib/exercise-list';
-import { loadLocalSession } from '../../auth/lib/session';
+import { loadLocalSession } from '../../auth';
+import { loadOwnerUserId } from '../lib/owner';
 import { getLocalExerciseRepository } from '../lib/local-repository';
 import type { ExerciseRepository } from '../lib/repository';
 import type { ExerciseListMode, LocalExercise } from '../types';
@@ -18,7 +19,7 @@ export default function ExercisesScreen({
   ownerUserId: injectedOwnerUserId,
 }: {
   repository?: ExerciseRepository;
-  /** Owner for custom-row scoping; defaults to the local session. */
+  /** Owner for custom-row scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
 }) {
   const [repository, setRepository] = useState<ExerciseRepository | null>(
@@ -44,10 +45,10 @@ export default function ExercisesScreen({
         const repo = injectedRepository ?? (await getLocalExerciseRepository());
         // Custom rows are owner-scoped; guest (no session) sees
         // catalog + guest-owned custom only. Local session read only.
-        const ownerUserId =
-          injectedOwnerUserId ??
-          (await loadLocalSession().catch(() => null))?.userId ??
-          null;
+        const ownerUserId = await loadOwnerUserId(
+          injectedOwnerUserId,
+          loadLocalSession,
+        );
         if (cancelled) return;
         setRepository(repo);
         const [rows, viewed] = await Promise.all([

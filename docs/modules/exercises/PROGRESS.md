@@ -77,5 +77,7 @@ edit the spec to match code.
 | 2026-12-13 | T2/T4 wiring | `0993562` + this change | C-grant wiring: per-version runner + v4 append + schema + screen on SQLite store; full mobile vitest (real SQLite: missing-lower-version applies, shuffled order applies ascending, v4 tables created, staged SQL pinned identical), `tsc --noEmit`, ESLint on db/exercises | 11 files, 55 tests passed; typecheck and lint clean |
 | 2026-12-13 | T2/T3/T4 review fixes | `4b7046d` + this change | agent-021 PR #31 review (7671182392) four findings fixed: stale/duplicate delta no-ops vs stored version, owner-scoped list/recents (catalog recents device-global, no owner column in v4), image-cache hit stamps last-accessed, migration DDL+record atomic with rollback test; full mobile vitest, tsc, ESLint db/exercises | 11 files, 59 tests passed; typecheck and lint clean |
 
+| 2026-12-13 | T3/T4 review minors | `156ee82` + this change | agent-021 PR #31 re-review (7672434593) two minors fixed: explicit-null owner stays guest without reading the session (`lib/owner.ts`, fleet owner-resolution shape, 4 tests), auth import via module `index.ts`; full mobile vitest, tsc, ESLint exercises/db | 12 files, 63 tests passed; typecheck and lint clean |
+
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
