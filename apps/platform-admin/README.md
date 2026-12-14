@@ -1,8 +1,8 @@
 # apps/platform-admin
 
-Vite React admin shell for `apps/platform-server`. Onboarding slides are
-implemented; catalog, plans and overrides are still stubs, and each of those
-folders says so in its own README.
+Vite React admin shell for `apps/platform-server`. Onboarding slides and the
+exercise catalog are implemented; plans and overrides are still stubs, and
+each of those folders says so in its own README.
 
 ## What is implemented
 - `src/features/auth/sign-in-screen.tsx` - admin sign-in. The admin API has its
@@ -15,8 +15,10 @@ folders says so in its own README.
 - `src/features/slides/` - the onboarding slides screen: list, edit title and
   subtitle, activate/deactivate, reorder, create with an image upload. That
   folder's README describes the port/adapter split and the controller.
+- `src/features/catalog/` - the exercise catalog screen: list, create, edit
+  and delete catalog rows; saves bump the catalog version for mobile deltas.
 - `src/main.tsx` - the shell: a signed-out browser gets the sign-in screen,
-  a signed-in one gets the slides screen.
+  a signed-in one gets the slides/catalog section nav.
 
 ## Running it
 - `pnpm --filter @avuny/workout-platform-admin dev` starts Vite on `:5174`.

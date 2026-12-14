@@ -24,11 +24,10 @@ import {
  * instance — persistence evidence, not a device kill/relaunch
  * capture. Device captures were waived to the dev→main release gate
  * by Khaled via avuny on sync #18 (7680445543); they do not block a
- * dev merge and are not claimed here. The `exercises` table is
- * seeded with agent-019's allocated v4 shape because v4 lands via
- * PR #31; v3 (cache_entries) is on dev via PR #33, so on this
- * branch LOCAL_MIGRATIONS is [1, 2, 3, 5]. Re-run this scenario on the exact merged head once
- * v3 → v4 → v5 are on dev in order.
+ * dev merge and are not claimed here. Migrations run in allocated
+ * order LOCAL_MIGRATIONS [1, 2, 3, 4, 5] (v4 exercises catalog
+ * landed on dev via PR #31, v3 cache via PR #33); the catalog rows
+ * below are seeded into the real v4 `exercises` table.
  */
 function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
   return {
@@ -64,17 +63,6 @@ const benchId = '11111111-1111-4111-8111-111111111111';
 const plankId = '22222222-2222-4222-8222-222222222222';
 
 function seedCatalog(db: InstanceType<typeof DatabaseSync>) {
-  db.exec(
-    `CREATE TABLE IF NOT EXISTS exercises (
-       id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
-       equipment TEXT NOT NULL, primary_muscle TEXT NOT NULL,
-       secondary_muscles TEXT NOT NULL DEFAULT '[]',
-       exercise_type TEXT NOT NULL, asset_url TEXT,
-       is_custom INTEGER NOT NULL DEFAULT 0, owner_user_id TEXT,
-       created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
-       deleted_at TEXT, catalog_version INTEGER NOT NULL DEFAULT 0
-     );`,
-  );
   const insert = db.prepare(
     'INSERT INTO exercises VALUES (?, ?, ?, ?, ?, ?, NULL, 0, NULL, ?, ?, NULL, 0);',
   );
@@ -106,11 +94,11 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'workout-acceptance-'));
     const file = join(dir, 'workout.db');
     try {
-      // First launch: real migration runner, catalog seeded as v4.
+      // First launch: real migration runner [1..5], catalog seeded into v4.
       let db = new DatabaseSync(file);
       db.exec('PRAGMA foreign_keys = ON;');
-      seedCatalog(db);
       expect(await applyLocalMigrations(adapter(db))).toBe(5);
+      seedCatalog(db);
       let repo = harness(db);
 
       // Picker offers both catalog exercises; start and add both.

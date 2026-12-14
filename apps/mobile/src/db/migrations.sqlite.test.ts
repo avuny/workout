@@ -64,26 +64,86 @@ describe('real SQLite local DB persistence (B4)', () => {
   });
 });
 
-describe('migration v5 workouts append (#18 C-for-wiring grant)', () => {
+describe('per-version migration runner (#18 C-for-wiring grant)', () => {
+  it('applies a missing lower version after a higher one, without re-applying', async () => {
+    // Device received v4 in an earlier release; v3 arrives later.
+    // The old MAX(version) skip would drop v3 forever.
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE _migrations (version INTEGER PRIMARY KEY NOT NULL);');
+    db.exec('CREATE TABLE t4 (id TEXT PRIMARY KEY NOT NULL);');
+    db.prepare('INSERT INTO t4 (id) VALUES (?)').run('keep-me');
+    db.exec('INSERT INTO _migrations (version) VALUES (4);');
+
+    const migrations = [
+      { version: 4, sql: 'CREATE TABLE t4 (id TEXT PRIMARY KEY NOT NULL);' },
+      { version: 3, sql: 'CREATE TABLE t3 (id TEXT PRIMARY KEY NOT NULL);' },
+    ];
+    expect(await applyLocalMigrations(adapter(db), migrations)).toBe(4);
+    const versions = db.prepare('SELECT version FROM _migrations ORDER BY version').all() as
+      { version: number }[];
+    expect(versions.map((row) => row.version)).toEqual([3, 4]);
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t3'").get()).toBeTruthy();
+    expect(db.prepare('SELECT id FROM t4').get()).toEqual({ id: 'keep-me' });
+    db.close();
+  });
+
+  it('applies pending migrations in ascending order even if listed shuffled', async () => {
+    const db = new DatabaseSync(':memory:');
+    const migrations = [
+      { version: 4, sql: "INSERT INTO order_log (version) VALUES (4);" },
+      {
+        version: 3,
+        sql: 'CREATE TABLE order_log (version INTEGER NOT NULL); INSERT INTO order_log (version) VALUES (3);',
+      },
+    ];
+    expect(await applyLocalMigrations(adapter(db), migrations)).toBe(4);
+    const rows = db.prepare('SELECT version FROM order_log').all() as { version: number }[];
+    expect(rows.map((row) => row.version)).toEqual([3, 4]);
+    db.close();
+  });
+
+  it('migration DDL and its record are atomic: failure rolls both back', async () => {
+    const db = new DatabaseSync(':memory:');
+    const broken = [
+      {
+        version: 2,
+        sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL); ALTER TABLE missing ADD COLUMN x TEXT;',
+      },
+    ];
+    await expect(applyLocalMigrations(adapter(db), broken)).rejects.toThrow();
+    expect(
+      db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t2'").get(),
+    ).toBeUndefined();
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([]);
+    const fixed = [{ version: 2, sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL);' }];
+    expect(await applyLocalMigrations(adapter(db), fixed)).toBe(2);
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([{ version: 2 }]);
+    db.close();
+  });
+});
+
+describe('migration v4 exercises + v5 workouts appends (#18 allocation)', () => {
   it('appended v5 SQL is identical to the staged slice SQL', () => {
     const v5 = LOCAL_MIGRATIONS.find((m) => m.version === 5);
     expect(v5?.sql).toBe(WORKOUTS_MIGRATION_V5_SQL);
-    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 5]);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it('v5 creates the workout tables on a fresh database', async () => {
+  it('v4+v5 create the catalog and workout tables on a fresh database', async () => {
     const db = new DatabaseSync(':memory:');
     expect(await applyLocalMigrations(adapter(db))).toBe(5);
     const tables = (db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
     ).all() as { name: string }[]).map((row) => row.name);
     expect(tables).toEqual(expect.arrayContaining([
+      'catalog_state', 'exercise_image_cache', 'exercise_recents', 'exercises',
       'local_settings', 'sessions', 'users', 'workout_exercises',
       'workout_sets', 'workouts',
     ]));
     const cols = (db.prepare('PRAGMA table_info(workouts)').all() as { name: string }[])
       .map((row) => row.name);
     expect(cols).toContain('source_template_id');
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     db.close();
   });
 });

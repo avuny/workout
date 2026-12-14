@@ -1,4 +1,11 @@
 import {
+  CATALOG_SEED,
+  CATALOG_SEED_VERSION,
+  InMemoryCatalogRepository,
+  createCatalogService,
+  type CatalogService,
+} from '@avuny/workout-catalog';
+import {
   InMemorySlideImageStorage,
   InMemorySlideRepository,
   createSlideService,
@@ -13,6 +20,7 @@ import { createAdminAuthService, type AdminAuthService } from './modules/admin-a
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
   slides: SlideService;
+  catalog: CatalogService;
   adminAuth: AdminAuthService;
   adminAuthRepository: AdminAuthRepository;
   /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
@@ -98,6 +106,13 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
       storage: new InMemorySlideImageStorage(),
+    }),
+    // Exercise catalog (#11): seeded in-memory repository, dev/test only like
+    // slides. The public delta route in apps/server seeds the same rows; the
+    // shared Postgres binding (owner decision) is what makes an admin edit
+    // here reach phones, and it binds in both composition roots only.
+    catalog: createCatalogService({
+      repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
     adminAuth,
     adminAuthRepository,
