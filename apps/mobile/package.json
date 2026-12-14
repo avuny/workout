@@ -16,6 +16,7 @@
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
     "@avuny/workout-entitlements": "workspace:*",
+    "@expo/vector-icons": "^15.0.3",
     "drizzle-orm": "^0.45.0",
     "expo": "~54.0.31",
     "expo-router": "~6.0.21",
