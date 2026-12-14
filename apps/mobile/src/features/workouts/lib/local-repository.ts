@@ -1,10 +1,9 @@
+import { createCachedAsync } from '../../../db/cached-async';
 import { getLocalSqlite } from '../../../db/client';
 import {
   createSqliteWorkoutRepository,
   type SqliteWorkoutRepository,
 } from './sqlite-repository';
-
-let cached: Promise<SqliteWorkoutRepository> | null = null;
 
 /**
  * Default Workout/History data path (Slice 5, #13): the SQLite
@@ -13,10 +12,11 @@ let cached: Promise<SqliteWorkoutRepository> | null = null;
  * relaunch because it is read back from these tables alone. The same
  * repository is the exercise picker source: it reads the Slice 3
  * `exercises` table (migration v4) owner-scoped, so the picker joins
- * the catalog once v4 and v5 are both applied.
+ * the catalog once v4 and v5 are both applied. A failed open is not
+ * cached: the next call retries (see db/cached-async).
  */
-export function getLocalWorkoutRepository(): Promise<SqliteWorkoutRepository> {
-  cached ??= (async () => {
+export const getLocalWorkoutRepository: () => Promise<SqliteWorkoutRepository> =
+  createCachedAsync(async () => {
     const sqlite = await getLocalSqlite();
     const repository = createSqliteWorkoutRepository({
       execAsync: (sql) => sqlite.execAsync(sql),
@@ -29,6 +29,4 @@ export function getLocalWorkoutRepository(): Promise<SqliteWorkoutRepository> {
     });
     await repository.ensureSchema();
     return repository;
-  })();
-  return cached;
-}
+  });
