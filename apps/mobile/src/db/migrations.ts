@@ -28,13 +28,24 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
   },
   {
+    // Cached non-user payloads (Slice 2, #10): the onboarding carousel.
+    version: 3,
+    sql: `
+CREATE TABLE IF NOT EXISTS cache_entries (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
+  {
     // Exercises catalog + offline list (Slice 3, #11). Version v4 was
     // allocated to agent-019 by avuny on sync issue #18 (comment
     // 7648615402); SQL appended unchanged from the staged
     // EXERCISES_MIGRATION_V4_SQL in the exercises slice under the
-    // C-for-wiring grant (#18 comment 7670264506). v3 (Slice 2 cache)
-    // may land before or after this on a given device; the per-version
-    // runner below applies whichever is missing, so neither is skipped.
+    // C-for-wiring grant (#18 comment 7670264506). v3 (Slice 2 cache,
+    // PR #33) landed on dev first; the per-version runner below applies
+    // whichever version is missing on a device, so neither is skipped.
     version: 4,
     sql: `
 CREATE TABLE IF NOT EXISTS exercises (

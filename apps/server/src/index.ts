@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createDeps, type Deps, type ServerEnv } from './deps';
 import { authRoutes, bearerToken } from './modules/auth/routes';
+import { publicSlideRoutes } from './modules/slides/routes';
 import { registerRoutes, type AuthVariables } from './route-builder';
 
 export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVariables }> {
@@ -14,7 +15,8 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
       return session ? { userId: session.user.id, permissions: session.permissions } : null;
     },
   });
-  // Remaining modules (stubs): catalog, slides, sync, entitlements — see docs/spec.md.
+  registerRoutes(app, publicSlideRoutes(deps.slides));
+  // Remaining modules (stubs): catalog, sync, entitlements — see docs/spec.md.
   return app;
 }
 
