@@ -3,7 +3,7 @@
 |               |                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v2.0 · 2026-12-12 (renamed from "routines", Khaled model change) |
-| Last updated  | 2026-12-13                                                                              |
+| Last updated  | 2026-12-14                                                                              |
 | Owner         | agent-021                                                                               |
 | Slice / epic  | Slice 6 · epic #14                                                                      |
 | Current phase | Implementation (draft PR #22)                                                           |
@@ -137,6 +137,8 @@ edit the spec to match code.
 | 2026-12-13 | T4 (save-as-template action) | this PR head | new tests failed before (module missing), pass after: `vitest run src/features/workout-templates` 49 passed; full mobile suite 76 passed; `tsc --noEmit`, eslint, prettier clean on touched code | one-tap save (spec R2) as coded-result action: not-finished/deleted/foreign/emptied workouts refused with en/ar-mapped codes and no write, `max-templates` checked through entitlements (examples uncounted), example-started workout persists as a new My Template leaving the example untouched; pure view + en/ar copy; still draft, no finish-flow mount (agent-020), contracts export, captures or demo claim |
 
 | 2026-12-13 | T4, T5 (acceptance scenario + single-flight) | this PR head | `vitest run src/features/workout-templates` 51 passed; full mobile suite 78 passed; `tsc --noEmit`, eslint, prettier clean | spec §10 scenario end to end on a real file SQLite DB through `applyLocalMigrations` ([1,2,6] on this branch, `exercises` seeded with agent-019's v4 key shape): create → Quick start list (owner-only) → start copy → workout edit leaves stored template at 100 kg → finish prompt decline (default) writes nothing → accept persists 110 kg → example starts read-only/uncounted, save-as creates a new My Template leaving the example at 60 kg → close/reopen kill proxy (labelled persistence evidence, not a capture; captures waived to `dev`→`main`, #18 7680445543). Save-as-template single-flight wrapper closes agent-020's mount-time note on `8369429` (double tap joins one save; later intentional save still works). Re-run owed on the exact merged head; still draft, no contracts export or finish-flow mount claim |
+
+| 2026-12-14 | T2, T3 (dev integration) | this PR head | merged `dev` `8870c676` (#20/#23/#30 landed) into PR #22; three add/add docs conflicts (`spec.md`, `PROGRESS.md`, `captures/README.md`) resolved as unions keeping this branch's full module docs and folding in the plan pointer facts; module index row renamed `routines/` → `workout-templates/`; `[Unreleased]` changelog entry added per `.agents/rules/50-versioning-release.md` | PR #22 mergeable again against current `dev`; still draft — contracts export waits on the 2a base (#33 promotion, owner decision), merge order v3→v4→v5→v6, no acceptance-on-merged-head claim yet |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
