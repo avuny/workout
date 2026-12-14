@@ -13,7 +13,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 let seq = 0;
 function freshDb(): InstanceType<typeof DatabaseSync> {
   const db = new DatabaseSync(join(dir, `guest-${seq++}.db`));
-  for (const version of [4, 5]) {
+  for (const version of [4, 5, 6]) {
     db.exec(LOCAL_MIGRATIONS.find((m) => m.version === version)!.sql);
   }
   return db;
@@ -59,6 +59,19 @@ function seedWorkout(
     );
 }
 
+function seedTemplate(
+  db: InstanceType<typeof DatabaseSync>,
+  row: { id: string; isExample: boolean; ownerUserId: string | null; deletedAt?: string | null },
+) {
+  db.prepare(`INSERT INTO workout_templates
+    (id, owner_user_id, is_example, title, notes, created_at, updated_at, deleted_at)
+    VALUES (?, ?, ?, ?, NULL, ?, ?, ?)`)
+    .run(
+      row.id, row.ownerUserId, row.isExample ? 1 : 0, `template ${row.id}`,
+      '2026-12-14T08:00:00.000Z', '2026-12-14T09:00:00.000Z', row.deletedAt ?? null,
+    );
+}
+
 function ownerOf(db: InstanceType<typeof DatabaseSync>, table: string, id: string) {
   const row = db.prepare(`SELECT owner_user_id AS owner, updated_at AS updatedAt FROM ${table} WHERE id = ?`).get(id) as
     | { owner: string | null; updatedAt: string }
@@ -73,6 +86,9 @@ const TOMBSTONE_EXERCISE = '44444444-4444-4444-8444-444444444444';
 const GUEST_FINISHED = '55555555-5555-4555-8555-555555555555';
 const GUEST_ACTIVE = '66666666-6666-4666-8666-666666666666';
 const OTHER_WORKOUT = '77777777-7777-4777-8777-777777777777';
+const GUEST_TEMPLATE = '99999999-9999-4999-8999-999999999999';
+const EXAMPLE_TEMPLATE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const OTHER_TEMPLATE = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
 describe('guest-owned rows (#7)', () => {
   it('loads only custom, unowned rows across every guest table: no other account, no catalog, no tombstone', async () => {
@@ -148,6 +164,31 @@ describe('guest-owned rows (#7)', () => {
     // active row is not silently finished or dropped.
     expect(ownerOf(db, 'workouts', GUEST_ACTIVE)?.owner).toBeNull();
     expect(ownerOf(db, 'workouts', GUEST_FINISHED)?.owner).toBe('user-b');
+  });
+
+  it('claims a guest template but never a shipped example template (#7 follow-up)', async () => {
+    const db = freshDb();
+    seedTemplate(db, { id: GUEST_TEMPLATE, isExample: false, ownerUserId: null });
+    seedTemplate(db, { id: EXAMPLE_TEMPLATE, isExample: true, ownerUserId: null });
+    seedTemplate(db, { id: OTHER_TEMPLATE, isExample: false, ownerUserId: 'user-a' });
+
+    const rows = await loadGuestOwnedRows(adapter(db));
+    expect(rows).toEqual([
+      { type: 'workout_template', id: GUEST_TEMPLATE, updatedAt: '2026-12-14T09:00:00.000Z' },
+    ]);
+
+    await ownClaimedRows('user-b', [
+      { type: 'workout_template', clientId: GUEST_TEMPLATE },
+      { type: 'workout_template', clientId: EXAMPLE_TEMPLATE },
+      { type: 'workout_template', clientId: OTHER_TEMPLATE },
+    ], adapter(db));
+
+    // The guest's own template moves to the account; the shipped example stays
+    // owner-null for everyone, and another account's template is untouched.
+    expect(ownerOf(db, 'workout_templates', GUEST_TEMPLATE)?.owner).toBe('user-b');
+    expect(ownerOf(db, 'workout_templates', EXAMPLE_TEMPLATE)?.owner).toBeNull();
+    expect(ownerOf(db, 'workout_templates', OTHER_TEMPLATE)?.owner).toBe('user-a');
+    expect(await loadGuestOwnedRows(adapter(db))).toEqual([]);
   });
 
   it('skips a guest table the local schema does not have yet', async () => {
