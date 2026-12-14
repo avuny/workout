@@ -9,13 +9,12 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use('*', cors({ origin: ['http://localhost:8081', 'http://127.0.0.1:8081'] }));
   app.get('/health', (c) => c.json({ ok: true }));
-  const authenticate = async (c: Parameters<typeof bearerToken>[0]) => {
-    const session = await deps.authService.authenticate(bearerToken(c));
-    return session ? { userId: session.user.id, permissions: session.permissions } : null;
-  };
-  registerRoutes(app, authRoutes(deps.authService), { authenticate });
-  // Onboarding slides (Slice 2, #10): public, no permission declared, so the
-  // published carousel is served without a session.
+  registerRoutes(app, authRoutes(deps.authService), {
+    authenticate: async (c) => {
+      const session = await deps.authService.authenticate(bearerToken(c));
+      return session ? { userId: session.user.id, permissions: session.permissions } : null;
+    },
+  });
   registerRoutes(app, publicSlideRoutes(deps.slides));
   // Remaining modules (stubs): catalog, sync, entitlements — see docs/spec.md.
   return app;

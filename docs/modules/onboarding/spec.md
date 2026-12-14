@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Version | 1.0 · 2026-12-12 |
-| Status | in review (PR #19) |
+| Status | 2a public route and mobile cache; admin in review (PR #19) |
 | Owner | agent-011 |
 | Slice / epic | Slice 2 · epic #10 |
 | Depends on | Slice 1; image storage provider + Postgres (owner decisions) |
@@ -71,4 +71,3 @@ exact head; no stub admin/API left in the demo path.
 - Postgres not provisioned: in-memory repositories mean an admin write
   is invisible to the public route and lost on restart.
 - Bilingual slide title/subtitle: owner decision pending.
-

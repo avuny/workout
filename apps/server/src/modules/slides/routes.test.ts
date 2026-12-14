@@ -1,4 +1,3 @@
-import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import {
   InMemorySlideImageStorage,
@@ -6,18 +5,12 @@ import {
   createSlideService,
   type SlideService,
 } from '@avuny/workout-slides';
-import { registerRoutes, type AuthVariables } from '../../route-builder';
-import { publicSlideRoutes } from './routes';
+import { createDeps } from '../../deps';
+import { createApp } from '../../index';
 
-/**
- * The public route goes through the real `registerRoutes`, the same builder the
- * server uses, so a change to permission handling or path registration shows up
- * here. The route declares no permission, so it must answer without a session.
- */
-function app(slides: SlideService): Hono<{ Variables: AuthVariables }> {
-  const hono = new Hono<{ Variables: AuthVariables }>();
-  registerRoutes(hono, publicSlideRoutes(slides));
-  return hono;
+// Use the exported app entry point so removing the route registration fails this suite.
+function app(slides: SlideService) {
+  return createApp({ ...createDeps({ APP_ENV: 'test' }), slides });
 }
 
 const image = {
@@ -61,7 +54,7 @@ describe('GET /onboarding/slides', () => {
     expect(await second.text()).toBe('');
   });
 
-  it('changes the ETag after an admin mutation', async () => {
+  it('changes the ETag after a change to the published set', async () => {
     const slides = service();
     const hono = app(slides);
     const created = await slides.createSlide({ title: 'First', ...image });

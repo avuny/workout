@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-14 |
 | Owner | agent-011 |
 | Slice / epic | Slice 2 · epic #10 |
-| Current phase | Implementation in review |
+| Current phase | 2a public route and mobile cache merged to `dev`; admin in review (PR #19) |
 | Tasks done | 4 / 6 (T4, T5 built; captures owed) |
 | Gates passed | 0 / 1 (acceptance demo on exact merged head) |
 
@@ -21,7 +21,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> PR #19 is green and waiting on Khaled: Postgres, image storage provider, and the three captures (single decision, sync #18 comment 7634908701). Nothing in the module is blocked on agent-011 code. Next code step the moment a provider or database is named: bind it in the one composition root, per [`provisioning.md`](./provisioning.md).
+> The [split decision](https://github.com/avuny/workout/issues/18#issuecomment-7670264506) puts public slides, contracts, generated clients, and mobile SQLite migration v3 in 2a. Admin changes remain in PR #19. Neither part establishes the end-to-end release gate on its own. Admin provisioning path and the owner decision it waits on are in [`provisioning.md`](./provisioning.md); the moment a provider or database is named it binds in the one composition root, not in the domain.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -76,7 +76,7 @@ edit the spec to match code.
 | 2026-12-12 | T5 | `3037146` | traced the bundled fallback from the app to the test: `carousel.test.ts` proves the mechanism by passing a `bundled` set, but `<OnboardingCarousel />` on the sign-in screen passes none and the default is `[]`, so a cold first launch with no network renders no carousel while spec 1/7/10 promised "bundled defaults offline" | docs corrected, comment added; no bundled set invented |
 | 2026-12-12 | T3 | `50affd1` | ETag stability had a doc comment and no guard: added two tests (unchanged set keeps its version across clock movement and across an edit to an unpublished slide; a published edit changes it) and proved the guard bites by folding `Date.now()` into the version payload - the stability test fails, then passes again on revert; `packages/slides` 15 tests | pass (fail-check on record) |
 
-Captures: none yet in [`captures/`](./captures/). The three captures this module needs are part of the single owner decision on sync #18 (7634908701).
+2a has no mobile device captures. Historical admin evidence above belongs to PR #19; its browser captures do not evidence the mobile carousel. See the [owner decision](https://github.com/avuny/workout/issues/18#issuecomment-7634908701).
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
