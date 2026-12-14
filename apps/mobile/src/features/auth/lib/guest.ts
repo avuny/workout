@@ -1,0 +1,74 @@
+import type { GuestClaimEntry } from '@avuny/workout-contracts';
+
+/**
+ * Guest mode (#7). A guest uses the app locally with no account. The session is
+ * a local marker, not a credential: it never talks to the server, and it is
+ * replaced by a real session when the guest signs up and claims their rows.
+ */
+export type GuestSession = { guestId: string; startedAt: string };
+
+export interface GuestStore {
+  get(): Promise<string | null>;
+  set(value: string): Promise<void>;
+  clear(): Promise<void>;
+}
+
+const GUEST_KEY = 'auth.guestSession';
+
+/** Web keeps it in localStorage; native uses secure storage, like the token. */
+export async function expoGuestStore(): Promise<GuestStore> {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return {
+      get: async () => window.localStorage.getItem(GUEST_KEY),
+      set: async (value) => { window.localStorage.setItem(GUEST_KEY, value); },
+      clear: async () => { window.localStorage.removeItem(GUEST_KEY); },
+    };
+  }
+  const SecureStore = await import('expo-secure-store');
+  return {
+    get: () => SecureStore.getItemAsync(GUEST_KEY),
+    set: (value) => SecureStore.setItemAsync(GUEST_KEY, value),
+    clear: () => SecureStore.deleteItemAsync(GUEST_KEY),
+  };
+}
+
+export async function startGuestSession(store: GuestStore, now: Date = new Date()): Promise<GuestSession> {
+  const session: GuestSession = { guestId: crypto.randomUUID(), startedAt: now.toISOString() };
+  await store.set(JSON.stringify(session));
+  return session;
+}
+
+export async function loadGuestSession(store: GuestStore): Promise<GuestSession | null> {
+  const raw = await store.get();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<GuestSession>;
+    return typeof parsed.guestId === 'string' && typeof parsed.startedAt === 'string'
+      ? { guestId: parsed.guestId, startedAt: parsed.startedAt }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearGuestSession(store: GuestStore): Promise<void> {
+  await store.clear();
+}
+
+/** Where the app opens: a real session or a guest gets the tabs, otherwise sign-in. */
+export function entryRoute(hasSession: boolean, hasGuest: boolean): '/(tabs)/workout' | '/sign-in' {
+  return hasSession || hasGuest ? '/(tabs)/workout' : '/sign-in';
+}
+
+/**
+ * The claim payload for rows a guest created locally. Only rows the guest owns
+ * are claimed: catalog rows come from the server and are not theirs.
+ */
+export function buildClaimEntries(
+  rows: Array<{ id: string; updatedAt: string }>,
+  type: GuestClaimEntry['type'] = 'exercise',
+): GuestClaimEntry[] {
+  return rows
+    .filter((row) => row.id.trim().length > 0 && row.updatedAt.trim().length > 0)
+    .map((row) => ({ type, clientId: row.id, updatedAt: row.updatedAt }));
+}

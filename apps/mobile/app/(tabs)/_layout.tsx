@@ -1,7 +1,8 @@
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession, type LocalSession } from '../../src/features/auth';
+import { expoSecureTokenStore, revalidateLocalSession } from '../../src/features/auth';
+import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { TabBarIcon } from '../../src/features/app-shell/tab-icon';
 import { ACTIVE_TINT, INACTIVE_TINT, TABS } from '../../src/features/app-shell/tabs';
 
@@ -11,15 +12,19 @@ import { ACTIVE_TINT, INACTIVE_TINT, TABS } from '../../src/features/app-shell/t
  * tabs, their icons and their order are one definition with one test.
  */
 export default function TabsLayout() {
-  const [session, setSession] = useState<LocalSession | null | undefined>(undefined);
+  const [allowed, setAllowed] = useState<boolean | undefined>(undefined);
   useEffect(() => {
-    expoSecureTokenStore()
-      .then((t) => revalidateLocalSession(t))
-      .then((r) => setSession(r.session))
-      .catch(() => setSession(null));
+    (async () => {
+      const session = await expoSecureTokenStore()
+        .then((t) => revalidateLocalSession(t))
+        .then((r) => r.session)
+        .catch(() => null);
+      const guest = await expoGuestStore().then(loadGuestSession).catch(() => null);
+      setAllowed(session !== null || guest !== null);
+    })();
   }, []);
-  if (session === undefined) return <View><Text>Loading…</Text></View>;
-  if (!session) return <Redirect href="/sign-in" />;
+  if (allowed === undefined) return <View><Text>Loading…</Text></View>;
+  if (!allowed) return <Redirect href="/sign-in" />;
   return (
     <Tabs
       // Screens stay mounted when you switch tabs, so a half-filled form or a
