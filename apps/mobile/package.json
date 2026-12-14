@@ -16,6 +16,7 @@
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
     "@avuny/workout-entitlements": "workspace:*",
+    "@expo/vector-icons": "^15.0.3",
     "drizzle-orm": "^0.45.0",
     "expo": "~54.0.31",
     "expo-router": "~6.0.21",
@@ -29,11 +30,13 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
-    "@types/react": "^19",
-    "typescript": "~6.0.2",
-    "vitest": "^4.1.11",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "24.19.1",
-    "orval": "7.17.0"
+    "@types/react": "^19",
+    "jsdom": "^31.2.0",
+    "orval": "7.17.0",
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.11"
   },
   "main": "expo-router/entry"
 }
