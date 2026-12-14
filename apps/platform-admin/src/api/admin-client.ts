@@ -1,11 +1,16 @@
 import type {
+  AdminCatalogExercisesResponse,
   AdminSessionResponse,
   AdminSignInResponse,
   AdminSlide,
+  CatalogExercise,
+  CreateCatalogExerciseRequest,
   CreateSlideRequest,
   SlideImage,
+  UpdateCatalogExerciseRequest,
   UpdateSlideRequest,
 } from '@avuny/workout-contracts';
+import { CatalogAdminError, type CatalogAdminApi } from '../features/catalog/api';
 import { SlideAdminError, type SlideAdminApi, type SlideImageFile } from '../features/slides/api';
 
 /**
@@ -50,6 +55,7 @@ export interface AdminClient {
   session(): Promise<AdminSessionResponse>;
   signOut(): Promise<void>;
   slides: SlideAdminApi;
+  catalog: CatalogAdminApi;
 }
 
 export function createAdminClient(options: AdminClientOptions): AdminClient {
@@ -141,6 +147,48 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     },
   };
 
+  function catalogError(error: unknown): never {
+    if (error instanceof AdminApiError) throw new CatalogAdminError(error.code, error.message);
+    throw error;
+  }
+
+  const catalog: CatalogAdminApi = {
+    async list() {
+      try {
+        return await call<AdminCatalogExercisesResponse>('/admin/catalog/exercises');
+      } catch (error) {
+        return catalogError(error);
+      }
+    },
+    async create(input: CreateCatalogExerciseRequest) {
+      try {
+        return await call<CatalogExercise>('/admin/catalog/exercises', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return catalogError(error);
+      }
+    },
+    async update(id: string, input: UpdateCatalogExerciseRequest) {
+      try {
+        return await call<CatalogExercise>(`/admin/catalog/exercises/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return catalogError(error);
+      }
+    },
+    async remove(id: string) {
+      try {
+        return await call<CatalogExercise>(`/admin/catalog/exercises/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        return catalogError(error);
+      }
+    },
+  };
+
   return {
     async signIn(email, password) {
       // Sign-in never sends the current token and never clears it on failure:
@@ -164,5 +212,6 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
       }
     },
     slides,
+    catalog,
   };
 }

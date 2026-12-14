@@ -8,8 +8,8 @@ import { DUMMY_PASSWORD_HASH, hashPassword, sha256Hex, verifyPassword } from '@a
 import type { AdminAuthRepository, StoredAdmin } from './repository';
 import type { AuthPrincipal } from '../../route-builder';
 
-/** What an admin account may do on this server. One admin surface so far. */
-export const ADMIN_PERMISSIONS: Permission[] = ['slides:write'];
+/** What an admin account may do on this server: slides (Slice 2) + catalog (Slice 3). */
+export const ADMIN_PERMISSIONS: Permission[] = ['slides:write', 'catalog:write'];
 
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 

@@ -38,16 +38,20 @@ describe('tabs guard + local migrations', () => {
 
   it('migration v1 creates users/sessions with sync columns and is idempotent', async () => {
     const executed: string[] = [];
-    let version: number | null = null;
+    const applied = new Set<number>();
     const db = {
       async execAsync(sql: string) {
         executed.push(sql);
         const m = sql.match(/INSERT INTO _migrations \(version\) VALUES \((\d+)\)/);
-        if (m) version = Number(m[1]);
+        if (m) applied.add(Number(m[1]));
       },
-      async getFirstAsync<T>() { return { version } as T; },
+      async getFirstAsync<T>(sql: string) {
+        const m = sql.match(/WHERE version = (\d+)/);
+        const version = m ? Number(m[1]) : null;
+        return (version !== null && applied.has(version) ? { version } : null) as T;
+      },
     };
-    expect(await applyLocalMigrations(db)).toBe(3);
+    expect(await applyLocalMigrations(db)).toBe(4);
     const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS users');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS cache_entries');
@@ -55,10 +59,10 @@ describe('tabs guard + local migrations', () => {
     expect(ddl).toContain('updated_at');
     expect(ddl).toContain('deleted_at');
     const count = executed.length;
-    expect(await applyLocalMigrations(db)).toBe(3);
+    expect(await applyLocalMigrations(db)).toBe(4);
     // Second run applies no migration DDL again (upgrade preserves data).
     expect(executed.slice(count).join('\n')).not.toContain('CREATE TABLE IF NOT EXISTS users');
-    expect(LOCAL_MIGRATIONS).toHaveLength(3);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4]);
   });
 });
 

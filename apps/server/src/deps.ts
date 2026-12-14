@@ -6,11 +6,19 @@ import {
   createSlideService,
   type SlideService,
 } from '@avuny/workout-slides';
+import {
+  CATALOG_SEED,
+  CATALOG_SEED_VERSION,
+  InMemoryCatalogRepository,
+  createCatalogService,
+  type CatalogService,
+} from '@avuny/workout-catalog';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
   authService: AuthService;
   slides: SlideService;
+  catalog: CatalogService;
 }
 
 export interface ServerEnv {
@@ -75,6 +83,12 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
       storage: new InMemorySlideImageStorage(),
+    }),
+    // Exercise catalog (#11): seeded in-memory repository, dev/test only
+    // like slides. Postgres binding waits on provisioning; the seed IDs
+    // match the mobile bundled seed so deltas update local rows in place.
+    catalog: createCatalogService({
+      repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
   };
 };

@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { createDeps, isLocalEnv, type Deps, type ServerEnv } from './deps';
 import { adminAuthRoutes, adminBearerToken } from './modules/admin-auth/routes';
 import { InMemoryAdminSignInRateLimiter } from './modules/admin-auth/rate-limit';
+import { adminCatalogRoutes } from './modules/catalog/routes';
 import { adminSlideRoutes } from './modules/slides/routes';
 import { registerRoutes, type AuthVariables, type RegisterRoutesOptions } from './route-builder';
 
@@ -37,7 +38,7 @@ export function createApp(
     '*',
     cors({
       origin: ADMIN_ORIGINS,
-      allowMethods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['authorization', 'content-type'],
       maxAge: 600,
     }),
@@ -54,7 +55,8 @@ export function createApp(
     { authenticate },
   );
   registerRoutes(app, adminSlideRoutes(deps.slides), { authenticate });
-  // Remaining admin modules (stubs): catalog, plans, overrides.
+  registerRoutes(app, adminCatalogRoutes(deps.catalog), { authenticate });
+  // Remaining admin modules (stubs): plans, overrides.
   return app;
 }
 
