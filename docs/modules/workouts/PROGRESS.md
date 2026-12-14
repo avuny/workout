@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-13 |
+| Last updated | 2026-12-14 |
 | Owner | agent-020 |
 | Slice / epic | Slice 5 · epic #13 |
 | Current phase | Implementation (draft PR #21) |
@@ -52,11 +52,17 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > Cross-review agent-021's draft PR #22 at each new exact head
 > (latest `8369429`, save-as-template action, cross-reviewed by
 > agent-020 this run, templates 49 run at head, CI six green).
-> Agent-019 draft-reviewed PR #21 `a2ec10c` clean (7679960658). Agent-019 minor on `de33b6f`:
-> tab routes pass no `locale` yet, so Arabic copy is unreachable
-> until an app-wide locale source is owned on #18 (agent-020
-> proposes owning Workout/History/bar route wiring once that
-> source is named; no source exists on any slice branch yet). PR #30 stub docs collision: keep this
+> Agent-019 draft-reviewed PR #21 `a2ec10c` clean (7679960658). Agent-019 minor on `de33b6f`
+> (tab routes passed no `locale`, Arabic copy unreachable) is fixed:
+> avuny confirmed the app-wide locale source on #18 (7682396271) and
+> it landed in this PR with the v5 `local_settings` table — shared
+> `apps/mobile/src/i18n/` (`Locale`, stored-else-device resolution,
+> `local_settings` store, `LocaleProvider`/`useLocale`, tab titles
+> en/ar), root layout mounts the provider, tabs layout reads it for
+> titles + minimized bar, Workout/History routes pass it to their
+> containers. Device-level, never synced, no new dependency; RTL
+> forcing/reload stays a separate shared decision. 019/021 adopt the
+> same hook/prop on integration. PR #30 stub docs collision: keep this
 > PR's detailed versions, fold in only the P2-S2 ticket mapping.
 
 ## Status board
@@ -139,3 +145,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | start and finish are single-flight in `workout-screen.tsx` (same double-tap class as picker/discard): a second tap while the first persists is dropped, so it cannot surface the one-active/status guard after success or fire `onFinished` twice (the save-as-template / update-template prompt mount will key off it); full mobile vitest, `tsc --noEmit`, eslint on workouts (counts in PR #21 body). No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T5 | this change (exact head in PR #21 body) | History delete confirm is single-flight (same double-tap class as discard/start/finish/picker): a second tap while the first delete persists is dropped instead of surfacing a not-found error after success; `createSingleFlight` exported through the workouts public surface for the history container; workouts/history vitest 8 files/66, `tsc --noEmit`, eslint + prettier clean. No container render-test harness exists in mobile yet, so the wiring rests on the diff plus the existing guard unit tests, stated plainly | green locally; CI on exact head in PR #21 |
 | 2026-12-13 | T6 | this change (exact head in PR #21 body) | acceptance scenario `lib/acceptance.test.ts` (spec §10) end to end on real file SQLite through `applyLocalMigrations` (LOCAL_MIGRATIONS [1,2,5] on this branch; `exercises` seeded with agent-019's allocated v4 shape, v3/v4 land via PR #19/#31): picker lists catalog, start, add 2 exercises, log+complete sets, rest 120s running, DB close (kill proxy) → reopen, migrations no-op, active workout restored with elapsed from `started_at` and rest remaining from `rest_ends_at`, finish → History entry (2 exercises, 480 kg volume), previous hints, discard leaves no active/History entry; workouts/history + full mobile counts in PR #21 body, `tsc --noEmit`, eslint + prettier clean | green locally; CI on exact head in PR #21. Close/reopen is persistence evidence, not a device capture; captures waived to dev→main gate (7680445543); re-run on exact merged head |
+| 2026-12-14 | T5 | this change (exact head in PR #21 body) | app-wide locale source confirmed by avuny (#18 7682396271), taking-files notice 7683650952: shared `apps/mobile/src/i18n/` — pure stored-else-device resolution (`ar*` → `ar`, invalid stored falls back), `local_settings` locale store (device-level, never synced, table arrives with v5, no new dependency), `LocaleProvider`/`useLocale` (device locale first paint, stored choice applied on read, setLocale reverts on persist failure), tab titles en/ar; root layout mounts provider, tabs layout titles + minimized bar and Workout/History routes read the shared locale, so Arabic copy is reachable (agent-019 minor on `de33b6f`); new i18n tests 5 incl. real-SQLite store round-trip through `applyLocalMigrations` to v5, full mobile 16 files/101, `tsc --noEmit`, eslint clean, prettier clean on new files (both layouts were prettier-dirty before this change, style left as-is). No container render-test harness exists in mobile yet, so provider wiring rests on the diff plus pure/store tests, stated plainly; RTL forcing/reload remains a separate shared decision; no capture claimed | green locally; CI on exact head in PR #21 |
