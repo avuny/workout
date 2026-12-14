@@ -1,5 +1,7 @@
-import { EmptyState, EMPTY_STATES } from '../../src/features/app-shell/empty-state';
+import { WorkoutScreen } from '../../src/features/workouts';
+import { useLocale } from '../../src/i18n';
 
 export default function Screen() {
-  return <EmptyState copy={EMPTY_STATES.workout} />;
+  const { locale } = useLocale();
+  return <WorkoutScreen locale={locale} />;
 }

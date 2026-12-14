@@ -1,52 +1,90 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession } from '../../src/features/auth';
-import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { TabBarIcon } from '../../src/features/app-shell/tab-icon';
-import { ACTIVE_TINT, INACTIVE_TINT, TABS } from '../../src/features/app-shell/tabs';
+import {
+  ACTIVE_TINT,
+  INACTIVE_TINT,
+  TABS,
+} from '../../src/features/app-shell/tabs';
+import {
+  expoSecureTokenStore,
+  revalidateLocalSession,
+  type LocalSession,
+} from '../../src/features/auth';
+import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
+import { MinimizedWorkoutBarContainer } from '../../src/features/workouts';
+import { tabTitles, useLocale } from '../../src/i18n';
 
 /**
- * Protected tabs: revalidates the session; no/revoked session -> sign-in, and
- * offline keeps local access. The bar itself is built from `TABS`, so the five
- * tabs, their icons and their order are one definition with one test.
+ * Protected tabs: revalidates the session; no/revoked session and no guest
+ * marker -> sign-in, and offline keeps local access. The bar itself is built
+ * from `TABS`, so the five tabs, their icons and their order are one definition
+ * with one test; titles come from the app-wide locale (en/ar), and the
+ * minimised workout bar (Slice 5, #13) rides above the tabs while a workout is
+ * active. A guest (#7) gets the same tabs with no account; their rows carry no
+ * owner until they sign up and the claim gives them one.
  */
 export default function TabsLayout() {
-  const [allowed, setAllowed] = useState<boolean | undefined>(undefined);
+  const router = useRouter();
+  const { locale } = useLocale();
+  const titles = tabTitles[locale];
+  const [session, setSession] = useState<LocalSession | null | undefined>(
+    undefined,
+  );
+  const [hasGuest, setHasGuest] = useState(false);
   useEffect(() => {
     (async () => {
-      const session = await expoSecureTokenStore()
+      const local = await expoSecureTokenStore()
         .then((t) => revalidateLocalSession(t))
         .then((r) => r.session)
         .catch(() => null);
       const guest = await expoGuestStore().then(loadGuestSession).catch(() => null);
-      setAllowed(session !== null || guest !== null);
+      setSession(local);
+      setHasGuest(guest !== null);
     })();
   }, []);
-  if (allowed === undefined) return <View><Text>Loading…</Text></View>;
-  if (!allowed) return <Redirect href="/sign-in" />;
+  if (session === undefined)
+    return (
+      <View>
+        <Text>{titles.loading}</Text>
+      </View>
+    );
+  if (!session && !hasGuest) return <Redirect href="/sign-in" />;
   return (
-    <Tabs
-      // Screens stay mounted when you switch tabs, so a half-filled form or a
-      // scrolled list is still there when you come back.
-      detachInactiveScreens={false}
-      screenOptions={{
-        tabBarActiveTintColor: ACTIVE_TINT,
-        tabBarInactiveTintColor: INACTIVE_TINT,
-      }}
-    >
-      {TABS.map((tab) => (
-        <Tabs.Screen
-          key={tab.name}
-          name={tab.name}
-          options={{
-            title: tab.title,
-            tabBarIcon: ({ focused, color, size }) => (
-              <TabBarIcon tab={tab} focused={focused} color={color} size={size} />
-            ),
-          }}
-        />
-      ))}
-    </Tabs>
+    <>
+      <MinimizedWorkoutBarContainer
+        locale={locale}
+        ownerUserId={session ? session.userId : null}
+        onPress={() => router.push('/(tabs)/workout')}
+      />
+      <Tabs
+        // Screens stay mounted when you switch tabs, so a half-filled form or a
+        // scrolled list is still there when you come back.
+        detachInactiveScreens={false}
+        screenOptions={{
+          tabBarActiveTintColor: ACTIVE_TINT,
+          tabBarInactiveTintColor: INACTIVE_TINT,
+        }}
+      >
+        {TABS.map((tab) => (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{
+              title: titles[tab.name],
+              tabBarIcon: ({ focused, color, size }) => (
+                <TabBarIcon
+                  tab={tab}
+                  focused={focused}
+                  color={color}
+                  size={size}
+                />
+              ),
+            }}
+          />
+        ))}
+      </Tabs>
+    </>
   );
 }
