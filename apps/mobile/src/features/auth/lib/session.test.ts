@@ -51,7 +51,7 @@ describe('tabs guard + local migrations', () => {
         return (version !== null && applied.has(version) ? { version } : null) as T;
       },
     };
-    expect(await applyLocalMigrations(db)).toBe(4);
+    expect(await applyLocalMigrations(db)).toBe(5);
     const ddl = executed.join('\n');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS users');
     expect(ddl).toContain('CREATE TABLE IF NOT EXISTS cache_entries');
@@ -59,10 +59,10 @@ describe('tabs guard + local migrations', () => {
     expect(ddl).toContain('updated_at');
     expect(ddl).toContain('deleted_at');
     const count = executed.length;
-    expect(await applyLocalMigrations(db)).toBe(4);
+    expect(await applyLocalMigrations(db)).toBe(5);
     // Second run applies no migration DDL again (upgrade preserves data).
     expect(executed.slice(count).join('\n')).not.toContain('CREATE TABLE IF NOT EXISTS users');
-    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4]);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5]);
   });
 });
 

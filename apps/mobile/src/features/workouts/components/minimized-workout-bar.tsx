@@ -1,0 +1,49 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
+import { formatDuration } from '../lib/units';
+import { workoutTitle } from '../lib/workout-logic';
+import type { Workout } from '../types';
+
+export interface MinimizedWorkoutBarCopy {
+  inProgress: string;
+  rest: string;
+}
+
+/**
+ * Minimized workout bar shown on every tab while a workout is active.
+ * Pure view: elapsed and rest derive from the persisted workout row's
+ * timestamps and the `now` prop, never from a local counter, so the
+ * bar is correct after backgrounding, kill and relaunch.
+ */
+export function MinimizedWorkoutBar({
+  copy,
+  workout,
+  now,
+  onPress,
+}: {
+  copy: MinimizedWorkoutBarCopy;
+  workout: Workout | null;
+  now: Date;
+  onPress: () => void;
+}) {
+  if (!workout || workout.status !== 'active' || workout.deletedAt !== null)
+    return null;
+  const rest = restRemainingSeconds(workout, now);
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.bar}>
+      <View style={styles.text}>
+        <Text style={styles.title}>{workoutTitle(workout)}</Text>
+        <Text>
+          {copy.inProgress} · {formatDuration(elapsedSeconds(workout, now))}
+          {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  bar: { paddingHorizontal: 16, paddingVertical: 12 },
+  text: { gap: 2 },
+  title: { fontSize: 16, fontWeight: '700' },
+});

@@ -9,7 +9,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
-
+- Slice 5 workout logging + history (PR #21, #13): local-first
+  workout/history modules on the exercises catalog, SQLite migration
+  v5, en/ar copy with a shared app-wide locale source.
 - Versioning, release and changelog convention adopted (SemVer, tagged
   `dev` -> `main` releases, GitHub release notes from this file).
 - Slice 1 working auth app on `dev`: email/password sign-up and sign-in,
