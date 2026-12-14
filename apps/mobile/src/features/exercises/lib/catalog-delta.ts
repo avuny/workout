@@ -3,10 +3,8 @@ import type { LocalExercise } from '../types';
 /**
  * Catalog delta planning (posted shape, issue #18).
  *
- * The wire contract `exerciseCatalogDeltaSchema` lands in
- * packages/contracts once the shared edit named on #18 is unblocked;
- * this input mirrors that posted shape and will import the contract
- * type then. Planning is pure so the custom-preservation rule is
+ * Input mirrors the contracts `exerciseCatalogDeltaSchema` shape,
+ * validated in api/catalog-sync.ts. Planning is pure so the custom-preservation rule is
  * testable without a database: the repository applies the plan in one
  * transaction, then advances catalog_state.version to nextVersion.
  */

@@ -1,8 +1,10 @@
 import { getLocalSqlite } from '../../../db/client';
-import type { ExerciseRepository } from './repository';
-import { createSqliteExerciseRepository } from './sqlite-repository';
+import {
+  createSqliteExerciseRepository,
+  type SqliteExerciseRepository,
+} from './sqlite-repository';
 
-let cached: Promise<ExerciseRepository> | null = null;
+let cached: Promise<SqliteExerciseRepository> | null = null;
 
 /**
  * Default Exercises data path (Slice 3, #11): the SQLite catalog
@@ -10,7 +12,7 @@ let cached: Promise<ExerciseRepository> | null = null;
  * the bundled catalog on first launch. No network is awaited; catalog
  * deltas apply in the background once the server catalog lands.
  */
-export function getLocalExerciseRepository(): Promise<ExerciseRepository> {
+export function getLocalExerciseRepository(): Promise<SqliteExerciseRepository> {
   cached ??= (async () => {
     const sqlite = await getLocalSqlite();
     const repository = createSqliteExerciseRepository({

@@ -5,14 +5,17 @@ import type { Equipment, Muscle } from '../lib/enums';
 import { filterExercises, type ExerciseRecents } from '../lib/exercise-list';
 import { loadLocalSession } from '../../auth';
 import { loadOwnerUserId } from '../lib/owner';
+import { syncExerciseCatalog } from '../api/catalog-sync';
 import { getLocalExerciseRepository } from '../lib/local-repository';
 import type { ExerciseRepository } from '../lib/repository';
 import type { ExerciseListMode, LocalExercise } from '../types';
 
 /**
  * Exercises tab container: owns local data and filter state, renders
- * pure views. Reads local data only; catalog delta fetch is background
- * work that lands with the server catalog and never blocks this screen.
+ * pure views. Reads local data first; catalog delta fetch then runs
+ * in the background (generated client) and refreshes the list only
+ * if a delta landed. It never blocks this screen and offline is a
+ * normal result.
  */
 export default function ExercisesScreen({
   repository: injectedRepository,
@@ -58,6 +61,23 @@ export default function ExercisesScreen({
         if (cancelled) return;
         setExercises(rows);
         setRecents(viewed);
+        // Background delta fetch from catalog_state.version; local
+        // rows above already rendered. Default (SQLite) path only —
+        // injected repositories in tests/previews stay network-free.
+        if (!injectedRepository) {
+          const localRepo = await getLocalExerciseRepository();
+          const result = await syncExerciseCatalog(localRepo);
+          if (!cancelled && result.status === 'updated') {
+            const [freshRows, freshRecents] = await Promise.all([
+              repo.list(ownerUserId),
+              repo.recents(ownerUserId),
+            ]);
+            if (!cancelled) {
+              setExercises(freshRows);
+              setRecents(freshRecents);
+            }
+          }
+        }
       } catch {
         if (!cancelled)
           setError('Exercises could not be loaded from this device.');

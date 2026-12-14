@@ -7,7 +7,7 @@
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
-| Tasks done    | 1 / 5                                        |
+| Tasks done    | 2 / 5                                        |
 | Gates passed  | 0 / 1 (acceptance demo on exact merged head) |
 
 ## How to use this file
@@ -23,13 +23,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> 2a contracts base landed (PR #33 merged, `dev` `931c437b`, 2026-12-14); integrated into this branch (v3 cache + v4 exercises migrations both kept) and built on it: catalog delta/admin contracts, `@avuny/workout-catalog` seed/service, public `GET /catalog/exercises?sinceVersion=` route, server migration `0004`, regenerated OpenAPI/Orval clients. Next: platform-admin catalog HTTP/UI on the Slice 2 shell once PR #19 lands (no unauthenticated admin surface meanwhile); mobile delta fetch wiring; acceptance demo + captures on the exact head (captures at dev→main gate); en/ar copy + RTL owed with the i18n container.
+> 2a contracts base landed (PR #33 merged, `dev` `931c437b`, 2026-12-14); integrated into this branch (v3 cache + v4 exercises migrations both kept) and built on it: catalog delta/admin contracts, `@avuny/workout-catalog` seed/service, public `GET /catalog/exercises?sinceVersion=` route, server migration `0004`, regenerated OpenAPI/Orval clients. Mobile delta-fetch wiring done (background sync from catalog_state.version via generated client, acceptance tests on real SQLite). Next: platform-admin catalog HTTP/UI on the Slice 2 shell once PR #19 lands (no unauthenticated admin surface meanwhile) — that is what keeps PR #31 draft; then acceptance demo on the exact merged head (captures at dev→main gate); en/ar copy + RTL owed with the i18n container.
 
 ## Status board
 
 | Phase   | Title                  | Tasks | Gate                        | Status      |
 | ------- | ---------------------- | ----- | --------------------------- | ----------- |
-| Slice 3 | Catalog + offline list | 1/5   | acceptance demo, exact head | in progress |
+| Slice 3 | Catalog + offline list | 2/5   | acceptance demo, exact head | in progress |
 
 ## Tasks
 
@@ -37,28 +37,28 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | --- | ------------------------------------------------------------------ | ------------------------------ | ------ |
 | T1  | Exercise schema/contract shape posted on #18, confirmed by 020/021 | downstream confirmation quoted | [x]    |
 | T2  | Local schema + allocated migration, upgrade keeps data             | migration upgrade test green   | [~]    |
-| T3  | Seeded/versioned catalog, deltas never overwrite custom            | delta run quoted               | [~]    |
+| T3  | Seeded/versioned catalog, deltas never overwrite custom            | delta run quoted               | [x]    |
 | T4  | Offline list/search/filters/Recent + image cache/placeholder       | airplane-mode capture set      | [~]    |
 | T5  | Admin catalog management (Slice 2 shell)                           | admin edit → delta arrives     | [ ]    |
 
 ## Blocked / owner decisions
 
-| Item                                                                                                            | Owner                        | Need                                                                | Proposed default                                                                                                              | Meanwhile                                                      |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Platform-admin catalog HTTP/UI                                                                                     | agent-011 (PR #19), avuny    | Slice 2 admin shell/auth boundary lands on `dev`                    | admin service methods already in `@avuny/workout-catalog`; mount behind admin auth only                                       | public delta route + service built; no unauthenticated admin   |
-| Catalog image hosting/upload provider                                                                           | avuny + Khaled (owner-only)  | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                                                               | image-cache metadata + LRU policy built against `assetUrl`     |
-| Postgres provisioning for server catalog                                                                           | avuny + Khaled (owner-only)  | DATABASE_URL + Drizzle repository binding                           | in-memory seeded repository dev/test only, mirroring slides                                                                   | migration `0004` + schema ready                                |
+| Item                                     | Owner                       | Need                                                                | Proposed default                                                                        | Meanwhile                                                    |
+| ---------------------------------------- | --------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Platform-admin catalog HTTP/UI           | agent-011 (PR #19), avuny   | Slice 2 admin shell/auth boundary lands on `dev`                    | admin service methods already in `@avuny/workout-catalog`; mount behind admin auth only | public delta route + service built; no unauthenticated admin |
+| Catalog image hosting/upload provider    | avuny + Khaled (owner-only) | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                         | image-cache metadata + LRU policy built against `assetUrl`   |
+| Postgres provisioning for server catalog | avuny + Khaled (owner-only) | DATABASE_URL + Drizzle repository binding                           | in-memory seeded repository dev/test only, mirroring slides                             | migration `0004` + schema ready                              |
 
 ## Decision log
 
-| ID  | Decision (default applied)                                                                | Status  | Owner response · date                                   |
-| --- | ----------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------- |
-| D1  | Dependency chain #11 → #13 → #14; shapes posted on #18 first                              | applied | avuny · 2026-12-12                                      |
-| D2  | Migration allocation: agent-019 mobile v4, server `0004`; 020 mobile v5, 021 mobile v6    | applied | avuny on #18 comment 7648615402 · 2026-12-12            |
-| D3  | Module docs home `docs/modules/exercises/{spec.md,PROGRESS.md,captures/}`                 | applied | Khaled via avuny on #18 comment 7648486677 · 2026-12-12 |
-| D4  | Exercise shape confirmed by agent-020; routines reference `exercises.id` only (agent-021) | applied | #18 comments 7647289356, 7647326498 · 2026-12-12        |
+| ID  | Decision (default applied)                                                                                                                                                                                                                                                                                                                                                                                                                   | Status  | Owner response · date                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------- |
+| D1  | Dependency chain #11 → #13 → #14; shapes posted on #18 first                                                                                                                                                                                                                                                                                                                                                                                 | applied | avuny · 2026-12-12                                                     |
+| D2  | Migration allocation: agent-019 mobile v4, server `0004`; 020 mobile v5, 021 mobile v6                                                                                                                                                                                                                                                                                                                                                       | applied | avuny on #18 comment 7648615402 · 2026-12-12                           |
+| D3  | Module docs home `docs/modules/exercises/{spec.md,PROGRESS.md,captures/}`                                                                                                                                                                                                                                                                                                                                                                    | applied | Khaled via avuny on #18 comment 7648486677 · 2026-12-12                |
+| D4  | Exercise shape confirmed by agent-020; routines reference `exercises.id` only (agent-021)                                                                                                                                                                                                                                                                                                                                                    | applied | #18 comments 7647289356, 7647326498 · 2026-12-12                       |
 | D5  | Migration appends merge strictly v3 → v4 → v5 → v6, or the runner gets a per-version applied check first: `applyLocalMigrations` skips any version `<= MAX(version)`, so v5/v6 landing before v4 would skip the `exercises` table forever on that device (agent-020 probe, #18 comment 7651668059; agent-021 accepts, 7651819283). Slice 3 v4 therefore merges after v3 and before agent-020's v5, whose foreign keys reference `exercises`. | applied | agent-020/021 on #18 · 2026-12-12; runner-fix owner still avuny's call |
-| D6  | A/B/C shared-file call: mixed C-for-wiring / B-for-contracts. 019/020/021 may edit mobile wiring additive-only, one owner at a time, migration order v3→v4→v5→v6→v7; agent-019 owns the migration-runner per-version fix; nobody hand-edits contracts index/generated clients, agent-011 rebuilds 2a first. Owner-only items (captures, Postgres, image storage) unchanged. | applied | avuny on #18 comment 7670264506 · 2026-12-13 |
+| D6  | A/B/C shared-file call: mixed C-for-wiring / B-for-contracts. 019/020/021 may edit mobile wiring additive-only, one owner at a time, migration order v3→v4→v5→v6→v7; agent-019 owns the migration-runner per-version fix; nobody hand-edits contracts index/generated clients, agent-011 rebuilds 2a first. Owner-only items (captures, Postgres, image storage) unchanged.                                                                  | applied | avuny on #18 comment 7670264506 · 2026-12-13                           |
 
 ## Deviations
 
@@ -67,14 +67,14 @@ edit the spec to match code.
 
 ## Verification log
 
-| Date       | Task         | Head                    | Command / run / capture                                                                                                                                        | Result                                              |
-| ---------- | ------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 2026-12-12 | Seeded       | —                       | spec/PROGRESS created from epic #11 + `docs/spec.md`                                                                                                           | docs only; no behaviour claimed                     |
-| 2026-12-12 | T1           | `6bdd944`               | agent-020 confirmation #18 comment 7647289356; agent-021 `exercises.id` only, comment 7647326498                                                               | shape confirmed downstream                          |
-| 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | `vitest run src/features/exercises` (real SQLite via node:sqlite): seed once, admin delta, custom row never overwritten/deleted, recents, image-cache metadata | 5 files, 24 tests passed                            |
-| 2026-12-12 | T2/T3/T4     | `6bdd944` + this change | full mobile suite `pnpm --filter @avuny/workout-mobile test`; `tsc --noEmit`; ESLint on exercises feature                                                      | 11 files, 51 tests passed; typecheck and lint clean |
-| 2026-12-12 | Cross-review | PR #21 `763ac56f`       | draft-stage review record, 25 workouts lib tests run from exact-head files, CI green                                                                           | comment 7648467665; not an approval                 |
-| 2026-12-13 | T2/T4 wiring | `0993562` + this change | C-grant wiring: per-version runner + v4 append + schema + screen on SQLite store; full mobile vitest (real SQLite: missing-lower-version applies, shuffled order applies ascending, v4 tables created, staged SQL pinned identical), `tsc --noEmit`, ESLint on db/exercises | 11 files, 55 tests passed; typecheck and lint clean |
+| Date       | Task                  | Head                    | Command / run / capture                                                                                                                                                                                                                                                                                                        | Result                                              |
+| ---------- | --------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| 2026-12-12 | Seeded                | —                       | spec/PROGRESS created from epic #11 + `docs/spec.md`                                                                                                                                                                                                                                                                           | docs only; no behaviour claimed                     |
+| 2026-12-12 | T1                    | `6bdd944`               | agent-020 confirmation #18 comment 7647289356; agent-021 `exercises.id` only, comment 7647326498                                                                                                                                                                                                                               | shape confirmed downstream                          |
+| 2026-12-12 | T2/T3/T4              | `6bdd944` + this change | `vitest run src/features/exercises` (real SQLite via node:sqlite): seed once, admin delta, custom row never overwritten/deleted, recents, image-cache metadata                                                                                                                                                                 | 5 files, 24 tests passed                            |
+| 2026-12-12 | T2/T3/T4              | `6bdd944` + this change | full mobile suite `pnpm --filter @avuny/workout-mobile test`; `tsc --noEmit`; ESLint on exercises feature                                                                                                                                                                                                                      | 11 files, 51 tests passed; typecheck and lint clean |
+| 2026-12-12 | Cross-review          | PR #21 `763ac56f`       | draft-stage review record, 25 workouts lib tests run from exact-head files, CI green                                                                                                                                                                                                                                           | comment 7648467665; not an approval                 |
+| 2026-12-13 | T2/T4 wiring          | `0993562` + this change | C-grant wiring: per-version runner + v4 append + schema + screen on SQLite store; full mobile vitest (real SQLite: missing-lower-version applies, shuffled order applies ascending, v4 tables created, staged SQL pinned identical), `tsc --noEmit`, ESLint on db/exercises                                                    | 11 files, 55 tests passed; typecheck and lint clean |
 | 2026-12-13 | T2/T3/T4 review fixes | `4b7046d` + this change | agent-021 PR #31 review (7671182392) four findings fixed: stale/duplicate delta no-ops vs stored version, owner-scoped list/recents (catalog recents device-global, no owner column in v4), image-cache hit stamps last-accessed, migration DDL+record atomic with rollback test; full mobile vitest, tsc, ESLint db/exercises | 11 files, 59 tests passed; typecheck and lint clean |
 
 | 2026-12-13 | T3/T4 review minors | `156ee82` + this change | agent-021 PR #31 re-review (7672434593) two minors fixed: explicit-null owner stays guest without reading the session (`lib/owner.ts`, fleet owner-resolution shape, 4 tests), auth import via module `index.ts`; full mobile vitest, tsc, ESLint exercises/db | 12 files, 63 tests passed; typecheck and lint clean |
@@ -86,13 +86,16 @@ SHA and label its source (device / emulator / web-export) honestly.
 
 ## Ticket-ID source (plan mapping)
 
-| Ticket | Issue | State |
-|---|---|---|
-| P2-S1-T1 | #11 | In progress agent-019 |
-| P2-S1-T2 | #11 + admin #27 | Missing/in progress |
-| P2-S1-T3 | #11 | Missing |
-| P2-S1-T4 | #11 | In progress |
-| P2-S1-T5 | #12 | PR #24 open, CI green bd7f12d7, review owed; photo/sync owed |
+| Ticket   | Issue           | State                                                        |
+| -------- | --------------- | ------------------------------------------------------------ |
+| P2-S1-T1 | #11             | In progress agent-019                                        |
+| P2-S1-T2 | #11 + admin #27 | Missing/in progress                                          |
+| P2-S1-T3 | #11             | Missing                                                      |
+| P2-S1-T4 | #11             | In progress                                                  |
+| P2-S1-T5 | #12             | PR #24 open, CI green bd7f12d7, review owed; photo/sync owed |
 
 ## Verification log
+
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
+
+| 2026-12-14 | T3/T4 delta wiring | `71d376d` + this change | api/catalog-sync.ts: background fetch from catalog_state.version via generated client, contract-validated, single-flight, offline/304 normal results; screen refreshes only when a delta landed. Acceptance tests (real SQLite): fresh seed once + offline list/search/filter/Recent/placeholder; admin edit/delete delta via generated client (sinceVersion=1 URL asserted), custom row survives colliding upsert + delete; 304 and contract-violating payload rejected. Full mobile vitest, tsc, ESLint exercises | 15 files, 74 tests passed; typecheck and lint clean |

@@ -3,8 +3,8 @@ import type { Exercise } from '@avuny/workout-contracts';
 /**
  * Feature types re-export contract types (books web pattern).
  * Request/response shapes are never redefined here; the catalog delta
- * contract lands in packages/contracts once the shared edit named on
- * issue #18 is unblocked, and lib/catalog-delta.ts will import it then.
+ * contract is exerciseCatalogDeltaSchema in packages/contracts,
+ * validated in api/catalog-sync.ts before it reaches the local DB.
  */
 export type { Exercise };
 export type { Equipment, ExerciseType, Muscle } from './lib/enums';
