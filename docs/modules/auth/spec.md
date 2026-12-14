@@ -89,7 +89,8 @@ offline-relaunch frames are owed (see `PROGRESS.md`).
   independent review of PR #35: only rows with no owner are the
   guest's (a shared device never sends a previous account's rows), every
   guest-owned table is claimed rather than exercises alone, so a guest's
-  workouts migrate with their exercises, the claimed rows carry the new
+  workouts and templates migrate with their exercises, and rows the server
+  also ships (catalog exercises, example templates) are never claimed, the claimed rows carry the new
   owner locally so they stay visible, a row
   another account owns is reported per entry as `conflict` instead of
   failing the batch, and the ledger is unique on `(entity_type,

@@ -17,13 +17,19 @@ type GuestTable = {
   /** Table name from LOCAL_MIGRATIONS; interpolated into SQL, never user input. */
   table: string;
   type: GuestEntityType;
-  /** Tables that also hold server catalog rows: only custom rows are the guest's. */
-  customOnly?: boolean;
+  /**
+   * Which rows on this table can be a guest's, as a SQL constant. A catalog
+   * table holds server rows too (`exercises.is_custom`), and a template table
+   * holds the shipped examples (`workout_templates.is_example`), so only the
+   * guest's own rows are loaded and re-owned.
+   */
+  guestRowFilter?: string;
 };
 
 export const GUEST_TABLES: readonly GuestTable[] = [
-  { table: 'exercises', type: 'exercise', customOnly: true },
+  { table: 'exercises', type: 'exercise', guestRowFilter: 'is_custom = 1' },
   { table: 'workouts', type: 'workout' },
+  { table: 'workout_templates', type: 'workout_template', guestRowFilter: 'is_example = 0' },
 ];
 
 export type GuestOwnedRow = { type: GuestEntityType; id: string; updatedAt: string };
@@ -61,10 +67,10 @@ export async function loadGuestOwnedRows(db?: GuestRowsDb): Promise<GuestOwnedRo
   const rows: GuestOwnedRow[] = [];
   for (const spec of GUEST_TABLES) {
     if (!(await tableExists(conn, spec.table))) continue;
-    const custom = spec.customOnly ? 'is_custom = 1 AND ' : '';
+    const filter = spec.guestRowFilter ? `${spec.guestRowFilter} AND ` : '';
     const found = await conn.getAllAsync<{ id: string; updatedAt: string }>(
       `SELECT id, updated_at AS updatedAt FROM ${spec.table}
-       WHERE ${custom}deleted_at IS NULL AND owner_user_id IS NULL
+       WHERE ${filter}deleted_at IS NULL AND owner_user_id IS NULL
        ORDER BY updated_at, id`,
     );
     rows.push(...found.map((row) => ({ type: spec.type, id: row.id, updatedAt: row.updatedAt })));
@@ -100,14 +106,14 @@ export async function ownClaimedRows(
   for (const spec of GUEST_TABLES) {
     const ids = claimed.filter((entry) => entry.type === spec.type).map((entry) => entry.clientId);
     if (ids.length === 0 || !(await tableExists(conn, spec.table))) continue;
-    const custom = spec.customOnly ? 'is_custom = 1 AND ' : '';
+    const filter = spec.guestRowFilter ? `${spec.guestRowFilter} AND ` : '';
     const guard =
       spec.table === 'workouts' && (await hasActiveWorkout(conn, userId)) ? " AND status <> 'active'" : '';
     for (const chunk of chunks(ids, REOWN_CHUNK)) {
       const placeholders = chunk.map(() => '?').join(', ');
       await conn.runAsync(
         `UPDATE ${spec.table} SET owner_user_id = ?
-         WHERE ${custom}owner_user_id IS NULL${guard} AND id IN (${placeholders})`,
+         WHERE ${filter}owner_user_id IS NULL${guard} AND id IN (${placeholders})`,
         userId,
         ...chunk,
       );
