@@ -19,3 +19,4 @@ Rules (`.agents/rules/60-module-docs.md`):
   capture. Use seeded/demo data.
 - Link each capture set from the `PROGRESS.md` verification log with the
   head SHA and run it came from.
+- No invented captures: exact-head only, source labelled device/emulator/web-export.

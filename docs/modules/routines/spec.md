@@ -1,3 +1,5 @@
+> Pointer: P2-S3 concept renamed to workout-templates (see `docs/modules/workout-templates/`); routine now means programme across days (`docs/modules/routine-programme/`). The retained Slice 6 record below is the historical spec for epic #14.
+
 # Routines — spec
 
 | | |
@@ -37,3 +39,6 @@ Create routine → start workout from it → edit during workout → routine
 unchanged → finish → accept update → routine reflects changes; decline
 path leaves it unchanged. Demo on exact head.
 
+## Ticket-ID source (plan mapping)
+
+- P2-S3-T1…T5 → #14 (draft PR #22, workout templates)

@@ -1,3 +1,5 @@
+> Pointer only: templates progress lives in `docs/modules/workout-templates/PROGRESS.md`; routine programme progress in `docs/modules/routine-programme/PROGRESS.md`.
+
 # PROGRESS — Routines
 
 | | |
@@ -58,3 +60,16 @@ edit the spec to match code.
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
+
+## Ticket-ID source (plan mapping)
+
+| Ticket | Issue | State |
+|---|---|---|
+| P2-S3-T1 | #14 | Draft PR #22 |
+| P2-S3-T2 | #14 | Draft PR #22 |
+| P2-S3-T3 | #14 | Verify PR #22 |
+| P2-S3-T4 | #14 | Draft PR #22 |
+| P2-S3-T5 | #14 | Verify PR #22 |
+
+## Verification log
+- 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
