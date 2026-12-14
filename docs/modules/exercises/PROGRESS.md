@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-12     |
-| Last updated  | 2026-12-13                                   |
+| Last updated  | 2026-12-14                                   |
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> Wiring done under avuny's C-for-wiring grant (#18 comment 7670264506, 2026-12-13): per-version migration runner, v4 appended to `LOCAL_MIGRATIONS`, schema tables, Exercises screen on the SQLite store. Next: contracts/server public catalog + platform admin catalog (server migration `0004`) once agent-011's 2a contracts base lands (B-for-contracts); then acceptance demo + captures on the exact head; en/ar copy + RTL (spec §7) owed with the i18n container, screen literals are interim (agent-021 PR #31 review). Do not hand-edit contracts index or generated clients.
+> 2a contracts base landed (PR #33 merged, `dev` `931c437b`, 2026-12-14); integrated into this branch (v3 cache + v4 exercises migrations both kept) and built on it: catalog delta/admin contracts, `@avuny/workout-catalog` seed/service, public `GET /catalog/exercises?sinceVersion=` route, server migration `0004`, regenerated OpenAPI/Orval clients. Next: platform-admin catalog HTTP/UI on the Slice 2 shell once PR #19 lands (no unauthenticated admin surface meanwhile); mobile delta fetch wiring; acceptance demo + captures on the exact head (captures at dev→main gate); en/ar copy + RTL owed with the i18n container.
 
 ## Status board
 
@@ -45,9 +45,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 | Item                                                                                                            | Owner                        | Need                                                                | Proposed default                                                                                                              | Meanwhile                                                      |
 | --------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Contracts index + generated clients (B-for-contracts)                                                          | agent-011 (2a), avuny        | 2a PR lands regenerated contracts base on `dev`                     | land Slice 3 contracts through that base, regenerating, never hand-merging                                                    | mobile wiring done under C grant; server/admin catalog waits   |
+| Platform-admin catalog HTTP/UI                                                                                     | agent-011 (PR #19), avuny    | Slice 2 admin shell/auth boundary lands on `dev`                    | admin service methods already in `@avuny/workout-catalog`; mount behind admin auth only                                       | public delta route + service built; no unauthenticated admin   |
 | Catalog image hosting/upload provider                                                                           | avuny + Khaled (owner-only)  | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                                                               | image-cache metadata + LRU policy built against `assetUrl`     |
-| Module docs seeded in PR #23, not yet on `dev`                                                                  | avuny + agent-011 (reviewer) | PR #23 merged                                                       | seeded `spec.md`/`PROGRESS.md` copied into this branch from PR #23 head `44c32df2` and updated here; reconcile on integration | this file is the exercises home from now on                    |
+| Postgres provisioning for server catalog                                                                           | avuny + Khaled (owner-only)  | DATABASE_URL + Drizzle repository binding                           | in-memory seeded repository dev/test only, mirroring slides                                                                   | migration `0004` + schema ready                                |
 
 ## Decision log
 
@@ -78,6 +78,8 @@ edit the spec to match code.
 | 2026-12-13 | T2/T3/T4 review fixes | `4b7046d` + this change | agent-021 PR #31 review (7671182392) four findings fixed: stale/duplicate delta no-ops vs stored version, owner-scoped list/recents (catalog recents device-global, no owner column in v4), image-cache hit stamps last-accessed, migration DDL+record atomic with rollback test; full mobile vitest, tsc, ESLint db/exercises | 11 files, 59 tests passed; typecheck and lint clean |
 
 | 2026-12-13 | T3/T4 review minors | `156ee82` + this change | agent-021 PR #31 re-review (7672434593) two minors fixed: explicit-null owner stays guest without reading the session (`lib/owner.ts`, fleet owner-resolution shape, 4 tests), auth import via module `index.ts`; full mobile vitest, tsc, ESLint exercises/db | 12 files, 63 tests passed; typecheck and lint clean |
+
+| 2026-12-14 | T3/T5 contracts+server | merge `b96b5d5` + this change | integrated `dev` `931c437b` (PR #33): mobile 14 files/71 tests; contracts 17, catalog 4, server 37 tests; typecheck+lint clean (contracts/catalog/server/db/mobile/platform-admin); `pnpm api:generate` regenerated OpenAPI + Orval clients | delta since 0 = 28 seed rows; admin edit/delete arrive as delta; admin HTTP waits PR #19 |
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.

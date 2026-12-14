@@ -11,6 +11,7 @@ import { z } from 'zod';
 import {
   currentUserResponseSchema,
   publicSlidesResponseSchema,
+  exerciseCatalogDeltaSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
   registerRequestSchema,
@@ -80,6 +81,32 @@ const spec = {
             },
           },
           '304': { description: 'The client already has this version' },
+        },
+      },
+    },
+    '/catalog/exercises': {
+      get: {
+        // Public: no security. Delta since the client's stored catalog
+        // version; ETag is the catalog version.
+        operationId: 'getExerciseCatalogDelta',
+        parameters: [
+          {
+            name: 'sinceVersion',
+            in: 'query',
+            required: false,
+            schema: { type: 'integer', minimum: 0, default: 0 },
+          },
+        ],
+        responses: {
+          '200': {
+            ...ok(exerciseCatalogDeltaSchema, 'Catalog delta since sinceVersion'),
+            headers: {
+              ETag: { schema: { type: 'string' }, description: 'The catalog version, quoted.' },
+              'Cache-Control': { schema: { type: 'string' } },
+            },
+          },
+          '304': { description: 'The client already has this catalog version' },
+          '400': error,
         },
       },
     },
