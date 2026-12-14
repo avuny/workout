@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { syncColumns } from './sync-columns';
 export const exercises = pgTable('exercises', {
   ...syncColumns,
@@ -7,4 +7,6 @@ export const exercises = pgTable('exercises', {
   secondaryMuscles: jsonb('secondary_muscles').notNull().default([]),
   exerciseType: text('exercise_type').notNull(), assetUrl: text('asset_url'),
   isCustom: boolean('is_custom').notNull().default(false), ownerUserId: uuid('owner_user_id'),
+  // Catalog version that last changed this row; 0 for custom rows (Slice 3, #11).
+  catalogVersion: integer('catalog_version').notNull().default(0),
 });

@@ -7,6 +7,12 @@ import { createApp } from '../../index';
 import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from './repository';
 import { createAdminAuthService } from './service';
+import {
+  CATALOG_SEED,
+  CATALOG_SEED_VERSION,
+  InMemoryCatalogRepository,
+  createCatalogService,
+} from '@avuny/workout-catalog';
 import { InMemorySlideImageStorage, InMemorySlideRepository, createSlideService } from '@avuny/workout-slides';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
@@ -20,6 +26,9 @@ function deps(): Deps {
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
       storage: new InMemorySlideImageStorage(),
+    }),
+    catalog: createCatalogService({
+      repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
   };
 }

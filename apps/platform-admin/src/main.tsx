@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browserSessionStore, createAdminClient } from './api/admin-client';
 import { SignInScreen } from './features/auth/sign-in-screen';
+import { CatalogScreen } from './features/catalog/catalog-screen';
 import { SlidesScreen } from './features/slides/slides-screen';
 
 /**
- * Platform admin shell. Onboarding slides only, for now; catalog, plans and
+ * Platform admin shell. Onboarding slides and the exercise catalog; plans and
  * overrides are still stubs.
  *
  * The app talks to apps/platform-server, which has its own admin auth boundary:
@@ -22,6 +23,7 @@ export const sections = ['slides', 'catalog', 'plans', 'overrides'] as const;
 
 function AdminApp(): React.JSX.Element {
   const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
+  const [section, setSection] = useState<'slides' | 'catalog'>('slides');
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +60,15 @@ function AdminApp(): React.JSX.Element {
       >
         Sign out
       </button>
-      <SlidesScreen api={client.slides} />
+      <nav style={{ margin: 12, display: 'flex', gap: 8 }}>
+        <button type="button" disabled={section === 'slides'} onClick={() => setSection('slides')}>
+          Onboarding slides
+        </button>
+        <button type="button" disabled={section === 'catalog'} onClick={() => setSection('catalog')}>
+          Exercise catalog
+        </button>
+      </nav>
+      {section === 'slides' ? <SlidesScreen api={client.slides} /> : <CatalogScreen api={client.catalog} />}
     </>
   );
 }

@@ -14,6 +14,7 @@
     "openapi:generate": "tsx scripts/generate-openapi.ts"
   },
   "dependencies": {
+    "@avuny/workout-catalog": "workspace:*",
     "@avuny/workout-contracts": "workspace:*",
     "@avuny/workout-db": "workspace:*",
     "@avuny/workout-entitlements": "workspace:*",

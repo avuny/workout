@@ -20,6 +20,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   protected tabs, offline-first local database (Drizzle + expo-sqlite).
   Not yet released: device captures, a real email provider and Postgres
   are still owed before the first `main` release.
+- Slice 3 exercises catalog (in progress, PR #31 draft): seeded offline
+  catalog + list/search/filters/Recent on local SQLite (migration v4),
+  catalog contracts, public delta route `GET /catalog/exercises` with
+  ETag/304, background mobile delta sync that never overwrites custom
+  exercises. Admin catalog UI waits on the Slice 2 shell (PR #19).
 - Slice 2a onboarding public half: `GET /onboarding/slides` with ETag/304,
   regenerated OpenAPI and both clients, mobile carousel backed by a SQLite
   cache (migration 0002), shared slide contracts and domain. Admin
@@ -28,6 +33,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [0.0.0] - 2026-12-11
 
 ### Added
+
 - Initial scaffold on `main`: Expo mobile shell, Hono user/sync API,
   platform admin (Vite + Hono admin API), shared contracts package,
   agent rules and seeded project memory. No user-facing features.

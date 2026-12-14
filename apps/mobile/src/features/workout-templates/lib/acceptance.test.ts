@@ -21,9 +21,10 @@ import {
 
 /**
  * Spec §10 acceptance scenario, end to end on a real file SQLite DB
- * through `applyLocalMigrations` (versions [1, 2, 3, 6] on this branch;
- * v3/v4/v5 land ahead of v6 in merge order, so `exercises` is seeded
- * with agent-019's allocated v4 key shape). Close/reopen is a kill
+ * through `applyLocalMigrations` (versions [1, 2, 3, 4, 6] on this
+ * branch; v4 landed on dev in PR #31, v5 still merges ahead of v6).
+ * The squat row is seeded into agent-019's real v4 `exercises` table.
+ * Close/reopen is a kill
  * proxy, labelled persistence evidence, not a device capture
  * (captures waived to the dev→main gate, #18 comment 7680445543).
  * Re-run owed on the exact merged head; Slice 5 owns persisting the
@@ -75,12 +76,13 @@ function adapter(db: InstanceType<typeof DatabaseSync>) {
 async function openDb() {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA foreign_keys = ON;');
-  // v4 (agent-019) creates exercises ahead of v6; seed its key shape.
-  db.exec(
-    'CREATE TABLE IF NOT EXISTS exercises (id TEXT PRIMARY KEY NOT NULL);',
-  );
-  db.prepare('INSERT OR IGNORE INTO exercises (id) VALUES (?)').run(SQUAT);
   const version = await applyLocalMigrations(adapter(db));
+  // v4 (agent-019, PR #31 on dev) creates the real exercises table.
+  db.prepare(
+    `INSERT OR IGNORE INTO exercises
+       (id, name, equipment, primary_muscle, exercise_type, created_at, updated_at)
+     VALUES (?, 'Squat', 'barbell', 'quads', 'strength', ?, ?)`,
+  ).run(SQUAT, T0, T0);
   return {
     db,
     version,

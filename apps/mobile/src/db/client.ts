@@ -9,7 +9,8 @@ let cached: Promise<ExpoSQLiteDatabase<typeof schema>> | null = null;
 /**
  * Opens (once) the raw local SQLite database and applies pending
  * migrations. Feature repositories that speak SQL directly (e.g. the
- * workout-templates store, Slice 6 #14) use this; it is the same
+ * exercises catalog store, Slice 3 #11, and the workout-templates
+ * store, Slice 6 #14) use this; it is the same
  * database file and connection lifecycle as getLocalDb().
  */
 export function getLocalSqlite(): Promise<SQLite.SQLiteDatabase> {
