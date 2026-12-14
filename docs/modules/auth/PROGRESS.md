@@ -38,7 +38,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | — | Protected tabs + Drizzle/expo-sqlite local DB, offline relaunch | tabs guarded, data survives relaunch/upgrade | [x] PR #9 merged to `dev` |
 | — | Device kill/relaunch + offline-relaunch captures | frames recorded, or Khaled waives to release gate | [!] owner decision |
 | #5 | Instagram/Apple decision | decision recorded on #18/#5 | [ ] |
-| #4/#6/#7 | Social sign-in, account linking, guest mode | per-issue acceptance demo | [ ] |
+| #7 | Guest mode | per-issue acceptance demo | [~] PR #35, review fixes on a new head |
+| #4/#6 | Social sign-in, account linking | per-issue acceptance demo | [ ] |
 
 ## Blocked / owner decisions
 | Item | Owner | Need | Proposed default | Meanwhile |
@@ -75,7 +76,7 @@ SHA and label its source (device / emulator / web-export) honestly.
 | P1-S1-T2 | #4 | Missing |
 | P1-S1-T3 | #5 | Decision missing |
 | P1-S1-T4 | #6 | Missing |
-| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12), contracts and endpoint done, mobile guest session next |
+| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12); contracts, ledger, endpoint and mobile guest session in PR #35, review fixes on a new head. Server migration for `claimed_entities` waits on an allocated number |
 | P1-S2-T1 | #8 / #2 | Done on dev (PR #9) |
 | P1-S2-T2 | #8 (social part) | Missing, depends #4/#5 |
 | P1-S2-T3 | #8 | Done OTP reset on dev; email delivery owed |
@@ -85,4 +86,10 @@ SHA and label its source (device / emulator / web-export) honestly.
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
 - 14 Dec 2026, `feat/auth-guest-mode`: guest claim rule decided by the coordinator (proposed 7692810177, decided 08:57). Contracts `guest.ts`, `claimed_entities` ownership ledger, `POST /auth/guest/claim` behind a session, and 8 tests: claim by client UUID, claim twice (idempotent), newer edit takes the row, older edit reported as kept-remote, failed claim retried with no loss, another account refused, malformed payload refused, route 401 without a session. Server suite 45 green; contracts, db and server typecheck clean.
+- 14 Dec 2026, same branch, review fixes at the head after agent-020's record on `b2c9238e` (7696552348):
+  finding 1 - the guest loader is owner-scoped (`owner_user_id IS NULL`, custom rows only) and claimed rows carry the new owner locally without touching `updated_at`; proven with real SQLite (`node:sqlite`) rows for a guest row, another account's row, a catalog row and a tombstone.
+  finding 2 - a local read failure returns `LOCAL_READ` and keeps the marker instead of claiming an empty set.
+  finding 3 - the server reads the whole batch before writing and answers per entry, so a row another account owns is `conflict` and the rest of the batch still claims; the ledger is unique on `(entity_type, client_id)`. Mixed-batch and validation-writes-nothing tests cover it, plus a route test for the conflict answer.
+  Minors: 500-entry batches, the 200 body validated against `guestClaimResponseSchema`, `conflict` added to the contract enum, `POST /auth/guest/claim` added to the generated OpenAPI and both clients, CHANGELOG entry. Server suite 47, mobile 180.
+  Not claimed: tombstoned guest rows are still not claimed (noted for #16 sync), and the `claimed_entities` migration SQL waits on an allocated number.
 - 14 Dec 2026, same branch: mobile guest mode. A guest session is a local marker (secure storage on native, localStorage on web), the entry guard and tabs accept it, and the sign-in screen offers "Use without an account". On sign-up the app claims the guest's custom rows, and a failed claim leaves the marker in place so the next foreground retries. Tests: guest session start/load/clear, a corrupt marker ignored, entry routing, claim payload filtering, and the claim client's success, conflict and offline paths. Mobile suite 90 green, typecheck and lint clean.

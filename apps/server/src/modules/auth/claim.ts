@@ -36,10 +36,7 @@ export class InMemoryGuestClaimRepository implements GuestClaimRepository {
 }
 
 export class GuestClaimError extends Error {
-  constructor(
-    readonly code: 'VALIDATION' | 'CONFLICT',
-    readonly status: 400 | 409,
-  ) {
+  constructor(readonly code: 'VALIDATION', readonly status: 400) {
     super(code);
   }
 }
@@ -57,26 +54,36 @@ export function createGuestClaimService(deps: {
     async claim(userId, input) {
       const parsed = guestClaimRequestSchema.safeParse(input);
       if (!parsed.success) throw new GuestClaimError('VALIDATION', 400);
+
+      // Read the whole batch before writing anything, so a rejected entry can
+      // never leave half the batch saved.
+      const existing = await Promise.all(
+        parsed.data.entities.map((entry) => deps.repository.find(entry.type, entry.clientId)),
+      );
+
       const results: GuestClaimResponse['results'] = [];
-      for (const entry of parsed.data.entities) {
-        const existing = await deps.repository.find(entry.type, entry.clientId);
-        if (existing && existing.userId !== userId) throw new GuestClaimError('CONFLICT', 409);
-        const incoming = new Date(entry.updatedAt);
+      const toSave: StoredClaim[] = [];
+      parsed.data.entities.forEach((entry, index) => {
+        const current = existing[index] ?? null;
         const base = { type: entry.type, clientId: entry.clientId };
-        if (!existing || incoming.getTime() > existing.clientUpdatedAt.getTime()) {
-          await deps.repository.save({
-            userId,
-            ...base,
-            clientUpdatedAt: incoming,
-            claimedAt: now(),
-          });
+        if (current && current.userId !== userId) {
+          // Another account owns this row: report it per entry and claim the
+          // rest of the batch, so one cross-account row cannot starve it.
+          results.push({ ...base, status: 'conflict' satisfies GuestClaimStatus });
+          return;
+        }
+        const incoming = new Date(entry.updatedAt);
+        if (!current || incoming.getTime() > current.clientUpdatedAt.getTime()) {
+          toSave.push({ userId, ...base, clientUpdatedAt: incoming, claimedAt: now() });
           results.push({ ...base, status: 'claimed' satisfies GuestClaimStatus });
-        } else if (incoming.getTime() === existing.clientUpdatedAt.getTime()) {
+        } else if (incoming.getTime() === current.clientUpdatedAt.getTime()) {
           results.push({ ...base, status: 'already-claimed' satisfies GuestClaimStatus });
         } else {
           results.push({ ...base, status: 'kept-remote' satisfies GuestClaimStatus });
         }
-      }
+      });
+
+      for (const claim of toSave) await deps.repository.save(claim);
       return { results };
     },
   };

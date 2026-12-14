@@ -77,4 +77,11 @@ offline-relaunch frames are owed (see `PROGRESS.md`).
   implementation (dev/test only); Drizzle schema ready.
 - Instagram/Apple decision (#5) before social sign-up (#4) is finalised.
 - **Guest-to-account migration rule (#7), decided by the coordinator on 14 Dec 2026** and implemented in the claim path: guest rows are claimed by their existing client UUIDs with no re-keying; when both sides hold the same row, last write wins by `updated_at` and the losing value stays in the local history rather than being deleted; the same natural key on both sides keeps both rows, because a duplicate is recoverable and a deletion is not; the claim is one idempotent call that leaves the guest usable and retries on the next foreground if it fails; a guest runs on Free entitlements and a claim never grants above the account tier.
+  Refinements that follow from that rule, recorded 14 Dec 2026 after the
+  independent review of PR #35: only custom rows with no owner are the
+  guest's (a shared device never sends a previous account's rows), the
+  claimed rows carry the new owner locally so they stay visible, a row
+  another account owns is reported per entry as `conflict` instead of
+  failing the batch, and the ledger is unique on `(entity_type,
+  client_id)` because a client UUID belongs to exactly one account.
 

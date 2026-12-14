@@ -17,7 +17,10 @@ export const claimedEntities = pgTable(
     claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull(),
   },
   (t) => [
-    uniqueIndex('claimed_entities_user_type_client').on(t.userId, t.entityType, t.clientId),
-    index('claimed_entities_type_client').on(t.entityType, t.clientId),
+    // The claim service relies on one owner per (type, clientId): a client UUID
+    // belongs to exactly one account, so that pair is the unique key and the
+    // per-user index is only for listing an account's claims.
+    uniqueIndex('claimed_entities_type_client').on(t.entityType, t.clientId),
+    index('claimed_entities_user').on(t.userId),
   ],
 );

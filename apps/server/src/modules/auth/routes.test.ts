@@ -174,4 +174,19 @@ describe('POST /auth/guest/claim (#7)', () => {
     const body = (await second.json()) as { results: Array<{ status: string }> };
     expect(body.results[0]?.status).toBe('already-claimed');
   });
+
+  it('answers per entry when another account owns the row, instead of failing the whole batch', async () => {
+    const hono = app();
+    const first = await post(hono, { email: 'owner@example.com', username: 'owneruser', password: 'Passw0rd!123' });
+    const firstToken = ((await first.json()) as { session: { token: string } }).session.token;
+    const second = await post(hono, { email: 'other@example.com', username: 'otheruser', password: 'Passw0rd!123' });
+    const secondToken = ((await second.json()) as { session: { token: string } }).session.token;
+
+    expect((await claim(hono, claimBody, firstToken)).status).toBe(200);
+    const conflict = await claim(hono, claimBody, secondToken);
+    expect(conflict.status).toBe(200);
+    expect(await conflict.json()).toEqual({
+      results: [{ type: 'workout', clientId: claimBody.entities[0]!.clientId, status: 'conflict' }],
+    });
+  });
 });

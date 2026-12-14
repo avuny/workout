@@ -54,11 +54,43 @@ describe('guest-to-account claim (#7)', () => {
     expect(await repository.find('exercise', CLIENT)).not.toBeNull();
   });
 
-  it('refuses a row already owned by another account', async () => {
-    const claim = service();
+  it('reports a row another account owns as a conflict and still claims the rest of the batch', async () => {
+    const repository = new InMemoryGuestClaimRepository();
+    const claim = createGuestClaimService({ repository, now: () => new Date(LATER) });
+    const theirs = '22222222-2222-4222-8222-222222222222';
+    const third = '33333333-3333-4333-8333-333333333333';
     await claim.claim(USER, { entities: [{ type: 'workout', clientId: CLIENT, updatedAt: EARLIER }] });
-    await expect(claim.claim(OTHER, { entities: [{ type: 'workout', clientId: CLIENT, updatedAt: LATER }] }))
-      .rejects.toBeInstanceOf(GuestClaimError);
+
+    const mixed = await claim.claim(OTHER, {
+      entities: [
+        { type: 'workout', clientId: theirs, updatedAt: EARLIER },
+        { type: 'workout', clientId: CLIENT, updatedAt: LATER },
+        { type: 'workout', clientId: third, updatedAt: EARLIER },
+      ],
+    });
+
+    expect(mixed.results).toEqual([
+      { type: 'workout', clientId: theirs, status: 'claimed' },
+      { type: 'workout', clientId: CLIENT, status: 'conflict' },
+      { type: 'workout', clientId: third, status: 'claimed' },
+    ]);
+    // No half-saved batch: rows before and after the conflict both landed.
+    expect(await repository.find('workout', theirs)).toMatchObject({ userId: OTHER });
+    expect(await repository.find('workout', third)).toMatchObject({ userId: OTHER });
+    // The other account's row is still theirs.
+    expect(await repository.find('workout', CLIENT)).toMatchObject({ userId: USER });
+  });
+
+  it('writes nothing when one entry in the batch is malformed', async () => {
+    const repository = new InMemoryGuestClaimRepository();
+    const claim = createGuestClaimService({ repository, now: () => new Date(LATER) });
+    await expect(claim.claim(USER, {
+      entities: [
+        { type: 'workout', clientId: CLIENT, updatedAt: EARLIER },
+        { type: 'nope', clientId: '22222222-2222-4222-8222-222222222222', updatedAt: EARLIER },
+      ],
+    })).rejects.toBeInstanceOf(GuestClaimError);
+    expect(await repository.find('workout', CLIENT)).toBeNull();
   });
 
   it('rejects an empty or malformed payload', async () => {

@@ -4,7 +4,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { registerWithEmail } from '../api/register';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
-import { loadGuestOwnedRows } from '../lib/guest-rows';
+import { loadGuestOwnedRows, ownClaimedRows } from '../lib/guest-rows';
 
 /**
  * Sign-up lands on protected tabs (session issued at registration, unverified
@@ -26,7 +26,12 @@ export default function SignUpScreen() {
     await persistSession(result.data, await expoSecureTokenStore());
     // A guest's rows move into the new account here. A failure leaves the guest
     // marker in place, so the next foreground retries instead of losing them.
-    await claimPendingGuestData(result.data.session.token, loadGuestOwnedRows).catch(() => undefined);
+    await claimPendingGuestData({
+      token: result.data.session.token,
+      userId: result.data.user.id,
+      loadRows: loadGuestOwnedRows,
+      ownRows: ownClaimedRows,
+    }).catch(() => undefined);
     setBusy(false);
     router.replace({
       pathname: '/verify-email',
