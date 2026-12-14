@@ -97,7 +97,7 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
       // First launch: real migration runner [1..5], catalog seeded into v4.
       let db = new DatabaseSync(file);
       db.exec('PRAGMA foreign_keys = ON;');
-      expect(await applyLocalMigrations(adapter(db))).toBe(6);
+      expect(await applyLocalMigrations(adapter(db))).toBe(7);
       seedCatalog(db);
       let repo = harness(db);
 
@@ -134,7 +134,7 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
       // workout is restored from the persisted rows alone.
       db = new DatabaseSync(file);
       db.exec('PRAGMA foreign_keys = ON;');
-      expect(await applyLocalMigrations(adapter(db))).toBe(6);
+      expect(await applyLocalMigrations(adapter(db))).toBe(7);
       repo = harness(db, 100);
       const restored = await repo.getActiveWorkout(null);
       expect(restored?.workout.id).toBe(started.workout.id);

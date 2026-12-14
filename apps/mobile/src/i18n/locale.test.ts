@@ -66,7 +66,7 @@ describe('locale store on real SQLite (v5 local_settings)', () => {
          deleted_at TEXT, catalog_version INTEGER NOT NULL DEFAULT 0
        );`,
     );
-    expect(await applyLocalMigrations(adapter(db))).toBe(6);
+    expect(await applyLocalMigrations(adapter(db))).toBe(7);
     const store = createLocaleStore(adapter(db));
 
     expect(await store.getStoredLocale()).toBeNull();

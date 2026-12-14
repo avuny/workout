@@ -5,6 +5,7 @@ import { registerWithEmail } from '../api/register';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
 import { loadGuestOwnedRows, ownClaimedRows } from '../lib/guest-rows';
+import { rememberAccount } from '../lib/saved-accounts';
 
 /**
  * Sign-up lands on protected tabs (session issued at registration, unverified
@@ -31,6 +32,12 @@ export default function SignUpScreen() {
       userId: result.data.user.id,
       loadRows: loadGuestOwnedRows,
       ownRows: ownClaimedRows,
+    }).catch(() => undefined);
+    await rememberAccount({
+      userId: result.data.user.id,
+      email: result.data.user.email,
+      username: result.data.user.username ?? null,
+      lastUsedAt: new Date().toISOString(),
     }).catch(() => undefined);
     setBusy(false);
     router.replace({
