@@ -76,6 +76,14 @@ offline-relaunch frames are owed (see `PROGRESS.md`).
 - Postgres not provisioned: repository interface + in-memory
   implementation (dev/test only); Drizzle schema ready.
 - Instagram/Apple decision (#5) before social sign-up (#4) is finalised.
+- **Saved accounts (#26, P1-S2-T5, optional): in, identity only.** A
+  previously used account is remembered locally by user id, email, username
+  and last use, at most three, most recent first; the sign-in screen offers
+  one tap to prefill the identifier and a local remove. No session token,
+  password or other credential is stored per account, because sign-out
+  revokes the session and clears the token in Slice 1: a token-per-account
+  design would mean keeping a credential for an account the user signed out
+  of, which is a security-model change and not part of this task.
 - **Guest-to-account migration rule (#7), decided by the coordinator on 14 Dec 2026** and implemented in the claim path: guest rows are claimed by their existing client UUIDs with no re-keying; when both sides hold the same row, last write wins by `updated_at` and the losing value stays in the local history rather than being deleted; the same natural key on both sides keeps both rows, because a duplicate is recoverable and a deletion is not; the claim is one idempotent call that leaves the guest usable and retries on the next foreground if it fails; a guest runs on Free entitlements and a claim never grants above the account tier.
   Refinements that follow from that rule, recorded 14 Dec 2026 after the
   independent review of PR #35: only rows with no owner are the

@@ -167,3 +167,16 @@ export const localCacheEntries = sqliteTable('cache_entries', {
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+/**
+ * Saved accounts (#26, migration v7): the identity of a previously used
+ * account, so the sign-in screen can offer it as one tap. No token or
+ * password lives here; sign-out still revokes the session and clears the
+ * token, so switching accounts means signing in.
+ */
+export const localSavedAccounts = sqliteTable('saved_accounts', {
+  userId: text('user_id').primaryKey(),
+  email: text('email').notNull(),
+  username: text('username'),
+  lastUsedAt: text('last_used_at').notNull(),
+});

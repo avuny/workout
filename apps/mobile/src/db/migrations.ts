@@ -206,6 +206,23 @@ CREATE INDEX IF NOT EXISTS workout_template_sets_exercise_idx
   ON workout_template_sets(template_exercise_id, deleted_at, position);
 `,
   },
+  {
+    // v7 (agent-011, #26 saved accounts). Identity only: the email or
+    // username to prefill on the sign-in screen and when it was last used.
+    // No token, password or credential is stored here; sign-out still
+    // revokes the session and clears the token.
+    version: 7,
+    sql: `
+CREATE TABLE IF NOT EXISTS saved_accounts (
+  user_id TEXT PRIMARY KEY NOT NULL,
+  email TEXT NOT NULL,
+  username TEXT,
+  last_used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS saved_accounts_last_used_idx
+  ON saved_accounts(last_used_at DESC);
+`,
+  },
 ];
 
 export interface MigrationDb {

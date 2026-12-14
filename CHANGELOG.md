@@ -9,6 +9,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Slice 1 saved accounts (#26, PR pending): the sign-in screen offers up to
+  three previously used accounts as one tap, and each can be removed. Only
+  the identity is stored locally (email, username, last used); no token or
+  password is kept for a signed-out account, so switching accounts still
+  means signing in.
 - Slice 1 guest mode (PR #35, #7): use the app with no account, then sign
   up and keep your custom exercises and logged workouts. The guest session is a local marker;
   on sign-up the app claims the guest's own rows, exercises and workouts, by
