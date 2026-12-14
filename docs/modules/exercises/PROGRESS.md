@@ -7,7 +7,7 @@
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
-| Tasks done    | 2 / 5                                        |
+| Tasks done    | 3 / 5                                        |
 | Gates passed  | 0 / 1 (acceptance demo on exact merged head) |
 
 ## How to use this file
@@ -23,7 +23,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> 2a contracts base landed (PR #33 merged, `dev` `931c437b`, 2026-12-14); integrated into this branch (v3 cache + v4 exercises migrations both kept) and built on it: catalog delta/admin contracts, `@avuny/workout-catalog` seed/service, public `GET /catalog/exercises?sinceVersion=` route, server migration `0004`, regenerated OpenAPI/Orval clients. Mobile delta-fetch wiring done (background sync from catalog_state.version via generated client, acceptance tests on real SQLite). Next: platform-admin catalog HTTP/UI on the Slice 2 shell once PR #19 lands (no unauthenticated admin surface meanwhile) — that is what keeps PR #31 draft; then acceptance demo on the exact merged head (captures at dev→main gate); en/ar copy + RTL owed with the i18n container.
+> PR #19 merged to `dev` `440f0237` (2026-12-14); integrated into this branch and built the platform-admin catalog on the Slice 2 shell: `GET/POST/PATCH/DELETE /admin/catalog/exercises` behind `catalog:write` (added to `ADMIN_PERMISSIONS`), seeded in-memory catalog in platform-server deps, admin catalog screen + section nav. Next: undraft PR #31 for agent-021 review once CI is six green on the exact head; acceptance demo on the exact merged head (captures at dev→main gate); en/ar copy + RTL owed with the i18n container. Admin edits reach phones only once the shared Postgres repository binds in both composition roots (owner-only, below).
 
 ## Status board
 
@@ -39,13 +39,13 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | T2  | Local schema + allocated migration, upgrade keeps data             | migration upgrade test green   | [~]    |
 | T3  | Seeded/versioned catalog, deltas never overwrite custom            | delta run quoted               | [x]    |
 | T4  | Offline list/search/filters/Recent + image cache/placeholder       | airplane-mode capture set      | [~]    |
-| T5  | Admin catalog management (Slice 2 shell)                           | admin edit → delta arrives     | [ ]    |
+| T5  | Admin catalog management (Slice 2 shell)                           | admin edit → delta arrives     | [x]    |
 
 ## Blocked / owner decisions
 
 | Item                                     | Owner                       | Need                                                                | Proposed default                                                                        | Meanwhile                                                    |
 | ---------------------------------------- | --------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Platform-admin catalog HTTP/UI           | agent-011 (PR #19), avuny   | Slice 2 admin shell/auth boundary lands on `dev`                    | admin service methods already in `@avuny/workout-catalog`; mount behind admin auth only | public delta route + service built; no unauthenticated admin |
+| Shared Postgres catalog repository      | avuny + Khaled (owner-only) | DATABASE_URL + Drizzle binding in apps/server and apps/platform-server | seeded in-memory repositories in both, dev/test only, fail-closed outside local envs | admin HTTP/UI + public delta built and tested per-process |
 | Catalog image hosting/upload provider    | avuny + Khaled (owner-only) | provider/bucket/public hostname if admin upload is in Slice 3 scope | `assetUrl` URL field only; on-demand cache, placeholder offline                         | image-cache metadata + LRU policy built against `assetUrl`   |
 | Postgres provisioning for server catalog | avuny + Khaled (owner-only) | DATABASE_URL + Drizzle repository binding                           | in-memory seeded repository dev/test only, mirroring slides                             | migration `0004` + schema ready                              |
 
@@ -99,3 +99,5 @@ SHA and label its source (device / emulator / web-export) honestly.
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
 
 | 2026-12-14 | T3/T4 delta wiring | `71d376d` + this change | api/catalog-sync.ts: background fetch from catalog_state.version via generated client, contract-validated, single-flight, offline/304 normal results; screen refreshes only when a delta landed. Acceptance tests (real SQLite): fresh seed once + offline list/search/filter/Recent/placeholder; admin edit/delete delta via generated client (sinceVersion=1 URL asserted), custom row survives colliding upsert + delete; 304 and contract-violating payload rejected. Full mobile vitest, tsc, ESLint exercises | 15 files, 74 tests passed; typecheck and lint clean |
+
+| 2026-12-14 | T5 admin catalog | merge `7a73bb9` + this change | integrated `dev` `440f0237` (PR #19 admin shell); admin catalog routes behind `catalog:write` + catalog screen/nav. platform-server vitest 5 files/38 tests (incl. anon 401, no-permission 403, create/edit/delete arriving in `deltaSince`), platform-admin 6 tests; tsc + ESLint clean both apps (run via node_modules bins; pnpm deps-check EPERM on this VM, CI is the pnpm proof) | admin edit → delta proven per-process; cross-process waits shared Postgres (owner) |

@@ -5,6 +5,12 @@ import {
   InMemorySlideRepository,
   createSlideService,
 } from '@avuny/workout-slides';
+import {
+  CATALOG_SEED,
+  CATALOG_SEED_VERSION,
+  InMemoryCatalogRepository,
+  createCatalogService,
+} from '@avuny/workout-catalog';
 import { createApp } from '../../index';
 import type { Deps } from '../../deps';
 import { registerRoutes, type AuthVariables } from '../../route-builder';
@@ -35,6 +41,9 @@ function deps(): Deps {
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
       storage: new InMemorySlideImageStorage(),
+    }),
+    catalog: createCatalogService({
+      repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
   };
 }
@@ -115,7 +124,7 @@ describe('admin slide API through the real admin boundary', () => {
       body: JSON.stringify(SEED),
     });
     expect(signIn.status).toBe(200);
-    expect(((await signIn.json()) as { permissions: string[] }).permissions).toEqual(['slides:write']);
+    expect(((await signIn.json()) as { permissions: string[] }).permissions).toEqual(['slides:write', 'catalog:write']);
 
     const created = await app.request('/admin/slides', {
       method: 'POST',
