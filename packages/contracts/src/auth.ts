@@ -98,7 +98,7 @@ export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
 export const authErrorCodeSchema = z.enum([
   'VALIDATION', 'EMAIL_ALREADY_REGISTERED', 'USERNAME_ALREADY_TAKEN', 'INVALID_CREDENTIALS',
   'RATE_LIMITED', 'UNAUTHORIZED', 'FORBIDDEN',
-  'OTP_INVALID', 'OTP_EXPIRED', 'OTP_ATTEMPTS_EXCEEDED', 'OTP_RESEND_TOO_SOON', 'OTP_RATE_LIMITED',
+  'OTP_INVALID', 'OTP_EXPIRED', 'OTP_ATTEMPTS_EXCEEDED', 'OTP_RESEND_TOO_SOON', 'OTP_RATE_LIMITED', 'CONFLICT',
 ]);
 export type AuthErrorCode = z.infer<typeof authErrorCodeSchema>;
 
@@ -115,5 +115,6 @@ export const authErrorMessages: Record<AuthErrorCode, { en: string; ar: string }
   OTP_EXPIRED: { en: 'This code has expired. Please request a new one.', ar: 'انتهت صلاحية هذا الرمز. يرجى طلب رمز جديد.' },
   OTP_ATTEMPTS_EXCEEDED: { en: 'Too many incorrect attempts. The code is no longer valid.', ar: 'عدد المحاولات الخاطئة كثيرة جدًا. لم يعد هذا الرمز صالحًا.' },
   OTP_RESEND_TOO_SOON: { en: 'Please wait before requesting a new code.', ar: 'يرجى الانتظار قبل طلب رمز جديد.' },
+  CONFLICT: { en: 'That item is already owned by another account.', ar: 'هذا العنصر مملوك بالفعل لحساب آخر.' },
   OTP_RATE_LIMITED: { en: 'Too many codes requested. Please try again later.', ar: 'طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.' },
 };

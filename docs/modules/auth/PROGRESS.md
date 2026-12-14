@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.1 · 2026-12-12 |
-| Last updated | 2026-12-12 |
+| Last updated | 2026-12-14 |
 | Owner | avuny |
 | Slice / epic | Slice 1 · epic #2 |
 | Current phase | Slice 1 core merged to `dev`; release gates + extensions open |
@@ -84,3 +84,4 @@ SHA and label its source (device / emulator / web-export) honestly.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
+- 14 Dec 2026, `feat/auth-guest-mode`: guest claim rule decided by the coordinator (proposed 7692810177, decided 08:57). Contracts `guest.ts`, `claimed_entities` ownership ledger, `POST /auth/guest/claim` behind a session, and 8 tests: claim by client UUID, claim twice (idempotent), newer edit takes the row, older edit reported as kept-remote, failed claim retried with no loss, another account refused, malformed payload refused, route 401 without a session. Server suite 45 green; contracts, db and server typecheck clean.

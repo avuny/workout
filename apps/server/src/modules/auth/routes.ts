@@ -1,6 +1,7 @@
 import { authErrorMessages, type AuthErrorCode } from '@avuny/workout-contracts';
 import type { Context } from 'hono';
 import type { RouteDef } from '../../route-builder';
+import { GuestClaimError } from './claim';
 import { AuthServiceError, type AuthService } from './service';
 
 function localeOf(c: Context): 'en' | 'ar' {
@@ -133,6 +134,24 @@ export function authRoutes(authService: AuthService): RouteDef[] {
         try { return c.json(await authService.resetPassword(body), 200); }
         catch (error) {
           if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      // Guest-to-account claim (#7). Authenticated: the caller is the account
+      // that takes ownership of the guest's rows.
+      method: 'post',
+      path: '/auth/guest/claim',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try {
+          const { userId } = c.get('auth');
+          return c.json(await authService.claimGuestData(userId, body), 200);
+        } catch (error) {
+          if (error instanceof GuestClaimError) return errorResponse(c, error.code, error.status);
           throw error;
         }
       },

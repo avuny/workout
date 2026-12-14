@@ -142,3 +142,36 @@ describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
     expect((await hono.request('/auth/refresh', { method: 'POST' })).status).toBe(401);
   });
 });
+
+describe('POST /auth/guest/claim (#7)', () => {
+  const claimBody = {
+    entities: [{ type: 'workout', clientId: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' }],
+  };
+  const claim = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, token?: string) =>
+    hono.request('/auth/guest/claim', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+
+  it('refuses a claim with no session', async () => {
+    const res = await claim(app(), claimBody);
+    expect(res.status).toBe(401);
+  });
+
+  it('claims for the signed-in account and repeats idempotently', async () => {
+    const hono = app();
+    const registered = await post(hono, { email: 'guest@example.com', username: 'guestuser', password: 'Passw0rd!123' });
+    const { session } = (await registered.json()) as { session: { token: string } };
+
+    const first = await claim(hono, claimBody, session.token);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({
+      results: [{ type: 'workout', clientId: claimBody.entities[0]!.clientId, status: 'claimed' }],
+    });
+
+    const second = await claim(hono, claimBody, session.token);
+    const body = (await second.json()) as { results: Array<{ status: string }> };
+    expect(body.results[0]?.status).toBe('already-claimed');
+  });
+});
