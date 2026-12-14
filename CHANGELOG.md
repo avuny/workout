@@ -9,6 +9,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Slice 1 guest mode (PR #35, #7): use the app with no account, then sign
+  up and keep your custom exercises and logged workouts. The guest session is a local marker;
+  on sign-up the app claims the guest's own rows, exercises and workouts, by
+  their client UUIDs (`POST /auth/guest/claim`, per-entry results) and
+  re-owns them locally, and a failed claim keeps the marker so the next foreground
+  retries. A row another account already owns comes back as a conflict and
+  never blocks the rest of the batch. Device captures for the guest path
+  are owed at the `dev` -> `main` release gate.
 - Slice 5 workout logging + history (PR #21, #13): local-first
   workout/history modules on the exercises catalog, SQLite migration
   v5, en/ar copy with a shared app-wide locale source.

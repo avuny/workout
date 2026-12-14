@@ -12,15 +12,18 @@ import {
   revalidateLocalSession,
   type LocalSession,
 } from '../../src/features/auth';
+import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { MinimizedWorkoutBarContainer } from '../../src/features/workouts';
 import { tabTitles, useLocale } from '../../src/i18n';
 
 /**
- * Protected tabs: revalidates the session; no/revoked session -> sign-in, and
- * offline keeps local access. The bar itself is built from `TABS`, so the five
- * tabs, their icons and their order are one definition with one test; titles
- * come from the app-wide locale (en/ar), and the minimised workout bar
- * (Slice 5, #13) rides above the tabs while a workout is active.
+ * Protected tabs: revalidates the session; no/revoked session and no guest
+ * marker -> sign-in, and offline keeps local access. The bar itself is built
+ * from `TABS`, so the five tabs, their icons and their order are one definition
+ * with one test; titles come from the app-wide locale (en/ar), and the
+ * minimised workout bar (Slice 5, #13) rides above the tabs while a workout is
+ * active. A guest (#7) gets the same tabs with no account; their rows carry no
+ * owner until they sign up and the claim gives them one.
  */
 export default function TabsLayout() {
   const router = useRouter();
@@ -29,11 +32,17 @@ export default function TabsLayout() {
   const [session, setSession] = useState<LocalSession | null | undefined>(
     undefined,
   );
+  const [hasGuest, setHasGuest] = useState(false);
   useEffect(() => {
-    expoSecureTokenStore()
-      .then((t) => revalidateLocalSession(t))
-      .then((r) => setSession(r.session))
-      .catch(() => setSession(null));
+    (async () => {
+      const local = await expoSecureTokenStore()
+        .then((t) => revalidateLocalSession(t))
+        .then((r) => r.session)
+        .catch(() => null);
+      const guest = await expoGuestStore().then(loadGuestSession).catch(() => null);
+      setSession(local);
+      setHasGuest(guest !== null);
+    })();
   }, []);
   if (session === undefined)
     return (
@@ -41,12 +50,12 @@ export default function TabsLayout() {
         <Text>{titles.loading}</Text>
       </View>
     );
-  if (!session) return <Redirect href="/sign-in" />;
+  if (!session && !hasGuest) return <Redirect href="/sign-in" />;
   return (
     <>
       <MinimizedWorkoutBarContainer
         locale={locale}
-        ownerUserId={session.userId}
+        ownerUserId={session ? session.userId : null}
         onPress={() => router.push('/(tabs)/workout')}
       />
       <Tabs

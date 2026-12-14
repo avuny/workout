@@ -1,3 +1,4 @@
+import { createGuestClaimService, InMemoryGuestClaimRepository, type GuestClaimRepository } from './claim';
 import {
   forgotPasswordRequestSchema,
   registerRequestSchema,
@@ -6,6 +7,7 @@ import {
   verifyEmailOtpRequestSchema,
   type CurrentUserResponse,
   type ForgotPasswordResponse,
+  type GuestClaimResponse,
   type OtpChallenge,
   type Permission,
   type RefreshResponse,
@@ -133,6 +135,8 @@ export interface AuthService {
   resendEmailOtp(token: string): Promise<ResendEmailOtpResponse>;
   forgotPassword(input: unknown): Promise<ForgotPasswordResponse>;
   resetPassword(input: unknown): Promise<{ ok: true }>;
+  /** Guest-to-account claim (#7): records ownership of the guest's client UUIDs. */
+  claimGuestData(userId: string, input: unknown): Promise<GuestClaimResponse>;
 }
 
 function publicUser(user: StoredUser) {
@@ -148,11 +152,16 @@ export function createAuthService(deps: {
   /** HMAC key for OTP hashes. Dev default only; production fails closed in deps. */
   otpSecret?: string;
   rateLimiter?: SignInRateLimiter;
+  claimRepository?: GuestClaimRepository;
   now?: () => Date;
 }): AuthService {
   const now = deps.now ?? (() => new Date());
   const rateLimiter = deps.rateLimiter ?? new InMemorySignInRateLimiter();
   const otpSecret = deps.otpSecret ?? 'dev-only-otp-secret';
+  const guestClaims = createGuestClaimService({
+    repository: deps.claimRepository ?? new InMemoryGuestClaimRepository(),
+    now: deps.now,
+  });
 
   async function issueSession(user: StoredUser, at: Date) {
     const token = `${crypto.randomUUID()}.${crypto.randomUUID()}`;
@@ -361,6 +370,11 @@ export function createAuthService(deps: {
       // Reset signs out other sessions (spec P1-S2-T3).
       await deps.repository.revokeAllSessions(row.userId, at);
       return { ok: true };
+    },
+
+    /** Guest-to-account claim (#7): ownership of the guest's client UUIDs. */
+    claimGuestData(userId, input) {
+      return guestClaims.claim(userId, input);
     },
   };
   return service;

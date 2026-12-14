@@ -14,6 +14,8 @@ import {
   exerciseCatalogDeltaSchema,
   forgotPasswordRequestSchema,
   forgotPasswordResponseSchema,
+  guestClaimRequestSchema,
+  guestClaimResponseSchema,
   registerRequestSchema,
   refreshResponseSchema,
   registerResponseSchema,
@@ -172,6 +174,16 @@ const spec = {
         operationId: 'resetPassword',
         requestBody: { required: true, ...json(resetPasswordRequestSchema) },
         responses: { '200': ok(z.object({ ok: z.boolean() })), '400': error, '429': error },
+      },
+    },
+    '/auth/guest/claim': {
+      post: {
+        // Guest rows claimed on sign-up (#7). Per entry: a row another account
+        // owns comes back as `conflict` while the rest of the batch claims.
+        operationId: 'claimGuestData',
+        security: bearer,
+        requestBody: { required: true, ...json(guestClaimRequestSchema) },
+        responses: { '200': ok(guestClaimResponseSchema, 'One result per requested entry'), '400': error, '401': error },
       },
     },
   },

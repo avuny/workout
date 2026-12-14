@@ -535,6 +535,84 @@ export type ResetPassword429 = {
   error: ResetPassword429Error;
 };
 
+export type ClaimGuestDataBodyEntitiesItemType = typeof ClaimGuestDataBodyEntitiesItemType[keyof typeof ClaimGuestDataBodyEntitiesItemType];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ClaimGuestDataBodyEntitiesItemType = {
+  exercise: 'exercise',
+  workout: 'workout',
+  workout_template: 'workout_template',
+  measurement: 'measurement',
+} as const;
+
+export type ClaimGuestDataBodyEntitiesItem = {
+  type: ClaimGuestDataBodyEntitiesItemType;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  clientId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  updatedAt: string;
+};
+
+export type ClaimGuestDataBody = {
+  /**
+   * @minItems 1
+   * @maxItems 500
+   */
+  entities: ClaimGuestDataBodyEntitiesItem[];
+};
+
+export type ClaimGuestData200ResultsItemType = typeof ClaimGuestData200ResultsItemType[keyof typeof ClaimGuestData200ResultsItemType];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ClaimGuestData200ResultsItemType = {
+  exercise: 'exercise',
+  workout: 'workout',
+  workout_template: 'workout_template',
+  measurement: 'measurement',
+} as const;
+
+export type ClaimGuestData200ResultsItemStatus = typeof ClaimGuestData200ResultsItemStatus[keyof typeof ClaimGuestData200ResultsItemStatus];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ClaimGuestData200ResultsItemStatus = {
+  claimed: 'claimed',
+  'already-claimed': 'already-claimed',
+  'kept-remote': 'kept-remote',
+  conflict: 'conflict',
+} as const;
+
+export type ClaimGuestData200ResultsItem = {
+  type: ClaimGuestData200ResultsItemType;
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  clientId: string;
+  status: ClaimGuestData200ResultsItemStatus;
+};
+
+export type ClaimGuestData200 = {
+  results: ClaimGuestData200ResultsItem[];
+};
+
+export type ClaimGuestData400Error = {
+  code: string;
+  message: string;
+};
+
+export type ClaimGuestData400 = {
+  error: ClaimGuestData400Error;
+};
+
+export type ClaimGuestData401Error = {
+  code: string;
+  message: string;
+};
+
+export type ClaimGuestData401 = {
+  error: ClaimGuestData401Error;
+};
+
 export type getHealthResponse200 = {
   data: GetHealth200
   status: 200
@@ -1053,5 +1131,51 @@ export const resetPassword = async (resetPasswordBody: ResetPasswordBody, option
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       resetPasswordBody,)
+  }
+);}
+
+
+
+export type claimGuestDataResponse200 = {
+  data: ClaimGuestData200
+  status: 200
+}
+
+export type claimGuestDataResponse400 = {
+  data: ClaimGuestData400
+  status: 400
+}
+
+export type claimGuestDataResponse401 = {
+  data: ClaimGuestData401
+  status: 401
+}
+    
+export type claimGuestDataResponseSuccess = (claimGuestDataResponse200) & {
+  headers: Headers;
+};
+export type claimGuestDataResponseError = (claimGuestDataResponse400 | claimGuestDataResponse401) & {
+  headers: Headers;
+};
+
+export type claimGuestDataResponse = (claimGuestDataResponseSuccess | claimGuestDataResponseError)
+
+export const getClaimGuestDataUrl = () => {
+
+
+  
+
+  return `/auth/guest/claim`
+}
+
+export const claimGuestData = async (claimGuestDataBody: ClaimGuestDataBody, options?: RequestInit): Promise<claimGuestDataResponse> => {
+  
+  return customInstance<claimGuestDataResponse>(getClaimGuestDataUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      claimGuestDataBody,)
   }
 );}

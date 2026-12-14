@@ -1,8 +1,10 @@
 import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
-import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { LocaleProvider } from '../src/i18n';
+import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
+import { claimPendingGuestData } from '../src/features/auth/api/claim';
+import { loadGuestOwnedRows, ownClaimedRows } from '../src/features/auth/lib/guest-rows';
 
 /**
  * On launch and every foreground, revalidate the stored session against
@@ -15,8 +17,19 @@ export default function RootLayout() {
     let cancelled = false;
     const check = async () => {
       try {
-        const { cleared } = await revalidateLocalSession(await expoSecureTokenStore());
+        const tokens = await expoSecureTokenStore();
+        const { session, cleared } = await revalidateLocalSession(tokens);
         if (!cancelled && cleared) router.replace('/sign-in');
+        // Retry a guest claim that did not land when they signed up.
+        const token = await tokens.get();
+        if (token && session) {
+          await claimPendingGuestData({
+            token,
+            userId: session.userId,
+            loadRows: loadGuestOwnedRows,
+            ownRows: ownClaimedRows,
+          }).catch(() => undefined);
+        }
       } catch { /* local guard still applies */ }
     };
     void check();

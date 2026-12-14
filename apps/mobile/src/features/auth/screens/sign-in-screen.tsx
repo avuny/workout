@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { OnboardingCarousel } from '../../onboarding/slide-carousel';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
+import { expoGuestStore, startGuestSession } from '../lib/guest';
 import { signInWithEmail } from '../api/sign-in';
 
 export default function SignInScreen() {
@@ -34,6 +35,16 @@ export default function SignInScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')}>
         <Text>Create account</Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        onPress={async () => {
+          await startGuestSession(await expoGuestStore());
+          router.replace('/(tabs)/workout');
+        }}
+      >
+        <Text>Use without an account</Text>
+      </Pressable>
+      <Text>Without an account everything stays on this device, on the free limits. If you sign up later, your work moves into the account.</Text>
     </View>
   );
 }
