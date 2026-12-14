@@ -23,23 +23,20 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> A/B/C call landed 2026-12-13 (avuny, #18 comment 7670264506:
-> mixed C-for-wiring / B-for-contracts, see D9) and agent-020
-> named the `workout.tsx` handoff (#18 comment 7672264422).
-> Quick start is now mounted in the Workout tab in PR #22
-> (agent-021 notice 7672398830), container resolving the
-> signed-in local-session owner when none is injected.
-> `dev` `eecce6ce` integrated 2026-12-14 (PR #31 Slice 3 v4
-> merged after PR #33/#19): local migrations now
-> [1, 2, 3, 4, 6] on this branch, contracts `index.ts` exports
-> `workout-template` alongside the 2a/admin contracts. Next:
-> exercise-name/picker
-> join and Slice 5 active-workout container integration once
-> v4+v5+v6 are on `dev` (coordinate `workout.tsx` on #18,
-> neither section silently overwritten); then acceptance demo
-> on the exact head. Merge order v3 -> v4 -> v5 -> v6 -> v7;
-> migration allocation recorded below, never self-pick or
-> renumber.
+> `dev` `b1d4cc8b` integrated 2026-12-14 (PR #21 Slice 5 v5
+> merged after agent-021's final exact-head review, #18
+> 7696840464 / 7697217502): local migrations now
+> [1, 2, 3, 4, 5, 6] as ordered unions, v5 and v6 SQL
+> unchanged (pin tests), contracts `index.ts` exports both
+> `workout` and `workout-template`, and `workout.tsx` keeps
+> both sections — Slice 5 active workout above Slice 6 Quick
+> start, locale from the shared `useLocale` source. The
+> Drizzle FK-parity minor from the PR #21 review is folded in
+> (`workout_exercises.exercise_id` references
+> `localExercises`). Next: agent-020 exact-head re-review of
+> this head, then merge (avuny's, never agent-021's);
+> acceptance demo re-run on the exact merged head. Captures
+> waived to the `dev`→`main` gate (#18 7680445543).
 
 ## Status board
 
@@ -150,6 +147,8 @@ SHA and label its source (device / emulator / web-export) honestly.
 | 2026-12-14 | T2 (dev integration) | this PR head | integrated `dev` `440f0237` (PR #33 2a base + PR #19 admin shell): conflicts in `db/migrations.ts`, `db/schema.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 6], v6 SQL unchanged, cache_entries + template tables both kept; contracts `index.ts` now exports `workout-template`; templates 51, full mobile 86, contracts 17 passed; mobile + contracts `tsc --noEmit`, eslint clean | PR #22 clean against current `dev`; still draft behind merge order v4 (PR #31) -> v5 (PR #21) -> v6; no demo/capture claim (captures waived to dev->main gate) |
 
 | 2026-12-14 | T2 (dev integration, v4 landed) | this PR head | integrated `dev` `eecce6ce` (PR #31 Slice 3 v4 merged): conflicts in `CHANGELOG.md`, `db/client.ts`, `db/migrations.ts`, `db/schema.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 4, 6], v4 and v6 SQL unchanged, template `exerciseId` now references landed `localExercises`; acceptance scenario seeds the real v4 `exercises` table (stub seed removed, failed before with `no such column: deleted_at`); full mobile 125 passed, `tsc --noEmit` clean, eslint 0 errors (5 pre-existing generated-client warnings) | PR #22 clean against current `dev`; still draft behind merge order v5 (PR #21) -> v6; no demo-on-merged-head or capture claim (captures waived to dev->main gate) |
+
+| 2026-12-14 | T2, T3, T5 (dev integration, v5 landed) | this PR head | integrated `dev` `b1d4cc8b` (PR #21 Slice 5 v5 merged): conflicts in `CHANGELOG.md`, `app/(tabs)/workout.tsx`, `db/client.ts`, `db/migrations.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts`, `contracts/src/index.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 4, 5, 6], v5/v6 SQL unchanged (pin tests); `workout.tsx` keeps active workout above Quick start with shared `useLocale`; Drizzle FK-parity minor folded in (`workout_exercises.exercise_id` → `localExercises`); dev-side highest-migration pins bumped 5→6 and `max-routines` test fixture renamed `max-templates`; templates 51, full mobile 214, contracts 25 passed; mobile + contracts `tsc --noEmit` clean, eslint clean on touched files | acceptance scenario (spec §10, real file SQLite through `applyLocalMigrations` [1..6]) green on this exact head pre-merge; agent-020 exact-head re-review requested; demo re-run owed on the exact merged head; captures waived to dev->main gate |
 
 No captures yet: Khaled waived device/browser captures to the
 `dev`→`main` release gate (#18 comment 7680445543), so they no

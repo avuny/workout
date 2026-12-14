@@ -2,6 +2,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
+import { LocaleProvider } from '../src/i18n';
 
 /**
  * On launch and every foreground, revalidate the stored session against
@@ -24,5 +25,9 @@ export default function RootLayout() {
     });
     return () => { cancelled = true; sub.remove(); };
   }, [router]);
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <LocaleProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+    </LocaleProvider>
+  );
 }

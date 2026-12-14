@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { guardRoute, type LocalSession } from '../features/auth/api/sign-in';
+import { WORKOUTS_MIGRATION_V5_SQL } from '../features/workouts/lib/sqlite-repository';
 import { applyLocalMigrations, LOCAL_MIGRATIONS, type MigrationDb } from './migrations';
 
 const dir = mkdtempSync(join(tmpdir(), 'workout-sqlite-'));
@@ -65,8 +66,8 @@ describe('real SQLite local DB persistence (B4)', () => {
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
     ).all() as { name: string }[]).map((row) => row.name);
     expect(tables).toEqual(expect.arrayContaining([
-      'exercises', 'sessions', 'users', 'workout_template_exercises',
-      'workout_template_sets', 'workout_templates',
+      'exercises', 'sessions', 'users', 'workout_exercises', 'workout_sets',
+      'workout_template_exercises', 'workout_template_sets', 'workout_templates', 'workouts',
     ]));
     db.close();
   });
@@ -90,8 +91,6 @@ describe('per-version migration runner (#18 C-for-wiring grant)', () => {
     const versions = db.prepare('SELECT version FROM _migrations ORDER BY version').all() as
       { version: number }[];
     expect(versions.map((row) => row.version)).toEqual([3, 4]);
-    // v3 really applied; v4 not re-applied (its row survives and the
-    // non-idempotent CREATE TABLE would have thrown).
     expect(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t3'").get()).toBeTruthy();
     expect(db.prepare('SELECT id FROM t4').get()).toEqual({ id: 'keep-me' });
     db.close();
@@ -134,8 +133,6 @@ describe('per-version migration runner (#18 C-for-wiring grant)', () => {
       },
     ];
     await expect(applyLocalMigrations(adapter(db), broken)).rejects.toThrow();
-    // No partial DDL, no record: a fixed migration can apply cleanly
-    // instead of throwing duplicate-column on every launch.
     expect(
       db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t2'").get(),
     ).toBeUndefined();
@@ -143,6 +140,33 @@ describe('per-version migration runner (#18 C-for-wiring grant)', () => {
     const fixed = [{ version: 2, sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL);' }];
     expect(await applyLocalMigrations(adapter(db), fixed)).toBe(2);
     expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([{ version: 2 }]);
+    db.close();
+  });
+});
+
+describe('migration v4 exercises + v5 workouts + v6 templates appends (#18 allocation)', () => {
+  it('appended v5 SQL is identical to the staged slice SQL', () => {
+    const v5 = LOCAL_MIGRATIONS.find((m) => m.version === 5);
+    expect(v5?.sql).toBe(WORKOUTS_MIGRATION_V5_SQL);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('v4+v5+v6 create the catalog, workout and template tables on a fresh database', async () => {
+    const db = new DatabaseSync(':memory:');
+    expect(await applyLocalMigrations(adapter(db))).toBe(6);
+    const tables = (db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+    ).all() as { name: string }[]).map((row) => row.name);
+    expect(tables).toEqual(expect.arrayContaining([
+      'catalog_state', 'exercise_image_cache', 'exercise_recents', 'exercises',
+      'local_settings', 'sessions', 'users', 'workout_exercises',
+      'workout_sets', 'workout_template_exercises',
+      'workout_template_sets', 'workout_templates', 'workouts',
+    ]));
+    const cols = (db.prepare('PRAGMA table_info(workouts)').all() as { name: string }[])
+      .map((row) => row.name);
+    expect(cols).toContain('source_template_id');
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     db.close();
   });
 });

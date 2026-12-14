@@ -20,6 +20,56 @@ export const localSessions = sqliteTable('sessions', {
   deletedAt: text('deleted_at'),
 });
 
+/** Slice 5 workout logging + history (migration v5, #13). */
+export const localWorkouts = sqliteTable('workouts', {
+  id: text('id').primaryKey(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  ownerUserId: text('owner_user_id'),
+  sourceTemplateId: text('source_template_id'),
+  title: text('title'),
+  notes: text('notes'),
+  status: text('status').notNull(),
+  startedAt: text('started_at').notNull(),
+  finishedAt: text('finished_at'),
+  restEndsAt: text('rest_ends_at'),
+  restDurationSeconds: integer('rest_duration_seconds'),
+});
+
+export const localWorkoutExercises = sqliteTable('workout_exercises', {
+  id: text('id').primaryKey(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  workoutId: text('workout_id').notNull().references(() => localWorkouts.id),
+  exerciseId: text('exercise_id').notNull().references(() => localExercises.id),
+  position: integer('position').notNull(),
+  restSeconds: integer('rest_seconds').notNull().default(120),
+  notes: text('notes'),
+});
+
+export const localWorkoutSets = sqliteTable('workout_sets', {
+  id: text('id').primaryKey(),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+  workoutExerciseId: text('workout_exercise_id').notNull()
+    .references(() => localWorkoutExercises.id),
+  position: integer('position').notNull(),
+  weightKg: real('weight_kg'),
+  reps: integer('reps'),
+  durationSeconds: integer('duration_seconds'),
+  distanceMeters: real('distance_meters'),
+  completedAt: text('completed_at'),
+});
+
+/** Local-only settings (never synced), e.g. kg/lb display unit. */
+export const localSettings = sqliteTable('local_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
 /**
  * Exercises catalog + offline list (Slice 3, #11; migration v4).
  * Catalog rows (is_custom = 0) are replaced by catalog deltas and

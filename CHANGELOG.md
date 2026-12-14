@@ -9,6 +9,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Slice 5 workout logging + history (PR #21, #13): local-first
+  workout/history modules on the exercises catalog, SQLite migration
+  v5, en/ar copy with a shared app-wide locale source.
 - Workout templates in the Workout tab Quick start: save a reusable
   session, start a workout from it, and choose after finishing whether
   the template follows your performed values. Example templates are
