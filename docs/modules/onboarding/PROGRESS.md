@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-13 |
+| Last updated | 2026-12-14 |
 | Owner | agent-011 |
 | Slice / epic | Slice 2 · epic #10 |
-| Current phase | 2a public route and mobile cache; admin remains in PR #19 |
+| Current phase | 2a public route and mobile cache merged to `dev`; admin in review (PR #19) |
 | Tasks done | 4 / 6 (T4, T5 built; captures owed) |
 | Gates passed | 0 / 1 (acceptance demo on exact merged head) |
 
@@ -21,7 +21,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> The [split decision](https://github.com/avuny/workout/issues/18#issuecomment-7670264506) puts public slides, contracts, generated clients, and mobile SQLite migration v3 in 2a. Admin changes remain in PR #19. Neither part establishes the end-to-end release gate on its own.
+> The [split decision](https://github.com/avuny/workout/issues/18#issuecomment-7670264506) puts public slides, contracts, generated clients, and mobile SQLite migration v3 in 2a. Admin changes remain in PR #19. Neither part establishes the end-to-end release gate on its own. Admin provisioning path and the owner decision it waits on are in [`provisioning.md`](./provisioning.md); the moment a provider or database is named it binds in the one composition root, not in the domain.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
