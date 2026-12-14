@@ -76,7 +76,7 @@ SHA and label its source (device / emulator / web-export) honestly.
 | P1-S1-T2 | #4 | Missing |
 | P1-S1-T3 | #5 | Decision missing |
 | P1-S1-T4 | #6 | Missing |
-| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12); contracts, ledger, endpoint and mobile guest session in PR #35, review fixes on a new head. Server migration for `claimed_entities` waits on an allocated number |
+| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12); contracts, ledger, endpoint and mobile guest session in PR #35, review fixes on a new head. server migration `0006` in the same PR |
 | P1-S2-T1 | #8 / #2 | Done on dev (PR #9) |
 | P1-S2-T2 | #8 (social part) | Missing, depends #4/#5 |
 | P1-S2-T3 | #8 | Done OTP reset on dev; email delivery owed |
@@ -91,5 +91,6 @@ SHA and label its source (device / emulator / web-export) honestly.
   finding 2 - a local read failure returns `LOCAL_READ` and keeps the marker instead of claiming an empty set.
   finding 3 - the server reads the whole batch before writing and answers per entry, so a row another account owns is `conflict` and the rest of the batch still claims; the ledger is unique on `(entity_type, client_id)`. Mixed-batch and validation-writes-nothing tests cover it, plus a route test for the conflict answer.
   Minors: 500-entry batches, the 200 body validated against `guestClaimResponseSchema`, `conflict` added to the contract enum, `POST /auth/guest/claim` added to the generated OpenAPI and both clients, CHANGELOG entry. Server suite 47, mobile 180.
-  Not claimed: tombstoned guest rows are still not claimed (noted for #16 sync), and the `claimed_entities` migration SQL waits on an allocated number.
+  Server migration `0006_claimed_entities.sql` (number allocated by avuny, 7697972951) mirrors the Drizzle schema: unique on `(entity_type, client_id)`, index on `user_id`.
+  Not claimed: tombstoned guest rows are still not claimed (noted for #16 sync).
 - 14 Dec 2026, same branch: mobile guest mode. A guest session is a local marker (secure storage on native, localStorage on web), the entry guard and tabs accept it, and the sign-in screen offers "Use without an account". On sign-up the app claims the guest's custom rows, and a failed claim leaves the marker in place so the next foreground retries. Tests: guest session start/load/clear, a corrupt marker ignored, entry routing, claim payload filtering, and the claim client's success, conflict and offline paths. Mobile suite 90 green, typecheck and lint clean.
