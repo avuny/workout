@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react';
+import { loadLocalSession } from '../../auth';
+import type { WorkoutDetail } from '../../workouts';
+import WorkoutTemplateSaveAsTemplateView from '../components/save-as-template-view';
+import WorkoutTemplateUpdatePromptView from '../components/update-template-prompt-view';
+import {
+  finishFlowPrompt,
+  workoutDetailToShape,
+  type FinishFlowPrompt,
+} from '../lib/finish-flow';
+import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
+import { resolveWorkoutTemplateOwner } from '../lib/owner';
+import type { WorkoutTemplateRepository } from '../lib/repository';
+import {
+  createSaveWorkoutAsTemplateAction,
+  type SaveWorkoutAsTemplateErrorCode,
+} from '../lib/save-as-template';
+import { resolveUpdateWorkoutTemplatePrompt } from '../lib/update-prompt';
+import { workoutTemplatesAr } from '../locales/ar';
+import { workoutTemplatesEn } from '../locales/en';
+
+function newLocalId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+/**
+ * Finish-flow container (spec R2/R4): mounted by the Workout tab
+ * route from `WorkoutScreen`'s `onFinished` callback. Offers the
+ * update-template prompt (default no) for a changed workout started
+ * from the owner's own template, else save-as-template (including
+ * example-started workouts, which save as a new My Template).
+ * Persists locally only; `onDone` lets the route refresh Quick start.
+ */
+export default function WorkoutTemplateFinishFlowScreen(props: {
+  detail: WorkoutDetail;
+  repository?: WorkoutTemplateRepository;
+  ownerUserId?: string | null;
+  limits?: Readonly<Partial<Record<string, number>>>;
+  locale?: 'en' | 'ar';
+  onDone: () => void;
+}) {
+  const copy = props.locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn;
+  const [prompt, setPrompt] = useState<FinishFlowPrompt | null>(null);
+  const [saveError, setSaveError] =
+    useState<SaveWorkoutAsTemplateErrorCode | null>(null);
+  const saveAction = useRef(createSaveWorkoutAsTemplateAction()).current;
+  const workout = workoutDetailToShape(props.detail);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ownerUserId = await resolveWorkoutTemplateOwner(
+        props.ownerUserId,
+        loadLocalSession,
+      );
+      const repository =
+        props.repository ?? (await getLocalWorkoutTemplateRepository());
+      const source = workout.sourceTemplateId
+        ? await repository.get(ownerUserId, workout.sourceTemplateId)
+        : null;
+      if (!cancelled) setPrompt(finishFlowPrompt(workout, source));
+    })().catch(() => {
+      if (!cancelled) setPrompt({ kind: 'none' });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // The finished detail is fixed for this mount; the route remounts
+    // per finish.
+  }, []);
+
+  if (!prompt || prompt.kind === 'none') return null;
+
+  async function withRepository<T>(
+    run: (
+      repository: WorkoutTemplateRepository,
+      ownerUserId: string | null,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const ownerUserId = await resolveWorkoutTemplateOwner(
+      props.ownerUserId,
+      loadLocalSession,
+    );
+    const repository =
+      props.repository ?? (await getLocalWorkoutTemplateRepository());
+    return run(repository, ownerUserId);
+  }
+
+  if (prompt.kind === 'update-template') {
+    const template = prompt.template;
+    const resolve = (accept: boolean) =>
+      void withRepository((repository, ownerUserId) =>
+        resolveUpdateWorkoutTemplatePrompt({
+          template,
+          workout,
+          accept,
+          repository,
+          ownerUserId,
+          newId: newLocalId,
+          now: new Date().toISOString(),
+        }),
+      )
+        .catch(() => undefined)
+        .finally(props.onDone);
+    return (
+      <WorkoutTemplateUpdatePromptView
+        copy={copy.updatePrompt}
+        onAccept={() => resolve(true)}
+        onDecline={() => resolve(false)}
+        templateTitle={template.title}
+      />
+    );
+  }
+
+  return (
+    <WorkoutTemplateSaveAsTemplateView
+      copy={copy.saveAsTemplate}
+      error={saveError ?? undefined}
+      onDismiss={props.onDone}
+      onSave={() =>
+        void withRepository((repository, ownerUserId) =>
+          saveAction({
+            workout,
+            repository,
+            ownerUserId,
+            limits: props.limits,
+            newId: newLocalId,
+            now: new Date().toISOString(),
+          }),
+        )
+          .then((result) => {
+            if (result.ok) props.onDone();
+            else setSaveError(result.errors[0] ?? 'exercises-required');
+          })
+          .catch(() => setSaveError('exercises-required'))
+      }
+    />
+  );
+}

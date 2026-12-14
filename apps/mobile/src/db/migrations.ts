@@ -154,6 +154,58 @@ CREATE TABLE IF NOT EXISTS local_settings (
 );
 `,
   },
+  {
+    // Workout templates (Slice 6, #14). Version v6 was allocated to
+    // agent-021 by avuny on sync issue #18 (comment 7648615402: 019
+    // v4, 020 v5, 021 v6); SQL appended unchanged from the staged
+    // WORKOUT_TEMPLATES_MIGRATION_V6_SQL in the workout-templates
+    // slice under the C-for-wiring grant (#18 comment 7670264506).
+    // Foreign keys reference `exercises` (v4, agent-019); v4 (PR
+    // #31) and v5 (PR #21) landed on dev ahead of v6, order
+    // v3 -> v4 -> v5 -> v6 -> v7.
+    version: 6,
+    sql: `
+CREATE TABLE IF NOT EXISTS workout_templates (
+  id TEXT PRIMARY KEY NOT NULL,
+  owner_user_id TEXT,
+  is_example INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS workout_templates_owner_idx
+  ON workout_templates(owner_user_id, deleted_at, updated_at);
+CREATE TABLE IF NOT EXISTS workout_template_exercises (
+  id TEXT PRIMARY KEY NOT NULL,
+  template_id TEXT NOT NULL REFERENCES workout_templates(id),
+  exercise_id TEXT NOT NULL REFERENCES exercises(id),
+  position INTEGER NOT NULL,
+  rest_seconds INTEGER NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS workout_template_exercises_template_idx
+  ON workout_template_exercises(template_id, deleted_at, position);
+CREATE TABLE IF NOT EXISTS workout_template_sets (
+  id TEXT PRIMARY KEY NOT NULL,
+  template_exercise_id TEXT NOT NULL REFERENCES workout_template_exercises(id),
+  position INTEGER NOT NULL,
+  weight_kg REAL,
+  reps INTEGER,
+  duration_seconds INTEGER,
+  distance_meters REAL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  deleted_at TEXT
+);
+CREATE INDEX IF NOT EXISTS workout_template_sets_exercise_idx
+  ON workout_template_sets(template_exercise_id, deleted_at, position);
+`,
+  },
 ];
 
 export interface MigrationDb {

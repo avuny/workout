@@ -25,7 +25,7 @@ import {
  * capture. Device captures were waived to the dev→main release gate
  * by Khaled via avuny on sync #18 (7680445543); they do not block a
  * dev merge and are not claimed here. Migrations run in allocated
- * order LOCAL_MIGRATIONS [1, 2, 3, 4, 5] (v4 exercises catalog
+ * order LOCAL_MIGRATIONS [1, 2, 3, 4, 5, 6] (v4 exercises catalog
  * landed on dev via PR #31, v3 cache via PR #33); the catalog rows
  * below are seeded into the real v4 `exercises` table.
  */
@@ -97,7 +97,7 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
       // First launch: real migration runner [1..5], catalog seeded into v4.
       let db = new DatabaseSync(file);
       db.exec('PRAGMA foreign_keys = ON;');
-      expect(await applyLocalMigrations(adapter(db))).toBe(5);
+      expect(await applyLocalMigrations(adapter(db))).toBe(6);
       seedCatalog(db);
       let repo = harness(db);
 
@@ -134,7 +134,7 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
       // workout is restored from the persisted rows alone.
       db = new DatabaseSync(file);
       db.exec('PRAGMA foreign_keys = ON;');
-      expect(await applyLocalMigrations(adapter(db))).toBe(5);
+      expect(await applyLocalMigrations(adapter(db))).toBe(6);
       repo = harness(db, 100);
       const restored = await repo.getActiveWorkout(null);
       expect(restored?.workout.id).toBe(started.workout.id);

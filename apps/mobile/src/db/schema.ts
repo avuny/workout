@@ -43,7 +43,7 @@ export const localWorkoutExercises = sqliteTable('workout_exercises', {
   updatedAt: text('updated_at').notNull(),
   deletedAt: text('deleted_at'),
   workoutId: text('workout_id').notNull().references(() => localWorkouts.id),
-  exerciseId: text('exercise_id').notNull(),
+  exerciseId: text('exercise_id').notNull().references(() => localExercises.id),
   position: integer('position').notNull(),
   restSeconds: integer('rest_seconds').notNull().default(120),
   notes: text('notes'),
@@ -111,6 +111,50 @@ export const localExerciseImageCache = sqliteTable('exercise_image_cache', {
   localUri: text('local_uri').notNull(),
   byteSize: integer('byte_size').notNull(),
   lastAccessedAt: text('last_accessed_at').notNull(),
+});
+
+/**
+ * Workout templates (Slice 6, #14; migration v6). A template is one
+ * reusable session in the Workout tab Quick start (My Templates,
+ * Example Templates); "routine" is the future programme module.
+ * Template exercises reference `exercises.id` only (agent-019's
+ * confirmed shape, migration v4); example rows are read-only and
+ * never count toward the `max-templates` entitlement limit.
+ */
+export const localWorkoutTemplates = sqliteTable('workout_templates', {
+  id: text('id').primaryKey(),
+  ownerUserId: text('owner_user_id'),
+  isExample: integer('is_example', { mode: 'boolean' }).notNull().default(false),
+  title: text('title').notNull(),
+  notes: text('notes'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+});
+
+export const localWorkoutTemplateExercises = sqliteTable('workout_template_exercises', {
+  id: text('id').primaryKey(),
+  templateId: text('template_id').notNull().references(() => localWorkoutTemplates.id),
+  exerciseId: text('exercise_id').notNull().references(() => localExercises.id),
+  position: integer('position').notNull(),
+  restSeconds: integer('rest_seconds').notNull(),
+  notes: text('notes'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+});
+
+export const localWorkoutTemplateSets = sqliteTable('workout_template_sets', {
+  id: text('id').primaryKey(),
+  templateExerciseId: text('template_exercise_id').notNull().references(() => localWorkoutTemplateExercises.id),
+  position: integer('position').notNull(),
+  weightKg: real('weight_kg'),
+  reps: integer('reps'),
+  durationSeconds: integer('duration_seconds'),
+  distanceMeters: real('distance_meters'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
 });
 
 /**

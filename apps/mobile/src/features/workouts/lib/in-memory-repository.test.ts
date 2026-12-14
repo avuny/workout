@@ -216,7 +216,7 @@ describe('entitlement limit gate', () => {
     expect(
       canAddExercise(3, {
         limits: {
-          'max-routines': 5,
+          'max-templates': 5,
           'max-exercises-per-workout': 3,
           'max-custom-exercises': 10,
         },
@@ -225,7 +225,7 @@ describe('entitlement limit gate', () => {
     expect(
       canAddExercise(2, {
         limits: {
-          'max-routines': 5,
+          'max-templates': 5,
           'max-exercises-per-workout': 3,
           'max-custom-exercises': 10,
         },
