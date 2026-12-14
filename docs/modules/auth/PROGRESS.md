@@ -75,7 +75,7 @@ SHA and label its source (device / emulator / web-export) honestly.
 | P1-S1-T2 | #4 | Missing |
 | P1-S1-T3 | #5 | Decision missing |
 | P1-S1-T4 | #6 | Missing |
-| P1-S1-T5 | #7 | Missing |
+| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12), contracts and endpoint done, mobile guest session next |
 | P1-S2-T1 | #8 / #2 | Done on dev (PR #9) |
 | P1-S2-T2 | #8 (social part) | Missing, depends #4/#5 |
 | P1-S2-T3 | #8 | Done OTP reset on dev; email delivery owed |
