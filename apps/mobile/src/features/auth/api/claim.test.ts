@@ -87,21 +87,21 @@ describe('claim after sign-up (#7)', () => {
   it('re-owns the claimed rows for the new account and clears the marker', async () => {
     const store = memoryStore();
     await startGuestSession(store);
-    const owned: Array<{ userId: string; ids: string[] }> = [];
+    const owned: Array<{ userId: string; rows: ReadonlyArray<{ type: string; clientId: string }> }> = [];
     const fetchFn = (async () => new Response(okBody(), { status: 200 })) as unknown as typeof fetch;
 
     const result = await claimPendingGuestData({
       token: 'tok',
       userId: 'user-a',
       loadRows: async () => [{ id: ENTRY.clientId, updatedAt: ENTRY.updatedAt }],
-      ownRows: async (userId, ids) => { owned.push({ userId, ids }); },
+      ownRows: async (userId, rows) => { owned.push({ userId, rows }); },
       store,
       fetchFn,
       baseUrl: 'http://api',
     });
 
     expect(result.ok).toBe(true);
-    expect(owned).toEqual([{ userId: 'user-a', ids: [ENTRY.clientId] }]);
+    expect(owned).toEqual([{ userId: 'user-a', rows: [{ type: 'exercise', clientId: ENTRY.clientId }] }]);
     expect(store.value).toBeNull();
   });
 
@@ -109,7 +109,7 @@ describe('claim after sign-up (#7)', () => {
     const store = memoryStore();
     await startGuestSession(store);
     const other = { type: 'exercise' as const, clientId: '22222222-2222-4222-8222-222222222222', updatedAt: '2026-12-14T09:00:00.000Z' };
-    const owned: string[][] = [];
+    const owned: Array<ReadonlyArray<{ type: string; clientId: string }>> = [];
     const fetchFn = (async () => new Response(JSON.stringify({
       results: [
         { ...ENTRY, status: 'claimed' },
@@ -124,14 +124,14 @@ describe('claim after sign-up (#7)', () => {
         { id: ENTRY.clientId, updatedAt: ENTRY.updatedAt },
         { id: other.clientId, updatedAt: other.updatedAt },
       ],
-      ownRows: async (_userId, ids) => { owned.push(ids); },
+      ownRows: async (_userId, rows) => { owned.push(rows); },
       store,
       fetchFn,
       baseUrl: 'http://api',
     });
 
     expect(result.ok).toBe(true);
-    expect(owned).toEqual([[ENTRY.clientId]]);
+    expect(owned).toEqual([[{ type: 'exercise', clientId: ENTRY.clientId }]]);
     expect(store.value).toBeNull();
   });
 

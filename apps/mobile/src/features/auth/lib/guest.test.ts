@@ -43,6 +43,18 @@ describe('guest mode (#7)', () => {
     expect(entryRoute(false, false)).toBe('/sign-in');
   });
 
+  it('keeps each row\'s own type and sends a repeated row once', () => {
+    const entries = buildClaimEntries([
+      { type: 'workout', id: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' },
+      { type: 'exercise', id: '22222222-2222-4222-8222-222222222222', updatedAt: '2026-12-14T09:00:00.000Z' },
+      { type: 'workout', id: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:05:00.000Z' },
+    ]);
+    expect(entries).toEqual([
+      { type: 'workout', clientId: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' },
+      { type: 'exercise', clientId: '22222222-2222-4222-8222-222222222222', updatedAt: '2026-12-14T09:00:00.000Z' },
+    ]);
+  });
+
   it('claims only rows with an id and a write time', () => {
     const entries = buildClaimEntries([
       { id: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' },

@@ -13,7 +13,9 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 let seq = 0;
 function freshDb(): InstanceType<typeof DatabaseSync> {
   const db = new DatabaseSync(join(dir, `guest-${seq++}.db`));
-  db.exec(LOCAL_MIGRATIONS.find((m) => m.version === 4)!.sql);
+  for (const version of [4, 5]) {
+    db.exec(LOCAL_MIGRATIONS.find((m) => m.version === version)!.sql);
+  }
   return db;
 }
 
@@ -28,7 +30,7 @@ function adapter(db: InstanceType<typeof DatabaseSync>): GuestRowsDb {
   };
 }
 
-function seed(
+function seedExercise(
   db: InstanceType<typeof DatabaseSync>,
   row: { id: string; isCustom: boolean; ownerUserId: string | null; deletedAt?: string | null; updatedAt?: string },
 ) {
@@ -42,48 +44,118 @@ function seed(
     );
 }
 
-const GUEST = '11111111-1111-4111-8111-111111111111';
-const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
-const CATALOG = '33333333-3333-4333-8333-333333333333';
-const TOMBSTONE = '44444444-4444-4444-8444-444444444444';
+function seedWorkout(
+  db: InstanceType<typeof DatabaseSync>,
+  row: { id: string; status: 'active' | 'finished'; ownerUserId: string | null; deletedAt?: string | null; updatedAt?: string },
+) {
+  db.prepare(`INSERT INTO workouts
+    (id, created_at, updated_at, deleted_at, owner_user_id, source_template_id, title, notes,
+     status, started_at, finished_at, rest_ends_at, rest_duration_seconds)
+    VALUES (?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, NULL, NULL)`)
+    .run(
+      row.id, '2026-12-14T08:00:00.000Z', row.updatedAt ?? '2026-12-14T09:00:00.000Z', row.deletedAt ?? null,
+      row.ownerUserId, `workout ${row.id}`, row.status, '2026-12-14T08:00:00.000Z',
+      row.status === 'finished' ? '2026-12-14T08:45:00.000Z' : null,
+    );
+}
+
+function ownerOf(db: InstanceType<typeof DatabaseSync>, table: string, id: string) {
+  const row = db.prepare(`SELECT owner_user_id AS owner, updated_at AS updatedAt FROM ${table} WHERE id = ?`).get(id) as
+    | { owner: string | null; updatedAt: string }
+    | undefined;
+  return row;
+}
+
+const GUEST_EXERCISE = '11111111-1111-4111-8111-111111111111';
+const OTHER_EXERCISE = '22222222-2222-4222-8222-222222222222';
+const CATALOG_EXERCISE = '33333333-3333-4333-8333-333333333333';
+const TOMBSTONE_EXERCISE = '44444444-4444-4444-8444-444444444444';
+const GUEST_FINISHED = '55555555-5555-4555-8555-555555555555';
+const GUEST_ACTIVE = '66666666-6666-4666-8666-666666666666';
+const OTHER_WORKOUT = '77777777-7777-4777-8777-777777777777';
 
 describe('guest-owned rows (#7)', () => {
-  it('loads only custom rows with no owner: never a previous account\'s rows or the catalog', async () => {
+  it('loads only custom, unowned rows across every guest table: no other account, no catalog, no tombstone', async () => {
     const db = freshDb();
-    seed(db, { id: GUEST, isCustom: true, ownerUserId: null });
-    seed(db, { id: OTHER_ACCOUNT, isCustom: true, ownerUserId: 'user-a' });
-    seed(db, { id: CATALOG, isCustom: false, ownerUserId: null });
-    seed(db, { id: TOMBSTONE, isCustom: true, ownerUserId: null, deletedAt: '2026-12-14T09:30:00.000Z' });
+    seedExercise(db, { id: GUEST_EXERCISE, isCustom: true, ownerUserId: null });
+    seedExercise(db, { id: OTHER_EXERCISE, isCustom: true, ownerUserId: 'user-a' });
+    seedExercise(db, { id: CATALOG_EXERCISE, isCustom: false, ownerUserId: null });
+    seedExercise(db, { id: TOMBSTONE_EXERCISE, isCustom: true, ownerUserId: null, deletedAt: '2026-12-14T09:30:00.000Z' });
+    seedWorkout(db, { id: GUEST_FINISHED, status: 'finished', ownerUserId: null, updatedAt: '2026-12-14T08:45:00.000Z' });
+    seedWorkout(db, { id: GUEST_ACTIVE, status: 'active', ownerUserId: null, updatedAt: '2026-12-14T09:30:00.000Z' });
+    seedWorkout(db, { id: OTHER_WORKOUT, status: 'finished', ownerUserId: 'user-a' });
 
     const rows = await loadGuestOwnedRows(adapter(db));
-    expect(rows).toEqual([{ id: GUEST, updatedAt: '2026-12-14T09:00:00.000Z' }]);
+    expect(rows).toEqual([
+      { type: 'exercise', id: GUEST_EXERCISE, updatedAt: '2026-12-14T09:00:00.000Z' },
+      { type: 'workout', id: GUEST_FINISHED, updatedAt: '2026-12-14T08:45:00.000Z' },
+      { type: 'workout', id: GUEST_ACTIVE, updatedAt: '2026-12-14T09:30:00.000Z' },
+    ]);
   });
 
-  it('gives claimed rows the new account as owner and leaves other rows alone', async () => {
+  it('gives the claimed exercises and workouts to the new account and leaves other rows alone', async () => {
     const db = freshDb();
-    seed(db, { id: GUEST, isCustom: true, ownerUserId: null });
-    seed(db, { id: OTHER_ACCOUNT, isCustom: true, ownerUserId: 'user-a' });
-    seed(db, { id: CATALOG, isCustom: false, ownerUserId: null });
+    seedExercise(db, { id: GUEST_EXERCISE, isCustom: true, ownerUserId: null });
+    seedExercise(db, { id: OTHER_EXERCISE, isCustom: true, ownerUserId: 'user-a' });
+    seedExercise(db, { id: CATALOG_EXERCISE, isCustom: false, ownerUserId: null });
+    seedWorkout(db, { id: GUEST_FINISHED, status: 'finished', ownerUserId: null });
+    seedWorkout(db, { id: OTHER_WORKOUT, status: 'finished', ownerUserId: 'user-a' });
 
-    await ownClaimedRows('user-b', [GUEST, OTHER_ACCOUNT, CATALOG], adapter(db));
+    await ownClaimedRows('user-b', [
+      { type: 'exercise', clientId: GUEST_EXERCISE },
+      { type: 'exercise', clientId: OTHER_EXERCISE },
+      { type: 'exercise', clientId: CATALOG_EXERCISE },
+      { type: 'workout', clientId: GUEST_FINISHED },
+      { type: 'workout', clientId: OTHER_WORKOUT },
+    ], adapter(db));
 
-    const owners = db.prepare('SELECT id, owner_user_id AS owner, updated_at AS updatedAt FROM exercises ORDER BY id').all() as Array<{ id: string; owner: string | null; updatedAt: string }>;
-    expect(owners).toEqual([
-      // The guest's own row now belongs to the account that signed up.
-      { id: GUEST, owner: 'user-b', updatedAt: '2026-12-14T09:00:00.000Z' },
-      // Another account's row is untouched, even when the caller lists it.
-      { id: OTHER_ACCOUNT, owner: 'user-a', updatedAt: '2026-12-14T09:00:00.000Z' },
-      { id: CATALOG, owner: null, updatedAt: '2026-12-14T09:00:00.000Z' },
-    ]);
+    // The guest's own rows now belong to the account that signed up, so the
+    // workout/history queries scoped to that owner see them.
+    expect(ownerOf(db, 'exercises', GUEST_EXERCISE)?.owner).toBe('user-b');
+    expect(ownerOf(db, 'workouts', GUEST_FINISHED)?.owner).toBe('user-b');
+    // Another account's rows and the catalog are untouched, even when listed.
+    expect(ownerOf(db, 'exercises', OTHER_EXERCISE)?.owner).toBe('user-a');
+    expect(ownerOf(db, 'exercises', CATALOG_EXERCISE)?.owner).toBeNull();
+    expect(ownerOf(db, 'workouts', OTHER_WORKOUT)?.owner).toBe('user-a');
     // Nothing left to claim, so a retry is a no-op.
     expect(await loadGuestOwnedRows(adapter(db))).toEqual([]);
   });
 
-  it('keeps the local write time, so the row does not look like a newer edit than it is', async () => {
+  it('keeps the local write time, so a row does not look like a newer edit than it is', async () => {
     const db = freshDb();
-    seed(db, { id: GUEST, isCustom: true, ownerUserId: null, updatedAt: '2026-12-14T07:15:00.000Z' });
-    await ownClaimedRows('user-b', [GUEST], adapter(db));
-    const row = db.prepare('SELECT updated_at AS updatedAt FROM exercises WHERE id = ?').get(GUEST) as { updatedAt: string };
-    expect(row.updatedAt).toBe('2026-12-14T07:15:00.000Z');
+    seedExercise(db, { id: GUEST_EXERCISE, isCustom: true, ownerUserId: null, updatedAt: '2026-12-14T07:15:00.000Z' });
+    seedWorkout(db, { id: GUEST_FINISHED, status: 'finished', ownerUserId: null, updatedAt: '2026-12-14T07:20:00.000Z' });
+    await ownClaimedRows('user-b', [
+      { type: 'exercise', clientId: GUEST_EXERCISE },
+      { type: 'workout', clientId: GUEST_FINISHED },
+    ], adapter(db));
+    expect(ownerOf(db, 'exercises', GUEST_EXERCISE)?.updatedAt).toBe('2026-12-14T07:15:00.000Z');
+    expect(ownerOf(db, 'workouts', GUEST_FINISHED)?.updatedAt).toBe('2026-12-14T07:20:00.000Z');
+  });
+
+  it('does not take a guest workout active when the account already has one, but takes its finished ones', async () => {
+    const db = freshDb();
+    seedWorkout(db, { id: GUEST_ACTIVE, status: 'active', ownerUserId: null });
+    seedWorkout(db, { id: GUEST_FINISHED, status: 'finished', ownerUserId: null });
+    seedWorkout(db, { id: '88888888-8888-4888-8888-888888888888', status: 'active', ownerUserId: 'user-b' });
+
+    await ownClaimedRows('user-b', [
+      { type: 'workout', clientId: GUEST_ACTIVE },
+      { type: 'workout', clientId: GUEST_FINISHED },
+    ], adapter(db));
+
+    // One active workout per account: the account keeps its own, and the guest's
+    // active row is not silently finished or dropped.
+    expect(ownerOf(db, 'workouts', GUEST_ACTIVE)?.owner).toBeNull();
+    expect(ownerOf(db, 'workouts', GUEST_FINISHED)?.owner).toBe('user-b');
+  });
+
+  it('skips a guest table the local schema does not have yet', async () => {
+    const db = new DatabaseSync(join(dir, `guest-${seq++}.db`));
+    db.exec(LOCAL_MIGRATIONS.find((m) => m.version === 4)!.sql); // exercises only, no workouts table
+    seedExercise(db, { id: GUEST_EXERCISE, isCustom: true, ownerUserId: null });
+    const rows = await loadGuestOwnedRows(adapter(db));
+    expect(rows.map((row) => row.type)).toEqual(['exercise']);
+    await ownClaimedRows('user-b', [{ type: 'workout', clientId: GUEST_FINISHED }], adapter(db));
   });
 });

@@ -2,6 +2,7 @@ import {
   guestClaimResponseSchema,
   type GuestClaimEntry,
   type GuestClaimResponse,
+  type GuestEntityType,
 } from '@avuny/workout-contracts';
 import { claimGuestData as claimGuestDataRequest } from '../../../api/generated';
 import type { MutatorOptions } from '../../../api/mutator';
@@ -69,8 +70,11 @@ export interface PendingGuestClaim {
   /** The account that takes ownership; the local rows carry it once the claim lands. */
   userId: string;
   loadRows: () => Promise<Array<{ id: string; updatedAt: string }>>;
-  /** Re-owns the claimed rows locally, so they stay visible under the new account. */
-  ownRows?: (userId: string, clientIds: string[]) => Promise<void>;
+  /** Re-owns the claimed rows locally, across every claimed type, so they stay visible under the new account. */
+  ownRows?: (
+    userId: string,
+    rows: ReadonlyArray<{ type: GuestEntityType; clientId: string }>,
+  ) => Promise<void>;
   /** Where the guest marker lives; defaults to the app store (localStorage or secure storage). */
   store?: GuestStore;
   fetchFn?: typeof fetch;
@@ -105,9 +109,10 @@ export async function claimPendingGuestData(deps: PendingGuestClaim): Promise<Cl
   if (!result.ok) return result;
 
   // A row another account already owns stays theirs; it is not this guest's to claim.
+  // Every other type the contract carries is re-owned: exercises and workouts today.
   const owned = result.data.results
-    .filter((entry) => entry.type === 'exercise' && entry.status !== 'conflict')
-    .map((entry) => entry.clientId);
+    .filter((entry) => entry.status !== 'conflict')
+    .map((entry) => ({ type: entry.type, clientId: entry.clientId }));
   try {
     await deps.ownRows?.(deps.userId, owned);
   } catch {

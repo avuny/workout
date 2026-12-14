@@ -62,13 +62,22 @@ export function entryRoute(hasSession: boolean, hasGuest: boolean): '/(tabs)/wor
 
 /**
  * The claim payload for rows a guest created locally. Only rows the guest owns
- * are claimed: catalog rows come from the server and are not theirs.
+ * are claimed: catalog rows come from the server and are not theirs. Rows carry
+ * their own type (exercises, workouts, ...), and a repeated (type, id) is sent
+ * once: the endpoint answers per entry, so a duplicate would only muddle it.
  */
 export function buildClaimEntries(
-  rows: Array<{ id: string; updatedAt: string }>,
-  type: GuestClaimEntry['type'] = 'exercise',
+  rows: Array<{ type?: GuestClaimEntry['type']; id: string; updatedAt: string }>,
 ): GuestClaimEntry[] {
-  return rows
-    .filter((row) => row.id.trim().length > 0 && row.updatedAt.trim().length > 0)
-    .map((row) => ({ type, clientId: row.id, updatedAt: row.updatedAt }));
+  const seen = new Set<string>();
+  const entries: GuestClaimEntry[] = [];
+  for (const row of rows) {
+    const type = row.type ?? 'exercise';
+    if (row.id.trim().length === 0 || row.updatedAt.trim().length === 0) continue;
+    const key = `${type}:${row.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push({ type, clientId: row.id, updatedAt: row.updatedAt });
+  }
+  return entries;
 }
