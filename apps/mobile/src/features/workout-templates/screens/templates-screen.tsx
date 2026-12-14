@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import WorkoutTemplateListView from '../components/template-list-view';
 import {
   canCreateWorkoutTemplate,
@@ -6,9 +6,11 @@ import {
   type WorkoutTemplateSummary,
 } from '../lib/template';
 import { loadLocalSession } from '../../auth';
+import { getLocalWorkoutRepository } from '../../workouts';
 import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
 import { resolveWorkoutTemplateOwner } from '../lib/owner';
 import type { WorkoutTemplateRepository } from '../lib/repository';
+import { startWorkoutFromTemplate, type StartWorkoutPort } from '../lib/start';
 import { workoutTemplatesAr } from '../locales/ar';
 import { workoutTemplatesEn } from '../locales/en';
 
@@ -25,8 +27,14 @@ export interface WorkoutTemplatesScreenProps {
   limits?: Readonly<Partial<Record<string, number>>>;
   locale?: 'en' | 'ar';
   onCreate?: () => void;
+  /** Overrides the default start-from-template action (tests). */
   onStart?: (templateId: string) => void;
+  /** Fired after the default start succeeds, so the route can
+   * refresh the active-workout section above Quick start. */
+  onStarted?: () => void;
   onEdit?: (templateId: string) => void;
+  /** Overrides the local workout store for the default start. */
+  workoutRepository?: StartWorkoutPort;
 }
 
 /**
@@ -49,6 +57,7 @@ export default function WorkoutTemplatesScreen(
   const [templates, setTemplates] = useState<WorkoutTemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const starting = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,15 +68,26 @@ export default function WorkoutTemplatesScreen(
       );
       const repo =
         props.repository ?? (await getLocalWorkoutTemplateRepository());
-      if (cancelled) return [];
-      return repo.list(ownerUserId);
+      if (cancelled) return { rows: [], names: props.exerciseNamesById ?? {} };
+      const rows = await repo.list(ownerUserId);
+      // Exercise name join against the landed Slice 3 catalog, read
+      // through Slice 5's picker source on the same local DB.
+      let names = props.exerciseNamesById;
+      if (!names) {
+        try {
+          const picker = await getLocalWorkoutRepository();
+          const exercises = await picker.listPickerExercises(ownerUserId);
+          names = Object.fromEntries(exercises.map((e) => [e.id, e.name]));
+        } catch {
+          names = {};
+        }
+      }
+      return { rows, names };
     })()
-      .then((rows) => {
+      .then(({ rows, names }) => {
         if (cancelled) return;
         setTemplates(
-          rows.map((template) =>
-            summarizeWorkoutTemplate(template, props.exerciseNamesById ?? {}),
-          ),
+          rows.map((template) => summarizeWorkoutTemplate(template, names)),
         );
         setLoading(false);
       })
@@ -98,7 +118,36 @@ export default function WorkoutTemplatesScreen(
       loading={loading}
       onCreate={() => props.onCreate?.()}
       onEdit={(templateId) => props.onEdit?.(templateId)}
-      onStart={(templateId) => props.onStart?.(templateId)}
+      onStart={(templateId) => {
+        if (props.onStart) {
+          props.onStart(templateId);
+          return;
+        }
+        if (starting.current) return;
+        starting.current = true;
+        setError(null);
+        void (async () => {
+          const ownerUserId = await resolveWorkoutTemplateOwner(
+            props.ownerUserId,
+            loadLocalSession,
+          );
+          const templateRepository =
+            props.repository ?? (await getLocalWorkoutTemplateRepository());
+          const workoutRepository =
+            props.workoutRepository ?? (await getLocalWorkoutRepository());
+          await startWorkoutFromTemplate({
+            templateId,
+            ownerUserId,
+            templateRepository,
+            workoutRepository,
+          });
+          props.onStarted?.();
+        })()
+          .catch(() => setError(copy.startError))
+          .finally(() => {
+            starting.current = false;
+          });
+      }}
       templates={mine}
     />
   );

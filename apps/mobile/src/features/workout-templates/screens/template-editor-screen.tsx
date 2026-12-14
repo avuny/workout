@@ -3,13 +3,24 @@ import { Alert } from 'react-native';
 import WorkoutTemplateEditorView from '../components/template-editor-view';
 import { loadLocalSession } from '../../auth';
 import {
+  ExercisePickerView,
+  workoutsAr,
+  workoutsEn,
+  type Exercise as PickerExercise,
+} from '../../workouts';
+import {
   cancelWorkoutTemplateEditor,
   saveWorkoutTemplateDraft,
 } from '../lib/editor';
 import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
 import { resolveWorkoutTemplateOwner } from '../lib/owner';
 import type { WorkoutTemplateRepository } from '../lib/repository';
-import { moveItem, workoutTemplateToDraft } from '../lib/template';
+import {
+  DEFAULT_REST_SECONDS,
+  moveItem,
+  workoutTemplateToDraft,
+  type TargetField,
+} from '../lib/template';
 import { workoutTemplatesAr } from '../locales/ar';
 import { workoutTemplatesEn } from '../locales/en';
 import type {
@@ -27,6 +38,8 @@ export interface WorkoutTemplateEditorScreenProps {
   ownerUserId?: string | null;
   exerciseNamesById: Readonly<Record<string, string>>;
   exerciseTypesById: Readonly<Record<string, ExerciseType>>;
+  /** Local catalog rows for the add-exercise picker (Slice 3 join). */
+  pickerExercises?: readonly PickerExercise[];
   limits?: Readonly<Partial<Record<string, number>>>;
   locale?: 'en' | 'ar';
   onSaved: (template: WorkoutTemplate) => void;
@@ -47,7 +60,8 @@ function newLocalId(): string {
  * unsaved-changes confirm and local persistence; the pure view only
  * renders copy + draft. Save closes only on success — errors stay in
  * the editor. Exercise picking is agent-019's Slice 3 surface; this
- * container receives names/types by id and never imports it.
+ * container receives names/types by id; the add-exercise picker is
+ * Slice 5's pure view over the local catalog rows the route loads.
  * Navigation stays with the route (callbacks out).
  */
 export default function WorkoutTemplateEditorScreen(
@@ -65,6 +79,8 @@ export default function WorkoutTemplateEditorScreen(
   const [draft, setDraft] = useState(original);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
 
   async function onSave() {
     if (saving) return;
@@ -109,12 +125,95 @@ export default function WorkoutTemplateEditorScreen(
     ]);
   }
 
+  if (pickerOpen) {
+    return (
+      <ExercisePickerView
+        copy={(props.locale === 'ar' ? workoutsAr : workoutsEn).picker}
+        error={null}
+        exercises={props.pickerExercises ?? []}
+        loading={false}
+        onClose={() => setPickerOpen(false)}
+        onQueryChange={setPickerQuery}
+        onSelect={(exercise) => {
+          setDraft({
+            ...draft,
+            exercises: [
+              ...draft.exercises,
+              {
+                exerciseId: exercise.id,
+                restSeconds: DEFAULT_REST_SECONDS,
+                notes: null,
+                sets: [
+                  {
+                    weightKg: null,
+                    reps: null,
+                    durationSeconds: null,
+                    distanceMeters: null,
+                  },
+                ],
+              },
+            ],
+          });
+          setPickerOpen(false);
+        }}
+        query={pickerQuery}
+      />
+    );
+  }
+
+  const updateExercise = (
+    index: number,
+    change: (
+      exercise: WorkoutTemplateDraft['exercises'][number],
+    ) => WorkoutTemplateDraft['exercises'][number],
+  ) =>
+    setDraft({
+      ...draft,
+      exercises: draft.exercises.map((exercise, i) =>
+        i === index ? change(exercise) : exercise,
+      ),
+    });
+
   return (
     <WorkoutTemplateEditorView
       copy={copy}
       draft={draft}
       errors={errors}
       exerciseNamesById={props.exerciseNamesById}
+      exerciseTypesById={props.exerciseTypesById}
+      onAddExercise={() => setPickerOpen(true)}
+      onAddSet={(index) =>
+        updateExercise(index, (exercise) => ({
+          ...exercise,
+          sets: [
+            ...exercise.sets,
+            {
+              weightKg: null,
+              reps: null,
+              durationSeconds: null,
+              distanceMeters: null,
+            },
+          ],
+        }))
+      }
+      onChangeSet={(index, setIndex, field: TargetField, input) => {
+        const trimmed = input.trim().replace(',', '.');
+        const value = trimmed === '' ? null : Number(trimmed);
+        updateExercise(index, (exercise) => ({
+          ...exercise,
+          sets: exercise.sets.map((set, i) =>
+            i === setIndex
+              ? { ...set, [field]: Number.isFinite(value) ? value : null }
+              : set,
+          ),
+        }));
+      }}
+      onRemoveSet={(index, setIndex) =>
+        updateExercise(index, (exercise) => ({
+          ...exercise,
+          sets: exercise.sets.filter((_, i) => i !== setIndex),
+        }))
+      }
       onCancel={onCancel}
       onChangeNotes={(notes) => setDraft({ ...draft, notes })}
       onChangeTitle={(title) => setDraft({ ...draft, title })}

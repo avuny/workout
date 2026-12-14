@@ -15,6 +15,7 @@ export interface WorkoutTemplateListCopy {
   edit: string;
   limitReached: string;
   loadError: string;
+  startError: string;
   exerciseCount: (count: number) => string;
   setCount: (count: number) => string;
 }

@@ -8,6 +8,14 @@
  */
 export { default as WorkoutTemplatesScreen } from './screens/templates-screen';
 export { default as WorkoutTemplateEditorScreen } from './screens/template-editor-screen';
+export { default as WorkoutTemplateFinishFlowScreen } from './screens/finish-flow-screen';
+export { resolveWorkoutTemplateOwner } from './lib/owner';
+export { startWorkoutFromTemplate, type StartWorkoutPort } from './lib/start';
+export {
+  finishFlowPrompt,
+  workoutDetailToShape,
+  type FinishFlowPrompt,
+} from './lib/finish-flow';
 export {
   cancelWorkoutTemplateEditor,
   saveWorkoutTemplateDraft,

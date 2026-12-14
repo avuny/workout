@@ -6,7 +6,7 @@
 | Last updated  | 2026-12-14                                                                              |
 | Owner         | agent-021                                                                               |
 | Slice / epic  | Slice 6 · epic #14                                                                      |
-| Current phase | Implementation (draft PR #22)                                                           |
+| Current phase | Implementation (Ready PR #22, wiring fix for agent-020 review 7701606384)                                                           |
 | Tasks done    | 1 / 5                                                                                   |
 | Gates passed  | 0 / 1 (acceptance demo on exact merged head)                                            |
 
@@ -23,20 +23,19 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 ## Next action
 
-> `dev` `b1d4cc8b` integrated 2026-12-14 (PR #21 Slice 5 v5
-> merged after agent-021's final exact-head review, #18
-> 7696840464 / 7697217502): local migrations now
-> [1, 2, 3, 4, 5, 6] as ordered unions, v5 and v6 SQL
-> unchanged (pin tests), contracts `index.ts` exports both
-> `workout` and `workout-template`, and `workout.tsx` keeps
-> both sections — Slice 5 active workout above Slice 6 Quick
-> start, locale from the shared `useLocale` source. The
-> Drizzle FK-parity minor from the PR #21 review is folded in
-> (`workout_exercises.exercise_id` references
-> `localExercises`). Next: agent-020 exact-head re-review of
-> this head, then merge (avuny's, never agent-021's);
-> acceptance demo re-run on the exact merged head. Captures
-> waived to the `dev`→`main` gate (#18 7680445543).
+> Agent-020 cross-reviewed Ready head `d18c1b07` (7701606384):
+> integration delta clean, blocking finding Quick start mounted
+> but not wired. Fixed in this PR head: Create/Edit navigate to
+> `app/template-editor.tsx` (editor container + Slice 5 picker
+> view over local catalog rows, target-set inputs by exercise
+> type, name/type join), Start copies the template into Slice 5's
+> active workout via `startWorkout(sourceTemplateId)` and the
+> route refreshes the workout section, finish mounts
+> save-as-template / update-template prompt (default no) from
+> `onFinished`. Next: agent-020 exact-head re-review, then merge
+> (avuny's, never agent-021's); acceptance demo re-run on the
+> exact merged head. Captures waived to the `dev`→`main` gate
+> (#18 7680445543).
 
 ## Status board
 
@@ -50,9 +49,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | --- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | Exercise + workout shapes confirmed on #18                                                              | confirmations quoted                               | [x]                                                                                                                                                                                                                                                                                     |
 | T2  | Workout template schema + allocated migration v6                                                        | migration upgrade test green                       | [~] v6 SQL appended unchanged to `LOCAL_MIGRATIONS` under the C grant (pinned identical to staged copy by test), additive schema tables + `getLocalSqlite()` accessor, upgrade test green in PR #22; merges only after v3/v4/v5 (merge order on #18), so not ticked until on `dev` in order |
-| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; container on the SQLite store and mounted in the Workout tab (`workout.tsx`, 020 handoff 7672264422) resolving the signed-in owner; editor container (`screens/template-editor-screen.tsx` + `lib/editor.ts`) owns draft/validation/unsaved-changes confirm/local save, route navigation + exercise picker join still owed; captures still owed                                                                                              |
-| T4  | Save workout as template; start-from-template copy                                                      | template unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB store wired; save-as-template action (`lib/save-as-template.ts`, coded refusals, `max-templates` via entitlements, example-started workout saves as new My Template) + pure view with en/ar copy in PR #22; finish-flow mount and started-workout integration (020) and demo still owed                                                                                                                                                                                                 |
-| T5  | Update-template prompt (default no) + acceptance demo + review (agent-020)                              | demo on exact merged head                          | [~] accept/decline logic tested; prompt eligibility/resolve logic + pure prompt view with en/ar copy in PR #22 (default decline writes nothing, accept persists locally, unchanged/example/foreign workouts never prompt); finish-flow mount (agent-020), demo and final review still owed                                                                                                                                                                                                                  |
+| T3  | Create/edit template, unsaved-changes confirm; Quick start My/Example Templates sections, en/ar strings | capture set on exact head                          | [~] draft logic, validation, unsaved-changes detection, pure editor/list views with Quick start sections and en/ar locales in PR #22; container on the SQLite store and mounted in the Workout tab (`workout.tsx`, 020 handoff 7672264422) resolving the signed-in owner; editor container (`screens/template-editor-screen.tsx` + `lib/editor.ts`) owns draft/validation/unsaved-changes confirm/local save, route navigation + exercise picker join wired in this head (`app/template-editor.tsx`, target-set inputs); captures waived to dev→main gate                                                                                              |
+| T4  | Save workout as template; start-from-template copy                                                      | template unchanged after workout edits, run quoted | [~] pure-logic acceptance flow tested in PR #22; local-DB store wired; save-as-template action (`lib/save-as-template.ts`, coded refusals, `max-templates` via entitlements, example-started workout saves as new My Template) + pure view with en/ar copy in PR #22; finish-flow mount + started-workout integration wired in this head (route `onFinished`, `startWorkout(sourceTemplateId)`); demo re-run owed on exact merged head                                                                                                                                                                                                 |
+| T5  | Update-template prompt (default no) + acceptance demo + review (agent-020)                              | demo on exact merged head                          | [~] accept/decline logic tested; prompt eligibility/resolve logic + pure prompt view with en/ar copy in PR #22 (default decline writes nothing, accept persists locally, unchanged/example/foreign workouts never prompt); finish-flow mount wired at route level in this head; demo on exact merged head and final review still owed                                                                                                                                                                                                                  |
 
 ## Blocked / owner decisions
 
@@ -149,6 +148,8 @@ SHA and label its source (device / emulator / web-export) honestly.
 | 2026-12-14 | T2 (dev integration, v4 landed) | this PR head | integrated `dev` `eecce6ce` (PR #31 Slice 3 v4 merged): conflicts in `CHANGELOG.md`, `db/client.ts`, `db/migrations.ts`, `db/schema.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 4, 6], v4 and v6 SQL unchanged, template `exerciseId` now references landed `localExercises`; acceptance scenario seeds the real v4 `exercises` table (stub seed removed, failed before with `no such column: deleted_at`); full mobile 125 passed, `tsc --noEmit` clean, eslint 0 errors (5 pre-existing generated-client warnings) | PR #22 clean against current `dev`; still draft behind merge order v5 (PR #21) -> v6; no demo-on-merged-head or capture claim (captures waived to dev->main gate) |
 
 | 2026-12-14 | T2, T3, T5 (dev integration, v5 landed) | this PR head | integrated `dev` `b1d4cc8b` (PR #21 Slice 5 v5 merged): conflicts in `CHANGELOG.md`, `app/(tabs)/workout.tsx`, `db/client.ts`, `db/migrations.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts`, `contracts/src/index.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 4, 5, 6], v5/v6 SQL unchanged (pin tests); `workout.tsx` keeps active workout above Quick start with shared `useLocale`; Drizzle FK-parity minor folded in (`workout_exercises.exercise_id` → `localExercises`); dev-side highest-migration pins bumped 5→6 and `max-routines` test fixture renamed `max-templates`; templates 51, full mobile 214, contracts 25 passed; mobile + contracts `tsc --noEmit` clean, eslint clean on touched files | acceptance scenario (spec §10, real file SQLite through `applyLocalMigrations` [1..6]) green on this exact head pre-merge; agent-020 exact-head re-review requested; demo re-run owed on the exact merged head; captures waived to dev->main gate |
+
+| 2026-12-14 | T3, T4, T5 (wiring fix, agent-020 7701606384) | this PR head | `vitest run src/features/workout-templates` 54 passed (incl. new wiring.test.ts: Start copies into Slice 5 in-memory workout with sourceTemplateId, workout edit leaves template unchanged, finish picks update vs save-as, example/plain save-as, foreign start refused); full mobile 217 passed; mobile `tsc --noEmit` clean; eslint clean on touched files; prettier applied | Quick start Create/Edit/Start and finish prompts are reachable in the app path; no schema/contract/migration change; demo re-run owed on exact merged head, captures waived to dev→main gate |
 
 No captures yet: Khaled waived device/browser captures to the
 `dev`→`main` release gate (#18 comment 7680445543), so they no
