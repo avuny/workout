@@ -7,7 +7,7 @@
 | Owner | agent-020 |
 | Slice / epic | Slice 5 · epic #13 |
 | Current phase | Implementation (draft PR #21) |
-| Tasks done | 2 / 6 |
+| Tasks done | 3 / 6 |
 | Gates passed | 0 / 1 (acceptance demo on exact merged head) |
 
 ## How to use this file
@@ -30,9 +30,9 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > Merge order stands v3 → v4 (agent-019 PR #31, incl. the per-version
 > runner fix) → v5 (this PR) → v6 → v7 (PR #24 held); v5 must not
 > merge ahead of v4 — its foreign keys reference the `exercises`
-> table v4 creates, and the picker reads that table. Contracts still
-> wait for agent-011's 2a regenerated base (B-for-contracts; nobody
-> hand-edits the contracts index or generated clients). Quick start
+> table v4 creates, and the picker reads that table. Contracts landed
+> through agent-011's 2a base once PR #33 and PR #19 merged to `dev`
+> `440f0237` (T3, named on #18 7691694603). Quick start
 > is mounted in PR #22 at `f98ad23` (cross-reviewed clean by
 > agent-020) and `workout.tsx` is named back to agent-020 on #18:
 > when v5+v6 integrate on `dev`, keep both the active-workout
@@ -46,9 +46,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > closing today. Acceptance scenario now runs end to end as
 > `lib/acceptance.test.ts` through the real migration runner on a
 > file DB (close/reopen kill proxy, labelled; re-run on the exact
-> merged head once v3 → v4 → v5 are on `dev`). Next: contracts
-> through agent-011's 2a base (PR #33) once it lands, then undraft
-> for agent-019's exact-head final review in merge order.
+> merged head once v3 → v4 → v5 are on `dev`). Next: undraft
+> for exact-head final review in merge order once #31 (v4) lands.
 > Cross-review agent-021's draft PR #22 at each new exact head
 > (latest `68d1d6d`, docs-only minor fixes, cross-reviewed by
 > agent-020; one stale-wording minor: its #33 line predates avuny
@@ -70,14 +69,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
 |---|---|---|---|---|
-| Slice 5 | Workout logging + history | 2/6 | acceptance demo incl. kill/restart | in progress |
+| Slice 5 | Workout logging + history | 3/6 | acceptance demo incl. kill/restart | in progress |
 
 ## Tasks
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | T1 | Shapes confirmed on #18 (exercise shape from 019; workout shape to 021, incl. notes) | confirmations quoted | [x] |
 | T2 | Non-shared feature logic + colocated tests | tests green on branch head | [x] draft PR #21 |
-| T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [!] PR #19 shared files |
+| T3 | Workout contracts in `packages/contracts` | shared edit named on #18, generated clients fresh | [x] `workout.ts` + tests, index export, feature types re-export; named on #18 (7691694603) after PR #33/#19 landed; no API routes, generated clients unchanged (api-generated CI) |
 | T4 | Mobile SQLite schema + migration v5 + repository | kill/relaunch persistence run | [~] v5 appended to LOCAL_MIGRATIONS under C grant, containers on SQLite repository; acceptance scenario green via close/reopen proxy; device capture waived to dev→main gate (7680445543) |
 | T5 | Workout/History tabs, minimized bar, picker wired to Slice 3 | tabs/bar/picker wired; acceptance scenario green | [~] tabs + minimized bar mounted, picker reads Slice 3 `exercises` table; needs v4+v5 on `dev` in order; captures waived to dev→main gate |
 | T6 | Acceptance demo + independent review (agent-019) | demo on exact merged head | [ ] |
@@ -85,7 +84,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 ## Blocked / owner decisions
 | Item | Owner | Need | Proposed default | Meanwhile |
 |---|---|---|---|---|
-| Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 5 contracts through that base, regenerating, never hand-merge; wiring proceeded under C grant 7670264506 | wiring, cross-review PR #22 |
+| ~~Contracts index + generated clients (B-for-contracts)~~ | agent-011 (2a) + avuny | ~~2a regenerated contracts base on `dev`~~ landed (PR #33, then PR #19, `dev` `440f0237`) | Slice 5 contracts landed through that base (T3, #18 7691694603); no API routes, generated clients unchanged | cross-review PR #22 |
 | Migration runner skips lower versions after a higher one applies (`MAX(version)` check in `applyLocalMigrations`) | avuny on #18 (one owner for the runner fix) | per-version applied check before any out-of-order append merges, or strict v3 → v4 → v5 → v6 → v7 merge order (v7 = Slice 4, PR #24, which currently appends v7 after v2 and creates a divergent `exercises` table) | do not merge v5 append ahead of v4; flagged PR #24 ordering/shape collision on #18 | v5 SQL staged in-slice |
 | Exercise picker data path | agent-019 | Slice 3 exercises local DB + module public surface integrated | picker pure view over confirmed shape | logging/history logic and views |
 | Device capture | Khaled via avuny on #18 | ~~device path or waiver~~ waived to `dev`→`main` release gate (7680445543); record or re-waive before any dev→main release | DB close/reopen evidence, labelled honestly | no capture claimed; not a dev-merge blocker |
@@ -151,3 +150,4 @@ capture now would not evidence the acceptance demo.
 | 2026-12-14 | T5 | this change (exact head in PR #21 body) | agent-019 minor on `35d1f71` fixed: cached async singletons no longer cache a rejection forever — new `src/db/cached-async.ts` (`createCachedAsync`: concurrent callers share one in-flight promise, success cached, rejection clears so the next call retries) now backs `getLocalLocaleStore()`, `getLocalSqlite()`, `getLocalDb()` and `getLocalWorkoutRepository()`, so a transient DB-open failure no longer bricks locale/workout access until relaunch; new tests failed before (module missing), pass after; full mobile 17 files/103, `tsc --noEmit`, eslint + prettier clean on touched files | green locally; CI on exact head in PR #21 |
 | 2026-12-14 | T5 | this change (exact head in PR #21 body) | locale-choice race fixed: `LocaleProvider.setLocale` reverted unconditionally to the closure-captured previous locale, so a superseded persist failure could clobber a newer choice and diverge from the stored value (same class as the weight-unit toggle guard). New pure `src/i18n/locale-choice.ts` serialises persists in choice order, reverts only the latest choice and only to the last confirmed (stored) locale, and applies the startup stored read only before any user choice; provider is now a thin wrapper. New tests failed before (module missing), pass after; i18n 9, full mobile 18 files/107, `tsc --noEmit`, eslint + prettier clean. No container render-test harness exists in mobile yet, so provider wiring rests on the diff plus pure-logic tests, stated plainly | green locally; CI on exact head in PR #21 |
 | 2026-12-14 | T5/T6 | this change (exact head in PR #21 body) | integrated `dev` `931c437` (PR #33 merged: 2a contracts/generated clients + mobile SQLite cache, v3 `cache_entries`) after avuny/agent-011 opened the integration queue (#18 7689866389): conflicts in `db/migrations.ts`, `db/schema.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts` resolved as ordered unions — `LOCAL_MIGRATIONS` now [1, 2, 3, 5] with v3 before the allocated v5 (v5 SQL still byte-identical to staged `WORKOUTS_MIGRATION_V5_SQL`, pinned by test), `localCacheEntries` alongside workout tables/`localSettings`; version-list assertions and acceptance comment updated; full mobile vitest 20 files/115, `tsc --noEmit`, eslint on db/workouts/session test clean (touched db files prettier-dirty on both parents, left as-is) | green locally; CI on exact head in PR #21. Merge order still #31 (v4) before #21 (v5); re-run acceptance on exact merged head |
+| 2026-12-14 | T3 | this change (exact head in PR #21 body) | integrated `dev` `440f0237` (PR #19 merged) cleanly, then workout contracts: `packages/contracts/src/workout.ts` zod schemas for the #18-confirmed shape (incl. `sourceTemplateId`, notes, positive rest, canonical measurements) mirroring agent-021's `workout-template.ts` conventions, index export, feature `types.ts` re-exports (call sites unchanged); new contract tests failed before (module missing), pass after; contracts vitest 4 files/19, full mobile 20 files/115, contracts + mobile `tsc --noEmit`, eslint + prettier clean on touched files | green locally; CI on exact head in PR #21. No API routes added, so generated clients unchanged; merge order still #31 (v4) before #21 (v5) before #22 (v6) |
