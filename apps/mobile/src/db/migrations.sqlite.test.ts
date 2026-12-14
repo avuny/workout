@@ -68,7 +68,7 @@ describe('migration v5 workouts append (#18 C-for-wiring grant)', () => {
   it('appended v5 SQL is identical to the staged slice SQL', () => {
     const v5 = LOCAL_MIGRATIONS.find((m) => m.version === 5);
     expect(v5?.sql).toBe(WORKOUTS_MIGRATION_V5_SQL);
-    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 5]);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 5]);
   });
 
   it('v5 creates the workout tables on a fresh database', async () => {

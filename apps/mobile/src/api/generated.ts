@@ -9,6 +9,28 @@ export type GetHealth200 = {
   ok: boolean;
 };
 
+export type GetPublicOnboardingSlides200SlidesItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /**
+   * @minLength 1
+   * @maxLength 80
+   */
+  title: string;
+  /**
+   * @maxLength 160
+   * @nullable
+   */
+  subtitle: string | null;
+  imageUrl: string;
+};
+
+export type GetPublicOnboardingSlides200 = {
+  /** @minLength 1 */
+  version: string;
+  slides: GetPublicOnboardingSlides200SlidesItem[];
+};
+
 export type RegisterBody = {
   /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
   email: string;
@@ -380,6 +402,46 @@ export const getGetHealthUrl = () => {
 export const getHealth = async ( options?: RequestInit): Promise<getHealthResponse> => {
   
   return customInstance<getHealthResponse>(getGetHealthUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+export type getPublicOnboardingSlidesResponse200 = {
+  data: GetPublicOnboardingSlides200
+  status: 200
+}
+
+export type getPublicOnboardingSlidesResponse304 = {
+  data: void
+  status: 304
+}
+    
+export type getPublicOnboardingSlidesResponseSuccess = (getPublicOnboardingSlidesResponse200) & {
+  headers: Headers;
+};
+export type getPublicOnboardingSlidesResponseError = (getPublicOnboardingSlidesResponse304) & {
+  headers: Headers;
+};
+
+export type getPublicOnboardingSlidesResponse = (getPublicOnboardingSlidesResponseSuccess | getPublicOnboardingSlidesResponseError)
+
+export const getGetPublicOnboardingSlidesUrl = () => {
+
+
+  
+
+  return `/onboarding/slides`
+}
+
+export const getPublicOnboardingSlides = async ( options?: RequestInit): Promise<getPublicOnboardingSlidesResponse> => {
+  
+  return customInstance<getPublicOnboardingSlidesResponse>(getGetPublicOnboardingSlidesUrl(),
   {      
     ...options,
     method: 'GET'

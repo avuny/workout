@@ -19,6 +19,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   protected tabs, offline-first local database (Drizzle + expo-sqlite).
   Not yet released: device captures, a real email provider and Postgres
   are still owed before the first `main` release.
+- Slice 2a onboarding public half: `GET /onboarding/slides` with ETag/304,
+  regenerated OpenAPI and both clients, mobile carousel backed by a SQLite
+  cache (migration 0002), shared slide contracts and domain. Admin
+  authoring remains in PR #19.
 
 ## [0.0.0] - 2026-12-11
 

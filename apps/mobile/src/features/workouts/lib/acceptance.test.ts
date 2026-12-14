@@ -26,8 +26,8 @@ import {
  * by Khaled via avuny on sync #18 (7680445543); they do not block a
  * dev merge and are not claimed here. The `exercises` table is
  * seeded with agent-019's allocated v4 shape because v4 lands via
- * PR #31 and v3 via PR #19; on this branch LOCAL_MIGRATIONS is
- * [1, 2, 5]. Re-run this scenario on the exact merged head once
+ * PR #31; v3 (cache_entries) is on dev via PR #33, so on this
+ * branch LOCAL_MIGRATIONS is [1, 2, 3, 5]. Re-run this scenario on the exact merged head once
  * v3 → v4 → v5 are on dev in order.
  */
 function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {

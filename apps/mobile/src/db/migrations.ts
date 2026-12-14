@@ -28,6 +28,17 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
   },
   {
+    // Cached non-user payloads (Slice 2, #10): the onboarding carousel.
+    version: 3,
+    sql: `
+CREATE TABLE IF NOT EXISTS cache_entries (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
+  {
     // Workout logging + history (Slice 5, #13). Version v5 was
     // allocated to agent-020 by avuny on sync issue #18 (comment
     // 7648615402: 019 v4, 020 v5, 021 v6); SQL appended unchanged
