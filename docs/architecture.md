@@ -8,7 +8,9 @@ Moved from avuny/books with enhancements; no web app, contracts kept.
 - server (Hono): auth, public catalog/slides, sync push/pull, entitlements.
 - platform-admin (Vite React): slides, catalog, plans, overrides shell.
 - platform-server (Hono): admin API, separate auth boundary as in books; shares
-  contracts/db/entitlements, never user-session routes.
+  contracts/db/entitlements/slides, never user-session routes. `packages/slides` is a
+  deliberate addition to that shared list (Slice 2): both servers need the same slide
+  rules and neither may import the other app.
 
 ## Enhancements vs books
 - Module tiers: CRUD (route-builder + service, Drizzle direct, no repository/mapper/

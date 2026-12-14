@@ -3,6 +3,41 @@
 Newest first. Each entry: decision, date, source. A decision whose source
 cannot be found does not count.
 
+- **Admin auth is its own boundary; admins are seeded, never signed up.**
+  2026-12-12, Slice 2 (#10): `apps/platform-server` carries `admin_users` /
+  `admin_sessions`, its own sign-in, me and sign-out, 12-hour tokens and
+  PBKDF2 passwords, and every admin route declares `slides:write` from the
+  shared permission catalog. A mobile user session never reaches it. The first
+  admin comes from `ADMIN_EMAIL`/`ADMIN_PASSWORD` once; a later boot leaves an
+  existing account alone, there is no default for either value, and one set
+  without the other refuses to start. Source: #10 scope ("admin auth
+  boundary"), PR #19, `docs/modules/onboarding/spec.md` D2.
+- **Admin sign-in is rate limited per calling client, not per account.**
+  2026-12-12, owner direction (relayed): key it so one account cannot be
+  locked out by an attacker spraying it and the limit is not bypassed by
+  rotating the identifier; say in the PR what the limiter does and does not
+  cover in a multi-isolate deploy. Applied as: counter keyed on
+  `cf-connecting-ip` (proxy fallback `x-forwarded-for`), limit checked before
+  the credential check, success clears the counter, counts live in isolate
+  memory so a multi-isolate deploy enforces per isolate until a shared store
+  lands. In a non-development environment a request with no client identity
+  logs a warning naming the missing header and is counted under one shared
+  key rather than served unthrottled; dev behaviour is unchanged. Source: owner
+  directive 2026-12-12, PR #19 comment 7652128629.
+- **Slides are deactivated, never hard-deleted.** 2026-12-12, Slice 2 design
+  decision: `isActive` gates publication and ordering survives deactivation,
+  so a mis-click never destroys authored content or the image behind it.
+  Source: `docs/modules/onboarding/spec.md` D1, PR #19.
+- **Migration numbers are allocated on #18, never self-picked.** 2026-12-12,
+  coordinator rule: the mobile local-migration versions and the
+  `packages/db` numbers are assigned on the sync issue so two slices cannot
+  claim the same one. Slice 2 holds `0002_onboarding_slides` and
+  `0003_admin_auth`, mobile v3 for the carousel cache. Source: #18 7648615402,
+  PR #19.
+- **Module docs live in `docs/modules/<module>/` with spec, PROGRESS and
+  captures.** 2026-12-12, owner direction: PROGRESS.md is updated in every PR
+  that touches the module, same PR, and evidence goes in its verification log
+  against the exact head. Source: #18 7648486677, adopted in PR #19.
 - **Mobile modules follow books web feature pattern.** 2026-12-11 12:32
   EET, owner direction: `apps/mobile/src/features/<module>/` with
   api/hooks/components/screens/lib/locales, colocated tests, index.ts
