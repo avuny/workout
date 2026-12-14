@@ -35,7 +35,7 @@ describe('real SQLite local DB persistence (B4)', () => {
 
     // Relaunch + upgrade: reopen the same file, apply pending migrations.
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(2);
+    expect(await applyLocalMigrations(adapter(db))).toBe(3);
     const user = db.prepare('SELECT id, email, username FROM users WHERE id = ?').get('user-1') as
       { id: string; email: string; username: string | null };
     expect(user).toEqual({ id: 'user-1', email: 'a@b.co', username: null });
@@ -56,7 +56,7 @@ describe('real SQLite local DB persistence (B4)', () => {
     db.prepare('UPDATE users SET username = ? WHERE id = ?').run('user_1', 'user-1');
     db.close();
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(2);
+    expect(await applyLocalMigrations(adapter(db))).toBe(3);
     const again = db.prepare('SELECT username FROM users WHERE id = ?').get('user-1') as { username: string };
     expect(again.username).toBe('user_1');
     db.close();

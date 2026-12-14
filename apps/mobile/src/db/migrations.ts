@@ -27,6 +27,17 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     version: 2,
     sql: `ALTER TABLE users ADD COLUMN username TEXT;`,
   },
+  {
+    // Cached non-user payloads (Slice 2, #10): the onboarding carousel.
+    version: 3,
+    sql: `
+CREATE TABLE IF NOT EXISTS cache_entries (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 export interface MigrationDb {

@@ -3,6 +3,8 @@
 UI evidence for this module lives here, next to `spec.md` and `PROGRESS.md`
 (books pattern, e.g. `docs/modules/auth/captures/`).
 
+No device capture for 2a yet. Admin browser captures stay with PR #19.
+
 Rules (`.agents/rules/60-module-docs.md`):
 
 - Captures come from the exact head being reviewed/merged, never an older
