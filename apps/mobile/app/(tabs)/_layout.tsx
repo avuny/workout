@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { expoSecureTokenStore, revalidateLocalSession, type LocalSession } from '../../src/features/auth';
+import { TabBarIcon } from '../../src/features/app-shell/tab-icon';
 import { ACTIVE_TINT, INACTIVE_TINT, TABS } from '../../src/features/app-shell/tabs';
 
 /**
@@ -36,7 +36,9 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: tab.title,
-            tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon as never} size={size} color={color} />,
+            tabBarIcon: ({ focused, color, size }) => (
+              <TabBarIcon tab={tab} focused={focused} color={color} size={size} />
+            ),
           }}
         />
       ))}
