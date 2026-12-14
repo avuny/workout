@@ -1,5 +1,5 @@
-import { EmptyState, EMPTY_STATES } from '../../src/features/app-shell/empty-state';
+import { ExercisesScreen } from '../../src/features/exercises';
 
 export default function Screen() {
-  return <EmptyState copy={EMPTY_STATES.exercises} />;
+  return <ExercisesScreen />;
 }

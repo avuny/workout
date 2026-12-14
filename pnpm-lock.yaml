@@ -130,6 +130,9 @@ importers:
 
   apps/platform-server:
     dependencies:
+      '@avuny/workout-catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@avuny/workout-contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -170,6 +173,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@avuny/workout-catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@avuny/workout-contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -210,6 +216,25 @@ importers:
       wrangler:
         specifier: ^4.0.0
         version: 4.173.1(@types/node@24.19.1)(vitest@4.1.12(@types/node@24.19.1)(vite@8.4.2(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))
+
+  packages/catalog:
+    dependencies:
+      '@avuny/workout-contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@avuny/workout-db':
+        specifier: workspace:*
+        version: link:../db
+      drizzle-orm:
+        specifier: ^0.38.0
+        version: 0.38.4(@cloudflare/workers-types@5.20261208.1)(@types/react@19.3.3)(expo-sqlite@16.0.10(expo@54.0.38)(react-native@0.81.5(@babel/core@7.29.19(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(react@19.3.1))(postgres@3.4.11)(react@19.3.1)
+    devDependencies:
+      typescript:
+        specifier: ~6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.11
+        version: 4.1.12(@types/node@24.19.1)(vite@8.4.2(@types/node@24.19.1)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
   packages/contracts:
     dependencies:

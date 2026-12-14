@@ -35,7 +35,7 @@ describe('real SQLite local DB persistence (B4)', () => {
 
     // Relaunch + upgrade: reopen the same file, apply pending migrations.
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(3);
+    expect(await applyLocalMigrations(adapter(db))).toBe(4);
     const user = db.prepare('SELECT id, email, username FROM users WHERE id = ?').get('user-1') as
       { id: string; email: string; username: string | null };
     expect(user).toEqual({ id: 'user-1', email: 'a@b.co', username: null });
@@ -56,9 +56,83 @@ describe('real SQLite local DB persistence (B4)', () => {
     db.prepare('UPDATE users SET username = ? WHERE id = ?').run('user_1', 'user-1');
     db.close();
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(3);
+    expect(await applyLocalMigrations(adapter(db))).toBe(4);
     const again = db.prepare('SELECT username FROM users WHERE id = ?').get('user-1') as { username: string };
     expect(again.username).toBe('user_1');
+    db.close();
+  });
+});
+
+describe('per-version migration runner (#18 C-for-wiring grant)', () => {
+  it('applies a missing lower version after a higher one, without re-applying', async () => {
+    // Device received v4 in an earlier release; v3 arrives later.
+    // The old MAX(version) skip would drop v3 forever.
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE _migrations (version INTEGER PRIMARY KEY NOT NULL);');
+    db.exec('CREATE TABLE t4 (id TEXT PRIMARY KEY NOT NULL);');
+    db.prepare('INSERT INTO t4 (id) VALUES (?)').run('keep-me');
+    db.exec('INSERT INTO _migrations (version) VALUES (4);');
+
+    const migrations = [
+      { version: 4, sql: 'CREATE TABLE t4 (id TEXT PRIMARY KEY NOT NULL);' },
+      { version: 3, sql: 'CREATE TABLE t3 (id TEXT PRIMARY KEY NOT NULL);' },
+    ];
+    expect(await applyLocalMigrations(adapter(db), migrations)).toBe(4);
+    const versions = db.prepare('SELECT version FROM _migrations ORDER BY version').all() as
+      { version: number }[];
+    expect(versions.map((row) => row.version)).toEqual([3, 4]);
+    // v3 really applied; v4 not re-applied (its row survives and the
+    // non-idempotent CREATE TABLE would have thrown).
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t3'").get()).toBeTruthy();
+    expect(db.prepare('SELECT id FROM t4').get()).toEqual({ id: 'keep-me' });
+    db.close();
+  });
+
+  it('applies pending migrations in ascending order even if listed shuffled', async () => {
+    const db = new DatabaseSync(':memory:');
+    const migrations = [
+      { version: 4, sql: "INSERT INTO order_log (version) VALUES (4);" },
+      {
+        version: 3,
+        sql: 'CREATE TABLE order_log (version INTEGER NOT NULL); INSERT INTO order_log (version) VALUES (3);',
+      },
+    ];
+    expect(await applyLocalMigrations(adapter(db), migrations)).toBe(4);
+    const rows = db.prepare('SELECT version FROM order_log').all() as { version: number }[];
+    expect(rows.map((row) => row.version)).toEqual([3, 4]);
+    db.close();
+  });
+
+  it('v4 creates the exercises catalog tables on a fresh database', async () => {
+    const db = new DatabaseSync(':memory:');
+    expect(await applyLocalMigrations(adapter(db))).toBe(4);
+    const tables = (db.prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+    ).all() as { name: string }[]).map((row) => row.name);
+    expect(tables).toEqual(expect.arrayContaining([
+      'catalog_state', 'exercise_image_cache', 'exercise_recents', 'exercises', 'sessions', 'users',
+    ]));
+    db.close();
+  });
+
+  it('migration DDL and its record are atomic: failure rolls both back', async () => {
+    const db = new DatabaseSync(':memory:');
+    const broken = [
+      {
+        version: 2,
+        sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL); ALTER TABLE missing ADD COLUMN x TEXT;',
+      },
+    ];
+    await expect(applyLocalMigrations(adapter(db), broken)).rejects.toThrow();
+    // No partial DDL, no record: a fixed migration can apply cleanly
+    // instead of throwing duplicate-column on every launch.
+    expect(
+      db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='t2'").get(),
+    ).toBeUndefined();
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([]);
+    const fixed = [{ version: 2, sql: 'CREATE TABLE t2 (id TEXT PRIMARY KEY NOT NULL);' }];
+    expect(await applyLocalMigrations(adapter(db), fixed)).toBe(2);
+    expect(db.prepare('SELECT version FROM _migrations').all()).toEqual([{ version: 2 }]);
     db.close();
   });
 });

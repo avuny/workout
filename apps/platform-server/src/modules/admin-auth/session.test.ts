@@ -4,6 +4,12 @@ import {
   InMemorySlideRepository,
   createSlideService,
 } from '@avuny/workout-slides';
+import {
+  CATALOG_SEED,
+  CATALOG_SEED_VERSION,
+  InMemoryCatalogRepository,
+  createCatalogService,
+} from '@avuny/workout-catalog';
 import { createApp } from '../../index';
 import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from './repository';
@@ -27,6 +33,9 @@ function clockedDeps(): { deps: Deps; advance: (ms: number) => void } {
       slides: createSlideService({
         repository: new InMemorySlideRepository(),
         storage: new InMemorySlideImageStorage(),
+      }),
+      catalog: createCatalogService({
+        repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
       }),
     },
     advance: (ms: number) => {
