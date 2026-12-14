@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { deviceLocaleTag, resolveLocale, type Locale } from './locale';
+import { createLocaleChoice, type LocaleChoice } from './locale-choice';
 import { getLocalLocaleStore } from './local-locale-store';
 import type { LocaleStore } from './locale-store';
 
@@ -26,8 +27,8 @@ const LocaleContext = createContext<LocaleContextValue>({
  * Mounted once by the root layout. Starts from the device locale so
  * first paint is never blocked on the DB, then applies the stored
  * choice once read. A failed read keeps the device locale; a failed
- * write reverts (same rule as the weight-unit toggle). RTL
- * forcing/reload is a separate shared decision (#18 7682396271).
+ * write reverts to the last confirmed locale (see locale-choice).
+ * RTL forcing/reload is a separate shared decision (#18 7682396271).
  */
 export function LocaleProvider({
   store: injectedStore,
@@ -42,8 +43,20 @@ export function LocaleProvider({
   const [locale, setLocaleState] = useState<Locale>(() =>
     resolveLocale(null, deviceTag),
   );
-  // A user choice made before the stored read lands wins over it.
-  const chosen = useRef(false);
+  const storeRef = useRef(injectedStore);
+  storeRef.current = injectedStore;
+  const choiceRef = useRef<LocaleChoice | null>(null);
+  if (!choiceRef.current) {
+    choiceRef.current = createLocaleChoice({
+      initial: resolveLocale(null, deviceTag),
+      persist: async (next) => {
+        const store = storeRef.current ?? (await getLocalLocaleStore());
+        await store.setStoredLocale(next);
+      },
+      onChange: setLocaleState,
+    });
+  }
+  const choice = choiceRef.current;
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +64,7 @@ export function LocaleProvider({
       try {
         const store = injectedStore ?? (await getLocalLocaleStore());
         const stored = await store.getStoredLocale();
-        if (!cancelled && !chosen.current && stored) setLocaleState(stored);
+        if (!cancelled) choice.applyStored(stored);
       } catch {
         /* keep device locale */
       }
@@ -59,22 +72,11 @@ export function LocaleProvider({
     return () => {
       cancelled = true;
     };
-  }, [injectedStore]);
+  }, [choice, injectedStore]);
 
   const setLocale = useCallback(
-    async (next: Locale) => {
-      chosen.current = true;
-      const previous = locale;
-      setLocaleState(next);
-      try {
-        const store = injectedStore ?? (await getLocalLocaleStore());
-        await store.setStoredLocale(next);
-      } catch (error) {
-        setLocaleState(previous);
-        throw error;
-      }
-    },
-    [injectedStore, locale],
+    (next: Locale) => choice.choose(next),
+    [choice],
   );
 
   return (
