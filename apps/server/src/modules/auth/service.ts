@@ -15,12 +15,21 @@ import {
   type VerifyEmailOtpResponse,
 } from '@avuny/workout-contracts';
 import {
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  sha256Hex,
+  timingSafeEqualHex,
+  verifyPassword,
+} from '@avuny/workout-utils';
+import {
   DuplicateEmailError,
   DuplicateUsernameError,
   type AuthRepository,
   type OtpPurpose,
   type StoredUser,
 } from './repository';
+
+export { hashPassword, verifyPassword, sha256Hex } from '@avuny/workout-utils';
 
 /**
  * OTP mailer port. Returns true only when a provider actually accepted the
@@ -45,7 +54,6 @@ export class AuthServiceError extends Error {
   ) { super(message); this.name = 'AuthServiceError'; }
 }
 
-const PBKDF2_ITERATIONS = 600_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // Books OTP defaults: 6 digits, 10-minute TTL, 60s resend cooldown,
 // 5 attempts, 5 sends/hour per identifier+purpose.
@@ -53,25 +61,6 @@ export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 export const OTP_MAX_SENDS_PER_HOUR = 5;
-
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: PBKDF2_ITERATIONS }, key, 256);
-  return `pbkdf2$${PBKDF2_ITERATIONS}$${toBase64(salt)}$${toBase64(new Uint8Array(bits))}`;
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 /** Books otp.crypto adapted to WebCrypto: HMAC-SHA256(challengeId:code) keyed by OTP secret. */
 export function generateOtpCode(): string {
@@ -85,13 +74,6 @@ export async function hashOtpCode(secret: string, challengeId: string, code: str
     'raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${challengeId}:${code}`));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-function timingSafeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 /** Rate-limit port: in-memory default; bind a shared TTL store in production. */
@@ -134,19 +116,6 @@ export class InMemorySignInRateLimiter implements SignInRateLimiter {
   }
   recordSuccess(key: string): void { this.failures.delete(key); }
 }
-
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [scheme, iter, saltB64, hashB64] = stored.split('$');
-  if (scheme !== 'pbkdf2' || !iter || !saltB64 || !hashB64) return false;
-  const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: Number(iter) }, key, 256);
-  return timingSafeEqualHex(toBase64(new Uint8Array(bits)), hashB64);
-}
-
-const DUMMY_PASSWORD_HASH =
-  'pbkdf2$600000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 export interface AuthenticatedSession {
   user: CurrentUserResponse['user'];

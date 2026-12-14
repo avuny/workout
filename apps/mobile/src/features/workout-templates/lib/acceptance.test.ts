@@ -21,7 +21,7 @@ import {
 
 /**
  * Spec §10 acceptance scenario, end to end on a real file SQLite DB
- * through `applyLocalMigrations` (versions [1, 2, 6] on this branch;
+ * through `applyLocalMigrations` (versions [1, 2, 3, 6] on this branch;
  * v3/v4/v5 land ahead of v6 in merge order, so `exercises` is seeded
  * with agent-019's allocated v4 key shape). Close/reopen is a kill
  * proxy, labelled persistence evidence, not a device capture

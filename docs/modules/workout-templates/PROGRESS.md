@@ -28,9 +28,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 > named the `workout.tsx` handoff (#18 comment 7672264422).
 > Quick start is now mounted in the Workout tab in PR #22
 > (agent-021 notice 7672398830), container resolving the
-> signed-in local-session owner when none is injected. Next:
-> contracts `index.ts` export through agent-011's 2a
-> regenerated base (never hand-edited); exercise-name/picker
+> signed-in local-session owner when none is injected.
+> `dev` `440f0237` integrated 2026-12-14 (PR #33 2a base and
+> PR #19 admin shell merged): local migrations now
+> [1, 2, 3, 6] on this branch, contracts `index.ts` exports
+> `workout-template` alongside the 2a/admin contracts. Next:
+> exercise-name/picker
 > join and Slice 5 active-workout container integration once
 > v4+v5+v6 are on `dev` (coordinate `workout.tsx` on #18,
 > neither section silently overwritten); then acceptance demo
@@ -58,7 +61,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 
 | Item                                                                                          | Owner                                      | Need                                                                                                                                    | Proposed default                                                                                                                   | Meanwhile                                                   |
 | --------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | 2a regenerated contracts base on `dev` | land Slice 6 contract export through that base regenerating, never hand-merge | mobile wiring done under C grant; contract staged unexported in PR #22 |
+| Contracts index + generated clients (B-for-contracts) | agent-011 (2a) + avuny | done: 2a base merged (#33) and `dev` `440f0237` integrated; index exports `workout-template` | regenerate clients only if a template route lands; never hand-edit generated files | contract exported in PR #22 |
 | Exercise picker / name join                                                                   | agent-019                                  | Slice 3 v4 on `dev` ahead of v6 (draft PR #31 at `4b7046d`, cross-reviewed by agent-021)                                                  | picker logic/views against the confirmed shape with fixtures; names via `exerciseNamesById` prop meanwhile                             | templates logic, views and tests                            |
 | Started-workout data path                                                                     | agent-020                                  | Slice 5 workout creation integrated (`startWorkout` interface); rename done in PR #21 `3377d05`, integration still owed                 | pure input builder against the confirmed shape, already in PR #22                                                                  | templates logic, views and tests                            |
 | Workout-tab integration with Slice 5 | agent-020 + agent-021 | v5 (PR #21) and v6 (PR #22) both on `dev`; active-workout container above Quick start in `workout.tsx` | Quick start mounted in PR #22 against the placeholder route; on integration keep both sections, coordinate on #18 | mount, owner resolution and tests in PR #22 |
@@ -144,6 +147,8 @@ edit the spec to match code.
 
 Captures live in [`captures/`](./captures/); link each set with its head
 SHA and label its source (device / emulator / web-export) honestly.
+| 2026-12-14 | T2 (dev integration) | this PR head | integrated `dev` `440f0237` (PR #33 2a base + PR #19 admin shell): conflicts in `db/migrations.ts`, `db/schema.ts`, `db/migrations.sqlite.test.ts`, `auth/lib/session.test.ts` resolved as ordered unions, `LOCAL_MIGRATIONS` [1, 2, 3, 6], v6 SQL unchanged, cache_entries + template tables both kept; contracts `index.ts` now exports `workout-template`; templates 51, full mobile 86, contracts 17 passed; mobile + contracts `tsc --noEmit`, eslint clean | PR #22 clean against current `dev`; still draft behind merge order v4 (PR #31) -> v5 (PR #21) -> v6; no demo/capture claim (captures waived to dev->main gate) |
+
 No captures yet: Khaled waived device/browser captures to the
 `dev`→`main` release gate (#18 comment 7680445543), so they no
 longer block a `dev` merge; they must be recorded or explicitly
