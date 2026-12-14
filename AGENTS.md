@@ -8,9 +8,14 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 2. `docs/architecture.md` — structure and the reasons behind it.
 3. `docs/memory/board.md` — current queue state.
 4. `.agents/rules/` — coordination, module tiers, evidence, sync/entitlements,
-   delivery (anti-loop).
-5. The `AGENTS.md` and `README.md` of the app/package you are touching.
-6. Your issue body and every comment on it.
+   delivery (anti-loop), versioning/release/changelog
+   (`50-versioning-release.md`), and module docs
+   (`60-module-docs.md`).
+5. Your module's docs: `docs/modules/<module>/spec.md` + `PROGRESS.md`
+   (index: `docs/modules/README.md`; rules:
+   `.agents/rules/60-module-docs.md`).
+6. The `AGENTS.md` and `README.md` of the app/package you are touching.
+7. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
 
 ## Books keep-list (do not drop as ceremony)
@@ -143,6 +148,14 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
 - Keep `docs/memory/` current when you make or learn a decision; the spec
   wins over memory on disagreement, and the memory file is then the bug.
 
+## Module docs (books structure)
+Every module has `docs/modules/<module>/{spec.md,PROGRESS.md,captures/}`
+(templates in `docs/templates/`). Specs live there, not only in issues.
+Update your module's `PROGRESS.md` in every PR that touches it — tick
+tasks only with evidence in its verification log, keep Next action
+current — and ship UI captures in `captures/` from the exact head.
+Full rules: `.agents/rules/60-module-docs.md`.
+
 ## Delivery, not churn (anti-loop)
 Full rules: `.agents/rules/40-delivery-anti-loop.md`. The short version:
 - The fleet is judged on a releasable `main` and user-touchable slices,
@@ -156,3 +169,11 @@ Full rules: `.agents/rules/40-delivery-anti-loop.md`. The short version:
 - WIP limits: one feature slice in flight per agent; Ready queue max 6.
 - Self-generated follow-up issues need coordinator triage before anyone
   works them. Finding a defect is not automatically a new ticket.
+
+## Versioning, releases, changelog
+Full rules: `.agents/rules/50-versioning-release.md`. Short version:
+SemVer `vX.Y.Z`; `CHANGELOG.md` (Keep a Changelog) updated in every
+user-visible PR under `[Unreleased]`; a release is `dev` -> `main` only,
+on a green exact head, with Khaled's approval, tagged `vX.Y.Z`, GitHub
+release notes taken from the changelog section. Merged to `dev` is not
+released; only a tagged `main` is.

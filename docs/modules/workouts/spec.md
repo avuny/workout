@@ -101,3 +101,17 @@ Client-generated UUIDs and sync columns (`created_at`, `updated_at`,
 Start workout → add 2 exercises, log sets, rest timer runs → kill app →
 relaunch, workout restored with correct elapsed time → finish → appears
 in History; discard path confirms. Demo incl. kill/restart on exact head.
+
+## Ticket-ID source (plan mapping)
+
+Folded in from the #30 plan reconciliation on `dev` (`8870c67`);
+this detailed spec remains the module source of truth.
+
+- P2-S2-T1 (#13): Draft PR #21
+- P2-S2-T2 (#13): Draft PR #21
+- P2-S2-T3 (#13): Draft PR #21, verify type inputs/rest/hints
+- P2-S2-T4 (#13): Draft PR #21, verify kill/restart
+- P2-S2-T5 (#13): Verify in PR #21
+- P2-S2-T6 (#13): Draft PR #21
+- P2-S2-T7 (#13): Draft PR #21; save-as-template depends #14
+- P2-S2-T8 (#13): Draft PR #21
