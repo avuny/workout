@@ -5,7 +5,8 @@
  *
  * Whole-document derivation (#71, OpenAPI chain step 1): paths whose
  * module has converted to OpenAPIHono/createRoute are derived from the
- * route definitions the server runs (auth, via authOpenAPIDocument).
+ * route definitions the server runs (auth and sync, via
+ * authOpenAPIDocument / syncOpenAPIDocument).
  * The remaining paths are still hand-assembled below from contract Zod
  * schemas until their module's step; they are named in
  * HAND_ASSEMBLED_PATHS, a checked-in list that only shrinks — converting
@@ -23,6 +24,7 @@ import {
   exerciseCatalogDeltaSchema,
 } from '@avuny/workout-contracts';
 import { authOpenAPIDocument } from '../src/modules/auth/routes';
+import { syncOpenAPIDocument } from '../src/modules/sync/routes';
 
 const json = (schema: z.ZodType) => {
   const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, { target: 'openapi-3.0' }) as Record<string, unknown>;
@@ -135,7 +137,10 @@ const handAssembledPaths = {
   },
 };
 
-const derivedPaths = authOpenAPIDocument().paths ?? {};
+const derivedPaths = {
+  ...(authOpenAPIDocument().paths ?? {}),
+  ...(syncOpenAPIDocument().paths ?? {}),
+};
 
 const handKeys = Object.keys(handAssembledPaths);
 const listedKeys = [...HAND_ASSEMBLED_PATHS];

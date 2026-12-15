@@ -70,6 +70,47 @@ describe('sync contract (#16, confirmed 7745894637)', () => {
     ).toBe(false);
   });
 
+  it('push response names per-change rejections with typed reasons', () => {
+    const ok = syncPushResponseSchema.safeParse({
+      acceptedKeys: [],
+      rejected: [
+        {
+          idempotencyKey: change.idempotencyKey,
+          code: 'LIMIT_EXCEEDED',
+          message: 'Limit exceeded: max-templates allows 3, already at 3.',
+          limit: 'max-templates',
+          cap: 3,
+          count: 3,
+        },
+      ],
+      serverTime: '2026-12-15T12:01:00.000Z',
+      cursor: 'cursor-1',
+    });
+    expect(ok.success).toBe(true);
+    // An untyped rejection reason is not representable.
+    expect(
+      syncPushResponseSchema.safeParse({
+        acceptedKeys: [],
+        rejected: [
+          {
+            idempotencyKey: change.idempotencyKey,
+            code: 'NOPE',
+            message: 'no',
+          },
+        ],
+        serverTime: '2026-12-15T12:01:00.000Z',
+        cursor: 'cursor-1',
+      }).success,
+    ).toBe(false);
+    // Responses without `rejected` (pre-server-slice fakes) still parse.
+    const legacy = syncPushResponseSchema.parse({
+      acceptedKeys: [change.idempotencyKey],
+      serverTime: '2026-12-15T12:01:00.000Z',
+      cursor: 'cursor-1',
+    });
+    expect(legacy.rejected).toEqual([]);
+  });
+
   it('pull response carries tombstones with server time ordering', () => {
     const tombstone = {
       ...change,

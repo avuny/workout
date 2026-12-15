@@ -5,6 +5,7 @@ import { bearerToken, createAuthApp } from './modules/auth/routes';
 import { publicSlideRoutes } from './modules/slides/routes';
 import { publicCatalogRoutes } from './modules/catalog/routes';
 import { entitlementsRoutes } from './modules/entitlements/routes';
+import { createSyncApp } from './modules/sync/routes';
 import { registerRoutes, type AuthVariables } from './route-builder';
 
 export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVariables }> {
@@ -22,8 +23,8 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
     const db = await deps.checkDb();
     return c.json({ ok: db !== 'down', db }, db === 'down' ? 503 : 200);
   });
-  // Auth is on OpenAPIHono/createRoute (#71 step 1); the remaining
-  // modules still register RouteDefs until their own step.
+  // Auth and sync are on OpenAPIHono/createRoute (#71 step 1); the
+  // remaining modules still register RouteDefs until their own step.
   app.route(
     '/',
     createAuthApp(deps.authService, async (c) => {
@@ -43,7 +44,16 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
       },
     }),
   );
-  // Remaining modules (stubs): sync — see docs/spec.md.
+  app.route(
+    '/',
+    createSyncApp({
+      service: deps.sync,
+      authenticate: async (token) => {
+        const session = await deps.authService.authenticate(token);
+        return session ? session.user.id : null;
+      },
+    }),
+  );
   return app;
 }
 
