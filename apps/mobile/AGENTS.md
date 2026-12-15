@@ -129,6 +129,14 @@ with a light set and a dark set, and the root swaps the set.** No raw colour
 appears anywhere outside that file. That applies to the admin console too: a
 second surface drifting into its own palette is how a design system dies.
 
+Naming rule, owner's words 2026-12-16: **never add a hardcoded colour in a
+component.** `text-white` is wrong, `text-foreground` is right. Colours are
+referenced by semantic role only, the theme file is the only place a literal
+value appears, and the label on a primary surface is `primary-foreground`
+rather than white, because it changes in dark. The same rule holds in the
+StyleSheet layer that exists today: `theme.color.primaryForeground`, never a
+hex.
+
 The target file is `global.css` for the app (uniwind lands it in its own
 stage): every colour a CSS variable under a light block and a dark block, the
 root swapping between them, and components referencing variables only. Until

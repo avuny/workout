@@ -27,7 +27,7 @@ export function Text({ variant = 'body', tone = 'default', style, ...rest }: Tex
           : tone === 'primary'
             ? theme.color.primary
             : tone === 'onPrimary'
-              ? theme.color.primaryText
+              ? theme.color.primaryForeground
               : theme.color.text;
   return (
     <RNText

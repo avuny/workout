@@ -32,7 +32,7 @@ export interface Palette {
   text: string;
   textMuted: string;
   primary: string;
-  primaryText: string;
+  primaryForeground: string;
   danger: string;
   dangerSurface: string;
   success: string;
@@ -49,7 +49,7 @@ export const lightPalette: Palette = {
   text: '#111827',
   textMuted: '#6B7280',
   primary: '#2563EB',
-  primaryText: '#FFFFFF',
+  primaryForeground: '#FFFFFF',
   danger: '#DC2626',
   dangerSurface: '#FEF2F2',
   success: '#059669',
@@ -65,7 +65,7 @@ export const darkPalette: Palette = {
   text: '#F9FAFB',
   textMuted: '#9CA3AF',
   primary: '#3B82F6',
-  primaryText: '#0B0F19',
+  primaryForeground: '#0B0F19',
   danger: '#F87171',
   dangerSurface: '#3F1D1D',
   success: '#34D399',

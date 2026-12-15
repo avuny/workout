@@ -38,6 +38,12 @@ const ADMIN_RAW_COLOUR_ALLOWLIST = [
 const ADMIN_RAW_COLOUR_ALLOWLIST_SIZE = 6;
 
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(/;
+
+// Tailwind palette classes are hardcoded colours too. Semantic roles only:
+// `text-foreground`, `bg-primary`, `text-primary-foreground`, never
+// `text-white` or `bg-red-500`, because the literal does not change in dark.
+const PALETTE_CLASS =
+  /\b(?:text|bg|border|ring|fill|stroke|from|to|via|shadow|outline|divide|placeholder|accent|caret|decoration)-(?:white|black|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3})\b/;
 const packageRoot = join(process.cwd());
 const srcRoot = join(packageRoot, 'src');
 
@@ -75,6 +81,13 @@ describe('theme parity', () => {
       .filter((file) => !RAW_COLOUR_ALLOWLIST.includes(file))
       .filter((file) => COLOUR.test(readFileSync(join(packageRoot, file), 'utf8')));
     expect(offenders, 'move the colour into src/ui/tokens.ts').toEqual([]);
+  });
+
+  it('no palette colour classes in components, only semantic roles', () => {
+    const offenders = [...sourceFiles(srcRoot), ...sourceFiles(join(packageRoot, 'app'))]
+      .map((file) => file.slice(packageRoot.length + 1))
+      .filter((file) => PALETTE_CLASS.test(readFileSync(join(packageRoot, file), 'utf8')));
+    expect(offenders, 'use a semantic role: text-foreground, bg-primary, text-primary-foreground').toEqual([]);
   });
 
   it('the admin console has no raw colour literals outside its allowlist', () => {
