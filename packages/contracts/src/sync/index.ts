@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { uuidSchema } from './common';
-import { limitSchema } from './entitlements';
+import { uuidSchema } from '../common';
+import { limitSchema } from '../entitlements';
 
 /**
  * Sync wire contract (Slice 8, #16). Shape confirmed by avuny on

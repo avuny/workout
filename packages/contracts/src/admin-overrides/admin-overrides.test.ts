@@ -3,7 +3,7 @@ import {
   adminOverridesResponseSchema,
   createOverrideRequestSchema,
   updateOverrideRequestSchema,
-} from './admin-overrides';
+} from '.';
 
 const USER_ID = '01970000-0000-4000-8000-0000000000aa';
 const PLAN_ID = '01970000-0000-4000-8000-000000000002';

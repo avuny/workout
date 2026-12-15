@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { syncColumnsSchema, uuidSchema } from './common';
+import { syncColumnsSchema, uuidSchema } from '../common';
 
 export const featureSchema = z.enum(['sync', 'charts', 'ai-plan']);
 export type Feature = z.infer<typeof featureSchema>;

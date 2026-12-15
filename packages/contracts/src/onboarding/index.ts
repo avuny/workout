@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { syncColumnsSchema } from './common';
+import { syncColumnsSchema } from '../common';
 
 /** P1-S3-T1..T2 onboarding slides: authored in the platform admin app, rendered in the mobile carousel. */
 

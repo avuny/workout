@@ -4,7 +4,7 @@ import {
   entitlementsSchema,
   limitSchema,
   planSchema,
-} from './entitlements';
+} from '.';
 
 const plan = {
   id: '11111111-1111-4111-8111-111111111111',

@@ -3,8 +3,8 @@ import {
   workoutTemplateExerciseSchema,
   workoutTemplateSchema,
   workoutTemplateSetSchema,
-} from './workout-template';
-import { limitSchema } from './entitlements';
+} from '.';
+import { limitSchema } from '../entitlements';
 
 const sync = {
   id: '00000000-0000-4000-8000-000000000001',
