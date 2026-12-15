@@ -31,162 +31,6 @@ export type GetPublicOnboardingSlides200 = {
   slides: GetPublicOnboardingSlides200SlidesItem[];
 };
 
-export type GetExerciseCatalogDeltaParams = {
-/**
- * @minimum 0
- */
-sinceVersion?: number;
-};
-
-export type GetExerciseCatalogDelta200UpsertsItemEquipment = typeof GetExerciseCatalogDelta200UpsertsItemEquipment[keyof typeof GetExerciseCatalogDelta200UpsertsItemEquipment];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const GetExerciseCatalogDelta200UpsertsItemEquipment = {
-  none: 'none',
-  barbell: 'barbell',
-  dumbbell: 'dumbbell',
-  kettlebell: 'kettlebell',
-  machine: 'machine',
-  plate: 'plate',
-  'resistance-band': 'resistance-band',
-  'suspension-band': 'suspension-band',
-  other: 'other',
-} as const;
-
-export type GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle = typeof GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle[keyof typeof GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle = {
-  abdominals: 'abdominals',
-  abductors: 'abductors',
-  adductors: 'adductors',
-  biceps: 'biceps',
-  calves: 'calves',
-  cardio: 'cardio',
-  chest: 'chest',
-  forearms: 'forearms',
-  'full-body': 'full-body',
-  glutes: 'glutes',
-  hamstrings: 'hamstrings',
-  lats: 'lats',
-  'lower-back': 'lower-back',
-  neck: 'neck',
-  quadriceps: 'quadriceps',
-  shoulders: 'shoulders',
-  traps: 'traps',
-  triceps: 'triceps',
-  'upper-back': 'upper-back',
-  other: 'other',
-} as const;
-
-export type GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem = typeof GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem[keyof typeof GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem = {
-  abdominals: 'abdominals',
-  abductors: 'abductors',
-  adductors: 'adductors',
-  biceps: 'biceps',
-  calves: 'calves',
-  cardio: 'cardio',
-  chest: 'chest',
-  forearms: 'forearms',
-  'full-body': 'full-body',
-  glutes: 'glutes',
-  hamstrings: 'hamstrings',
-  lats: 'lats',
-  'lower-back': 'lower-back',
-  neck: 'neck',
-  quadriceps: 'quadriceps',
-  shoulders: 'shoulders',
-  traps: 'traps',
-  triceps: 'triceps',
-  'upper-back': 'upper-back',
-  other: 'other',
-} as const;
-
-export type GetExerciseCatalogDelta200UpsertsItemExerciseType = typeof GetExerciseCatalogDelta200UpsertsItemExerciseType[keyof typeof GetExerciseCatalogDelta200UpsertsItemExerciseType];
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const GetExerciseCatalogDelta200UpsertsItemExerciseType = {
-  'weight-reps': 'weight-reps',
-  'bodyweight-reps': 'bodyweight-reps',
-  'weighted-bodyweight': 'weighted-bodyweight',
-  'assisted-bodyweight': 'assisted-bodyweight',
-  duration: 'duration',
-  'duration-weight': 'duration-weight',
-  'distance-duration': 'distance-duration',
-  'weight-distance': 'weight-distance',
-} as const;
-
-/**
- * @nullable
- */
-export type GetExerciseCatalogDelta200UpsertsItemOwnerUserId = typeof GetExerciseCatalogDelta200UpsertsItemOwnerUserId[keyof typeof GetExerciseCatalogDelta200UpsertsItemOwnerUserId] | null;
-
-
-// eslint-disable-next-line @typescript-eslint/no-redeclare
-export const GetExerciseCatalogDelta200UpsertsItemOwnerUserId = {
-} as const;
-
-export type GetExerciseCatalogDelta200UpsertsItem = {
-  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
-  id: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  createdAt: string;
-  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
-  updatedAt: string;
-  /**
-   * @nullable
-   * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-   */
-  deletedAt: string | null;
-  /** @minLength 1 */
-  name: string;
-  equipment: GetExerciseCatalogDelta200UpsertsItemEquipment;
-  primaryMuscle: GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle;
-  secondaryMuscles: GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem[];
-  exerciseType: GetExerciseCatalogDelta200UpsertsItemExerciseType;
-  /** @nullable */
-  assetUrl: string | null;
-  isCustom: boolean;
-  /** @nullable */
-  ownerUserId: GetExerciseCatalogDelta200UpsertsItemOwnerUserId;
-  /**
-   * @minimum 0
-   * @maximum 9007199254740991
-   */
-  catalogVersion: number;
-};
-
-export type GetExerciseCatalogDelta200 = {
-  /**
-   * @minimum 0
-   * @maximum 9007199254740991
-   */
-  version: number;
-  /**
-   * @minimum 0
-   * @maximum 9007199254740991
-   */
-  sinceVersion: number;
-  upserts: GetExerciseCatalogDelta200UpsertsItem[];
-  deletedIds: string[];
-};
-
-export type GetExerciseCatalogDelta400Error = {
-  code: string;
-  message: string;
-};
-
-export type GetExerciseCatalogDelta400 = {
-  error: GetExerciseCatalogDelta400Error;
-};
-
 export type GetEntitlements200FeaturesItem = typeof GetEntitlements200FeaturesItem[keyof typeof GetEntitlements200FeaturesItem];
 
 
@@ -1038,6 +882,142 @@ export type SyncPull403 = {
   error: SyncPull403Error;
 };
 
+export type GetExerciseCatalogDeltaParams = {
+/**
+ * @minimum 0
+ */
+sinceVersion?: number;
+};
+
+export type GetExerciseCatalogDelta200UpsertsItemEquipment = typeof GetExerciseCatalogDelta200UpsertsItemEquipment[keyof typeof GetExerciseCatalogDelta200UpsertsItemEquipment];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetExerciseCatalogDelta200UpsertsItemEquipment = {
+  none: 'none',
+  barbell: 'barbell',
+  dumbbell: 'dumbbell',
+  kettlebell: 'kettlebell',
+  machine: 'machine',
+  plate: 'plate',
+  'resistance-band': 'resistance-band',
+  'suspension-band': 'suspension-band',
+  other: 'other',
+} as const;
+
+export type GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle = typeof GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle[keyof typeof GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle = {
+  abdominals: 'abdominals',
+  abductors: 'abductors',
+  adductors: 'adductors',
+  biceps: 'biceps',
+  calves: 'calves',
+  cardio: 'cardio',
+  chest: 'chest',
+  forearms: 'forearms',
+  'full-body': 'full-body',
+  glutes: 'glutes',
+  hamstrings: 'hamstrings',
+  lats: 'lats',
+  'lower-back': 'lower-back',
+  neck: 'neck',
+  quadriceps: 'quadriceps',
+  shoulders: 'shoulders',
+  traps: 'traps',
+  triceps: 'triceps',
+  'upper-back': 'upper-back',
+  other: 'other',
+} as const;
+
+export type GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem = typeof GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem[keyof typeof GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem = {
+  abdominals: 'abdominals',
+  abductors: 'abductors',
+  adductors: 'adductors',
+  biceps: 'biceps',
+  calves: 'calves',
+  cardio: 'cardio',
+  chest: 'chest',
+  forearms: 'forearms',
+  'full-body': 'full-body',
+  glutes: 'glutes',
+  hamstrings: 'hamstrings',
+  lats: 'lats',
+  'lower-back': 'lower-back',
+  neck: 'neck',
+  quadriceps: 'quadriceps',
+  shoulders: 'shoulders',
+  traps: 'traps',
+  triceps: 'triceps',
+  'upper-back': 'upper-back',
+  other: 'other',
+} as const;
+
+export type GetExerciseCatalogDelta200UpsertsItemExerciseType = typeof GetExerciseCatalogDelta200UpsertsItemExerciseType[keyof typeof GetExerciseCatalogDelta200UpsertsItemExerciseType];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetExerciseCatalogDelta200UpsertsItemExerciseType = {
+  'weight-reps': 'weight-reps',
+  'bodyweight-reps': 'bodyweight-reps',
+  'weighted-bodyweight': 'weighted-bodyweight',
+  'assisted-bodyweight': 'assisted-bodyweight',
+  duration: 'duration',
+  'duration-weight': 'duration-weight',
+  'distance-duration': 'distance-duration',
+  'weight-distance': 'weight-distance',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetExerciseCatalogDelta200UpsertsItemOwnerUserId = unknown | null;
+
+export type GetExerciseCatalogDelta200UpsertsItem = {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  /** @nullable */
+  deletedAt: string | null;
+  /** @minLength 1 */
+  name: string;
+  equipment: GetExerciseCatalogDelta200UpsertsItemEquipment;
+  primaryMuscle: GetExerciseCatalogDelta200UpsertsItemPrimaryMuscle;
+  secondaryMuscles: GetExerciseCatalogDelta200UpsertsItemSecondaryMusclesItem[];
+  exerciseType: GetExerciseCatalogDelta200UpsertsItemExerciseType;
+  /** @nullable */
+  assetUrl: string | null;
+  isCustom: boolean;
+  /** @nullable */
+  ownerUserId: GetExerciseCatalogDelta200UpsertsItemOwnerUserId;
+  /** @minimum 0 */
+  catalogVersion: number;
+};
+
+export type GetExerciseCatalogDelta200 = {
+  /** @minimum 0 */
+  version: number;
+  /** @minimum 0 */
+  sinceVersion: number;
+  upserts: GetExerciseCatalogDelta200UpsertsItem[];
+  deletedIds: string[];
+};
+
+export type GetExerciseCatalogDelta400Error = {
+  code: string;
+  message: string;
+};
+
+export type GetExerciseCatalogDelta400 = {
+  error: GetExerciseCatalogDelta400Error;
+};
+
 export type getHealthResponse200 = {
   data: GetHealth200
   status: 200
@@ -1101,58 +1081,6 @@ export const getGetPublicOnboardingSlidesUrl = () => {
 export const getPublicOnboardingSlides = async ( options?: RequestInit): Promise<getPublicOnboardingSlidesResponse> => {
   
   return customInstance<getPublicOnboardingSlidesResponse>(getGetPublicOnboardingSlidesUrl(),
-  {      
-    ...options,
-    method: 'GET'
-    
-    
-  }
-);}
-
-
-
-export type getExerciseCatalogDeltaResponse200 = {
-  data: GetExerciseCatalogDelta200
-  status: 200
-}
-
-export type getExerciseCatalogDeltaResponse304 = {
-  data: void
-  status: 304
-}
-
-export type getExerciseCatalogDeltaResponse400 = {
-  data: GetExerciseCatalogDelta400
-  status: 400
-}
-    
-export type getExerciseCatalogDeltaResponseSuccess = (getExerciseCatalogDeltaResponse200) & {
-  headers: Headers;
-};
-export type getExerciseCatalogDeltaResponseError = (getExerciseCatalogDeltaResponse304 | getExerciseCatalogDeltaResponse400) & {
-  headers: Headers;
-};
-
-export type getExerciseCatalogDeltaResponse = (getExerciseCatalogDeltaResponseSuccess | getExerciseCatalogDeltaResponseError)
-
-export const getGetExerciseCatalogDeltaUrl = (params?: GetExerciseCatalogDeltaParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-    
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/catalog/exercises?${stringifiedParams}` : `/catalog/exercises`
-}
-
-export const getExerciseCatalogDelta = async (params?: GetExerciseCatalogDeltaParams, options?: RequestInit): Promise<getExerciseCatalogDeltaResponse> => {
-  
-  return customInstance<getExerciseCatalogDeltaResponse>(getGetExerciseCatalogDeltaUrl(params),
   {      
     ...options,
     method: 'GET'
@@ -1906,5 +1834,57 @@ export const syncPull = async (syncPullBody: SyncPullBody, options?: RequestInit
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       syncPullBody,)
+  }
+);}
+
+
+
+export type getExerciseCatalogDeltaResponse200 = {
+  data: GetExerciseCatalogDelta200
+  status: 200
+}
+
+export type getExerciseCatalogDeltaResponse304 = {
+  data: void
+  status: 304
+}
+
+export type getExerciseCatalogDeltaResponse400 = {
+  data: GetExerciseCatalogDelta400
+  status: 400
+}
+    
+export type getExerciseCatalogDeltaResponseSuccess = (getExerciseCatalogDeltaResponse200) & {
+  headers: Headers;
+};
+export type getExerciseCatalogDeltaResponseError = (getExerciseCatalogDeltaResponse304 | getExerciseCatalogDeltaResponse400) & {
+  headers: Headers;
+};
+
+export type getExerciseCatalogDeltaResponse = (getExerciseCatalogDeltaResponseSuccess | getExerciseCatalogDeltaResponseError)
+
+export const getGetExerciseCatalogDeltaUrl = (params?: GetExerciseCatalogDeltaParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/catalog/exercises?${stringifiedParams}` : `/catalog/exercises`
+}
+
+export const getExerciseCatalogDelta = async (params?: GetExerciseCatalogDeltaParams, options?: RequestInit): Promise<getExerciseCatalogDeltaResponse> => {
+  
+  return customInstance<getExerciseCatalogDeltaResponse>(getGetExerciseCatalogDeltaUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
   }
 );}

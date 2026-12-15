@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import { createDeps, type Deps, type ServerEnv } from './deps';
 import { bearerToken, createAuthApp } from './modules/auth/routes';
 import { publicSlideRoutes } from './modules/slides/routes';
-import { publicCatalogRoutes } from './modules/catalog/routes';
+import { createCatalogApp } from './modules/catalog/routes';
 import { entitlementsRoutes } from './modules/entitlements/routes';
 import { createSyncApp } from './modules/sync/routes';
 import { registerRoutes, type AuthVariables } from './route-builder';
@@ -23,7 +23,7 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
     const db = await deps.checkDb();
     return c.json({ ok: db !== 'down', db }, db === 'down' ? 503 : 200);
   });
-  // Auth and sync are on OpenAPIHono/createRoute (#71 step 1); the
+  // Auth, sync and catalog are on OpenAPIHono/createRoute (#71/#76); the
   // remaining modules still register RouteDefs until their own step.
   app.route(
     '/',
@@ -33,7 +33,7 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
     }),
   );
   registerRoutes(app, publicSlideRoutes(deps.slides));
-  registerRoutes(app, publicCatalogRoutes(deps.catalog));
+  app.route('/', createCatalogApp(deps.catalog));
   registerRoutes(
     app,
     entitlementsRoutes({
