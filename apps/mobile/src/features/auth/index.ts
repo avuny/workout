@@ -19,4 +19,6 @@ export {
   type LocalSession,
   type SecureTokenStore,
 } from './lib/session';
+export { profileSignOutAr } from './locales/ar';
+export { profileSignOutEn, type ProfileSignOutCopy } from './locales/en';
 export { guardRoute, isCredentialExpired, shouldRefreshSession } from './api/sign-in';
