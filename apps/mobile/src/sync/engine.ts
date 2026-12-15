@@ -82,10 +82,17 @@ const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function toChange(entry: OutboxEntry): SyncChange {
+  const entity = SYNCED_ENTITIES.find((e) => e.table === entry.entityType);
+  if (!entity) {
+    // listPendingOutbox already filters to SYNCED_ENTITIES; this is
+    // the belt to that braces, so an unknown entity_type can never
+    // be cast onto the wire, rejected by the server, and left
+    // blocking the head of the drain order.
+    throw new Error(`unknown sync entity_type: ${entry.entityType}`);
+  }
   const updatedAt = entry.payload.updated_at;
   return {
-    // entity_type is the local table name, one of SYNCED_ENTITIES.
-    table: entry.entityType as SyncChange['table'],
+    table: entity.table as SyncChange['table'],
     recordId: entry.entityId,
     operation: entry.operation,
     payload: entry.payload,
@@ -114,12 +121,29 @@ async function writePullCursor(
 }
 
 /**
- * Apply one pulled change to its local table. Last-write-wins: a
- * local row newer than the change's client updated-at is kept (it
- * is already in the outbox and will win on the server by server
- * time when pushed); otherwise the pulled snapshot wins, including
- * `delete` tombstones. Columns are whitelisted from
- * SYNCED_ENTITIES, never taken from the payload's own keys.
+ * Apply one pulled change to its local table.
+ *
+ * Last-write-wins is on server time (`serverUpdatedAt` is
+ * authoritative; `clientUpdatedAt` is the originating device's
+ * clock and informational only), so this never compares device
+ * clocks: a local row stamped ahead of an incoming change by a
+ * fast clock must still accept the server's change, or the cursor
+ * advances past it and the devices diverge permanently.
+ *
+ * The one local state that wins over a pull is a pending outbox
+ * entry for the same record: that edit has not reached the server
+ * yet, and when it is pushed the server accepts it after (so by
+ * server time, over) the change being pulled now — it then echoes
+ * back on a later pull. Gating on the outbox is deterministic and
+ * clock-free. Skipping the pulled change is safe for the same
+ * reason: the pending push supersedes it on the server.
+ *
+ * Columns are whitelisted from SYNCED_ENTITIES, never taken from
+ * the payload's own keys — that whitelist is the only thing
+ * keeping pulled keys out of the generated SQL. A payload without
+ * its record `id` (or with a different one) is malformed: throw,
+ * so the caller does not advance the pull cursor past a change
+ * that was never applied, instead of silently skipping it.
  * Returns true when the row was written.
  */
 async function applyPullChange(
@@ -127,24 +151,35 @@ async function applyPullChange(
   change: SyncPullChange,
 ): Promise<boolean> {
   const entity = SYNCED_ENTITIES.find((e) => e.table === change.table);
-  if (!entity) return false;
-  const local = await db.getFirstAsync<{ updated_at: string }>(
-    `SELECT updated_at FROM ${entity.table} WHERE id = ?;`,
-    [change.recordId],
+  if (!entity) {
+    throw new Error(`unknown sync table on pull: ${change.table}`);
+  }
+  if (change.payload.id !== change.recordId) {
+    throw new Error(
+      `pulled ${change.table} change ${change.recordId} has no matching payload id`,
+    );
+  }
+  const pending = await db.getFirstAsync<{ id: string }>(
+    `SELECT id FROM sync_outbox
+     WHERE entity_type = ? AND entity_id = ? AND acked_at IS NULL
+     LIMIT 1;`,
+    [entity.table, change.recordId],
   );
-  if (local && local.updated_at > change.clientUpdatedAt) return false;
+  if (pending) return false;
 
   const columns = entity.columns.filter((c) => c in change.payload);
-  if (!columns.includes('id')) return false;
   const placeholders = columns.map(() => '?').join(', ');
   const updates = columns
     .filter((c) => c !== 'id')
     .map((c) => `${c} = excluded.${c}`)
     .join(', ');
+  const onConflict = updates
+    ? `ON CONFLICT(id) DO UPDATE SET ${updates}`
+    : 'ON CONFLICT(id) DO NOTHING';
   await db.runAsync(
     `INSERT INTO ${entity.table} (${columns.join(', ')})
      VALUES (${placeholders})
-     ON CONFLICT(id) DO UPDATE SET ${updates};`,
+     ${onConflict};`,
     columns.map((c) => change.payload[c] ?? null),
   );
   return true;
@@ -199,13 +234,33 @@ export function createSyncEngine(deps: SyncEngineDeps) {
         }
         return { status: 'push-failed', pushed, pulled: 0, error: message };
       }
-      const batchKeys = new Set(batch.map((e) => e.id));
-      const accepted = response.acceptedKeys.filter((k) => batchKeys.has(k));
-      await ackOutboxEntries(deps.db, accepted, now().toISOString());
+      const acceptedKeys = new Set(response.acceptedKeys);
+      const accepted = batch.filter((e) => acceptedKeys.has(e.id));
+      await ackOutboxEntries(
+        deps.db,
+        accepted.map((e) => e.id),
+        now().toISOString(),
+      );
       pushed += accepted.length;
-      // No progress (server accepted none of this batch): stop
-      // rather than loop; entries stay pending for the next run.
-      if (accepted.length === 0) break;
+      if (accepted.length < batch.length) {
+        // Partial (or no) accept: only the accepted keys are
+        // acked. The rest stay pending with their persisted keys,
+        // an attempt recorded, and the drain stops here instead
+        // of re-pushing the rejected head in a loop this run;
+        // the next run retries them. Pull still proceeds — a
+        // pending local edit is protected from it by
+        // applyPullChange's outbox gate.
+        for (const entry of batch) {
+          if (!acceptedKeys.has(entry.id)) {
+            await recordOutboxAttempt(
+              deps.db,
+              entry.id,
+              'not accepted by server',
+            );
+          }
+        }
+        break;
+      }
     }
 
     // Pull since the persisted cursor. The push response cursor is
