@@ -169,9 +169,11 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
         await db.execute(sql`select 1`);
         return 'up';
       } catch (error) {
+        // Name/message only, never the connection string: the first
+        // production db-down was undebuggable because this was swallowed.
         console.error(
           'Health check DB ping failed:',
-          error instanceof Error ? error.message : String(error),
+          error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error',
         );
         return 'down';
       }

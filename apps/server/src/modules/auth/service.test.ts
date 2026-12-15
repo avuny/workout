@@ -37,7 +37,7 @@ describe('auth register (P1-S1-T1)', () => {
     const { service, repository } = setup();
     await service.register({ email: 'a@b.co', username: 'user_1', password: 'password8' });
     const stored = await repository.findByEmail('a@b.co');
-    expect(stored?.passwordHash).toMatch(/^pbkdf2\$600000\$/);
+    expect(stored?.passwordHash).toMatch(/^pbkdf2\$100000\$/);
     expect(stored?.passwordHash).not.toContain('password8');
     expect(stored?.username).toBe('user_1');
   });

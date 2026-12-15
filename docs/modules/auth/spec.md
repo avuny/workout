@@ -36,6 +36,11 @@ an expired session never blocks offline use of local data.
 - R1 Credential errors are generic where they could leak account existence
   (sign-in); registration duplicate-email is explicit per #3.
 - R2 Passwords: PBKDF2-HMAC-SHA256 hashes only, never logged or returned.
+  Iterations are capped at 100,000, the Cloudflare Workers maximum
+  (deriveBits throws above it; OWASP's 600,000 cannot run on the deployed
+  platform and 500ed the first live signup on 15 Dec 2026). The stored
+  format carries the count, so it can be raised with rehash-on-login if
+  the platform limit moves.
   Verification/reset tokens and OTP codes: hashed only, expiring
   (books OTP logic: 6-digit, HMAC, 10-minute TTL, resend cooldown,
   attempt/send limits, en/ar errors).
