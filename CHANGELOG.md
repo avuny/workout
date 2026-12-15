@@ -16,6 +16,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+- Admin user-overrides screen (#15 slice 5): the platform admin now has
+  a User overrides section to grant one user a plan and/or custom
+  limits with a mandatory expiry, edit or revoke the grant, and
+  preview the effective entitlements that user resolves to before
+  saving. Grants still live in the in-memory store until the shared
+  database binding lands, so they do not yet reach phones.
 - Admin per-user entitlement overrides (#15 slice 4): platform admin API
   can now grant one user a plan and/or custom limits with a mandatory
   expiry, edit or revoke the grant, and preview the effective

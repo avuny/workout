@@ -4,12 +4,13 @@ import { browserSessionStore, createAdminClient } from './api/admin-client';
 import { SignInScreen } from './features/auth/sign-in-screen';
 import { AuditScreen } from './features/audit/audit-screen';
 import { CatalogScreen } from './features/catalog/catalog-screen';
+import { OverridesScreen } from './features/overrides/overrides-screen';
 import { PlansScreen } from './features/plans/plans-screen';
 import { SlidesScreen } from './features/slides/slides-screen';
 
 /**
  * Platform admin shell. Onboarding slides, the exercise catalog, the audit
- * trail and plans/limits; overrides are still a stub.
+ * trail, plans/limits and per-user overrides.
  *
  * The app talks to apps/platform-server, which has its own admin auth boundary:
  * a signed-out browser gets the sign-in screen, and the API answers 401 to
@@ -25,7 +26,7 @@ export const sections = ['slides', 'catalog', 'audit', 'plans', 'overrides'] as 
 
 function AdminApp(): React.JSX.Element {
   const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
-  const [section, setSection] = useState<'slides' | 'catalog' | 'audit' | 'plans'>('slides');
+  const [section, setSection] = useState<'slides' | 'catalog' | 'audit' | 'plans' | 'overrides'>('slides');
 
   useEffect(() => {
     let cancelled = false;
@@ -75,11 +76,21 @@ function AdminApp(): React.JSX.Element {
         <button type="button" disabled={section === 'plans'} onClick={() => setSection('plans')}>
           Plans and limits
         </button>
+        <button
+          type="button"
+          disabled={section === 'overrides'}
+          onClick={() => setSection('overrides')}
+        >
+          User overrides
+        </button>
       </nav>
       {section === 'slides' ? <SlidesScreen api={client.slides} /> : null}
       {section === 'catalog' ? <CatalogScreen api={client.catalog} /> : null}
       {section === 'audit' ? <AuditScreen api={client.audit} /> : null}
       {section === 'plans' ? <PlansScreen api={client.plans} /> : null}
+      {section === 'overrides' ? (
+        <OverridesScreen api={client.overrides} plansApi={client.plans} />
+      ) : null}
     </>
   );
 }

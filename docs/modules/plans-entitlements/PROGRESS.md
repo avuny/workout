@@ -22,11 +22,13 @@ admin landed via agent-021 #27/PR #57. This PR is slice 4: platform
 per-user overrides CRUD + effective-entitlements preview
 (`apps/platform-server/src/modules/overrides/`, behind
 `users:override`, audit-logged, in-memory dev/test store). Then the
-admin UI overrides screen, plans/overrides persistence on reserved
-server `0005`, server-side over-limit rejection, and the end-to-end
-acceptance demo on the exact merged head. No ticket ticked yet:
-persistence/admin UI and the merged-head demo are still owed, so
-nothing is claimed shipped.
+admin UI overrides screen (slice 5, this PR:
+`apps/platform-admin/src/features/overrides/` screen + hook wired into
+the admin shell over the slice-4 API client), then plans/overrides
+persistence on reserved server `0005`, server-side over-limit
+rejection, and the end-to-end acceptance demo on the exact merged
+head. No ticket ticked yet: persistence and the merged-head demo are
+still owed, so nothing is claimed shipped.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -93,3 +95,12 @@ nothing is claimed shipped.
   preview default-plan lookup also checks `deletedAt === null`, and
   the overrides README warns the preview `version` is store-local.
   Exact-head CI evidence on the PR.
+- 15 Dec 2026: admin UI overrides screen (slice 5) local evidence:
+  screen tests 5/5 mounting the real container against fake adapters
+  (grants + config version render, only active plans in the picker,
+  create sends plan + unlimited-as-null/number limit overrides and
+  re-reads, empty grant and past expiry blocked, preview shows the
+  server resolution, revoke confirms first, adapter error surfaces);
+  fail-check: mapping "unlimited" to 0 fails exactly the create case
+  (1 failed / 4 passed), restored green. Exact-head CI evidence on
+  the PR.
