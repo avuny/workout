@@ -3,6 +3,9 @@
     "name": "Workout",
     "slug": "workout",
     "scheme": "workout",
+    "android": {
+      "package": "com.avuny.workout"
+    },
     "plugins": [
       "expo-router",
       "expo-sqlite",

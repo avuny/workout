@@ -1,0 +1,45 @@
+name: Android APK (test build)
+# Owner test APK. The push trigger is scoped to the PR branch so the build
+# can run before merge; once this lands on dev, clean the trigger down to
+# workflow_dispatch only.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/android-apk]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --no-frozen-lockfile
+      - name: Expo prebuild (android)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Sign release build with debug keystore (test APK only)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, re
+          p = pathlib.Path("apps/mobile/android/app/build.gradle")
+          s = p.read_text()
+          # Release variant embeds the JS bundle (standalone); debug variant
+          # would expect Metro. Ensure release uses the debug keystore so the
+          # APK is installable without a production signing key.
+          if "signingConfig signingConfigs.debug" not in s:
+              s = s.replace("release {", "release {\n            signingConfig signingConfigs.debug", 1)
+              p.write_text(s)
+          print("signing patched/verified")
+          PYEOF
+          grep -n "signingConfig" apps/mobile/android/app/build.gradle
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-dev-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
