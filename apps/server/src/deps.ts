@@ -1,4 +1,4 @@
-import { createDb, sql } from '@avuny/workout-db';
+import { createDb, DrizzlePlansRepository, sql } from '@avuny/workout-db';
 import { InMemoryAuthRepository } from './modules/auth/repository';
 import {
   DrizzleAuthRepository,
@@ -19,7 +19,10 @@ import {
   createCatalogService,
   type CatalogService,
 } from '@avuny/workout-catalog';
-import { InMemoryEntitlementsRepository } from './modules/entitlements/repository';
+import {
+  InMemoryEntitlementsRepository,
+  PlansEntitlementsRepository,
+} from './modules/entitlements/repository';
 import {
   createEntitlementsService,
   type EntitlementsService,
@@ -101,9 +104,9 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   const catalog = createCatalogService({
     repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
   });
-  // Seeded in-memory (Free/Pro defaults) until the plans/overrides
-  // server migration is allocated on #18 and the Postgres repository
-  // binds here — same pattern as catalog/slides meanwhile.
+  // Local dev/test: seeded in-memory (Free/Pro defaults), same pattern
+  // as catalog/slides. Production below binds the shared Postgres
+  // plans store (migration 0005) platform-server writes to.
   const entitlements = createEntitlementsService({
     repository: new InMemoryEntitlementsRepository(),
   });
@@ -162,7 +165,12 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     // storage provider still undecided). Named in docs/deploy.md.
     slides,
     catalog,
-    entitlements,
+    // Plans/overrides read from the shared Postgres store (migration
+    // 0005): an admin grant or plan edit on platform-server resolves
+    // here with the shared config version as the ETag cache key.
+    entitlements: createEntitlementsService({
+      repository: new PlansEntitlementsRepository(new DrizzlePlansRepository(db)),
+    }),
     corsOrigins,
     checkDb: async () => {
       try {

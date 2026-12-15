@@ -40,8 +40,8 @@ is one `UPDATE ... RETURNING`, OTP issue is one `db.batch`
 ## 3. Apply migrations to Neon (owner, direct string)
 
 Migrations are hand-kept SQL in `packages/db/migrations`
-(`0000`–`0004`, `0006`; `0005` is reserved for Plans and does not
-exist yet). There is no Drizzle journal, so `drizzle-kit migrate`
+(`0000`–`0007`; `0005` is plans/overrides, #15 slice 6). There is
+no Drizzle journal, so `drizzle-kit migrate`
 cannot apply them. They are written idempotently
 (`IF NOT EXISTS`), so re-running is safe. Apply in filename order
 against the **direct** connection string:
@@ -50,7 +50,8 @@ against the **direct** connection string:
 cd packages/db
 export DATABASE_URL='<direct/unpooled Neon string>'
 for f in migrations/0000_*.sql migrations/0001_*.sql migrations/0002_*.sql \
-         migrations/0003_*.sql migrations/0004_*.sql migrations/0006_*.sql; do
+         migrations/0003_*.sql migrations/0004_*.sql migrations/0005_*.sql \
+         migrations/0006_*.sql migrations/0007_*.sql; do
   echo "== $f"
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
 done
@@ -66,7 +67,8 @@ run it. Verify afterwards:
 ```bash
 psql '<direct string>' -c '\dt'
 # expect: users, sessions, otps, onboarding_slides, admin_users,
-#         admin_sessions, exercises, catalog_state, claimed_entities
+#         admin_sessions, exercises, catalog_state, claimed_entities,
+#         plans, entitlement_overrides, entitlements_config, identities
 ```
 
 ## 4. Set Worker secrets (owner)
@@ -142,7 +144,13 @@ production variables in `apps/server/.dev.vars` (gitignored) with
   onboarding-slide writes from platform-admin do not persist
   (image-storage provider still undecided).
 - **platform-server / platform-admin** are not deployed by this
-  checklist; platform-server still fails closed outside dev/test.
-- **Sync, plans/entitlements, billing** are not bound yet.
+  checklist; platform-server still fails closed outside dev/test
+  (admin auth/slides/audit/image storage unbound). Plans/overrides
+  are the exception: with `DATABASE_URL` set, a locally run
+  platform-server writes the shared Postgres store (migration
+  `0005`) and the deployed `GET /entitlements` resolves from it —
+  apply `0005` before redeploying the Worker, or entitlements reads
+  fail instead of serving seed data.
+- **Sync and billing** are not bound yet.
 - Sign-in rate limiting is per-isolate in-memory; acceptable for a
   first deploy, revisit before public launch.

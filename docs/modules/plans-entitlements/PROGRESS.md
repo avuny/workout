@@ -22,13 +22,16 @@ admin landed via agent-021 #27/PR #57. This PR is slice 4: platform
 per-user overrides CRUD + effective-entitlements preview
 (`apps/platform-server/src/modules/overrides/`, behind
 `users:override`, audit-logged, in-memory dev/test store). Then the
-admin UI overrides screen (slice 5, this PR:
-`apps/platform-admin/src/features/overrides/` screen + hook wired into
-the admin shell over the slice-4 API client), then plans/overrides
-persistence on reserved server `0005`, server-side over-limit
-rejection, and the end-to-end acceptance demo on the exact merged
-head. No ticket ticked yet: persistence and the merged-head demo are
-still owed, so nothing is claimed shipped.
+admin UI overrides screen (slice 5, PR #64 merged to `dev`
+`ae7d1096`, acceptance passed on the exact merged tree). This PR is
+slice 6: plans/overrides persistence on reserved server `0005`
+(shared `PlansRepository` in `packages/db`; platform-server binds
+Postgres when `DATABASE_URL` is set, apps/server production reads the
+same tables, one shared config version). Then server-side over-limit
+rejection and the end-to-end acceptance demo on the exact merged
+head. No ticket ticked yet: the merged-head demo is still owed and
+applying `0005` to Neon is the owner's deploy step, so nothing is
+claimed shipped.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -104,3 +107,32 @@ still owed, so nothing is claimed shipped.
   fail-check: mapping "unlimited" to 0 fails exactly the create case
   (1 failed / 4 passed), restored green. Exact-head CI evidence on
   the PR.
+- 15 Dec 2026: plans/overrides persistence (slice 6) local evidence:
+  persistence tests 3/3 (grant → effective preview → store reopen →
+  revoke → reopen; expired/revoked never apply; latest active grant
+  wins on a frozen clock across reopen; plan edit + grant bump one
+  shared version), `packages/db` repository/migration-seed-parity
+  tests 5/5, full platform-server suite 9 files/62 tests, full server
+  suite 10 files/81 tests incl. production-entitlements-binding and
+  platform `DATABASE_URL`-binding deps tests; fail-check: removing the
+  override version bump fails persistence 2/3 and db 1/5, restored
+  green. No route/client surface changed, so no OpenAPI/Orval
+  regeneration. Exact-head CI evidence on the PR. Not claimed: live
+  Neon round-trip (migration `0005` application is the owner's deploy
+  step) and platform-server production binding (admin auth/slides/
+  audit/image storage still fail closed outside dev/test).
+- 15 Dec 2026: agent-011 changes-requested review 6358513739 on
+  PR #67 addressed (test-only plus the `CHECK(id = 1)` schema nit):
+  shared `PlansRepository` contract
+  (`packages/db/src/plans-repository-contract.ts`, slides shape)
+  runs against the in-memory store, Drizzle line ready for a
+  reachable database; demote-before-promote ordering lifted to
+  exported `orderPlansForSave` and asserted non-default-first;
+  migration `0005` parity now compares full seeded row content
+  against `PLAN_SEED`. Fail-checks: inverting the ordering
+  comparator fails 2/12 db tests, Free `max-templates` 3→4 in the
+  `0005` SQL fails the parity test 1/12, both restored green.
+  Local: `packages/db` 1 file/12 tests, entitlements 9/9,
+  contracts 7 files/37 tests, platform-server 9 files/62 tests,
+  server 10 files/81 tests, `tsc --noEmit` clean in all five,
+  ESLint clean on `packages/db`. Exact-head CI evidence on the PR.
