@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CustomExerciseFormView } from '../components/custom-exercise-form-view';
 import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
 import type { Equipment, Muscle } from '../lib/enums';
@@ -7,6 +8,10 @@ import { loadLocalSession } from '../../auth';
 import { loadOwnerUserId } from '../lib/owner';
 import { syncExerciseCatalog } from '../api/catalog-sync';
 import { getLocalExerciseRepository } from '../lib/local-repository';
+import {
+  createCustomExercise,
+  type CustomExerciseInput,
+} from '../lib/custom-exercise';
 import type { ExerciseRepository } from '../lib/repository';
 import type { ExerciseListMode, LocalExercise } from '../types';
 
@@ -38,6 +43,8 @@ export default function ExercisesScreen({
   const [muscle, setMuscle] = useState<Muscle | null>(null);
   const [selected, setSelected] = useState<LocalExercise | null>(null);
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
+  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +60,7 @@ export default function ExercisesScreen({
           loadLocalSession,
         );
         if (cancelled) return;
+        setOwnerUserId(ownerUserId);
         setRepository(repo);
         const [rows, viewed] = await Promise.all([
           repo.list(ownerUserId),
@@ -106,6 +114,40 @@ export default function ExercisesScreen({
     setSelected(exercise);
   }
 
+  async function onCreateCustom(input: CustomExerciseInput) {
+    if (!repository) return;
+    const exercise = createCustomExercise(
+      input,
+      globalThis.crypto.randomUUID(),
+      new Date().toISOString(),
+      ownerUserId,
+    );
+    // Local DB first (offline is normal); sync is background, Slice 8.
+    await repository.createCustom(exercise);
+    setExercises(await repository.list(ownerUserId));
+    setCreating(false);
+    setQuery(exercise.name);
+  }
+
+  if (creating) {
+    return (
+      <CustomExerciseFormView
+        copy={{
+          title: 'New custom exercise',
+          namePlaceholder: 'Name',
+          equipment: 'Equipment',
+          primaryMuscle: 'Primary muscle',
+          secondaryMuscles: 'Secondary muscles',
+          type: 'Type',
+          save: 'Save',
+          cancel: 'Cancel',
+        }}
+        onCancel={() => setCreating(false)}
+        onSave={(input) => void onCreateCustom(input)}
+      />
+    );
+  }
+
   if (selected) {
     return (
       <ExerciseDetailView
@@ -137,6 +179,7 @@ export default function ExercisesScreen({
         loading: 'Loading exercises…',
         empty: 'No exercises match. Try a different search or filter.',
         custom: 'Custom',
+        create: 'New custom exercise',
       }}
       equipment={equipment}
       error={error}
@@ -148,6 +191,7 @@ export default function ExercisesScreen({
       onModeChange={setMode}
       onMuscleChange={setMuscle}
       onQueryChange={setQuery}
+      onCreate={() => setCreating(true)}
       onSelect={(exercise) => void onSelect(exercise)}
       query={query}
     />

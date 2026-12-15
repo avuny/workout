@@ -279,6 +279,30 @@ export function createSqliteExerciseRepository(
       );
     },
 
+    async createCustom(exercise) {
+      if (!exercise.isCustom) throw new Error('not-custom');
+      await db.runAsync(
+        `INSERT INTO exercises (
+           id, name, equipment, primary_muscle, secondary_muscles,
+           exercise_type, asset_url, is_custom, owner_user_id,
+           created_at, updated_at, deleted_at, catalog_version
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 0);`,
+        [
+          exercise.id,
+          exercise.name,
+          exercise.equipment,
+          exercise.primaryMuscle,
+          JSON.stringify(exercise.secondaryMuscles),
+          exercise.exerciseType,
+          exercise.assetUrl,
+          exercise.ownerUserId,
+          exercise.createdAt,
+          exercise.updatedAt,
+          exercise.deletedAt,
+        ],
+      );
+    },
+
     async recordView(exerciseId, viewedAt) {
       await db.runAsync(
         `INSERT INTO exercise_recents (exercise_id, viewed_at) VALUES (?, ?)

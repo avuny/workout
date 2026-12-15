@@ -1,7 +1,64 @@
 import { describe, expect, it } from 'vitest';
-import { createCustomExercise, searchExercises, validateCustomExercise } from './custom-exercise';
-describe('custom exercises', () => {
-  it('rejects invalid form', () => { expect(validateCustomExercise({name:'',equipment:'',primaryMuscle:''})).toHaveLength(3); });
-  it('creates sync-ready custom exercise', () => { const e=createCustomExercise({name:'Sled Push',equipment:'sled',primaryMuscle:'quads'},'id-1','2026-12-12T00:00:00Z'); expect(e.isCustom).toBe(true); expect(e.deletedAt).toBeNull(); });
-  it('searches list', () => { expect(searchExercises([{name:'Sled Push',primaryMuscle:'quads',equipment:'sled'}],'sled')).toHaveLength(1); });
+import {
+  createCustomExercise,
+  validateCustomExercise,
+  type CustomExerciseInput,
+} from './custom-exercise';
+
+const valid: CustomExerciseInput = {
+  name: 'Sled Push',
+  equipment: 'other',
+  primaryMuscle: 'quadriceps',
+  secondaryMuscles: ['glutes', 'quadriceps', 'glutes'],
+  exerciseType: 'weight-distance',
+};
+
+describe('custom exercises (#12)', () => {
+  it('rejects an invalid form, naming every missing required field', () => {
+    expect(
+      validateCustomExercise({
+        name: '  ',
+        equipment: null,
+        primaryMuscle: null,
+        secondaryMuscles: [],
+        exerciseType: null,
+      }),
+    ).toEqual([
+      'name-required',
+      'equipment-required',
+      'primary-muscle-required',
+      'exercise-type-required',
+    ]);
+    expect(() =>
+      createCustomExercise(
+        { ...valid, name: '' },
+        'id-1',
+        '2026-12-15T00:00:00Z',
+        null,
+      ),
+    ).toThrow('name-required');
+  });
+
+  it('creates a sync-ready custom row in the landed exercise shape', () => {
+    const exercise = createCustomExercise(
+      valid,
+      'id-1',
+      '2026-12-15T00:00:00Z',
+      'user-1',
+    );
+    expect(exercise).toMatchObject({
+      id: 'id-1',
+      name: 'Sled Push',
+      equipment: 'other',
+      primaryMuscle: 'quadriceps',
+      // Deduped, and the primary muscle is not repeated as secondary.
+      secondaryMuscles: ['glutes'],
+      exerciseType: 'weight-distance',
+      assetUrl: null,
+      isCustom: true,
+      ownerUserId: 'user-1',
+      deletedAt: null,
+      catalogVersion: 0,
+    });
+  });
 });

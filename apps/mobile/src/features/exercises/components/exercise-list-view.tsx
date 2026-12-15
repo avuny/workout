@@ -26,6 +26,7 @@ export interface ExerciseListCopy {
   loading: string;
   empty: string;
   custom: string;
+  create: string;
 }
 
 export interface ExerciseListViewProps {
@@ -42,6 +43,7 @@ export interface ExerciseListViewProps {
   onEquipmentChange: (equipment: Equipment | null) => void;
   onMuscleChange: (muscle: Muscle | null) => void;
   onSelect: (exercise: LocalExercise) => void;
+  onCreate: () => void;
 }
 
 /**
@@ -54,6 +56,9 @@ export function ExerciseListView(props: ExerciseListViewProps) {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{copy.title}</Text>
+      <Pressable accessibilityRole="button" onPress={props.onCreate}>
+        <Text style={styles.selected}>{copy.create}</Text>
+      </Pressable>
       <TextInput
         accessibilityLabel={copy.searchPlaceholder}
         autoCapitalize="none"
