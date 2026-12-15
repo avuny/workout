@@ -12,9 +12,12 @@ screens must be captured; the images themselves come from the
   emulator per matrix cell, deep-links each screen, and screenshots it as
   `captures/<screen>-<locale>-<scheme>.png`.
 - `scripts/check-captures.mjs` - the gate. `node scripts/check-captures.mjs
-  <dir> --allow-auth` exits non-zero and lists every missing capture, so a
-  screen that produced nothing is red rather than silent. `--list-screens`
-  prints `id|deepLink` for the job.
+  <dir> --allow-auth` exits non-zero and lists every capture that is missing,
+  empty, too small to be a screen, or not a PNG at all, so a screen that
+  produced nothing is red rather than silent. Existence alone is not enough:
+  `adb exec-out screencap > file` creates the file even when screencap fails or
+  the device is not ready, which would upload a blank capture and pass a
+  naive check. `--list-screens` prints `id|deepLink` for the job.
 
 To add a screen, add it to the manifest with its deep link. To use the captures
 on a PR, dispatch the workflow on that head, download `captures-all`, and cite
