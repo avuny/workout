@@ -81,6 +81,9 @@ export default function SignInScreen() {
       <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit} style={s.button}>
         <Text style={s.buttonLabel}>{busy ? 'Signing in…' : 'Sign in'}</Text>
       </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.push('/forgot-password')} style={s.link}>
+        <Text style={s.linkLabel}>Forgot password</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')} style={s.link}>
         <Text style={s.linkLabel}>Create account</Text>
       </Pressable>
