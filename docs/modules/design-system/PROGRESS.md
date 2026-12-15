@@ -49,19 +49,20 @@ Enforced today in `apps/mobile/AGENTS.md` and by
 `global.css` name parity once it exists). The admin console is held to the same
 rule and scanned by the same test.
 
-## Blocking for #65 slice 3
+## Owner answers, 2026-12-16 (both questions closed)
 
-Two open questions with the owner, recorded on #18 so the answer lands in one
-place:
+1. **Tab bar: three destinations, for now** - Profile, Workout, Exercises, in
+   that order. Templates and History live under Workout; Measure is out of this
+   phase. The green pill is the selection indicator and moves with the active
+   tab, and Workout is the default landing tab in the middle. History's entry
+   point is the Workout home header, named in `spec.md` section 11.
+2. **Measure: out of this phase** - the screen and its copy stay, the tab is
+   gated.
 
-1. **Workout in the tab bar.** It stays lit on Exercises, Measure, Templates and
-   History in the mockups. Is it a modal start-a-session action that stays lit,
-   or are the mockups held in one state? This decides five destinations or four
-   plus an action.
-2. **Measure as a tab.** It ships as a visible tab while it is only an empty
-   state. Intended, or hidden until it has content?
+`#65` slice 3 and the tab bar are unblocked. The capture matrix is three tab
+routes (`workout`, `exercises`, `profile`) as of #80's manifest update.
 
-Not blocking, also his: the derived dark values need his eye, whether the
+Still his, not blocking: the derived dark values need his eye, whether the
 onboarding illustrations are supplied assets and exist in both themes, and the
 Arabic typeface and whether digits stay Latin.
 

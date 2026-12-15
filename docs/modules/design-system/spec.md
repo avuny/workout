@@ -644,3 +644,30 @@ DERIVED from the layout and must be checked against an Arabic capture once built
 4. Does the admin console ship in this phase, and is it a separate app or a route in the same repo?
 5. The illustrations: are they supplied as assets, and in both themes?
 6. Arabic typeface, and whether digits stay Latin.
+
+---
+
+## 11. Owner answers, 2026-12-16
+
+Recorded here so the spec and the decision cannot drift. Both questions in
+section 10 were answered by Khaled on his channel at 01:12.
+
+**Tab bar: three destinations, for now.** Profile, Workout, Exercises, in that
+order. Templates and History live under Workout rather than having tabs of their
+own, and Measure is out of this phase.
+
+Consequences this spec now carries:
+
+- The green pill is the **selection indicator** and moves with the active tab.
+  It is not a permanent weight on Workout. Section 5's five-tab paragraph is
+  superseded: read it as three.
+- Workout is the **default landing tab** and sits in the middle.
+- History has no tab, so the Workout home needs an entry point for it. Default:
+  a History action in the Workout home header, on the same baseline as the
+  screen title and beside the My Templates entry, opening the existing History
+  screen. Templates already has its entry through My Templates.
+- Measure keeps its screen and its copy, and its tab is gated out of this phase.
+- The capture matrix drops to three tab routes: `workout`, `exercises`,
+  `profile`.
+
+**Measure: out of this phase.** It ships as a screen, not as a tab.
