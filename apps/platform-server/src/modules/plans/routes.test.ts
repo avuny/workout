@@ -145,6 +145,13 @@ describe('admin plans API through the real admin boundary (#27)', () => {
     });
     expect(deactivateDefault.status).toBe(409);
 
+    const patchDeactivateDefault = await app.request(`/admin/plans/${free.id}`, {
+      method: 'PATCH',
+      headers: auth(token),
+      body: JSON.stringify({ isActive: false }),
+    });
+    expect(patchDeactivateDefault.status).toBe(409);
+
     const undefault = await app.request(`/admin/plans/${free.id}`, {
       method: 'PATCH',
       headers: auth(token),
