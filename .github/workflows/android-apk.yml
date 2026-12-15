@@ -1,0 +1,48 @@
+name: Android APK (test build)
+# Owner test APK, debug-signed, standalone (release variant embeds JS bundle).
+# EXPO_PUBLIC_API_URL is baked at build time; default is the live backend.
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: API base URL baked into the APK
+        default: https://workout-server.khaledeveloper.workers.dev
+        required: true
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://workout-server.khaledeveloper.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --no-frozen-lockfile
+      - name: Expo prebuild (android)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Sign release build with debug keystore (test APK only)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+          p = pathlib.Path("apps/mobile/android/app/build.gradle")
+          s = p.read_text()
+          if "signingConfig signingConfigs.debug" not in s:
+              s = s.replace("release {", "release {\n            signingConfig signingConfigs.debug", 1)
+              p.write_text(s)
+          print("signing patched/verified")
+          PYEOF
+          grep -n "signingConfig" apps/mobile/android/app/build.gradle
+      - name: Assemble release APK
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workout-dev-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

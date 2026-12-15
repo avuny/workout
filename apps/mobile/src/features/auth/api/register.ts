@@ -19,8 +19,7 @@ export type RegisterResult =
   | { ok: false; code: string; message: string };
 
 const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 export function validateRegistration(email: string, username: string, password: string): string | null {
   const parsed = registerRequestSchema.safeParse({ email, username, password });
