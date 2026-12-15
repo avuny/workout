@@ -6,7 +6,10 @@ screens must be captured; the images themselves come from the
 `Android captures` workflow and are uploaded as artifacts, not committed.
 
 - `manifest.json` - the screens, their deep links, and the locale and scheme
-  matrix. `requiresAuth: true` entries are listed but not produced yet; they
+  matrix. The tab bar is three destinations, owner decision 2026-12-16:
+  Profile, Workout, Exercises, in that order. Templates and History live under
+  Workout and Measure is out of this phase, so none of the three has a tab of
+  its own. `requiresAuth: true` entries are listed but not produced yet; they
   need a seeded session, which is the next increment.
 - `.github/workflows/android-captures.yml` - builds a debug APK, boots one
   emulator per matrix cell, deep-links each screen, and screenshots it as
