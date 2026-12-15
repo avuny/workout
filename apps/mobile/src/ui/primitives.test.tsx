@@ -6,6 +6,29 @@ import type { CSSProperties, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
+ * Physical-side patterns banned in the primitive layer. `textAlign: 'center'`,
+ * `textAlignVertical` and the logical `*Start`/`*End` properties are
+ * direction-neutral and stay legal.
+ *
+ * The third pattern is deliberately broad: any camelCase style key with a
+ * `Left`/`Right` segment is physical. The narrower `(margin|padding)(Left|Right)`
+ * form it replaced let the whole `border*` family through
+ * (`borderLeftWidth`, `borderRightColor`, `borderTopLeftRadius`), which renders
+ * Arabic wrong while English looks fine.
+ */
+const BANNED_DIRECTION_PATTERNS = [
+  /textAlign\s*:\s*['"](?:left|right)['"]/,
+  /\b(?:left|right)\s*:/,
+  /\b[A-Za-z][A-Za-z0-9]*(?:Left|Right)[A-Za-z0-9]*\b/,
+] as const;
+
+function physicalSideViolations(source: string): string[] {
+  return BANNED_DIRECTION_PATTERNS.filter((pattern) => pattern.test(source)).map(
+    (pattern) => String(pattern),
+  );
+}
+
+/**
  * Render evidence for the #65 slice 1 primitive layer. react-native is
  * adapted to host elements here rather than stubbed flat, so the
  * accessibility props the components set are assertable as real ARIA
@@ -214,16 +237,44 @@ describe('direction safety (en and ar from the same components)', () => {
       (f) => f.endsWith('.tsx') && f !== 'primitives.test.tsx',
     );
     expect(files.length).toBeGreaterThanOrEqual(7);
-    const banned = ['textAlign', 'marginLeft', 'marginRight', 'paddingLeft', 'paddingRight'];
     for (const file of files) {
       const raw = readFileSync(join(dir, file), 'utf8');
       // Comments talk about what the layer must not do; only code counts.
       const source = raw
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '');
-      for (const token of banned) {
-        expect(source.includes(token), `${file} sets ${token}`).toBe(false);
-      }
+      expect(physicalSideViolations(source), `${file} sets a physical side`).toEqual([]);
     }
+  });
+
+  // The guard's own behaviour, so loosening it again fails here rather than
+  // silently letting a physical side through. Each family below is a real
+  // React Native style key that renders ar wrong while en looks fine.
+  it.each([
+    "textAlign: 'left'",
+    "textAlign: 'right'",
+    'marginLeft: 3',
+    'paddingRight: 3',
+    'borderLeftWidth: 3',
+    'borderRightColor: "#000"',
+    'borderTopLeftRadius: 3',
+    'borderBottomRightRadius: 3',
+    'left: 0',
+    'right: 0',
+    'marginRight: 4',
+  ])('bans the physical side in %s', (snippet) => {
+    expect(physicalSideViolations(snippet).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    "textAlign: 'center'",
+    'textAlignVertical: "top"',
+    'borderTopStartRadius: 3',
+    'borderTopEndRadius: 3',
+    'marginStart: 3',
+    'paddingEnd: 3',
+    'writingDirection: "rtl"',
+  ])('leaves the direction-neutral %s legal', (snippet) => {
+    expect(physicalSideViolations(snippet)).toEqual([]);
   });
 });
