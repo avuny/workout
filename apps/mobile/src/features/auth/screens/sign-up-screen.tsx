@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { authStyles as s } from './auth-styles';
 import { registerWithEmail } from '../api/register';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
@@ -51,17 +52,17 @@ export default function SignUpScreen() {
   }
 
   return (
-    <View>
-      <Text>Create account</Text>
+    <View style={s.screen}>
+      <Text style={s.heading}>Create account</Text>
       <TextInput accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address"
-        onChangeText={setEmail} placeholder="Email" value={email} />
+        onChangeText={setEmail} placeholder="Email" style={s.input} value={email} />
       <TextInput accessibilityLabel="Username" autoCapitalize="none"
-        onChangeText={setUsername} placeholder="Username" value={username} />
+        onChangeText={setUsername} placeholder="Username" style={s.input} value={username} />
       <TextInput accessibilityLabel="Password" onChangeText={setPassword}
-        placeholder="Password (at least 8 characters)" secureTextEntry value={password} />
-      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit}>
-        <Text>{busy ? 'Creating…' : 'Sign up'}</Text>
+        placeholder="Password (at least 8 characters)" secureTextEntry style={s.input} value={password} />
+      {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
+      <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit} style={s.button}>
+        <Text style={s.buttonLabel}>{busy ? 'Creating…' : 'Sign up'}</Text>
       </Pressable>
     </View>
   );
