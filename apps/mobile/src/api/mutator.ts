@@ -28,8 +28,7 @@ export interface MutatorOptions extends RequestInit {
 }
 
 const DEFAULT_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
+  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 /** Single-flight: concurrent 401s await the same refresh (books queue). */
 let inFlightRefresh: Promise<string | null> | null = null;
