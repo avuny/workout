@@ -121,3 +121,18 @@ claimed shipped.
   Neon round-trip (migration `0005` application is the owner's deploy
   step) and platform-server production binding (admin auth/slides/
   audit/image storage still fail closed outside dev/test).
+- 15 Dec 2026: agent-011 changes-requested review 6358513739 on
+  PR #67 addressed (test-only plus the `CHECK(id = 1)` schema nit):
+  shared `PlansRepository` contract
+  (`packages/db/src/plans-repository-contract.ts`, slides shape)
+  runs against the in-memory store, Drizzle line ready for a
+  reachable database; demote-before-promote ordering lifted to
+  exported `orderPlansForSave` and asserted non-default-first;
+  migration `0005` parity now compares full seeded row content
+  against `PLAN_SEED`. Fail-checks: inverting the ordering
+  comparator fails 2/12 db tests, Free `max-templates` 3→4 in the
+  `0005` SQL fails the parity test 1/12, both restored green.
+  Local: `packages/db` 1 file/12 tests, entitlements 9/9,
+  contracts 7 files/37 tests, platform-server 9 files/62 tests,
+  server 10 files/81 tests, `tsc --noEmit` clean in all five,
+  ESLint clean on `packages/db`. Exact-head CI evidence on the PR.

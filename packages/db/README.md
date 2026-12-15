@@ -13,6 +13,9 @@ describes. Runtime uses the pooled string.
 (#15 slice 6, migration `0005`): both composition roots depend on
 this package, and `packages/entitlements` stays pure evaluation, so
 the port plus its in-memory and Drizzle implementations live beside
-the schema.
+the schema. `src/plans-repository-contract.ts` is the shared
+behaviour suite for that port (slides-contract shape): it runs
+against the in-memory implementation today, and the Drizzle
+implementation joins it once a database is reachable.
 
 Commands: `pnpm typecheck` · `pnpm test`

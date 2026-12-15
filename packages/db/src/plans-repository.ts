@@ -97,6 +97,19 @@ const byOverrideOrder = (a: EntitlementOverride, b: EntitlementOverride): number
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
 /**
+ * Write order for one `savePlans` batch: every non-default row before
+ * the default row, relative order otherwise preserved, input untouched.
+ * A default promotion passes the demoted and promoted rows together;
+ * demoting first means the one-default partial unique index is never
+ * tripped mid-batch, whichever order the caller listed them in. The
+ * Drizzle implementation writes in this order; the in-memory one needs
+ * no ordering but shares the helper so the rule has one home.
+ */
+export function orderPlansForSave(rows: Plan[]): Plan[] {
+  return [...rows].sort((a, b) => Number(a.isDefault) - Number(b.isDefault));
+}
+
+/**
  * Dev/test implementation, seeded like a freshly migrated database.
  * Loses data on restart; bound only where the composition root says
  * so (no `DATABASE_URL` on platform-server, local env on apps/server).
@@ -140,7 +153,9 @@ export class InMemoryPlansRepository implements PlansRepository {
 
   async savePlans(rows: Plan[]): Promise<number> {
     if (rows.length === 0) return this.version;
-    for (const row of rows) this.planRows.set(row.id, structuredClone(row));
+    for (const row of orderPlansForSave(rows)) {
+      this.planRows.set(row.id, structuredClone(row));
+    }
     this.version += 1;
     return this.version;
   }
@@ -216,8 +231,9 @@ const overrideValues = (override: EntitlementOverride) => ({
  * Postgres implementation (Neon HTTP driver, see client.ts). No
  * interactive transactions over HTTP, so each save is one `db.batch`:
  * row upsert(s) plus the config-version bump in a single transaction.
- * Non-default rows write first so a default promotion demotes before
- * it promotes and never trips the one-default partial unique index.
+ * Rows write in `orderPlansForSave` order (non-default first) so a
+ * default promotion demotes before it promotes and never trips the
+ * one-default partial unique index.
  */
 export class DrizzlePlansRepository implements PlansRepository {
   constructor(
@@ -276,7 +292,7 @@ export class DrizzlePlansRepository implements PlansRepository {
 
   async savePlans(rows: Plan[]): Promise<number> {
     if (rows.length === 0) return this.getVersion();
-    const ordered = [...rows].sort((a, b) => Number(a.isDefault) - Number(b.isDefault));
+    const ordered = orderPlansForSave(rows);
     const statements = ordered.map((plan) => {
       const values = planValues(plan);
       return this.db

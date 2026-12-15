@@ -1,6 +1,6 @@
 import type { Feature, LimitOverrides, Limits } from '@avuny/workout-contracts';
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { syncColumns } from './sync-columns';
 
 /**
@@ -59,8 +59,13 @@ export const entitlementOverrides = pgTable(
 );
 
 /** Singleton (`id = 1`): the shared entitlements config version. */
-export const entitlementsConfig = pgTable('entitlements_config', {
-  id: integer('id').primaryKey(),
-  version: integer('version').notNull().default(1),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
+export const entitlementsConfig = pgTable(
+  'entitlements_config',
+  {
+    id: integer('id').primaryKey(),
+    version: integer('version').notNull().default(1),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  // Singleton guard, matching migration 0005's CHECK ("id" = 1).
+  (table) => [check('entitlements_config_id_check', sql`${table.id} = 1`)],
+);
