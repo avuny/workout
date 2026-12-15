@@ -850,6 +850,194 @@ export type ClaimGuestData401 = {
   error: ClaimGuestData401Error;
 };
 
+export type SyncPushBodyChangesItemTable = typeof SyncPushBodyChangesItemTable[keyof typeof SyncPushBodyChangesItemTable];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPushBodyChangesItemTable = {
+  exercises: 'exercises',
+  workouts: 'workouts',
+  workout_exercises: 'workout_exercises',
+  workout_sets: 'workout_sets',
+  workout_templates: 'workout_templates',
+  workout_template_exercises: 'workout_template_exercises',
+  workout_template_sets: 'workout_template_sets',
+} as const;
+
+export type SyncPushBodyChangesItemOperation = typeof SyncPushBodyChangesItemOperation[keyof typeof SyncPushBodyChangesItemOperation];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPushBodyChangesItemOperation = {
+  upsert: 'upsert',
+  delete: 'delete',
+} as const;
+
+export type SyncPushBodyChangesItemPayload = {[key: string]: unknown | null};
+
+export type SyncPushBodyChangesItem = {
+  table: SyncPushBodyChangesItemTable;
+  recordId: string;
+  operation: SyncPushBodyChangesItemOperation;
+  payload: SyncPushBodyChangesItemPayload;
+  /** @minLength 1 */
+  idempotencyKey: string;
+  clientUpdatedAt: string;
+};
+
+export type SyncPushBody = {
+  /**
+   * @minItems 1
+   * @maxItems 500
+   */
+  changes: SyncPushBodyChangesItem[];
+};
+
+export type SyncPush200RejectedItemCode = typeof SyncPush200RejectedItemCode[keyof typeof SyncPush200RejectedItemCode];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPush200RejectedItemCode = {
+  LIMIT_EXCEEDED: 'LIMIT_EXCEEDED',
+  VALIDATION: 'VALIDATION',
+} as const;
+
+export type SyncPush200RejectedItemLimit = typeof SyncPush200RejectedItemLimit[keyof typeof SyncPush200RejectedItemLimit];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPush200RejectedItemLimit = {
+  'max-templates': 'max-templates',
+  'max-exercises-per-workout': 'max-exercises-per-workout',
+  'max-custom-exercises': 'max-custom-exercises',
+} as const;
+
+export type SyncPush200RejectedItem = {
+  /** @minLength 1 */
+  idempotencyKey: string;
+  code: SyncPush200RejectedItemCode;
+  /** @minLength 1 */
+  message: string;
+  limit?: SyncPush200RejectedItemLimit;
+  /** @minimum 0 */
+  cap?: number;
+  /** @minimum 0 */
+  count?: number;
+};
+
+export type SyncPush200 = {
+  acceptedKeys: string[];
+  rejected?: SyncPush200RejectedItem[];
+  serverTime: string;
+  /** @minLength 1 */
+  cursor: string;
+};
+
+export type SyncPush400Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPush400 = {
+  error: SyncPush400Error;
+};
+
+export type SyncPush401Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPush401 = {
+  error: SyncPush401Error;
+};
+
+export type SyncPush403Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPush403 = {
+  error: SyncPush403Error;
+};
+
+export type SyncPullBody = {
+  /**
+   * @minLength 1
+   * @nullable
+   */
+  cursor: string | null;
+};
+
+export type SyncPull200ChangesItemTable = typeof SyncPull200ChangesItemTable[keyof typeof SyncPull200ChangesItemTable];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPull200ChangesItemTable = {
+  exercises: 'exercises',
+  workouts: 'workouts',
+  workout_exercises: 'workout_exercises',
+  workout_sets: 'workout_sets',
+  workout_templates: 'workout_templates',
+  workout_template_exercises: 'workout_template_exercises',
+  workout_template_sets: 'workout_template_sets',
+} as const;
+
+export type SyncPull200ChangesItemOperation = typeof SyncPull200ChangesItemOperation[keyof typeof SyncPull200ChangesItemOperation];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SyncPull200ChangesItemOperation = {
+  upsert: 'upsert',
+  delete: 'delete',
+} as const;
+
+export type SyncPull200ChangesItemPayload = {[key: string]: unknown | null};
+
+export type SyncPull200ChangesItem = {
+  table: SyncPull200ChangesItemTable;
+  recordId: string;
+  operation: SyncPull200ChangesItemOperation;
+  payload: SyncPull200ChangesItemPayload;
+  /** @minLength 1 */
+  idempotencyKey: string;
+  clientUpdatedAt: string;
+  serverUpdatedAt: string;
+};
+
+export type SyncPull200 = {
+  changes: SyncPull200ChangesItem[];
+  serverTime: string;
+  /** @minLength 1 */
+  nextCursor: string;
+};
+
+export type SyncPull400Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPull400 = {
+  error: SyncPull400Error;
+};
+
+export type SyncPull401Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPull401 = {
+  error: SyncPull401Error;
+};
+
+export type SyncPull403Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPull403 = {
+  error: SyncPull403Error;
+};
+
 export type getHealthResponse200 = {
   data: GetHealth200
   status: 200
@@ -1616,5 +1804,107 @@ export const claimGuestData = async (claimGuestDataBody: ClaimGuestDataBody, opt
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       claimGuestDataBody,)
+  }
+);}
+
+
+
+export type syncPushResponse200 = {
+  data: SyncPush200
+  status: 200
+}
+
+export type syncPushResponse400 = {
+  data: SyncPush400
+  status: 400
+}
+
+export type syncPushResponse401 = {
+  data: SyncPush401
+  status: 401
+}
+
+export type syncPushResponse403 = {
+  data: SyncPush403
+  status: 403
+}
+    
+export type syncPushResponseSuccess = (syncPushResponse200) & {
+  headers: Headers;
+};
+export type syncPushResponseError = (syncPushResponse400 | syncPushResponse401 | syncPushResponse403) & {
+  headers: Headers;
+};
+
+export type syncPushResponse = (syncPushResponseSuccess | syncPushResponseError)
+
+export const getSyncPushUrl = () => {
+
+
+  
+
+  return `/sync/push`
+}
+
+export const syncPush = async (syncPushBody: SyncPushBody, options?: RequestInit): Promise<syncPushResponse> => {
+  
+  return customInstance<syncPushResponse>(getSyncPushUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      syncPushBody,)
+  }
+);}
+
+
+
+export type syncPullResponse200 = {
+  data: SyncPull200
+  status: 200
+}
+
+export type syncPullResponse400 = {
+  data: SyncPull400
+  status: 400
+}
+
+export type syncPullResponse401 = {
+  data: SyncPull401
+  status: 401
+}
+
+export type syncPullResponse403 = {
+  data: SyncPull403
+  status: 403
+}
+    
+export type syncPullResponseSuccess = (syncPullResponse200) & {
+  headers: Headers;
+};
+export type syncPullResponseError = (syncPullResponse400 | syncPullResponse401 | syncPullResponse403) & {
+  headers: Headers;
+};
+
+export type syncPullResponse = (syncPullResponseSuccess | syncPullResponseError)
+
+export const getSyncPullUrl = () => {
+
+
+  
+
+  return `/sync/pull`
+}
+
+export const syncPull = async (syncPullBody: SyncPullBody, options?: RequestInit): Promise<syncPullResponse> => {
+  
+  return customInstance<syncPullResponse>(getSyncPullUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      syncPullBody,)
   }
 );}

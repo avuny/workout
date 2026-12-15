@@ -27,6 +27,8 @@ import {
   createEntitlementsService,
   type EntitlementsService,
 } from './modules/entitlements/service';
+import { InMemorySyncRepository } from './modules/sync/repository';
+import { createSyncService, type SyncService } from './modules/sync/service';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
@@ -34,6 +36,7 @@ export interface Deps {
   slides: SlideService;
   catalog: CatalogService;
   entitlements: EntitlementsService;
+  sync: SyncService;
   /** Extra CORS origins from CORS_ORIGINS (comma-separated), may be empty. */
   corsOrigins: string[];
   /** Readiness probe for /health: 'memory' locally, DB ping in production. */
@@ -110,6 +113,15 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   const entitlements = createEntitlementsService({
     repository: new InMemoryEntitlementsRepository(),
   });
+  // Sync persistence is in-memory-first (#16 server slice, confirmed
+  // #18 7747999264): the Drizzle schema + migration 0008 are named
+  // in packages/db, but applying them to Neon and the Worker
+  // redeploy are Khaled's owner items, so no durable/live sync is
+  // claimed until the production repository binding lands.
+  const sync = createSyncService({
+    repository: new InMemorySyncRepository(),
+    entitlements,
+  });
 
   if (LOCAL_ENVS.has(appEnv)) {
     return {
@@ -122,6 +134,7 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
       slides,
       catalog,
       entitlements,
+      sync,
       corsOrigins,
       checkDb: async () => 'memory',
     };
@@ -153,6 +166,13 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   }
 
   const db = createDb(env.DATABASE_URL as string);
+  // Plans/overrides read from the shared Postgres store (migration
+  // 0005): an admin grant or plan edit on platform-server resolves
+  // here with the shared config version as the ETag cache key. Sync
+  // gates and limit-checks against this same instance.
+  const prodEntitlements = createEntitlementsService({
+    repository: new PlansEntitlementsRepository(new DrizzlePlansRepository(db)),
+  });
   return {
     authService: createAuthService({
       repository: new DrizzleAuthRepository(db),
@@ -165,11 +185,13 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     // storage provider still undecided). Named in docs/deploy.md.
     slides,
     catalog,
-    // Plans/overrides read from the shared Postgres store (migration
-    // 0005): an admin grant or plan edit on platform-server resolves
-    // here with the shared config version as the ETag cache key.
-    entitlements: createEntitlementsService({
-      repository: new PlansEntitlementsRepository(new DrizzlePlansRepository(db)),
+    entitlements: prodEntitlements,
+    // In-memory-first, as above: durable sync persistence waits on
+    // migration 0008 being applied to Neon (Khaled) and the Drizzle
+    // repository binding. Nothing live is claimed for this store.
+    sync: createSyncService({
+      repository: new InMemorySyncRepository(),
+      entitlements: prodEntitlements,
     }),
     corsOrigins,
     checkDb: async () => {

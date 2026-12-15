@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { uuidSchema } from './common';
+import { limitSchema } from './entitlements';
 
 /**
  * Sync wire contract (Slice 8, #16). Shape confirmed by avuny on
@@ -70,13 +71,37 @@ export const syncPushRequestSchema = z.object({
 export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
 
 /**
+ * One change the server refused, named by its idempotency key so
+ * partial acceptance is representable (server slice, #16; scope
+ * confirmed on #18 in 7747999264). `LIMIT_EXCEEDED` is the typed
+ * over-limit rejection from the entitlements guard, carrying the
+ * limit it was charged to plus cap and current count; `VALIDATION`
+ * is a payload the server will not persist (owner mismatch,
+ * catalog/example content, record id mismatch). A rejected key is
+ * not recorded server-side, so the client keeps the outbox row and
+ * a later retry — after an upgrade, say — is judged afresh.
+ */
+export const syncRejectedChangeSchema = z.object({
+  idempotencyKey: z.string().min(1),
+  code: z.enum(['LIMIT_EXCEEDED', 'VALIDATION']),
+  message: z.string().min(1),
+  limit: limitSchema.optional(),
+  cap: z.number().int().nonnegative().optional(),
+  count: z.number().int().nonnegative().optional(),
+});
+export type SyncRejectedChange = z.infer<typeof syncRejectedChangeSchema>;
+
+/**
  * Push result. `acceptedKeys` names exactly the changes the server
  * took (including ones it had already seen under the same
  * idempotency key); the client acks only those outbox rows.
- * `cursor` is the server's opaque position after this batch.
+ * `rejected` names the rest with a typed reason — never a
+ * whole-batch error for one over-limit create. `cursor` is the
+ * server's opaque position after this batch.
  */
 export const syncPushResponseSchema = z.object({
   acceptedKeys: z.array(z.string().min(1)),
+  rejected: z.array(syncRejectedChangeSchema).default([]),
   serverTime: z.iso.datetime(),
   cursor: z.string().min(1),
 });

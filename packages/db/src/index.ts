@@ -6,5 +6,6 @@ export * from './schema/slides';
 export * from './schema/admin-users';
 export * from './schema/claimed-entities';
 export * from './schema/plans';
+export * from './schema/sync';
 export * from './plans-repository';
 export * from './client';

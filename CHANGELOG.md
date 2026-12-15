@@ -25,6 +25,15 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+- Server sync push/pull endpoint (#16 server slice): authenticated
+  `POST /sync/push` and `POST /sync/pull` gated server-side on the
+  `sync` entitlement feature, with idempotency-key dedupe,
+  server-time last-write-wins, tombstones, cursor pull, per-change
+  typed rejections, and the over-limit guard bound inside the push
+  transaction. Persistence is in-memory-first with the Drizzle
+  schema and migration `0008` named; applying it to Neon and
+  redeploying the Worker remain owner steps, so live sync is not
+  claimed yet.
 - Server-side over-limit guard (#15 slice 7): the entitlements
   service now refuses a write that would exceed the caller's
   effective limit with a typed `LIMIT_EXCEEDED` (403) error,
