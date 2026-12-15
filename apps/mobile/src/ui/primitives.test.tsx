@@ -214,15 +214,21 @@ describe('direction safety (en and ar from the same components)', () => {
       (f) => f.endsWith('.tsx') && f !== 'primitives.test.tsx',
     );
     expect(files.length).toBeGreaterThanOrEqual(7);
-    const banned = ['textAlign', 'marginLeft', 'marginRight', 'paddingLeft', 'paddingRight'];
+    // Only physical sides are banned: `textAlign: 'center'` and
+    // `textAlignVertical` are direction-neutral and legitimate.
+    const banned = [
+      /textAlign\s*:\s*['"](?:left|right)['"]/,
+      /\b(?:margin|padding)(?:Left|Right)\b/,
+      /\b(?:left|right)\s*:/,
+    ];
     for (const file of files) {
       const raw = readFileSync(join(dir, file), 'utf8');
       // Comments talk about what the layer must not do; only code counts.
       const source = raw
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '');
-      for (const token of banned) {
-        expect(source.includes(token), `${file} sets ${token}`).toBe(false);
+      for (const pattern of banned) {
+        expect(pattern.test(source), `${file} sets ${pattern}`).toBe(false);
       }
     }
   });
