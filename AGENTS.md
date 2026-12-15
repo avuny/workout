@@ -4,6 +4,10 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 (Vite web + Hono admin API). No consumer web app. Contracts are shared.
 
 ## Read before you type
+0. **Your lane brief:** `.agents/lanes/` (mobile-app, backend, admin,
+   verification). One page each: what the lane owns, what to read first, what
+   needs the owner's word, how to claim work, what evidence closes it, and what
+   to do when blocked. Read yours before anything else here.
 1. `docs/spec.md` — product spec, tickets, build order, open questions.
 2. `docs/architecture.md` — structure and the reasons behind it.
 3. `docs/memory/board.md` — current queue state.
