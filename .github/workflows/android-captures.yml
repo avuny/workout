@@ -4,11 +4,19 @@ name: Android captures (en/ar, light/dark)
 # apps/mobile/captures/manifest.json is captured in each locale and scheme,
 # uploaded as captures/<screen>-<locale>-<scheme>.png, and a final gate job
 # fails when any expected file is missing. A missing capture is red, not silent.
-# Dispatch only until the job is proven: four emulators per run is real CI
-# cost, and a pull_request trigger before it is reliable would teach people to
-# ignore a red capture job. Add the trigger in the PR that proves a dispatch.
+# Two ways in, because one of them cannot work yet. Dispatch only reaches a
+# workflow that exists on the default branch, and `main` does not carry this
+# file: it arrives through the dev-to-main gate these captures are meant to
+# prove. So the pull_request trigger is the only reachable one before `main`,
+# and it is scoped to the mobile tree and this file so the four-emulator cost
+# only lands on a PR that can actually change a screen. Dispatch stays for
+# after the gate is on `main`.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/android-captures.yml'
 
 permissions:
   contents: read
