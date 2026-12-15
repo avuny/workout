@@ -7,3 +7,4 @@ export * from './onboarding';
 export * from './guest';
 export * from './workout';
 export * from './workout-template';
+export * from './audit';

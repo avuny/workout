@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { createDeps, isLocalEnv, type Deps, type ServerEnv } from './deps';
 import { adminAuthRoutes, adminBearerToken } from './modules/admin-auth/routes';
 import { InMemoryAdminSignInRateLimiter } from './modules/admin-auth/rate-limit';
+import { adminAuditRoutes } from './modules/audit/routes';
 import { adminCatalogRoutes } from './modules/catalog/routes';
 import { adminSlideRoutes } from './modules/slides/routes';
 import { registerRoutes, type AuthVariables, type RegisterRoutesOptions } from './route-builder';
@@ -54,8 +55,24 @@ export function createApp(
     }),
     { authenticate },
   );
-  registerRoutes(app, adminSlideRoutes(deps.slides), { authenticate });
-  registerRoutes(app, adminCatalogRoutes(deps.catalog), { authenticate });
+  // Every permissioned write below records itself in the audit trail (#27):
+  // the builder calls onMutation only after a successful handler, so a refused
+  // write leaves no entry and a new write route cannot forget to add one.
+  const onMutation = (record: Parameters<NonNullable<RegisterRoutesOptions['onMutation']>>[0]) => {
+    try {
+      deps.audit.record(record);
+    } catch (error) {
+      // The mutation is already committed; failing the response now would make
+      // the client retry a change that landed. Audit loss is logged, not hidden.
+      console.error(
+        '[platform-server] audit record failed:',
+        error instanceof Error ? error.message : 'unknown error',
+      );
+    }
+  };
+  registerRoutes(app, adminSlideRoutes(deps.slides), { authenticate, onMutation });
+  registerRoutes(app, adminCatalogRoutes(deps.catalog), { authenticate, onMutation });
+  registerRoutes(app, adminAuditRoutes(deps.audit), { authenticate });
   // Remaining admin modules (stubs): plans, overrides.
   return app;
 }

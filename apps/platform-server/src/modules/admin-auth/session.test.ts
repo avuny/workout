@@ -14,6 +14,7 @@ import { createApp } from '../../index';
 import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from './repository';
 import { createAdminAuthService } from './service';
+import { createAuditLog } from '../audit/log';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 const image = {
@@ -30,6 +31,7 @@ function clockedDeps(): { deps: Deps; advance: (ms: number) => void } {
       appEnv: 'development',
       adminAuthRepository,
       adminAuth: createAdminAuthService({ repository: adminAuthRepository, now: () => now }),
+      audit: createAuditLog({ now: () => now }),
       slides: createSlideService({
         repository: new InMemorySlideRepository(),
         storage: new InMemorySlideImageStorage(),

@@ -16,6 +16,7 @@ import {
   type AdminAuthRepository,
 } from './modules/admin-auth/repository';
 import { createAdminAuthService, type AdminAuthService } from './modules/admin-auth/service';
+import { createAuditLog, type AuditLog } from './modules/audit/log';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
@@ -23,6 +24,8 @@ export interface Deps {
   catalog: CatalogService;
   adminAuth: AdminAuthService;
   adminAuthRepository: AdminAuthRepository;
+  /** Audit trail for admin mutations (#27); bounded, in-memory until Postgres. */
+  audit: AuditLog;
   /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
   appEnv: string;
 }
@@ -116,5 +119,6 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     }),
     adminAuth,
     adminAuthRepository,
+    audit: createAuditLog(),
   };
 };
