@@ -12,6 +12,16 @@ describe('createDeps fail-closed guard', () => {
     ).toThrow(/Refusing to start/);
   });
 
+  it('production without Resend config fails naming RESEND_API_KEY and EMAIL_FROM', () => {
+    expect(() => createDeps({ APP_ENV: 'production' })).toThrow(/RESEND_API_KEY/);
+    expect(() => createDeps({ APP_ENV: 'production' })).toThrow(/EMAIL_FROM/);
+  });
+
+  it('partial Resend config fails closed even in development', () => {
+    expect(() => createDeps({ APP_ENV: 'development', RESEND_API_KEY: 're_placeholder' }))
+      .toThrow(/EMAIL_FROM/);
+  });
+
   it('allows explicit development and test environments', () => {
     expect(createDeps({ APP_ENV: 'development' }).authService).toBeDefined();
     expect(createDeps({ NODE_ENV: 'test' }).authService).toBeDefined();
