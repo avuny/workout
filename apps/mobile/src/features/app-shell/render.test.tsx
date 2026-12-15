@@ -9,6 +9,9 @@ import { describe, expect, it, vi } from 'vitest';
  * screens are rendered here with react-native's primitives mapped to plain
  * host elements. This proves what the components render and how the glyph is
  * tinted; it does not prove native layout, gestures or tab-state preservation.
+ * The empty copy the History and Workout routes actually render is asserted in
+ * `route-empty-states.test.ts`, since those tabs no longer use the app-shell
+ * placeholders.
  */
 vi.mock('react-native', () => ({
   View: 'div',
@@ -27,7 +30,7 @@ function GlyphProbe(props: { name: string; size: number; color: string }) {
 }
 
 describe('app shell renders (#25)', () => {
-  it('renders the empty state a fresh install shows on History, Workout and Measure', () => {
+  it('renders the app-shell empty state component, which Measure still uses', () => {
     for (const key of ['history', 'workout', 'measure'] as const) {
       const { unmount } = render(<EmptyState copy={EMPTY_STATES[key]} />);
       expect(screen.getByText(EMPTY_STATES[key].title)).toBeTruthy();

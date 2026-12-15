@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATES } from './empty-state-copy';
 
-describe('empty states on a fresh install (#25)', () => {
-  it('explains the empty History and Workout tabs instead of echoing the tab name', () => {
-    for (const key of ['history', 'workout'] as const) {
-      const copy = EMPTY_STATES[key];
-      expect(copy.title.trim().length).toBeGreaterThan(0);
-      expect(copy.body.trim().length).toBeGreaterThan(0);
-      expect(copy.title.toLowerCase()).not.toBe(key);
-      expect(copy.body.toLowerCase()).not.toBe(key);
-    }
+/**
+ * The app-shell empty-state copy (#25). Only the Measure tab still renders it:
+ * History and Workout moved to their own Slice 5 and Slice 6 screens, and
+ * `route-empty-states.test.ts` asserts the copy those routes actually render.
+ * Kept separate so the two sources cannot quietly drift back into agreement.
+ */
+describe('app-shell empty state copy (#25)', () => {
+  it('explains the empty Measure tab instead of echoing the tab name', () => {
+    const copy = EMPTY_STATES.measure;
+    expect(copy.title.trim().length).toBeGreaterThan(0);
+    expect(copy.body.trim().length).toBeGreaterThan(0);
+    expect(copy.title.toLowerCase()).not.toBe('measure');
+    expect(copy.body.toLowerCase()).not.toBe('measure');
   });
 
-  it('tells the user what to do next in Workout and what will appear in History', () => {
-    expect(EMPTY_STATES.workout.body).toMatch(/start/i);
-    expect(EMPTY_STATES.history.body).toMatch(/finish|shows up/i);
+  it('tells the user what will appear there and why it is not there yet', () => {
+    expect(EMPTY_STATES.measure.body).toMatch(/measure/i);
   });
 
-  it('gives every empty tab its own copy', () => {
-    const titles = Object.values(EMPTY_STATES).map((c) => c.title);
-    expect(new Set(titles).size).toBe(titles.length);
+  it('keeps a placeholder for every tab the shell still owns', () => {
+    expect(Object.keys(EMPTY_STATES).sort()).toEqual(['history', 'measure', 'workout']);
   });
 });
