@@ -29,14 +29,20 @@ slice 6: plans/overrides persistence on reserved server `0005`
 Postgres when `DATABASE_URL` is set, apps/server production reads the
 same tables, one shared config version). This PR is slice 7: server-side over-limit
 rejection guard (`assertWithinLimit` on the entitlements service,
-typed `LIMIT_EXCEEDED`/403) proven by service tests. Named
-remainder: no server write route for templates/custom
-exercises/workouts exists yet, so the guard's binding point is the
-future sync push endpoint (#16 remainder) — no live write rejection
-is claimed. Then the end-to-end acceptance demo on the exact merged
-head. No ticket ticked yet: the merged-head demo is still owed and
-applying `0005` to Neon is the owner's deploy step, so nothing is
-claimed shipped.
+typed `LIMIT_EXCEEDED`/403) proven by service tests, merged to
+`dev` `c6283876` (PR #69). This PR is the epic closing slice: one
+chained acceptance test over the real components (shared
+`PlansRepository` → production adapter → entitlements service →
+`GET /entitlements` → guard): admin sets Free `max-templates` →
+over-limit creation refused → per-user override granted → allowed
+to the raised cap → override expires → refused again, existing
+data untouched. Named remainders, not closable in this lane:
+applying `0005` to Neon + Worker redeploy (Khaled), and binding
+the guard at the #16 sync push endpoint (agent-021) — no server
+write route for templates/custom exercises/workouts exists yet,
+so no live write rejection is claimed. No ticket ticked yet: the
+demo must pass on the exact merged head and `0005` application is
+the owner's deploy step, so nothing is claimed shipped.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -154,3 +160,18 @@ claimed shipped.
   a real write route (none exists yet; binding point is the future
   sync push endpoint, #16), Neon `0005` application and Worker
   redeploy (owner's).
+- 15 Dec 2026: epic acceptance chain local evidence
+  (`apps/server/src/modules/entitlements/acceptance.test.ts`, one
+  test): Free `max-templates` set 3→2 via `savePlans` (version
+  1→2), `GET /entitlements` resolves limit 2/`default`, creation
+  at count 2 refused with exact `LIMIT_EXCEEDED`/403 body and
+  existing templates untouched; override granted via
+  `saveOverride` raising the cap to 4 (version 2→3), route
+  resolves `override`/4/expiry, creation allowed to 4 then refused
+  at the raised cap; clock past expiry resolves back to
+  `default`/2 at the same version, creation refused at count 4,
+  all four existing templates intact. Fail-check: disabling the
+  guard's throw fails the chain (1 failed), restored green. Full
+  server suite, typecheck and ESLint results recorded on the PR;
+  exact-head CI evidence there. Not claimed: live Neon round-trip
+  or live write-route rejection (remainders above).
