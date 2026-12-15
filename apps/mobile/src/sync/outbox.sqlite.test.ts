@@ -44,9 +44,9 @@ async function openDb(): Promise<{
   const db = new DatabaseSync(file);
   const api = adapter(db);
   await applyLocalMigrations(api);
-  // Staged foundation SQL (migration version requested on #18,
-  // comment 7732546190); applied here exactly as the allocated
-  // migration will apply it.
+  // v8 (allocated on #18, comment 7733336048) already applied via
+  // applyLocalMigrations; re-applying the same SQL must be a no-op
+  // (IF NOT EXISTS / INSERT OR IGNORE throughout).
   db.exec(SYNC_FOUNDATION_MIGRATION_SQL);
   return { db, api };
 }
@@ -169,6 +169,39 @@ describe('sync foundation outbox (#16)', () => {
     expect(child[0]!.entityType).toBe('workout_sets');
     expect(child[0]!.payload.workout_exercise_id).toBe('we-1');
     expect(child[0]!.payload.weight_kg).toBe(60);
+    db.close();
+  });
+
+  it('excludes shipped example templates and their children', async () => {
+    const { db, api } = await openDb();
+    const before = await countPendingOutbox(api);
+    const insertTemplate = (id: string, isExample: number) =>
+      db.prepare(
+        `INSERT INTO workout_templates (id, owner_user_id, is_example,
+           title, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(id, isExample ? null : 'user-1', isExample, id, T, T);
+    const insertTemplateChild = (templateId: string) => {
+      db.prepare(
+        `INSERT INTO workout_template_exercises (id, template_id,
+           exercise_id, position, rest_seconds, created_at, updated_at)
+         VALUES (?, ?, 'ex-1', 0, 60, ?, ?)`,
+      ).run(`te-${templateId}`, templateId, T, T);
+      db.prepare(
+        `INSERT INTO workout_template_sets (id, template_exercise_id,
+           position, reps, created_at, updated_at)
+         VALUES (?, ?, 0, 10, ?, ?)`,
+      ).run(`ts-${templateId}`, `te-${templateId}`, T, T);
+    };
+
+    insertTemplate('tpl-example', 1);
+    insertTemplateChild('tpl-example');
+    insertTemplate('tpl-mine', 0);
+    insertTemplateChild('tpl-mine');
+
+    const pending = await listPendingOutbox(api);
+    const captured = pending.slice(before).map((e) => e.entityId);
+    expect(captured).toEqual(['tpl-mine', 'te-tpl-mine', 'ts-tpl-mine']);
     db.close();
   });
 });

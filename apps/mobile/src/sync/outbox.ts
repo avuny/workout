@@ -12,16 +12,16 @@
  *
  * Foundation only: nothing is sent anywhere. The push/pull slices
  * drain this outbox behind the entitlement gate (#15); until then the
- * app stays fully local. Catalog exercise rows are server-origin and
- * excluded (custom rows only); auth/session/cache/locale writes are
+ * app stays fully local. Catalog exercise rows and shipped example
+ * templates (with their children) are app/server content and
+ * excluded; auth/session/cache/locale writes are
  * not synced entities. `sync_state.applying_remote` lets the future
  * pull slice apply remote rows without echoing them back here.
  *
- * Migration version: requested on sync issue #18 (comment 7732546190)
- * — v8 proposed (reassigned from #15, sequenced after this lane).
- * Until avuny allocates, this SQL is staged here unchanged, the same
- * pattern as the v4/v5/v6 staging; it is appended to LOCAL_MIGRATIONS
- * only on allocation, never self-picked.
+ * Migration version: v8, allocated to the sync foundation by avuny
+ * on sync issue #18 (comment 7733336048; #15 takes the next free
+ * version). LOCAL_MIGRATIONS appends this SQL unchanged by
+ * reference.
  */
 
 export interface SyncedEntity {
@@ -31,7 +31,7 @@ export interface SyncedEntity {
   /** Column carrying the owner, when the table has one. */
   ownerColumn: string | null;
   /** Extra trigger guard, e.g. custom exercises only. */
-  rowGuard: string | null;
+  rowGuard: ((row: 'NEW' | 'OLD') => string) | null;
 }
 
 export const SYNCED_ENTITIES: readonly SyncedEntity[] = [
@@ -45,7 +45,7 @@ export const SYNCED_ENTITIES: readonly SyncedEntity[] = [
     ownerColumn: 'owner_user_id',
     // Catalog rows arrive from the server (Slice 3 delta); only the
     // user's own custom exercises are local writes to sync.
-    rowGuard: 'is_custom = 1',
+    rowGuard: (row) => `${row}.is_custom = 1`,
   },
   {
     table: 'workouts',
@@ -83,7 +83,9 @@ export const SYNCED_ENTITIES: readonly SyncedEntity[] = [
       'created_at', 'updated_at', 'deleted_at',
     ],
     ownerColumn: 'owner_user_id',
-    rowGuard: null,
+    // Shipped example templates are app content, not user data —
+    // same exclusion as catalog exercises.
+    rowGuard: (row) => `${row}.is_example = 0`,
   },
   {
     table: 'workout_template_exercises',
@@ -92,7 +94,12 @@ export const SYNCED_ENTITIES: readonly SyncedEntity[] = [
       'notes', 'created_at', 'updated_at', 'deleted_at',
     ],
     ownerColumn: null,
-    rowGuard: null,
+    // Child of an example template is app content too. NOT EXISTS
+    // (rather than EXISTS non-example) so a hard-delete tombstone is
+    // still captured if the parent row is already gone.
+    rowGuard: (row) =>
+      `NOT EXISTS (SELECT 1 FROM workout_templates t
+        WHERE t.id = ${row}.template_id AND t.is_example = 1)`,
   },
   {
     table: 'workout_template_sets',
@@ -102,7 +109,10 @@ export const SYNCED_ENTITIES: readonly SyncedEntity[] = [
       'deleted_at',
     ],
     ownerColumn: null,
-    rowGuard: null,
+    rowGuard: (row) =>
+      `NOT EXISTS (SELECT 1 FROM workout_template_exercises te
+        JOIN workout_templates t ON t.id = te.template_id
+        WHERE te.id = ${row}.template_exercise_id AND t.is_example = 1)`,
   },
 ];
 
@@ -123,7 +133,7 @@ function payloadSql(entity: SyncedEntity, row: 'NEW' | 'OLD'): string {
 
 function guardSql(entity: SyncedEntity, row: 'NEW' | 'OLD'): string {
   return entity.rowGuard
-    ? `${NOT_APPLYING_REMOTE} AND ${row}.${entity.rowGuard}`
+    ? `${NOT_APPLYING_REMOTE} AND ${entity.rowGuard(row)}`
     : NOT_APPLYING_REMOTE;
 }
 
@@ -157,8 +167,8 @@ END;`;
 }
 
 /**
- * Staged migration SQL for the sync foundation. Append unchanged to
- * LOCAL_MIGRATIONS under the version avuny allocates on #18.
+ * Migration v8 SQL for the sync foundation, appended unchanged to
+ * LOCAL_MIGRATIONS (see db/migrations.ts).
  */
 export const SYNC_FOUNDATION_MIGRATION_SQL = `
 CREATE TABLE IF NOT EXISTS sync_state (

@@ -109,7 +109,7 @@ function performed(workout: WorkoutShape, weightKg: number): WorkoutShape {
 describe('Slice 6 acceptance scenario (spec §10)', () => {
   it('create → Quick start → start → edit → decline → accept → example', async () => {
     const { db, version, repo } = await openDb();
-    expect(version).toBe(7);
+    expect(version).toBe(8);
 
     // Create template (R1) through the editor save path, local DB only.
     const created = await saveWorkoutTemplateDraft({

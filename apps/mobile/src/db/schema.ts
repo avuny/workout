@@ -180,3 +180,31 @@ export const localSavedAccounts = sqliteTable('saved_accounts', {
   username: text('username'),
   lastUsedAt: text('last_used_at').notNull(),
 });
+
+/**
+ * Sync foundation (#16, migration v8): durable outbox captured by
+ * SQLite triggers on every synced-table write, plus the single-row
+ * sync state (remote-apply echo guard, pull cursor reserved).
+ * Foundation only — nothing is sent until the push/pull slices land
+ * behind the entitlement gate.
+ */
+export const localSyncOutbox = sqliteTable('sync_outbox', {
+  seq: integer('seq').primaryKey({ autoIncrement: true }),
+  id: text('id').notNull().unique(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  operation: text('operation').notNull(),
+  payload: text('payload').notNull(),
+  ownerUserId: text('owner_user_id'),
+  createdAt: text('created_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+  ackedAt: text('acked_at'),
+});
+
+export const localSyncState = sqliteTable('sync_state', {
+  id: integer('id').primaryKey(),
+  applyingRemote: integer('applying_remote', { mode: 'boolean' }).notNull().default(false),
+  pullCursor: text('pull_cursor'),
+  updatedAt: text('updated_at').notNull(),
+});

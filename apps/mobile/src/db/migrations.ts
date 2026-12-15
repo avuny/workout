@@ -1,3 +1,5 @@
+import { SYNC_FOUNDATION_MIGRATION_SQL } from '../sync/outbox';
+
 /** Versioned local migrations. Append only; never edit a shipped migration. */
 export const LOCAL_MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
   {
@@ -222,6 +224,16 @@ CREATE TABLE IF NOT EXISTS saved_accounts (
 CREATE INDEX IF NOT EXISTS saved_accounts_last_used_idx
   ON saved_accounts(last_used_at DESC);
 `,
+  },
+  {
+    // v8 (agent-019, #16 Slice 8 sync foundation): durable outbox +
+    // trigger capture + tombstones. Allocated to sync by avuny on
+    // #18 (comment 7733336048; proposed in 7732546190, #15 takes the
+    // next free version). SQL is the staged
+    // SYNC_FOUNDATION_MIGRATION_SQL, appended unchanged by reference
+    // so the tested SQL and the shipped SQL cannot drift.
+    version: 8,
+    sql: SYNC_FOUNDATION_MIGRATION_SQL,
   },
 ];
 
