@@ -24,6 +24,19 @@ const RAW_COLOUR_ALLOWLIST = [
 ];
 const RAW_COLOUR_ALLOWLIST_SIZE = 2;
 
+// The admin console is held to the same rule: one theme file, no raw colours
+// in components. It has no theme file yet, so its six current screens are
+// allowlisted here, pinned, and the list only shrinks.
+const ADMIN_RAW_COLOUR_ALLOWLIST = [
+  'platform-admin/src/features/audit/audit-screen.tsx',
+  'platform-admin/src/features/auth/sign-in-screen.tsx',
+  'platform-admin/src/features/catalog/catalog-screen.tsx',
+  'platform-admin/src/features/overrides/overrides-screen.tsx',
+  'platform-admin/src/features/plans/plans-screen.tsx',
+  'platform-admin/src/features/slides/slides-screen.tsx',
+];
+const ADMIN_RAW_COLOUR_ALLOWLIST_SIZE = 6;
+
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(/;
 const packageRoot = join(process.cwd());
 const srcRoot = join(packageRoot, 'src');
@@ -54,12 +67,27 @@ describe('theme parity', () => {
   });
 
   it('no raw colour literals outside the token module', () => {
-    const offenders = sourceFiles(srcRoot)
+    // Routes are scanned too: a colour in app/ is as much a raw colour as one
+    // in src/, and the guide says "anywhere else".
+    const offenders = [...sourceFiles(srcRoot), ...sourceFiles(join(packageRoot, 'app'))]
       .map((file) => file.slice(packageRoot.length + 1))
       .filter((file) => file !== 'src/ui/tokens.ts')
       .filter((file) => !RAW_COLOUR_ALLOWLIST.includes(file))
       .filter((file) => COLOUR.test(readFileSync(join(packageRoot, file), 'utf8')));
     expect(offenders, 'move the colour into src/ui/tokens.ts').toEqual([]);
+  });
+
+  it('the admin console has no raw colour literals outside its allowlist', () => {
+    const appsRoot = join(packageRoot, '..');
+    const offenders = sourceFiles(join(appsRoot, 'platform-admin', 'src'))
+      .map((file) => file.slice(appsRoot.length + 1))
+      .filter((file) => !ADMIN_RAW_COLOUR_ALLOWLIST.includes(file))
+      .filter((file) => COLOUR.test(readFileSync(join(appsRoot, file), 'utf8')));
+    expect(offenders, 'move the colour into the admin theme file').toEqual([]);
+    expect(ADMIN_RAW_COLOUR_ALLOWLIST).toHaveLength(ADMIN_RAW_COLOUR_ALLOWLIST_SIZE);
+    for (const file of ADMIN_RAW_COLOUR_ALLOWLIST) {
+      expect(existsSync(join(appsRoot, file)), file).toBe(true);
+    }
   });
 
   it('the allowlist only shrinks and names files that exist', () => {

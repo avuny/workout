@@ -37,6 +37,8 @@ export interface Palette {
   dangerSurface: string;
   success: string;
   focusRing: string;
+  /** Modal and sheet backdrop. Same name in both palettes, different weight. */
+  scrim: string;
 }
 
 export const lightPalette: Palette = {
@@ -52,6 +54,7 @@ export const lightPalette: Palette = {
   dangerSurface: '#FEF2F2',
   success: '#059669',
   focusRing: '#93C5FD',
+  scrim: 'rgba(0, 0, 0, 0.4)',
 };
 
 export const darkPalette: Palette = {
@@ -67,6 +70,7 @@ export const darkPalette: Palette = {
   dangerSurface: '#3F1D1D',
   success: '#34D399',
   focusRing: '#1D4ED8',
+  scrim: 'rgba(0, 0, 0, 0.6)',
 };
 
 export interface Theme {

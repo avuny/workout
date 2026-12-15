@@ -56,7 +56,7 @@ export function FormSelect<T extends string = string>({
         <Pressable
           accessibilityLabel="Close"
           onPress={() => setOpen(false)}
-          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.scrim }}
         >
           <View
             style={{

@@ -124,6 +124,17 @@ migration is mechanical.
 
 ## Theme and colour (rule now, mechanically checked)
 
+Owner direction 2026-12-16: **one theme file holds every colour as a variable,
+with a light set and a dark set, and the root swaps the set.** No raw colour
+appears anywhere outside that file. That applies to the admin console too: a
+second surface drifting into its own palette is how a design system dies.
+
+The target file is `global.css` for the app (uniwind lands it in its own
+stage): every colour a CSS variable under a light block and a dark block, the
+root swapping between them, and components referencing variables only. Until
+it exists, `src/ui/tokens.ts` is that file for the app, and it already holds
+both palettes.
+
 Light and dark are one theme with two palettes, not a light app with a dark
 mode added later.
 
