@@ -12,6 +12,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 - Sign-out now asks first: the confirmation explains that your workouts,
   templates and exercises stay on this device and come back when you sign
   in again with the same account, in English and Arabic.
+- Admin audit trail (#27): every successful platform-admin mutation is
+  recorded with the acting admin, the action, the route and the time, and
+  readable at `GET /admin/audit` behind the new `audit:read` permission.
+  Bounded in memory until the admin server has a database; request bodies
+  and refused writes are deliberately not recorded.
 - Backend deploy readiness (Cloudflare Worker + Neon): Drizzle
   auth/guest-claim repositories on the Neon HTTP driver, Resend OTP
   mailer, named fail-closed production env validation, `/health`

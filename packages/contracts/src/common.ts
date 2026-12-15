@@ -15,5 +15,6 @@ export const permissionCatalog = [
   'plans:write',
   'slides:write',
   'users:override',
+  'audit:read',
 ] as const;
 export type Permission = (typeof permissionCatalog)[number];
