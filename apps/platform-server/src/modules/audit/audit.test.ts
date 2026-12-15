@@ -17,6 +17,7 @@ import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
 import { createAdminAuthService } from '../admin-auth/service';
 import { createAuditLog, resourceFromPath, type AuditLog } from './log';
 import { createPlanService } from '../plans/service';
+import { createOverrideService } from '../overrides/service';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 
@@ -35,6 +36,7 @@ function deps(audit: AuditLog = createAuditLog()): Deps {
     }),
     audit,
     plans: createPlanService(),
+    overrides: createOverrideService({ plans: createPlanService() }),
   };
 }
 

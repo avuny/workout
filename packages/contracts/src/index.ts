@@ -9,3 +9,4 @@ export * from './workout';
 export * from './workout-template';
 export * from './audit';
 export * from './admin-plans';
+export * from './admin-overrides';

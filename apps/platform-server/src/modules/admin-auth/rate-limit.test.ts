@@ -9,6 +9,7 @@ import { InMemoryAdminAuthRepository } from './repository';
 import { createAdminAuthService } from './service';
 import { createAuditLog } from '../audit/log';
 import { createPlanService } from '../plans/service';
+import { createOverrideService } from '../overrides/service';
 import {
   CATALOG_SEED,
   CATALOG_SEED_VERSION,
@@ -26,6 +27,7 @@ function deps(): Deps {
     adminAuthRepository,
     audit: createAuditLog(),
     plans: createPlanService(),
+    overrides: createOverrideService({ plans: createPlanService() }),
     adminAuth: createAdminAuthService({ repository: adminAuthRepository }),
     slides: createSlideService({
       repository: new InMemorySlideRepository(),

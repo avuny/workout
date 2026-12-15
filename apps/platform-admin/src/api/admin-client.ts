@@ -1,22 +1,28 @@
 import type {
   AdminAuditResponse,
   AdminCatalogExercisesResponse,
+  AdminOverridesResponse,
   AdminPlansResponse,
   AdminSessionResponse,
   AdminSignInResponse,
   AdminSlide,
   CatalogExercise,
   CreateCatalogExerciseRequest,
+  CreateOverrideRequest,
   CreatePlanRequest,
   CreateSlideRequest,
+  EntitlementOverride,
+  Entitlements,
   Plan,
   SlideImage,
   UpdateCatalogExerciseRequest,
+  UpdateOverrideRequest,
   UpdatePlanRequest,
   UpdateSlideRequest,
 } from '@avuny/workout-contracts';
 import { AuditAdminError, type AuditAdminApi } from '../features/audit/api';
 import { CatalogAdminError, type CatalogAdminApi } from '../features/catalog/api';
+import { OverridesAdminError, type OverridesAdminApi } from '../features/overrides/api';
 import { PlansAdminError, type PlansAdminApi } from '../features/plans/api';
 import { SlideAdminError, type SlideAdminApi, type SlideImageFile } from '../features/slides/api';
 
@@ -65,6 +71,7 @@ export interface AdminClient {
   catalog: CatalogAdminApi;
   audit: AuditAdminApi;
   plans: PlansAdminApi;
+  overrides: OverridesAdminApi;
 }
 
 export function createAdminClient(options: AdminClientOptions): AdminClient {
@@ -248,6 +255,56 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     },
   };
 
+  function overridesError(error: unknown): never {
+    if (error instanceof AdminApiError) throw new OverridesAdminError(error.code, error.message);
+    throw error;
+  }
+
+  const overrides: OverridesAdminApi = {
+    async list(userId?: string) {
+      try {
+        const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+        return await call<AdminOverridesResponse>(`/admin/overrides${query}`);
+      } catch (error) {
+        return overridesError(error);
+      }
+    },
+    async create(input: CreateOverrideRequest) {
+      try {
+        return await call<EntitlementOverride>('/admin/overrides', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return overridesError(error);
+      }
+    },
+    async update(id: string, input: UpdateOverrideRequest) {
+      try {
+        return await call<EntitlementOverride>(`/admin/overrides/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return overridesError(error);
+      }
+    },
+    async remove(id: string) {
+      try {
+        return await call<EntitlementOverride>(`/admin/overrides/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        return overridesError(error);
+      }
+    },
+    async preview(userId: string) {
+      try {
+        return await call<Entitlements>(`/admin/overrides/preview/${encodeURIComponent(userId)}`);
+      } catch (error) {
+        return overridesError(error);
+      }
+    },
+  };
+
   return {
     async signIn(email, password) {
       // Sign-in never sends the current token and never clears it on failure:
@@ -274,5 +331,6 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     catalog,
     audit,
     plans,
+    overrides,
   };
 }

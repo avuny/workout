@@ -9,7 +9,13 @@ import type { AdminAuthRepository, StoredAdmin } from './repository';
 import type { AuthPrincipal } from '../../route-builder';
 
 /** What an admin account may do on this server: slides (Slice 2) + catalog (Slice 3) + audit trail + plans/limits (#27). */
-export const ADMIN_PERMISSIONS: Permission[] = ['slides:write', 'catalog:write', 'audit:read', 'plans:write'];
+export const ADMIN_PERMISSIONS: Permission[] = [
+  'slides:write',
+  'catalog:write',
+  'audit:read',
+  'plans:write',
+  'users:override',
+];
 
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 

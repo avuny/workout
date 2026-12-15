@@ -18,6 +18,7 @@ import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
 import { createAdminAuthService } from '../admin-auth/service';
 import { createAuditLog } from '../audit/log';
 import { createPlanService } from '../plans/service';
+import { createOverrideService } from '../overrides/service';
 import { adminCatalogRoutes } from './routes';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
@@ -34,6 +35,7 @@ function deps(): Deps {
     }),
     audit: createAuditLog(),
     plans: createPlanService(),
+    overrides: createOverrideService({ plans: createPlanService() }),
     catalog: createCatalogService({
       repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),

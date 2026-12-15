@@ -18,6 +18,7 @@ import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
 import { createAdminAuthService } from '../admin-auth/service';
 import { createAuditLog } from '../audit/log';
 import { createPlanService } from '../plans/service';
+import { createOverrideService } from '../overrides/service';
 import { adminSlideRoutes } from './routes';
 
 const image = {
@@ -46,6 +47,7 @@ function deps(): Deps {
     }),
     audit: createAuditLog(),
     plans: createPlanService(),
+    overrides: createOverrideService({ plans: createPlanService() }),
     catalog: createCatalogService({
       repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
@@ -128,7 +130,7 @@ describe('admin slide API through the real admin boundary', () => {
       body: JSON.stringify(SEED),
     });
     expect(signIn.status).toBe(200);
-    expect(((await signIn.json()) as { permissions: string[] }).permissions).toEqual(['slides:write', 'catalog:write', 'audit:read', 'plans:write']);
+    expect(((await signIn.json()) as { permissions: string[] }).permissions).toEqual(['slides:write', 'catalog:write', 'audit:read', 'plans:write', 'users:override']);
 
     const created = await app.request('/admin/slides', {
       method: 'POST',

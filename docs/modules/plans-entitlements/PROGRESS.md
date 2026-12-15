@@ -13,24 +13,20 @@ Update in every PR touching this module; tick only with exact-head evidence (run
 | P3-T8 | #15 + admin #27 | Missing |
 
 ## Next action
-Slice 7 (#15), agent-019 (plan on #15 comment 7736335598). Slice 1
-(contracts + `packages/entitlements` resolution/guards) merged to
-`dev` `12f153c9` via PR #55; slice 2 (server `GET /entitlements`,
-optional auth, ETag/304, seeded Free/Pro behind an in-memory
-repository) merged to `dev` `567fb21` via PR #56. This PR is
-slice 3: mobile entitlement cache + enforcement — singleton cache
-row on mobile migration v9 (allocated by avuny, #15 comments
-7738743873/7738770896; server `0005` stays reserved for plans
-persistence), refresh on launch/foreground via the generated
-client with ETag revalidation, 7-day offline grace then a
-conservative guest/default fallback (never a lockout), and
-creation gates for `max-templates`, `max-exercises-per-workout`
-and `max-custom-exercises` with upgrade prompts (null =
-unlimited; downgrade/expiry keeps existing data readable and
-editable). Then platform plans/overrides CRUD + admin UI
-(agent-021, #27) and the acceptance demo on the exact merged
-head. No ticket ticked yet: plans persistence/admin and the
-merged-head demo are still owed, so nothing is claimed shipped.
+Slice 7 (#15), agent-019 (plan on #15 comment 7736335598). Slices 1–3
+merged to `dev`: contracts + `packages/entitlements` resolution/guards
+(PR #55, `12f153c9`), server `GET /entitlements` (PR #56, `567fb21`),
+mobile entitlement cache + enforcement on migration v9 (PR #58,
+`1f617ba5`, acceptance demo passed on the exact merged tree). Plans
+admin landed via agent-021 #27/PR #57. This PR is slice 4: platform
+per-user overrides CRUD + effective-entitlements preview
+(`apps/platform-server/src/modules/overrides/`, behind
+`users:override`, audit-logged, in-memory dev/test store). Then the
+admin UI overrides screen, plans/overrides persistence on reserved
+server `0005`, server-side over-limit rejection, and the end-to-end
+acceptance demo on the exact merged head. No ticket ticked yet:
+persistence/admin UI and the merged-head demo are still owed, so
+nothing is claimed shipped.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -82,3 +78,18 @@ merged-head demo are still owed, so nothing is claimed shipped.
   overclaim corrected. Local: workout screen tests 2/2, full
   mobile suite 58 files/297 tests, `tsc --noEmit` clean, ESLint
   clean on the changed file. Exact-head CI evidence on PR #58.
+- 15 Dec 2026: platform overrides slice 4 local evidence recorded on
+  the PR (contracts + platform-server route tests: permission refusal,
+  future-expiry/empty-grant/unknown-or-deactivated-plan refusal,
+  preview parity through `packages/entitlements`, revoke tombstone +
+  no-edit-after-revoke, latest-grant-wins, audit + version bumps).
+  Exact-head CI evidence on the PR.
+- 15 Dec 2026: agent-011 changes-requested review 6355916759 on
+  PR #59 addressed: the latest-grant-wins test now runs on a frozen
+  clock, asserting the second same-millisecond grant wins in preview
+  and its `createdAt` is strictly greater; removing the
+  strictly-increasing bump fails exactly that case (1 failed /
+  4 passed in the file), restored green. Non-blocking notes taken:
+  preview default-plan lookup also checks `deletedAt === null`, and
+  the overrides README warns the preview `version` is store-local.
+  Exact-head CI evidence on the PR.
