@@ -5,6 +5,7 @@ import { adminAuthRoutes, adminBearerToken } from './modules/admin-auth/routes';
 import { InMemoryAdminSignInRateLimiter } from './modules/admin-auth/rate-limit';
 import { adminAuditRoutes } from './modules/audit/routes';
 import { adminCatalogRoutes } from './modules/catalog/routes';
+import { adminPlanRoutes } from './modules/plans/routes';
 import { adminSlideRoutes } from './modules/slides/routes';
 import { registerRoutes, type AuthVariables, type RegisterRoutesOptions } from './route-builder';
 
@@ -72,8 +73,9 @@ export function createApp(
   };
   registerRoutes(app, adminSlideRoutes(deps.slides), { authenticate, onMutation });
   registerRoutes(app, adminCatalogRoutes(deps.catalog), { authenticate, onMutation });
+  registerRoutes(app, adminPlanRoutes(deps.plans), { authenticate, onMutation });
   registerRoutes(app, adminAuditRoutes(deps.audit), { authenticate });
-  // Remaining admin modules (stubs): plans, overrides.
+  // Remaining admin module (stub): overrides.
   return app;
 }
 

@@ -8,6 +8,7 @@ import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from './repository';
 import { createAdminAuthService } from './service';
 import { createAuditLog } from '../audit/log';
+import { createPlanService } from '../plans/service';
 import {
   CATALOG_SEED,
   CATALOG_SEED_VERSION,
@@ -24,6 +25,7 @@ function deps(): Deps {
     appEnv: 'development',
     adminAuthRepository,
     audit: createAuditLog(),
+    plans: createPlanService(),
     adminAuth: createAdminAuthService({ repository: adminAuthRepository }),
     slides: createSlideService({
       repository: new InMemorySlideRepository(),
