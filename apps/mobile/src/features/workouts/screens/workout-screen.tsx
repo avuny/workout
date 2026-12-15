@@ -11,6 +11,7 @@ import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { SetField } from '../lib/set-inputs';
 import { parseWeightInput } from '../lib/units';
 import { canAddExercise } from '../lib/workout-logic';
+import { useEffectiveEntitlements } from '../../../entitlements';
 import { workoutErrorMessage } from '../lib/error-copy';
 import { workoutsAr } from '../locales/ar';
 import { workoutsEn } from '../locales/en';
@@ -39,7 +40,7 @@ export default function WorkoutScreen({
   repository: injectedRepository,
   pickerSource: injectedPickerSource,
   ownerUserId: injectedOwnerUserId,
-  entitlements = null,
+  entitlements: suppliedEntitlements,
   locale,
   onFinished,
 }: {
@@ -47,11 +48,21 @@ export default function WorkoutScreen({
   pickerSource?: ExercisePickerSource;
   /** Owner for scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
+  /**
+   * Explicit entitlements (null = no gate, test seam). Omitted on
+   * the default path: the cached entitlements / guest-default
+   * fallback gate adding exercises (Slice 7, #15).
+   */
   entitlements?: Entitlements | null;
   locale?: 'en' | 'ar';
   onFinished?: (detail: WorkoutDetail) => void;
 }) {
   const copy = locale === 'ar' ? workoutsAr : workoutsEn;
+  const entitlements = useEffectiveEntitlements(
+    injectedOwnerUserId,
+    suppliedEntitlements,
+    !injectedRepository,
+  );
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [detail, setDetail] = useState<WorkoutDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -182,7 +193,12 @@ export default function WorkoutScreen({
 
   async function openPicker() {
     if (!detail || !pickerSource) return;
-    const decision = canAddExercise(detail.exercises.length, entitlements);
+    // Live entries only: tombstoned exercises never count toward
+    // the limit, so removing one frees a slot after a downgrade.
+    const liveCount = detail.exercises.filter(
+      (entry) => entry.workoutExercise.deletedAt === null,
+    ).length;
+    const decision = canAddExercise(liveCount, entitlements);
     if (!decision.allowed) {
       setError(copy.errors.exerciseLimit(decision.limit));
       return;
@@ -238,6 +254,17 @@ export default function WorkoutScreen({
           // Close only on success (spec R4 pattern): a failed add
           // keeps the picker open with the error in context. A
           // double-tap while the add persists is dropped.
+          // Re-check at write time, not only when the picker
+          // opened: the count may have moved since. Blocked stays
+          // in the picker with the upgrade prompt; nothing writes.
+          const liveCount = detail.exercises.filter(
+            (entry) => entry.workoutExercise.deletedAt === null,
+          ).length;
+          const decision = canAddExercise(liveCount, entitlements);
+          if (!decision.allowed) {
+            setError(copy.errors.exerciseLimit(decision.limit));
+            return;
+          }
           void pickerSelectFlight(() =>
             run(async () => {
               const next = await repo!.addExercise(workoutId, exercise.id);

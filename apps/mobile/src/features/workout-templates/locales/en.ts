@@ -65,7 +65,8 @@ export const workoutTemplatesEn: {
       'distance-invalid': 'Distance must be zero or more.',
       'target-field-not-used': 'A target does not apply to this exercise type.',
       'example-read-only': 'Example templates are read-only.',
-      'template-limit': 'Template limit reached.',
+      'template-limit':
+        'Template limit reached. Upgrade to create more templates.',
       'owner-mismatch': 'This template belongs to another account.',
       'template-deleted': 'This template was deleted and cannot be edited.',
     },
@@ -87,7 +88,8 @@ export const workoutTemplatesEn: {
       'workout-deleted': 'This workout was deleted and cannot be saved.',
       'owner-mismatch': 'This workout belongs to another account.',
       'exercises-required': 'Add at least one exercise before saving.',
-      'template-limit': 'Template limit reached.',
+      'template-limit':
+        'Template limit reached. Upgrade to create more templates.',
     },
   },
 };

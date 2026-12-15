@@ -76,7 +76,7 @@ describe('carousel cache on real SQLite', () => {
 
     // Relaunch on the newer app: v3 arrives with the rest of the pending migrations.
     v2 = new DatabaseSync(v2file);
-    expect(await applyLocalMigrations(migrationAdapter(v2))).toBe(8);
+    expect(await applyLocalMigrations(migrationAdapter(v2))).toBe(9);
     expect(v2.prepare('SELECT email FROM users WHERE id = ?').get('user-1')).toEqual({ email: 'a@b.co' });
     expect(
       v2.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='cache_entries'").get(),

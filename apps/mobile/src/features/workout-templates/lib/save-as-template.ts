@@ -29,7 +29,7 @@ export async function saveWorkoutAsTemplate(input: {
   workout: WorkoutShape;
   repository: WorkoutTemplateRepository;
   ownerUserId: string | null;
-  limits?: Readonly<Partial<Record<string, number>>>;
+  limits?: Readonly<Partial<Record<string, number | null>>>;
   title?: string;
   newId: () => string;
   now: string;

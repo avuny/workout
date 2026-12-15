@@ -36,7 +36,7 @@ describe('real SQLite local DB persistence (B4)', () => {
 
     // Relaunch + upgrade: reopen the same file, apply pending migrations.
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(8);
+    expect(await applyLocalMigrations(adapter(db))).toBe(9);
     const user = db.prepare('SELECT id, email, username FROM users WHERE id = ?').get('user-1') as
       { id: string; email: string; username: string | null };
     expect(user).toEqual({ id: 'user-1', email: 'a@b.co', username: null });
@@ -57,7 +57,7 @@ describe('real SQLite local DB persistence (B4)', () => {
     db.prepare('UPDATE users SET username = ? WHERE id = ?').run('user_1', 'user-1');
     db.close();
     db = new DatabaseSync(file);
-    expect(await applyLocalMigrations(adapter(db))).toBe(8);
+    expect(await applyLocalMigrations(adapter(db))).toBe(9);
     const again = db.prepare('SELECT username FROM users WHERE id = ?').get('user-1') as { username: string };
     expect(again.username).toBe('user_1');
     // v6 (Slice 6 workout templates, C-for-wiring grant #18) applied
@@ -114,7 +114,7 @@ describe('per-version migration runner (#18 C-for-wiring grant)', () => {
   it('v4 creates the exercises catalog tables on a fresh database', async () => {
     const db = new DatabaseSync(':memory:');
     // Highest applied is v6 (Slice 6 templates); v4 tables must exist.
-    expect(await applyLocalMigrations(adapter(db))).toBe(8);
+    expect(await applyLocalMigrations(adapter(db))).toBe(9);
     const tables = (db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
     ).all() as { name: string }[]).map((row) => row.name);
@@ -148,18 +148,18 @@ describe('migration v4 exercises + v5 workouts + v6 templates appends (#18 alloc
   it('appended v5 SQL is identical to the staged slice SQL', () => {
     const v5 = LOCAL_MIGRATIONS.find((m) => m.version === 5);
     expect(v5?.sql).toBe(WORKOUTS_MIGRATION_V5_SQL);
-    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(LOCAL_MIGRATIONS.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('v4..v7 create the catalog, workout, template and saved-account tables on a fresh database', async () => {
     const db = new DatabaseSync(':memory:');
-    expect(await applyLocalMigrations(adapter(db))).toBe(8);
+    expect(await applyLocalMigrations(adapter(db))).toBe(9);
     const tables = (db.prepare(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
     ).all() as { name: string }[]).map((row) => row.name);
     expect(tables).toEqual(expect.arrayContaining([
-      'catalog_state', 'exercise_image_cache', 'exercise_recents', 'exercises',
-      'local_settings', 'saved_accounts', 'sessions', 'users', 'workout_exercises',
+      'catalog_state', 'entitlement_cache', 'exercise_image_cache',
+      'exercise_recents', 'exercises', 'local_settings', 'saved_accounts', 'sessions', 'users', 'workout_exercises',
       'workout_sets', 'workout_template_exercises',
       'workout_template_sets', 'workout_templates', 'workouts',
     ]));
