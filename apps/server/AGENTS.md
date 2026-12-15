@@ -12,6 +12,10 @@ Root `AGENTS.md`, `docs/spec.md`, this app's `README.md`,
   no per-module deps files, no lazy-singleton proxies.
 - `src/route-builder.ts` — CRUD route helper (method/path/schema/permission/
   service function). CRUD modules use it; domain modules may hand-write routes.
+  Auth converted to `OpenAPIHono`/`createRoute` in #71 step 1 (contract
+  schemas as route schemas, spec derived); other modules convert one per
+  step, and `scripts/generate-openapi.ts` hand-assembles only the
+  unconverted remainder behind its shrinking `HAND_ASSEMBLED_PATHS` list.
 - `src/modules/auth|sync|entitlements` — domain tier: service + repository +
   integration tests. Auth, sync conflict handling and entitlement issuance
   are security/financial-adjacent; treat them that way.

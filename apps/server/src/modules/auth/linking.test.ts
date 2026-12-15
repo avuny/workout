@@ -1,13 +1,11 @@
-import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { registerRoutes, type AuthVariables } from '../../route-builder';
 import {
   ProviderTokenInvalidError,
   type ProviderVerifier,
   type VerifiedProviderIdentity,
 } from './linking';
 import { InMemoryAuthRepository, type StoredUser } from './repository';
-import { authRoutes, bearerToken } from './routes';
+import { bearerToken, createAuthApp } from './routes';
 import { createAuthService } from './service';
 
 /**
@@ -214,14 +212,11 @@ describe('account linking (#6)', () => {
 describe('identity routes (#6)', () => {
   function app() {
     const { service } = setup();
-    const hono = new Hono<{ Variables: AuthVariables }>();
-    registerRoutes(hono, authRoutes(service), {
-      authenticate: async (c) => {
-        const session = await service.authenticate(bearerToken(c));
-        return session
-          ? { userId: session.user.id, permissions: session.permissions }
-          : null;
-      },
+    const hono = createAuthApp(service, async (c) => {
+      const session = await service.authenticate(bearerToken(c));
+      return session
+        ? { userId: session.user.id, permissions: session.permissions }
+        : null;
     });
     return { hono, service };
   }

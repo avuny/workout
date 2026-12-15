@@ -1,0 +1,12 @@
+{
+  "recordedCount": 7,
+  "files": [
+    "apps/mobile/src/features/auth/api/claim.ts",
+    "apps/mobile/src/features/auth/api/forgot-password.ts",
+    "apps/mobile/src/features/auth/api/register.ts",
+    "apps/mobile/src/features/auth/api/sign-in.ts",
+    "apps/mobile/src/features/auth/lib/session.ts",
+    "apps/mobile/src/features/profile/api/identities.ts",
+    "apps/mobile/src/features/onboarding/slide-carousel.tsx"
+  ]
+}

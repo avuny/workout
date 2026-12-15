@@ -1,8 +1,6 @@
-import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerRoutes, type AuthVariables } from '../../route-builder';
 import { InMemoryAuthRepository } from './repository';
-import { authRoutes, bearerToken } from './routes';
+import { bearerToken, createAuthApp } from './routes';
 import { createAuthService } from './service';
 
 /**
@@ -18,14 +16,10 @@ function app() {
     repository: new InMemoryAuthRepository(),
     mailer: { async sendOtpEmail() { return false; } },
   });
-  const hono = new Hono<{ Variables: AuthVariables }>();
-  registerRoutes(hono, authRoutes(service), {
-    authenticate: async (c) => {
-      const session = await service.authenticate(bearerToken(c));
-      return session ? { userId: session.user.id, permissions: session.permissions } : null;
-    },
+  return createAuthApp(service, async (c) => {
+    const session = await service.authenticate(bearerToken(c));
+    return session ? { userId: session.user.id, permissions: session.permissions } : null;
   });
-  return hono;
 }
 
 const PASSWORD = 'password8-not-logged';
