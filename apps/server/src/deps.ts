@@ -168,7 +168,11 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
       try {
         await db.execute(sql`select 1`);
         return 'up';
-      } catch {
+      } catch (error) {
+        console.error(
+          'Health check DB ping failed:',
+          error instanceof Error ? error.message : String(error),
+        );
         return 'down';
       }
     },
