@@ -1,4 +1,5 @@
 import type {
+  AdminAuditResponse,
   AdminCatalogExercisesResponse,
   AdminSessionResponse,
   AdminSignInResponse,
@@ -10,6 +11,7 @@ import type {
   UpdateCatalogExerciseRequest,
   UpdateSlideRequest,
 } from '@avuny/workout-contracts';
+import { AuditAdminError, type AuditAdminApi } from '../features/audit/api';
 import { CatalogAdminError, type CatalogAdminApi } from '../features/catalog/api';
 import { SlideAdminError, type SlideAdminApi, type SlideImageFile } from '../features/slides/api';
 
@@ -56,6 +58,7 @@ export interface AdminClient {
   signOut(): Promise<void>;
   slides: SlideAdminApi;
   catalog: CatalogAdminApi;
+  audit: AuditAdminApi;
 }
 
 export function createAdminClient(options: AdminClientOptions): AdminClient {
@@ -189,6 +192,17 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     },
   };
 
+  const audit: AuditAdminApi = {
+    async list() {
+      try {
+        return await call<AdminAuditResponse>('/admin/audit');
+      } catch (error) {
+        if (error instanceof AdminApiError) throw new AuditAdminError(error.code, error.message, error.status);
+        throw error;
+      }
+    },
+  };
+
   return {
     async signIn(email, password) {
       // Sign-in never sends the current token and never clears it on failure:
@@ -213,5 +227,6 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     },
     slides,
     catalog,
+    audit,
   };
 }
