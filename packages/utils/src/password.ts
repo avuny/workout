@@ -6,7 +6,13 @@
  * Stored password format: `pbkdf2$<iterations>$<salt-b64>$<hash-b64>`.
  */
 
-const PBKDF2_ITERATIONS = 600_000;
+/**
+ * Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations; higher values
+ * throw NotSupportedError in production. Keep the stored format self-describing
+ * (`pbkdf2$<iterations>$<salt>$<hash>`) so future increases verify old hashes.
+ */
+export const WORKERS_PBKDF2_MAX_ITERATIONS = 100_000;
+export const PBKDF2_ITERATIONS = 100_000;
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -50,4 +56,4 @@ export async function sha256Hex(value: string): Promise<string> {
  * by timing.
  */
 export const DUMMY_PASSWORD_HASH =
-  'pbkdf2$600000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+  `pbkdf2$${PBKDF2_ITERATIONS}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
