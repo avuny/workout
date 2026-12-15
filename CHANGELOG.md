@@ -9,6 +9,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Mobile forgot-password screen (#45): "Forgot password" on sign-in opens a
+  reset flow (email/username, then the 6-digit code and a new password)
+  wired to the existing server OTP reset, which signs out other sessions.
+  The response stays generic for unknown accounts, and the screen says
+  honestly when email delivery is not configured and no code was sent.
 - Slice 1 saved accounts (#26, PR pending): the sign-in screen offers up to
   three previously used accounts as one tap, and each can be removed. Only
   the identity is stored locally (email, username, last used); no token or

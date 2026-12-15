@@ -7,6 +7,7 @@
 export { default as SignInScreen } from './screens/sign-in-screen';
 export { default as SignUpScreen } from './screens/sign-up-screen';
 export { default as VerifyEmailScreen } from './screens/verify-email-screen';
+export { default as ForgotPasswordScreen } from './screens/forgot-password-screen';
 export {
   clearLocalSession,
   expoSecureTokenStore,
