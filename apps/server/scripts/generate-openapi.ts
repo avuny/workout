@@ -17,6 +17,9 @@ import {
   forgotPasswordResponseSchema,
   guestClaimRequestSchema,
   guestClaimResponseSchema,
+  linkIdentityRequestSchema,
+  linkedIdentitiesResponseSchema,
+  unlinkIdentityRequestSchema,
   registerRequestSchema,
   refreshResponseSchema,
   registerResponseSchema,
@@ -195,6 +198,36 @@ const spec = {
         operationId: 'resetPassword',
         requestBody: { required: true, ...json(resetPasswordRequestSchema) },
         responses: { '200': ok(z.object({ ok: z.boolean() })), '400': error, '429': error },
+      },
+    },
+    '/auth/identities': {
+      get: {
+        // Account linking (#6): linked providers + sign-in method count.
+        operationId: 'listLinkedIdentities',
+        security: bearer,
+        responses: { '200': ok(linkedIdentitiesResponseSchema), '401': error },
+      },
+    },
+    '/auth/identities/link': {
+      post: {
+        operationId: 'linkIdentity',
+        security: bearer,
+        requestBody: { required: true, ...json(linkIdentityRequestSchema) },
+        responses: {
+          '200': ok(linkedIdentitiesResponseSchema),
+          '400': error, '401': error, '409': error, '429': error, '503': error,
+        },
+      },
+    },
+    '/auth/identities/unlink': {
+      post: {
+        operationId: 'unlinkIdentity',
+        security: bearer,
+        requestBody: { required: true, ...json(unlinkIdentityRequestSchema) },
+        responses: {
+          '200': ok(linkedIdentitiesResponseSchema),
+          '400': error, '401': error, '404': error, '409': error,
+        },
       },
     },
     '/auth/guest/claim': {

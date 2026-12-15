@@ -96,3 +96,13 @@ offline-relaunch frames are owed (see `PROGRESS.md`).
   failing the batch, and the ledger is unique on `(entity_type,
   client_id)` because a client UUID belongs to exactly one account.
 
+
+- **Account linking (#6), 2026-12-15:** linking requires the signed-in
+  account; a provider sign-in whose verified email matches an existing
+  account prompts to link and never silently merges or creates a
+  duplicate (board default #18 7726923070). Provider tokens are verified
+  through a server-side verifier port that fails closed
+  (`PROVIDER_NOT_CONFIGURED`) until #4/#5 and the owner's OAuth config
+  exist. The last remaining sign-in method (password when set, plus
+  linked providers) cannot be unlinked, enforced in the repository
+  operation so parallel unlinks cannot remove the final two.

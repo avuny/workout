@@ -95,10 +95,50 @@ export const resetPasswordRequestSchema = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
 
+/**
+ * Account linking (#6, P1-S1-T4). One account across providers; linking
+ * requires the signed-in account — a provider sign-in whose verified
+ * email matches an existing account prompts to link and never silently
+ * merges (board default, #18 7726923070). The provider subject is a
+ * server-side identifier and is never returned to clients.
+ */
+export const identityProviderSchema = z.enum(['google', 'facebook', 'apple']);
+export type IdentityProvider = z.infer<typeof identityProviderSchema>;
+
+export const linkedIdentitySchema = z.object({
+  provider: identityProviderSchema,
+  /** Email the provider reported when the identity was linked. */
+  email: z.email(),
+  linkedAt: z.iso.datetime(),
+});
+export type LinkedIdentity = z.infer<typeof linkedIdentitySchema>;
+
+/** Sign-in methods on the account: password (if set) plus linked providers. */
+export const linkedIdentitiesResponseSchema = z.object({
+  identities: z.array(linkedIdentitySchema),
+  hasPassword: z.boolean(),
+  signInMethodCount: z.number().int().min(0),
+});
+export type LinkedIdentitiesResponse = z.infer<typeof linkedIdentitiesResponseSchema>;
+
+export const linkIdentityRequestSchema = z.object({
+  provider: identityProviderSchema,
+  /** Provider-issued token (ID token / access token), verified server-side. */
+  providerToken: z.string().min(1).max(8192),
+});
+export type LinkIdentityRequest = z.infer<typeof linkIdentityRequestSchema>;
+
+export const unlinkIdentityRequestSchema = z.object({
+  provider: identityProviderSchema,
+});
+export type UnlinkIdentityRequest = z.infer<typeof unlinkIdentityRequestSchema>;
+
 export const authErrorCodeSchema = z.enum([
   'VALIDATION', 'EMAIL_ALREADY_REGISTERED', 'USERNAME_ALREADY_TAKEN', 'INVALID_CREDENTIALS',
   'RATE_LIMITED', 'UNAUTHORIZED', 'FORBIDDEN',
   'OTP_INVALID', 'OTP_EXPIRED', 'OTP_ATTEMPTS_EXCEEDED', 'OTP_RESEND_TOO_SOON', 'OTP_RATE_LIMITED',
+  'IDENTITY_ALREADY_LINKED', 'IDENTITY_NOT_LINKED', 'UNLINK_LAST_METHOD',
+  'PROVIDER_NOT_CONFIGURED', 'PROVIDER_TOKEN_INVALID', 'PROVIDER_EMAIL_UNVERIFIED',
 ]);
 export type AuthErrorCode = z.infer<typeof authErrorCodeSchema>;
 
@@ -116,4 +156,10 @@ export const authErrorMessages: Record<AuthErrorCode, { en: string; ar: string }
   OTP_ATTEMPTS_EXCEEDED: { en: 'Too many incorrect attempts. The code is no longer valid.', ar: 'عدد المحاولات الخاطئة كثيرة جدًا. لم يعد هذا الرمز صالحًا.' },
   OTP_RESEND_TOO_SOON: { en: 'Please wait before requesting a new code.', ar: 'يرجى الانتظار قبل طلب رمز جديد.' },
   OTP_RATE_LIMITED: { en: 'Too many codes requested. Please try again later.', ar: 'طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.' },
+  IDENTITY_ALREADY_LINKED: { en: 'That provider account is already linked to an account.', ar: 'حساب المزوّد هذا مرتبط بالفعل بحساب آخر.' },
+  IDENTITY_NOT_LINKED: { en: 'That provider is not linked to your account.', ar: 'هذا المزوّد غير مرتبط بحسابك.' },
+  UNLINK_LAST_METHOD: { en: 'You cannot unlink your last remaining sign-in method. Add another way to sign in first.', ar: 'لا يمكنك إلغاء ربط آخر وسيلة تسجيل دخول متبقية لديك. أضف وسيلة أخرى لتسجيل الدخول أولًا.' },
+  PROVIDER_NOT_CONFIGURED: { en: 'That provider is not available yet.', ar: 'هذا المزوّد غير متاح بعد.' },
+  PROVIDER_TOKEN_INVALID: { en: 'That provider sign-in could not be verified. Please try again.', ar: 'تعذّر التحقق من تسجيل الدخول عبر هذا المزوّد. يرجى المحاولة مرة أخرى.' },
+  PROVIDER_EMAIL_UNVERIFIED: { en: 'That provider account does not have a verified email, so it cannot be linked.', ar: 'حساب المزوّد هذا ليس لديه بريد إلكتروني مؤكد، لذا لا يمكن ربطه.' },
 };

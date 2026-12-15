@@ -10,6 +10,11 @@ import {
   type LocalSession,
 } from '../../src/features/auth';
 import { useLocale } from '../../src/i18n';
+import {
+  LinkedProvidersSection,
+  linkedProvidersAr,
+  linkedProvidersEn,
+} from '../../src/features/profile';
 
 /**
  * Profile tab. Sign-out is a two-step flow (#8 criterion 8): tapping
@@ -22,7 +27,9 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { locale } = useLocale();
   const copy = locale === 'ar' ? profileSignOutAr : profileSignOutEn;
+  const providersCopy = locale === 'ar' ? linkedProvidersAr : linkedProvidersEn;
   const [session, setSession] = useState<LocalSession | null>(null);
+  const [token, setToken] = useState<string | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +38,12 @@ export default function ProfileScreen() {
   const signOutInFlight = useRef(false);
 
   useEffect(() => { loadLocalSession().then(setSession).catch(() => setSession(null)); }, []);
+  useEffect(() => {
+    expoSecureTokenStore()
+      .then((store) => store.get())
+      .then(setToken)
+      .catch(() => setToken(null));
+  }, []);
 
   async function onConfirmSignOut() {
     if (signOutInFlight.current) return;
@@ -59,6 +72,7 @@ export default function ProfileScreen() {
           <Text>{copy.verifyEmail}</Text>
         </Pressable>
       ) : null}
+      {session ? <LinkedProvidersSection copy={providersCopy} token={token} /> : null}
       <Text>{copy.hint}</Text>
       {confirmingSignOut ? (
         <View>

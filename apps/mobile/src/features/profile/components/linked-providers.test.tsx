@@ -1,0 +1,111 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { linkedProvidersAr } from '../locales/ar';
+import { linkedProvidersEn } from '../locales/en';
+import { LinkedProvidersSection, type LinkedProvidersApi } from './linked-providers';
+
+vi.mock('react-native', () => ({
+  View: 'div',
+  Text: 'span',
+  Pressable: ({ onPress, disabled, children }: {
+    onPress?: () => void; disabled?: boolean; children?: unknown;
+  }) => (
+    <button disabled={disabled} onClick={onPress}>{children as never}</button>
+  ),
+  StyleSheet: { create: (styles: unknown) => styles },
+}));
+
+const linkedGoogle = {
+  identities: [{ provider: 'google' as const, email: 'a@b.co', linkedAt: '2026-12-15T00:00:00.000Z' }],
+  hasPassword: true,
+  signInMethodCount: 2,
+};
+
+function api(overrides: Partial<LinkedProvidersApi> = {}): LinkedProvidersApi {
+  return {
+    load: vi.fn(async () => ({ ok: true as const, data: linkedGoogle })),
+    unlink: vi.fn(async () => ({
+      ok: true as const,
+      data: { identities: [], hasPassword: true, signInMethodCount: 1 },
+    })),
+    ...overrides,
+  };
+}
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe('Profile linked providers (#6)', () => {
+  it('lists sign-in methods: password, linked Google, unlinked others', async () => {
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    expect(await screen.findByText('Sign-in methods')).toBeTruthy();
+    expect(screen.getByText('Email and password')).toBeTruthy();
+    expect(screen.getByText('Linked as a@b.co')).toBeTruthy();
+    expect(screen.getAllByText('Not linked')).toHaveLength(2);
+  });
+
+  it('unlinks only after confirmation, then shows the updated list', async () => {
+    const fake = api();
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    fireEvent.click(await screen.findByText('Unlink'));
+    expect(await screen.findByText('Unlink this provider?')).toBeTruthy();
+    expect(fake.unlink).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Unlink'));
+    await vi.waitFor(() => expect(fake.unlink).toHaveBeenCalledWith('token-1', 'google'));
+    await vi.waitFor(() => expect(screen.queryByText('Linked as a@b.co')).toBeNull());
+    expect(screen.getAllByText('Not linked')).toHaveLength(3);
+  });
+
+  it('surfaces the server last-method refusal and stays open', async () => {
+    const fake = api({
+      unlink: vi.fn(async () => ({
+        ok: false as const,
+        code: 'UNLINK_LAST_METHOD',
+        message: 'You cannot unlink your last remaining sign-in method. Add another way to sign in first.',
+      })),
+    });
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    fireEvent.click(await screen.findByText('Unlink'));
+    fireEvent.click(await screen.findByText('Unlink'));
+    expect(await screen.findByText(/last remaining sign-in method/)).toBeTruthy();
+    expect(screen.getByText('Unlink this provider?')).toBeTruthy();
+    expect(screen.getByText('Linked as a@b.co')).toBeTruthy();
+  });
+
+  it('shows the last-method hint instead of unlink for a social-only account', async () => {
+    const fake = api({
+      load: vi.fn(async () => ({
+        ok: true as const,
+        data: { ...linkedGoogle, hasPassword: false, signInMethodCount: 1 },
+      })),
+    });
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    expect(await screen.findByText(/last remaining sign-in method/)).toBeTruthy();
+    expect(screen.queryByText('Unlink')).toBeNull();
+    expect(screen.queryByText('Email and password')).toBeNull();
+  });
+
+  it('link entry says honestly that provider sign-in is not available yet', async () => {
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    const linkButtons = await screen.findAllByText('Link');
+    fireEvent.click(linkButtons[0] as HTMLElement);
+    expect(await screen.findByText(/Provider sign-in is not available yet/)).toBeTruthy();
+  });
+
+  it('renders in Arabic with the ar copy', async () => {
+    render(<LinkedProvidersSection copy={linkedProvidersAr} token="token-1" api={api()} />);
+    expect(await screen.findByText('وسائل تسجيل الدخول')).toBeTruthy();
+    expect(screen.getByText('مرتبط باسم a@b.co')).toBeTruthy();
+  });
+
+  it('shows a retry on load failure', async () => {
+    const fake = api({
+      load: vi.fn(async () => ({ ok: false as const, code: 'NETWORK', message: 'offline' })),
+    });
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    expect(await screen.findByText('Could not load your sign-in methods.')).toBeTruthy();
+    expect(screen.getByText('Retry')).toBeTruthy();
+  });
+});

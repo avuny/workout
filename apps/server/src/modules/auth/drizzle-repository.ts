@@ -1,6 +1,7 @@
 import { and, count, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import {
   claimedEntities,
+  identities,
   otps,
   sessions,
   users,
@@ -9,12 +10,15 @@ import {
 import type { GuestClaimRepository, StoredClaim } from './claim';
 import {
   DuplicateEmailError,
+  DuplicateIdentityError,
   DuplicateUsernameError,
   type AuthRepository,
   type OtpPurpose,
+  type StoredIdentity,
   type StoredOtp,
   type StoredSession,
   type StoredUser,
+  type UnlinkIdentityResult,
 } from './repository';
 
 /**
@@ -28,6 +32,7 @@ import {
 type UserRow = typeof users.$inferSelect;
 type SessionRow = typeof sessions.$inferSelect;
 type OtpRow = typeof otps.$inferSelect;
+type IdentityRow = typeof identities.$inferSelect;
 
 const toUser = (row: UserRow): StoredUser => ({
   id: row.id,
@@ -46,6 +51,15 @@ const toSession = (row: SessionRow): StoredSession => ({
   expiresAt: row.expiresAt,
   createdAt: row.createdAt,
   revokedAt: row.revokedAt,
+});
+
+const toIdentity = (row: IdentityRow): StoredIdentity => ({
+  id: row.id,
+  userId: row.userId,
+  provider: row.provider,
+  providerSubject: row.providerSubject,
+  emailAtProvider: row.emailAtProvider,
+  createdAt: row.createdAt,
 });
 
 const toOtp = (row: OtpRow): StoredOtp => ({
@@ -246,6 +260,87 @@ export class DrizzleAuthRepository implements AuthRepository {
       .where(and(eq(otps.id, id), isNull(otps.consumedAt)))
       .returning({ id: otps.id });
     return rows.length === 1;
+  }
+
+  async listIdentities(userId: string): Promise<StoredIdentity[]> {
+    const rows = await this.db
+      .select()
+      .from(identities)
+      .where(eq(identities.userId, userId))
+      .orderBy(identities.createdAt);
+    return rows.map(toIdentity);
+  }
+
+  async findIdentity(
+    provider: StoredIdentity['provider'],
+    providerSubject: string,
+  ): Promise<StoredIdentity | null> {
+    const rows = await this.db
+      .select()
+      .from(identities)
+      .where(
+        and(
+          eq(identities.provider, provider),
+          eq(identities.providerSubject, providerSubject),
+        ),
+      )
+      .limit(1);
+    return rows[0] ? toIdentity(rows[0]) : null;
+  }
+
+  async createIdentity(identity: StoredIdentity): Promise<StoredIdentity> {
+    try {
+      const rows = await this.db
+        .insert(identities)
+        .values({
+          id: identity.id,
+          userId: identity.userId,
+          provider: identity.provider,
+          providerSubject: identity.providerSubject,
+          emailAtProvider: identity.emailAtProvider,
+          createdAt: identity.createdAt,
+        })
+        .returning();
+      return rows[0] ? toIdentity(rows[0]) : identity;
+    } catch (error) {
+      // Unique (provider, subject) or (user, provider): one generic
+      // refusal, the colliding account is never named.
+      if (isUniqueViolation(error)) throw new DuplicateIdentityError();
+      throw error;
+    }
+  }
+
+  async unlinkIdentity(
+    userId: string,
+    provider: StoredIdentity['provider'],
+  ): Promise<UnlinkIdentityResult> {
+    // One statement (#6): the user row is locked first so parallel
+    // unlinks for the same account serialise, and the delete only
+    // happens while another sign-in method remains (password counts
+    // when set). Two parallel unlinks cannot each see two methods and
+    // remove both. No row back = refused or absent; one follow-up read
+    // names which, without revealing anything about other accounts.
+    const deleted = await this.db.execute(sql`
+      with locked as (
+        select id, password_hash from users where id = ${userId} for update
+      )
+      delete from identities
+      where user_id = ${userId}
+        and provider = ${provider}
+        and exists (select 1 from locked)
+        and (
+          (select count(*) from identities where user_id = ${userId})
+          + (select case when password_hash is not null then 1 else 0 end from locked)
+        ) > 1
+      returning id
+    `);
+    if (deleted.rows.length === 1) return 'unlinked';
+    const rows = await this.db
+      .select({ id: identities.id })
+      .from(identities)
+      .where(and(eq(identities.userId, userId), eq(identities.provider, provider)))
+      .limit(1);
+    return rows.length === 1 ? 'last_method' : 'not_linked';
   }
 }
 

@@ -55,6 +55,14 @@ vi.mock('../lib/session', () => ({
   validateRemoteSession: vi.fn(),
 }));
 
+// The linked-providers section (#6) has its own render tests; stub it
+// here so this suite stays about sign-out and never hits the network.
+vi.mock('../../profile', () => ({
+  LinkedProvidersSection: () => null,
+  linkedProvidersAr: {},
+  linkedProvidersEn: {},
+}));
+
 const { default: ProfileScreen } = await import('../../../../app/(tabs)/profile');
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); h.locale = 'en'; h.signOut.mockResolvedValue({ serverRevoked: true }); });

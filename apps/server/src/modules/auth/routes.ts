@@ -2,13 +2,14 @@ import { authErrorMessages, type AuthErrorCode } from '@avuny/workout-contracts'
 import type { Context } from 'hono';
 import type { RouteDef } from '../../route-builder';
 import { GuestClaimError } from './claim';
+import { LinkingError } from './linking';
 import { AuthServiceError, type AuthService } from './service';
 
 function localeOf(c: Context): 'en' | 'ar' {
   return (c.req.header('accept-language') ?? '').toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 401 | 403 | 409 | 429): Response {
+function errorResponse(c: Context, code: AuthErrorCode, status: 400 | 401 | 403 | 404 | 409 | 429 | 503): Response {
   return c.json(
     { error: { code, message: authErrorMessages[code][localeOf(c)] } },
     status,
@@ -134,6 +135,51 @@ export function authRoutes(authService: AuthService): RouteDef[] {
         try { return c.json(await authService.resetPassword(body), 200); }
         catch (error) {
           if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      // Account linking (#6). Session-scoped: linking requires the
+      // signed-in account, never a silent merge on a matching email.
+      method: 'get',
+      path: '/auth/identities',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        try { return c.json(await authService.listIdentities(bearerToken(c)), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          if (error instanceof LinkingError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/identities/link',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.linkIdentity(bearerToken(c), body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          if (error instanceof LinkingError) return errorResponse(c, error.code, error.status);
+          throw error;
+        }
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/identities/unlink',
+      permission: 'auth:session:read',
+      handler: async (c) => {
+        let body: unknown;
+        try { body = await c.req.json(); } catch { return errorResponse(c, 'VALIDATION', 400); }
+        try { return c.json(await authService.unlinkIdentity(bearerToken(c), body), 200); }
+        catch (error) {
+          if (error instanceof AuthServiceError) return errorResponse(c, error.code, error.status);
+          if (error instanceof LinkingError) return errorResponse(c, error.code, error.status);
           throw error;
         }
       },

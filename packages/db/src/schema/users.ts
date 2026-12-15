@@ -3,13 +3,15 @@ import { integer, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-
 /**
  * User accounts (auth domain module). Email and username are stored
  * normalised (contracts) and unique. Passwords only as PBKDF2 hashes;
- * session tokens and OTP codes only as hashes.
+ * session tokens and OTP codes only as hashes. `password_hash` is
+ * nullable: a social-only account (#4/#6) has no password credential,
+ * which is what makes the last-sign-in-method unlink guard real.
  */
 export const users = pgTable('users', {
   id: uuid('id').primaryKey(),
   email: text('email').notNull().unique(),
   username: text('username').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  passwordHash: text('password_hash'),
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
