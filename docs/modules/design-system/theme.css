@@ -1,0 +1,241 @@
+/* ==========================================================================
+   Avuny Workout - theme layer
+   Target file in repo: apps/mobile/global.css (uniwind stage), or a fragment
+   imported by it.
+
+   THE RULE, in one line: a component names a role, never a value.
+   `text-foreground` is right. `text-white`, `text-[#151513]`, `bg-green-500`
+   and `bg-[--color-fg]` are all wrong and are a review reject.
+
+   Names follow the shadcn vocabulary (background, foreground, card, muted,
+   primary, destructive) because the primitives in components/ui already speak
+   it, so a token and a primitive cannot drift apart.
+
+   - Every colour is a variable, defined once here, in a light and a dark set.
+   - Light values are READ off Khaled's screenshots except where a value had to
+     move to clear contrast; every such move is marked CHANGED with its reason.
+   - Dark values are DERIVED and marked, so he can correct them in one place.
+   - These names must match tokens.ts one for one; the theme-parity test fails
+     the build when they drift.
+
+   Contrast: every text role below carries its computed ratio in the spec
+   (§2 and §2a). The minimums applied are 4.5:1 for text and 3:1 for a
+   non-text state signal (input edge, focus ring, selected chip outline).
+   ========================================================================== */
+
+@import 'tailwindcss';
+@import 'uniwind';
+
+/* --------------------------------------------------------------------------
+   1. Light set
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* surfaces and text */
+  --background: #fafaf8;            /* page background, every screen */
+  --foreground: #151513;            /* 17.50 on background */
+  --card: #ffffff;                  /* cards, tab bar, sidebar, table body */
+  --card-foreground: #151513;       /* 18.28 on card */
+  --popover: #ffffff;               /* dialogs and sheets */
+  --popover-foreground: #151513;
+  --muted: #f1f2ed;                 /* inputs, ghost buttons, table head, segment track */
+  --muted-foreground: #656762;      /* 5.48 on background, 5.09 on muted */
+  --subtle-foreground: #72746e;     /* CHANGED from #8e908a: 3.09 failed. 4.53 on background */
+  --brand-ink: #1c1e1b;             /* splash icon tile and logo mark background */
+  --illustration: #f8f9f4;          /* onboarding illustration panel fill */
+
+  /* lines */
+  --border: #e6e6e4;                /* card and table borders, dividers */
+  --border-strong: #d5d7d0;         /* focused input outline, sheet drag handle (DERIVED) */
+  --input: #f1f2ed;                 /* input fill */
+  --input-border: #8e9481;          /* CHANGED: inputs had no rest edge (1.08). 3.00 on background */
+  --ring: #69a111;                  /* CHANGED from #85cc16 (1.89). 3.00 on background */
+
+  /* brand */
+  --primary: #85cc16;               /* primary fill, active tab pill, checkmarks */
+  --primary-foreground: #0b2500;    /* 8.32 on primary - never white */
+  --primary-hover: #78ba10;         /* pressed (DERIVED) */
+  --primary-text: #53800e;          /* CHANGED/NEW: accent used AS TEXT. 4.50 on background, 4.71 on card */
+  --primary-tint: #e9f3d8;          /* selected chip, medallion, Default badge */
+  --primary-tint-foreground: #0b2500; /* NEW: 14.29 on primary-tint, 14.96 on tint-soft */
+  --primary-tint-soft: #eef8df;     /* completed set rows, success rows */
+  --primary-border: #739537;        /* CHANGED from #a8c96e (1.63). 3.00 on primary-tint */
+
+  /* semantic */
+  --destructive: #c42b32;           /* 4.71 on destructive-tint, 5.37 on background */
+  --destructive-foreground: #ffffff;/* text on a SOLID red fill (DERIVED - no solid red exists) */
+  --destructive-tint: #f9e7e6;      /* destructive button fill */
+  --destructive-border: #f0c9c9;    /* destructive button outline (DERIVED) */
+  --success: #85cc16;               /* same as primary in this design */
+  --success-foreground: #0b2500;    /* 14.96 on success-tint */
+  --success-tint: #eef8df;
+  --warning: #b7791f;               /* DERIVED - not present in any mockup */
+  --warning-foreground: #2b1a00;    /* CHANGED from #ffffff: 4.61 on warning */
+
+  /* auth hero band (dark in BOTH themes) */
+  --hero: #2f3e1d;
+  --hero-to: #141613;
+  --hero-foreground: #ffffff;       /* 11.49 on hero */
+  --hero-muted-foreground: rgba(255, 255, 255, 0.72); /* 6.83 on hero composited */
+  --hero-glow: rgba(133, 204, 22, 0.16);
+
+  /* admin shell */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #151513;
+  --sidebar-primary: #e9f3d8;       /* active nav pill */
+
+  /* effects */
+  --overlay: rgba(18, 20, 16, 0.46); /* sampled flat #898987 over #fafaf8 */
+  --shadow-color: 18 20 16;
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.04),
+                 0 8px 24px rgb(var(--shadow-color) / 0.04);
+  --shadow-sheet: 0 -8px 32px rgb(var(--shadow-color) / 0.14);
+  --shadow-dialog: 0 16px 48px rgb(var(--shadow-color) / 0.18);
+
+  /* loading (DERIVED - no loading state in any mockup) */
+  --skeleton: #eeefea;
+  --skeleton-sheen: #f7f8f4;
+}
+
+/* --------------------------------------------------------------------------
+   2. Dark set - DERIVED. Same hue family, lightness inverted, primary lifted so
+   it keeps contrast on a dark surface, tints turned into dark surfaces. Every
+   value marked; the pairs that carry text are annotated with their ratio.
+   -------------------------------------------------------------------------- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --background: #12140f;            /* DERIVED */
+  --foreground: #f2f4ee;            /* DERIVED - 16.73 on background */
+  --card: #1a1d16;                  /* DERIVED */
+  --card-foreground: #f2f4ee;       /* DERIVED - 15.39 on card */
+  --popover: #20241b;               /* DERIVED */
+  --popover-foreground: #f2f4ee;    /* DERIVED */
+  --muted: #23271e;                 /* DERIVED */
+  --muted-foreground: #a2a79b;      /* DERIVED - 7.54 on background, 6.18 on muted */
+  --subtle-foreground: #808578;     /* CHANGED from #767b6f (4.27 failed). 4.89 on background */
+  --brand-ink: #262b21;             /* DERIVED - lifted so the tile separates from the page */
+  --illustration: #1e2119;          /* DERIVED - pairs with a 1px border */
+
+  --border: #2c3126;                /* DERIVED */
+  --border-strong: #3c4334;         /* DERIVED */
+  --input: #23271e;                 /* DERIVED */
+  --input-border: #5a654e;          /* CHANGED/NEW - 3.01 on background */
+  --ring: #9ade22;                  /* DERIVED - 11.34 on background */
+
+  --primary: #9ade22;               /* DERIVED - lifted for contrast on #12140f */
+  --primary-foreground: #0b1500;    /* DERIVED - 11.45 on primary */
+  --primary-hover: #a9ea38;         /* DERIVED */
+  --primary-text: #9ade22;          /* DERIVED - 11.34 on background, 10.43 on card */
+  --primary-tint: #253112;          /* DERIVED */
+  --primary-tint-foreground: #cfea9e; /* NEW - 10.42 on primary-tint, 11.64 on tint-soft */
+  --primary-tint-soft: #1e2812;     /* DERIVED */
+  --primary-border: #5d802b;        /* CHANGED/NEW - 3.01 on primary-tint */
+
+  --destructive: #f2686d;           /* DERIVED - 5.19 on destructive-tint, 6.16 on background */
+  --destructive-foreground: #1a0b0c;/* DERIVED */
+  --destructive-tint: #3a1a1c;      /* DERIVED */
+  --destructive-border: #5a2a2c;    /* DERIVED */
+  --success: #9ade22;               /* DERIVED */
+  --success-foreground: #cfea9e;    /* CHANGED from #0b1500 (1.22 failed) - 11.64 on success-tint */
+  --success-tint: #1e2812;          /* DERIVED */
+  --warning: #e0a33c;               /* DERIVED */
+  --warning-foreground: #1a1204;    /* DERIVED - 8.37 on warning */
+
+  --hero: #1c2613;                  /* DERIVED */
+  --hero-to: #0c0e09;               /* DERIVED */
+  --hero-foreground: #f4f6f0;       /* DERIVED - 14.44 on hero */
+  --hero-muted-foreground: rgba(244, 246, 240, 0.7); /* DERIVED - 7.77 composited */
+  --hero-glow: rgba(154, 222, 34, 0.14); /* DERIVED */
+
+  --sidebar: #16190f;               /* DERIVED */
+  --sidebar-foreground: #f2f4ee;    /* DERIVED */
+  --sidebar-primary: #253112;       /* DERIVED */
+
+  --overlay: rgba(0, 0, 0, 0.62);   /* DERIVED */
+  --shadow-color: 0 0 0;            /* DERIVED */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 0.6);
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.7);
+
+  --skeleton: #23271e;              /* DERIVED */
+  --skeleton-sheen: #2b3025;        /* DERIVED */
+}
+
+/* --------------------------------------------------------------------------
+   3. Tailwind / uniwind mapping. Role name in, utility out:
+      --primary  ->  bg-primary, text-primary, border-primary
+      --primary-foreground -> text-primary-foreground
+   Every colour role in the two sets above has a line here. A role with no line
+   cannot be named by a component, so an unmapped role is a bug.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-brand-ink: var(--brand-ink);
+  --color-illustration: var(--illustration);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-input-border: var(--input-border);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-text: var(--primary-text);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-tint-foreground: var(--primary-tint-foreground);
+  --color-primary-tint-soft: var(--primary-tint-soft);
+  --color-primary-border: var(--primary-border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-destructive-border: var(--destructive-border);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-hero: var(--hero);
+  --color-hero-to: var(--hero-to);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted-foreground: var(--hero-muted-foreground);
+  --color-hero-glow: var(--hero-glow);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-overlay: var(--overlay);
+  --color-skeleton: var(--skeleton);
+  --color-skeleton-sheen: var(--skeleton-sheen);
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-pill: 999px;
+}
+
+/* --------------------------------------------------------------------------
+   4. The swap
+   One owner: src/ui/theme.tsx. It reads the device scheme once, holds the
+   user's override ("system" | "light" | "dark"), resolves them, and writes the
+   attribute on the root element. Nothing else reads or sets the scheme.
+
+     document.documentElement.setAttribute('data-theme', resolved)
+     // React Native: the provider puts the same attribute on the top-level
+     // <View> and uniwind re-resolves every className from it.
+
+   The override persists next to the existing #73 provider preference, so
+   "system / light / dark" is one setting with one store.
+   -------------------------------------------------------------------------- */
