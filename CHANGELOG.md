@@ -9,6 +9,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Sign-out now asks first: the confirmation explains that your workouts,
+  templates and exercises stay on this device and come back when you sign
+  in again with the same account, in English and Arabic.
 - Backend deploy readiness (Cloudflare Worker + Neon): Drizzle
   auth/guest-claim repositories on the Neon HTTP driver, Resend OTP
   mailer, named fail-closed production env validation, `/health`

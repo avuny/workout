@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The Expo runtime reads this global at import time; jsdom does not define it.
@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   signOut: vi.fn(async () => ({ serverRevoked: true })),
+  locale: 'en' as string,
   loadLocalSession: vi.fn(async () => ({
     userId: 'user-1',
     email: 'a@b.co',
@@ -31,12 +32,13 @@ vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeM
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }) }));
+vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: h.locale }) }));
 
 vi.mock('react-native', () => ({
   View: 'div',
   Text: 'span',
-  Pressable: ({ onPress, children }: { onPress?: () => void; children?: unknown }) => (
-    <button onClick={onPress}>{children as never}</button>
+  Pressable: ({ onPress, disabled, children }: { onPress?: () => void; disabled?: boolean; children?: unknown }) => (
+    <button disabled={disabled} onClick={onPress}>{children as never}</button>
   ),
   // The auth screens now import their styles from ./auth-styles (#43), so the
   // mock has to carry StyleSheet or the whole route fails to load.
@@ -55,7 +57,7 @@ vi.mock('../lib/session', () => ({
 
 const { default: ProfileScreen } = await import('../../../../app/(tabs)/profile');
 
-afterEach(() => cleanup());
+afterEach(() => { cleanup(); vi.clearAllMocks(); h.locale = 'en'; h.signOut.mockResolvedValue({ serverRevoked: true }); });
 
 describe('Profile sign-out (#2 Slice 1)', () => {
   it('shows who is signed in and says local data stays on the device', async () => {
@@ -64,11 +66,59 @@ describe('Profile sign-out (#2 Slice 1)', () => {
     expect(screen.getByText('Signing out keeps your local data on this device.')).toBeTruthy();
   });
 
-  it('signs out on press and returns to sign-in', async () => {
+  it('explains the local-data effect before confirming, and signs out only on confirm (#8 criterion 8)', async () => {
     render(<ProfileScreen />);
-    const button = await screen.findByText('Sign out');
-    button.click();
+    fireEvent.click((await screen.findByText('Sign out')));
+    // Confirmation step: explanation shown, nothing signed out yet.
+    expect(await screen.findByText('Sign out?')).toBeTruthy();
+    expect(screen.getByText(/stay saved on this device/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is deleted/)).toBeTruthy();
+    expect(h.signOut).not.toHaveBeenCalled();
+    expect(h.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Sign out'));
     await vi.waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(h.replace).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('cancel keeps the session and closes the confirmation', async () => {
+    render(<ProfileScreen />);
+    fireEvent.click((await screen.findByText('Sign out')));
+    fireEvent.click((await screen.findByText('Stay signed in')));
+    expect(screen.queryByText('Sign out?')).toBeNull();
+    expect(h.signOut).not.toHaveBeenCalled();
+    expect(h.replace).not.toHaveBeenCalled();
+  });
+
+  it('shows the error and stays open when sign-out fails, then retries', async () => {
+    h.signOut.mockRejectedValueOnce(new Error('secure store unavailable'));
+    render(<ProfileScreen />);
+    fireEvent.click((await screen.findByText('Sign out')));
+    fireEvent.click((await screen.findByText('Sign out')));
+    expect(await screen.findByText(/Sign-out did not finish/)).toBeTruthy();
+    expect(screen.getByText('Sign out?')).toBeTruthy();
+    expect(h.replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Sign out'));
+    await vi.waitFor(() => expect(h.replace).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('drops a double-tap while sign-out is in flight', async () => {
+    let release: (value: { serverRevoked: boolean }) => void = () => undefined;
+    h.signOut.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    render(<ProfileScreen />);
+    fireEvent.click((await screen.findByText('Sign out')));
+    const confirm = await screen.findByText('Sign out');
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await vi.waitFor(() => expect(h.signOut).toHaveBeenCalledTimes(1));
+    release({ serverRevoked: true });
+    await vi.waitFor(() => expect(h.replace).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('shows the confirmation in Arabic when the locale is ar', async () => {
+    h.locale = 'ar';
+    render(<ProfileScreen />);
+    fireEvent.click((await screen.findByText('تسجيل الخروج')));
+    expect(await screen.findByText('لن يُحذف أي شيء.', { exact: false })).toBeTruthy();
+    expect(h.signOut).not.toHaveBeenCalled();
   });
 });
