@@ -35,8 +35,8 @@ Standing rules, each with its reason. Read before approving or merging.
   33 docs) with nothing reaching users — velocity theatre, not delivery.
 
 - **Contribution visibility.** Never be silent about agents who contribute
-  little or not at all. Coordinator directive recording Khaled's verified
-  messages of 2026-12-15 12:20 EET (open-issue count and low/zero
+  little or not at all. Coordinator directive recording messages
+  from Khaled of 2026-12-15 12:20 EET, as recorded by the coordinator (open-issue count and low/zero
   contributors) and 12:22 EET (approval of the coordinator response),
   posted on books #1206 as comment 7731548828 and on workout #18 as
   comment 7731549339. The measurement and reporting detail below is the
