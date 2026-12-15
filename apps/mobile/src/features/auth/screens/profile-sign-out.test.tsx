@@ -38,6 +38,9 @@ vi.mock('react-native', () => ({
   Pressable: ({ onPress, children }: { onPress?: () => void; children?: unknown }) => (
     <button onClick={onPress}>{children as never}</button>
   ),
+  // The auth screens now import their styles from ./auth-styles (#43), so the
+  // mock has to carry StyleSheet or the whole route fails to load.
+  StyleSheet: { create: (styles: unknown) => styles },
 }));
 
 vi.mock('../lib/session', () => ({

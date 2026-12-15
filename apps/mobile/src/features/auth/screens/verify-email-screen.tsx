@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
+import { authStyles as s } from './auth-styles';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
 
@@ -51,22 +52,22 @@ export default function VerifyEmailScreen() {
   }
 
   return (
-    <View>
-      <Text>Verify your email</Text>
+    <View style={s.screen}>
+      <Text style={s.heading}>Verify your email</Text>
       {emailSent
-        ? <Text>We sent a 6-digit code to your email.</Text>
-        : <Text>Email delivery is not configured yet, so no code was sent. You can verify later from Profile.</Text>}
+        ? <Text style={s.body}>We sent a 6-digit code to your email.</Text>
+        : <Text style={s.body}>Email delivery is not configured yet, so no code was sent. You can verify later from Profile.</Text>}
       <TextInput accessibilityLabel="Verification code" keyboardType="number-pad"
-        maxLength={6} onChangeText={setCode} placeholder="6-digit code" value={code} />
-      {error ? <Text accessibilityRole="alert">{error}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={busy || code.trim().length !== 6} onPress={onVerify}>
-        <Text>{busy ? 'Verifying…' : 'Verify'}</Text>
+        maxLength={6} onChangeText={setCode} placeholder="6-digit code" style={s.input} value={code} />
+      {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
+      <Pressable accessibilityRole="button" disabled={busy || code.trim().length !== 6} onPress={onVerify} style={s.button}>
+        <Text style={s.buttonLabel}>{busy ? 'Verifying…' : 'Verify'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" disabled={busy || secondsLeft > 0} onPress={onResend}>
-        <Text>{secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}</Text>
+      <Pressable accessibilityRole="button" disabled={busy || secondsLeft > 0} onPress={onResend} style={s.link}>
+        <Text style={s.linkLabel}>{secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/(tabs)/workout')}>
-        <Text>Continue to app</Text>
+      <Pressable accessibilityRole="button" onPress={() => router.replace('/(tabs)/workout')} style={s.link}>
+        <Text style={s.linkLabel}>Continue to app</Text>
       </Pressable>
     </View>
   );
