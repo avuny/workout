@@ -70,38 +70,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            adb install -r apk/*.apk
-            # Direction comes from the device, not the app: set the locale, let
-            # zygote restart it, then wait for the device to settle.
-            if [ "${{ matrix.locale }}" = "ar" ]; then
-              adb root || true
-              adb shell "setprop persist.sys.locale ar-EG"
-              adb reboot
-              adb wait-for-device
-              for i in $(seq 1 60); do
-                [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-                sleep 2
-              done
-              sleep 5
-            fi
-            if [ "${{ matrix.scheme }}" = "dark" ]; then
-              adb shell cmd uimode night yes
-            else
-              adb shell cmd uimode night no
-            fi
-            sleep 3
-            mkdir -p captures
-            node scripts/check-captures.mjs captures --allow-auth --list-screens > /tmp/screens.txt || true
-            while IFS='|' read -r id deep_link; do
-              [ -z "$id" ] && continue
-              echo "capturing $id from $deep_link"
-              adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" > /dev/null
-              sleep 4
-              adb exec-out screencap -p > "captures/${id}-${{ matrix.locale }}-${{ matrix.scheme }}.png"
-            done < /tmp/screens.txt
-            ls -l captures
+          script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}

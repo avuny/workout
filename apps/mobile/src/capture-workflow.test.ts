@@ -22,7 +22,19 @@ const WORKFLOW = readFileSync(
   'utf8',
 );
 
-const checkInvocations = WORKFLOW.split('\n')
+const SCRIPT_PATH = join(__dirname, '../../../scripts/capture-screens.sh');
+const SCRIPT = readFileSync(SCRIPT_PATH, 'utf8');
+
+/**
+ * The capture side moved into a script because the runner executes `script:`
+ * line by line, so the inline multi-line `if ... fi` arrived as a dangling `if`
+ * and every matrix leg died after the APK had installed. The scope check now
+ * compares the script's listing with the workflow's gate.
+ */
+const listingInvocations = SCRIPT.split('\n').filter((line) =>
+  line.includes('check-captures.mjs'),
+);
+const gateInvocations = WORKFLOW.split('\n')
   .map((line) => line.trim())
   .filter((line) => line.includes('check-captures.mjs captures'));
 
@@ -36,15 +48,19 @@ describe('the capture workflow can actually be run', () => {
     expect(WORKFLOW).toContain("'apps/mobile/**'");
   });
 
+  it('runs the capture script rather than an inline multi-line script', () => {
+    expect(WORKFLOW).toContain('bash scripts/capture-screens.sh');
+  });
+
   it('captures and checks the same screen set', () => {
-    expect(checkInvocations.length).toBe(2);
+    expect(listingInvocations.length).toBe(1);
+    expect(gateInvocations.length).toBe(1);
     const scope = (line: string) => line.includes('--allow-auth');
-    expect(scope(checkInvocations[0])).toBe(scope(checkInvocations[1]));
+    expect(scope(listingInvocations[0])).toBe(scope(gateInvocations[0]));
   });
 
   it('fails on a missing capture rather than listing what is there', () => {
-    const gate = checkInvocations.find((line) => !line.includes('--list-screens'));
-    expect(gate).toBeDefined();
-    expect(checkInvocations.filter((line) => line.includes('--list-screens')).length).toBe(1);
+    expect(gateInvocations[0]).not.toContain('--list-screens');
+    expect(listingInvocations[0]).toContain('--list-screens');
   });
 });
