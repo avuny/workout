@@ -1,0 +1,48 @@
+{
+  "$comment": "Screens the capture job must produce for every locale and scheme. deepLink is an Expo Router deep link served by the app scheme in app.json. Tab bar is three destinations, owner decision 2026-12-16: Profile, Workout, Exercises, with Templates and History under Workout and Measure out of this phase. requiresAuth entries need a seeded session, which is the next increment.",
+  "locales": [
+    "en",
+    "ar"
+  ],
+  "schemes": [
+    "light",
+    "dark"
+  ],
+  "screens": [
+    {
+      "id": "sign-in",
+      "deepLink": "workout://sign-in",
+      "requiresAuth": false
+    },
+    {
+      "id": "sign-up",
+      "deepLink": "workout://sign-up",
+      "requiresAuth": false
+    },
+    {
+      "id": "forgot-password",
+      "deepLink": "workout://forgot-password",
+      "requiresAuth": false
+    },
+    {
+      "id": "verify-email",
+      "deepLink": "workout://verify-email",
+      "requiresAuth": false
+    },
+    {
+      "id": "workout",
+      "deepLink": "workout://workout",
+      "requiresAuth": true
+    },
+    {
+      "id": "exercises",
+      "deepLink": "workout://exercises",
+      "requiresAuth": true
+    },
+    {
+      "id": "profile",
+      "deepLink": "workout://profile",
+      "requiresAuth": true
+    }
+  ]
+}
