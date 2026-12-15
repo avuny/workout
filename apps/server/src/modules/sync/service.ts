@@ -236,8 +236,9 @@ export function createSyncService(deps: {
       await assertSyncEntitled(userId);
       const afterSeq = parseCursor(request.cursor);
       const rows = await deps.repository.listSince(userId, afterSeq);
-      const current = await deps.repository.currentSeq(userId);
-      const nextSeq = Math.max(afterSeq, rows.at(-1)?.seq ?? current);
+      // Never advance past what was actually returned: a push that
+      // lands after listSince must stay reachable from nextCursor.
+      const nextSeq = rows.at(-1)?.seq ?? afterSeq;
       return syncPullResponseSchema.parse({
         changes: rows.map((row) => ({
           table: row.table,

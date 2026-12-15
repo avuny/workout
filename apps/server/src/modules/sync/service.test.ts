@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Plan, SyncChange } from '@avuny/workout-contracts';
 import { InMemoryEntitlementsRepository } from '../entitlements/repository';
 import { createEntitlementsService } from '../entitlements/service';
-import { InMemorySyncRepository } from './repository';
+import { InMemorySyncRepository, type SyncRepository } from './repository';
 import {
   createSyncService,
   SyncFeatureNotEnabledError,
@@ -116,6 +116,46 @@ describe('sync service (#16 server slice)', () => {
     const again = await sync.pull(USER_ID, { cursor: pull.nextCursor });
     expect(again.changes).toEqual([]);
     expect(again.nextCursor).toBe(pull.nextCursor);
+  });
+
+  it('pull cursor never skips a change pushed during the pull', async () => {
+    const repository = new InMemorySyncRepository();
+    const { sync } = service([syncPlan()], repository);
+    const first = await sync.push(USER_ID, { changes: [change()] });
+
+    // Another device pushes after this pull has listed its (empty)
+    // rows but before it reads the cursor: that change was not in
+    // `changes`, so nextCursor must not advance past it.
+    const concurrent = change();
+    let interleaved = false;
+    const racing: SyncRepository = {
+      transact: (userId, fn) => repository.transact(userId, fn),
+      listSince: async (userId, afterSeq) => {
+        const rows = await repository.listSince(userId, afterSeq);
+        if (!interleaved) {
+          interleaved = true;
+          await sync.push(USER_ID, { changes: [concurrent] });
+        }
+        return rows;
+      },
+      currentSeq: (userId) => repository.currentSeq(userId),
+    };
+    const pulling = createSyncService({
+      repository: racing,
+      entitlements: createEntitlementsService({
+        repository: new InMemoryEntitlementsRepository([syncPlan()]),
+        now: () => NOW,
+      }),
+      now: () => NOW,
+    });
+
+    const pull = await pulling.pull(USER_ID, { cursor: first.cursor });
+    expect(pull.changes).toEqual([]);
+    expect(pull.nextCursor).toBe(first.cursor);
+
+    // The interleaved change is still reachable from that cursor.
+    const next = await sync.pull(USER_ID, { cursor: pull.nextCursor });
+    expect(next.changes.map((c) => c.recordId)).toEqual([concurrent.recordId]);
   });
 
   it('dedupes a retried push by idempotency key, applying nothing twice', async () => {
