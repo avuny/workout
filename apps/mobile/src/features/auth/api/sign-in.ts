@@ -11,12 +11,10 @@ import {
   signOut as signOutRequest,
 } from '../../../api/generated';
 import type { MutatorOptions } from '../../../api/mutator';
+import { API_BASE_URL } from '../../../api/config';
 
 export interface LocalSession { userId: string; email: string; username?: string | null; emailVerified: boolean; expiresAt: string; }
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 export type SignInResult =
   | { ok: true; data: SignInResponse }

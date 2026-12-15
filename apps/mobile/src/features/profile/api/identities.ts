@@ -9,10 +9,8 @@ import {
   unlinkIdentity as unlinkIdentityRequest,
 } from '../../../api/generated';
 import type { MutatorOptions } from '../../../api/mutator';
+import { API_BASE_URL } from '../../../api/config';
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 export type IdentitiesResult =
   | { ok: true; data: LinkedIdentitiesResponse }
