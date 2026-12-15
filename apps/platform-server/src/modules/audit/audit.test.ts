@@ -16,6 +16,7 @@ import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
 import { createAdminAuthService } from '../admin-auth/service';
 import { createAuditLog, resourceFromPath, type AuditLog } from './log';
+import { createPlanService } from '../plans/service';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 
@@ -33,6 +34,7 @@ function deps(audit: AuditLog = createAuditLog()): Deps {
       repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
     audit,
+    plans: createPlanService(),
   };
 }
 

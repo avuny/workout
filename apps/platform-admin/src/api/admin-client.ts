@@ -1,18 +1,23 @@
 import type {
   AdminAuditResponse,
   AdminCatalogExercisesResponse,
+  AdminPlansResponse,
   AdminSessionResponse,
   AdminSignInResponse,
   AdminSlide,
   CatalogExercise,
   CreateCatalogExerciseRequest,
+  CreatePlanRequest,
   CreateSlideRequest,
+  Plan,
   SlideImage,
   UpdateCatalogExerciseRequest,
+  UpdatePlanRequest,
   UpdateSlideRequest,
 } from '@avuny/workout-contracts';
 import { AuditAdminError, type AuditAdminApi } from '../features/audit/api';
 import { CatalogAdminError, type CatalogAdminApi } from '../features/catalog/api';
+import { PlansAdminError, type PlansAdminApi } from '../features/plans/api';
 import { SlideAdminError, type SlideAdminApi, type SlideImageFile } from '../features/slides/api';
 
 /**
@@ -59,6 +64,7 @@ export interface AdminClient {
   slides: SlideAdminApi;
   catalog: CatalogAdminApi;
   audit: AuditAdminApi;
+  plans: PlansAdminApi;
 }
 
 export function createAdminClient(options: AdminClientOptions): AdminClient {
@@ -203,6 +209,45 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     },
   };
 
+  function plansError(error: unknown): never {
+    if (error instanceof AdminApiError) throw new PlansAdminError(error.code, error.message);
+    throw error;
+  }
+
+  const plans: PlansAdminApi = {
+    async list() {
+      try {
+        return await call<AdminPlansResponse>('/admin/plans');
+      } catch (error) {
+        return plansError(error);
+      }
+    },
+    async create(input: CreatePlanRequest) {
+      try {
+        return await call<Plan>('/admin/plans', { method: 'POST', body: JSON.stringify(input) });
+      } catch (error) {
+        return plansError(error);
+      }
+    },
+    async update(id: string, input: UpdatePlanRequest) {
+      try {
+        return await call<Plan>(`/admin/plans/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(input),
+        });
+      } catch (error) {
+        return plansError(error);
+      }
+    },
+    async remove(id: string) {
+      try {
+        return await call<Plan>(`/admin/plans/${id}`, { method: 'DELETE' });
+      } catch (error) {
+        return plansError(error);
+      }
+    },
+  };
+
   return {
     async signIn(email, password) {
       // Sign-in never sends the current token and never clears it on failure:
@@ -228,5 +273,6 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     slides,
     catalog,
     audit,
+    plans,
   };
 }

@@ -9,6 +9,13 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Admin plans and limits (#27): platform admin now has a Plans and limits
+  section — create and edit plan definitions (features on/off, numeric
+  limits, blank = unlimited), choose the default plan guests get, and
+  deactivate/reactivate plans, behind the `plans:write` permission with
+  every change audit-logged and versioned. Seeded Free/Pro defaults match
+  the entitlements seed; the store is in memory until the shared database
+  binding lands, so edits do not yet reach phones.
 - Sign-out now asks first: the confirmation explains that your workouts,
   templates and exercises stay on this device and come back when you sign
   in again with the same account, in English and Arabic.

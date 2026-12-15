@@ -17,6 +17,7 @@ import {
 } from './modules/admin-auth/repository';
 import { createAdminAuthService, type AdminAuthService } from './modules/admin-auth/service';
 import { createAuditLog, type AuditLog } from './modules/audit/log';
+import { createPlanService, type PlanService } from './modules/plans/service';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
@@ -26,6 +27,8 @@ export interface Deps {
   adminAuthRepository: AdminAuthRepository;
   /** Audit trail for admin mutations (#27); bounded, in-memory until Postgres. */
   audit: AuditLog;
+  /** Plan definitions (#27 plans/limits); seeded in-memory until Postgres. */
+  plans: PlanService;
   /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
   appEnv: string;
 }
@@ -120,5 +123,9 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     adminAuth,
     adminAuthRepository,
     audit: createAuditLog(),
+    // Plans/limits (#27): seeded in-memory like catalog, dev/test only. The
+    // shared Postgres binding is what makes an admin edit reach the
+    // entitlements API; until then the seeds match and can drift.
+    plans: createPlanService(),
   };
 };

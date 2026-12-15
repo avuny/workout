@@ -17,6 +17,7 @@ import { registerRoutes, type AuthVariables } from '../../route-builder';
 import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
 import { createAdminAuthService } from '../admin-auth/service';
 import { createAuditLog } from '../audit/log';
+import { createPlanService } from '../plans/service';
 import { adminCatalogRoutes } from './routes';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
@@ -32,6 +33,7 @@ function deps(): Deps {
       storage: new InMemorySlideImageStorage(),
     }),
     audit: createAuditLog(),
+    plans: createPlanService(),
     catalog: createCatalogService({
       repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
     }),
