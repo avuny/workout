@@ -21,7 +21,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 `[-]` not applicable (say why)
 
 ## Next action
-> Owner decisions: device kill/relaunch + offline-relaunch captures (record or waive to the `dev`→`main` release gate), real email provider, Postgres. Then extensions #5 → #4 → #6 → #7.
+> Resend mailer PR (owner decision 2026-12-15) → independent review + exact-head CI → merge; Khaled sets `RESEND_API_KEY`/`EMAIL_FROM` and verifies a sending domain at deploy. Then extensions #5 → #4 → #6 → #7.
 
 ## Status board
 | Phase | Title | Tasks | Gate | Status |
@@ -46,7 +46,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | Item | Owner | Need | Proposed default | Meanwhile |
 |---|---|---|---|---|
 | Device captures | Khaled | record, or waive in writing to `dev`→`main` gate | waive to release gate | extensions proceed |
-| Email provider | Khaled | name the provider and sending identity plus the credential the worker uses | keep the stub: no mail is sent, every response reports `verificationEmailSent: false` and the UI says so; the OTP is only visible in dev/test | honest stub, UI says not sent |
+| Email provider | Khaled | Resend chosen 2026-12-15; set `RESEND_API_KEY` + `EMAIL_FROM` and verify a sending domain (SPF/DKIM) at deploy — `onboarding@resend.dev` only reaches the account owner's inbox | Resend mailer behind `OtpMailer` port, fail-closed without config outside local dev | PR in flight; stub remains local-only |
 | Postgres | Khaled | provision `DATABASE_URL` | none | in-memory dev/test only, fail closed in production |
 
 ## Decision log
@@ -55,6 +55,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | D1 | Email verification by OTP, books auth logic reused | applied | Khaled · 2026-12-11 |
 | D2 | Orval generated clients restored (books keep-list) | applied | Khaled · 2026-12-11 |
 | D3 | Codex removed as merge gate; agent-011 approval suffices for `dev` | applied | Khaled · 2026-12-11 |
+| D4 | Resend is the OTP email provider; Khaled sets secrets + verifies domain at deploy | applied | Khaled · 2026-12-15 |
 
 ## Deviations
 None recorded. Log any difference from `spec.md` here; never silently

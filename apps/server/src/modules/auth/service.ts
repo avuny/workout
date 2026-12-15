@@ -215,14 +215,24 @@ export function createAuthService(deps: {
     }
     const attempts = await deps.repository.incrementOtpAttempts(row.id);
     if (attempts > OTP_MAX_ATTEMPTS) {
-      await deps.repository.consumeOtp(row.id, at, false);
+      // CAS close: if a concurrent verify already consumed the code, this
+      // challenge is spent either way — report expiry, not attempts.
+      const closed = await deps.repository.consumeOtp(row.id, at, false);
+      if (!closed) {
+        throw new AuthServiceError('OTP_EXPIRED', 400, 'This code has expired. Request a new one.');
+      }
       throw new AuthServiceError('OTP_ATTEMPTS_EXCEEDED', 429, 'Too many incorrect attempts.');
     }
     const candidate = await hashOtpCode(otpSecret, row.id, code);
     if (!timingSafeEqualHex(candidate, row.otpHash)) {
       throw new AuthServiceError('OTP_INVALID', 400, 'The code is incorrect.');
     }
-    await deps.repository.consumeOtp(row.id, at, true);
+    // Compare-and-set consume: exactly one concurrent verify of a valid
+    // code wins; the loser sees the code as already used.
+    const consumed = await deps.repository.consumeOtp(row.id, at, true);
+    if (!consumed) {
+      throw new AuthServiceError('OTP_EXPIRED', 400, 'This code has expired. Request a new one.');
+    }
     return row;
   }
 

@@ -19,7 +19,16 @@ export type StoredClaim = {
 
 export interface GuestClaimRepository {
   find(type: string, clientId: string): Promise<StoredClaim | null>;
-  save(claim: StoredClaim): Promise<void>;
+  /**
+   * Monotonic compare-and-set save: applies only if no row exists, or the
+   * existing row belongs to the same user and this claim's
+   * clientUpdatedAt is strictly newer. Returns the applied claim, or
+   * null when nothing moved (a concurrent claim won, or another account
+   * owns the row). Postgres impl must enforce this in the upsert itself
+   * (conditional ON CONFLICT ... WHERE ... RETURNING), not by reading
+   * first — agent-011 review of #49, F2.
+   */
+  save(claim: StoredClaim): Promise<StoredClaim | null>;
 }
 
 export class InMemoryGuestClaimRepository implements GuestClaimRepository {
@@ -31,7 +40,17 @@ export class InMemoryGuestClaimRepository implements GuestClaimRepository {
     return this.byClient.get(InMemoryGuestClaimRepository.key(type, clientId)) ?? null;
   }
   async save(claim: StoredClaim) {
-    this.byClient.set(InMemoryGuestClaimRepository.key(claim.type, claim.clientId), claim);
+    const key = InMemoryGuestClaimRepository.key(claim.type, claim.clientId);
+    const current = this.byClient.get(key);
+    if (
+      current &&
+      (current.userId !== claim.userId ||
+        claim.clientUpdatedAt.getTime() <= current.clientUpdatedAt.getTime())
+    ) {
+      return null;
+    }
+    this.byClient.set(key, claim);
+    return claim;
   }
 }
 
@@ -62,7 +81,7 @@ export function createGuestClaimService(deps: {
       );
 
       const results: GuestClaimResponse['results'] = [];
-      const toSave: StoredClaim[] = [];
+      const toSave: Array<{ index: number; base: { type: GuestClaimResponse['results'][number]['type']; clientId: string }; claim: StoredClaim }> = [];
       parsed.data.entities.forEach((entry, index) => {
         const current = existing[index] ?? null;
         const base = { type: entry.type, clientId: entry.clientId };
@@ -74,7 +93,11 @@ export function createGuestClaimService(deps: {
         }
         const incoming = new Date(entry.updatedAt);
         if (!current || incoming.getTime() > current.clientUpdatedAt.getTime()) {
-          toSave.push({ userId, ...base, clientUpdatedAt: incoming, claimedAt: now() });
+          toSave.push({
+            index,
+            base,
+            claim: { userId, ...base, clientUpdatedAt: incoming, claimedAt: now() },
+          });
           results.push({ ...base, status: 'claimed' satisfies GuestClaimStatus });
         } else if (incoming.getTime() === current.clientUpdatedAt.getTime()) {
           results.push({ ...base, status: 'already-claimed' satisfies GuestClaimStatus });
@@ -83,7 +106,21 @@ export function createGuestClaimService(deps: {
         }
       });
 
-      for (const claim of toSave) await deps.repository.save(claim);
+      for (const { index, base, claim } of toSave) {
+        const applied = await deps.repository.save(claim);
+        if (applied) continue;
+        // A concurrent claim landed between our read and save and the
+        // monotonic save refused to move the row backwards. Report what
+        // actually holds now instead of the stale read.
+        const current = await deps.repository.find(claim.type, claim.clientId);
+        const status: GuestClaimStatus =
+          !current || current.userId !== userId
+            ? 'conflict'
+            : claim.clientUpdatedAt.getTime() === current.clientUpdatedAt.getTime()
+              ? 'already-claimed'
+              : 'kept-remote';
+        results[index] = { ...base, status };
+      }
       return { results };
     },
   };

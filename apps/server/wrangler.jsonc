@@ -1,8 +1,16 @@
 {
   "name": "workout-server",
   "main": "src/index.ts",
-  "compatibility_date": "2025-01-01"
-  // No APP_ENV here: top-level vars ship on `wrangler deploy`. Dev binds
-  // APP_ENV=development via the dev script (--var), so a deploy has no
-  // APP_ENV and fails closed until real providers are bound.
+  "compatibility_date": "2025-06-01",
+  // No nodejs_compat: the Neon HTTP driver and Resend mailer are plain
+  // fetch, so nothing Node-specific enters the Worker.
+  // APP_ENV is a plain var, safe to commit: this Worker IS the
+  // production backend. The dev script overrides it with
+  // --var APP_ENV:development. Secrets (DATABASE_URL, OTP_SECRET,
+  // RESEND_API_KEY, EMAIL_FROM) are set by the owner with
+  // `wrangler secret put` and never committed — see docs/deploy.md
+  // and apps/server/.env.example.
+  "vars": {
+    "APP_ENV": "production"
+  }
 }

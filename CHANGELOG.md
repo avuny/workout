@@ -9,6 +9,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Backend deploy readiness (Cloudflare Worker + Neon): Drizzle
+  auth/guest-claim repositories on the Neon HTTP driver, Resend OTP
+  mailer, named fail-closed production env validation, `/health`
+  database readiness, `.env.example` files, and the owner deploy
+  checklist in `docs/deploy.md`. The owner sets secrets and deploys.
 - Mobile forgot-password screen (#45): "Forgot password" on sign-in opens a
   reset flow (email/username, then the 6-digit code and a new password)
   wired to the existing server OTP reset, which signs out other sessions.

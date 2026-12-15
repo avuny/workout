@@ -1,5 +1,11 @@
+import { createDb, sql } from '@avuny/workout-db';
 import { InMemoryAuthRepository } from './modules/auth/repository';
-import { createAuthService, type AuthService, type OtpMailer } from './modules/auth/service';
+import {
+  DrizzleAuthRepository,
+  DrizzleGuestClaimRepository,
+} from './modules/auth/drizzle-repository';
+import { selectOtpMailer } from './modules/auth/resend-mailer';
+import { createAuthService, type AuthService } from './modules/auth/service';
 import {
   InMemorySlideImageStorage,
   InMemorySlideRepository,
@@ -19,27 +25,36 @@ export interface Deps {
   authService: AuthService;
   slides: SlideService;
   catalog: CatalogService;
+  /** Extra CORS origins from CORS_ORIGINS (comma-separated), may be empty. */
+  corsOrigins: string[];
+  /** Readiness probe for /health: 'memory' locally, DB ping in production. */
+  checkDb: () => Promise<'memory' | 'up' | 'down'>;
 }
 
+/**
+ * Every variable the server reads. Names only — values are set by the
+ * owner (docs/deploy.md, apps/server/.env.example). Secrets go through
+ * `wrangler secret put`, never into wrangler.jsonc or the repo.
+ */
 export interface ServerEnv {
   APP_ENV?: string;
   NODE_ENV?: string;
+  /** Neon pooled connection string. Secret. Required in production. */
   DATABASE_URL?: string;
-  EMAIL_PROVIDER?: string;
+  /** HMAC key for OTP codes, min 32 chars. Secret. Required in production. */
   OTP_SECRET?: string;
+  /** Resend API key. Secret. Required in production. */
+  RESEND_API_KEY?: string;
+  /** Verified Resend sender. Set by owner (secret put). Required in production. */
+  EMAIL_FROM?: string;
+  /** Optional; if set must be "resend" (the only provider). */
+  EMAIL_PROVIDER?: string;
+  /** Comma-separated extra browser origins for CORS. Plain var, optional. */
+  CORS_ORIGINS?: string;
 }
 
 const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
-
-/**
- * STUB mailer for explicit development/test only: no email provider is
- * configured yet (owner/provider decision pending). It records nothing and
- * logs neither the address nor the token.
- */
-const stubOtpMailer: OtpMailer = {
-  // Honest stub: reports not-sent so API/UI never claim delivery (Codex B5).
-  async sendOtpEmail(): Promise<boolean> { return false; },
-};
+const OTP_SECRET_MIN_LENGTH = 32;
 
 function processEnv(): ServerEnv {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
@@ -48,47 +63,100 @@ function processEnv(): ServerEnv {
     APP_ENV: env?.APP_ENV,
     NODE_ENV: env?.NODE_ENV,
     DATABASE_URL: env?.DATABASE_URL,
-    EMAIL_PROVIDER: env?.EMAIL_PROVIDER,
     OTP_SECRET: env?.OTP_SECRET,
+    RESEND_API_KEY: env?.RESEND_API_KEY,
+    EMAIL_FROM: env?.EMAIL_FROM,
+    EMAIL_PROVIDER: env?.EMAIL_PROVIDER,
+    CORS_ORIGINS: env?.CORS_ORIGINS,
   };
 }
 
+function parseCorsOrigins(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}
+
 /**
- * Fail closed: the in-memory repository and stub mailer are dev/test only.
- * Outside an explicit development/test environment this throws instead of
- * silently serving accounts/sessions from per-isolate memory. Production
- * stays blocked until Postgres (DATABASE_URL + Drizzle repository) and a
- * real email provider are provisioned and bound here.
+ * Fail closed with named variables (books POS_PIN_PEPPER lesson: a
+ * generic 500 after deploy helps nobody). Production binds the Drizzle
+ * repositories on Neon and the Resend mailer; anything missing or too
+ * short is named in the error, values never are. Local dev/test keeps
+ * the in-memory repository and stub mailer.
  */
 export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   const appEnv = (env.APP_ENV ?? env.NODE_ENV ?? '').toLowerCase();
-  if (!LOCAL_ENVS.has(appEnv)) {
+  const corsOrigins = parseCorsOrigins(env.CORS_ORIGINS);
+  const slides = createSlideService({
+    repository: new InMemorySlideRepository(),
+    storage: new InMemorySlideImageStorage(),
+  });
+  const catalog = createCatalogService({
+    repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
+  });
+
+  if (LOCAL_ENVS.has(appEnv)) {
+    return {
+      authService: createAuthService({
+        repository: new InMemoryAuthRepository(),
+        // Honest stub unless Resend is fully configured locally.
+        mailer: selectOtpMailer(env, true),
+        otpSecret: env.OTP_SECRET,
+      }),
+      slides,
+      catalog,
+      corsOrigins,
+      checkDb: async () => 'memory',
+    };
+  }
+
+  if (appEnv !== 'production') {
     throw new Error(
-      'Refusing to start: no production auth repository/email provider is bound. ' +
-        'Set APP_ENV=development for local dev/test, or provision Postgres ' +
-        '(DATABASE_URL) and an email provider and bind them in createDeps().',
+      'Refusing to start: APP_ENV is unset or unrecognised. Set APP_ENV=production ' +
+        'for the deployed Worker (wrangler.jsonc vars) or APP_ENV=development for local dev.',
     );
   }
+
+  const missing: string[] = [];
+  if (!env.DATABASE_URL) missing.push('DATABASE_URL');
+  if (!env.OTP_SECRET) missing.push('OTP_SECRET');
+  if (!env.RESEND_API_KEY) missing.push('RESEND_API_KEY');
+  if (!env.EMAIL_FROM) missing.push('EMAIL_FROM');
+  if (missing.length > 0) {
+    throw new Error(
+      `Refusing to start: missing required production variables: ${missing.join(', ')}. ` +
+        'Set each with `wrangler secret put <NAME>` (see docs/deploy.md).',
+    );
+  }
+  if ((env.OTP_SECRET as string).length < OTP_SECRET_MIN_LENGTH) {
+    throw new Error(
+      `Refusing to start: OTP_SECRET must be at least ${OTP_SECRET_MIN_LENGTH} characters. ` +
+        'Generate a fresh one (docs/deploy.md) and set it with `wrangler secret put OTP_SECRET`.',
+    );
+  }
+
+  const db = createDb(env.DATABASE_URL as string);
   return {
     authService: createAuthService({
-      repository: new InMemoryAuthRepository(),
-      mailer: stubOtpMailer,
+      repository: new DrizzleAuthRepository(db),
+      claimRepository: new DrizzleGuestClaimRepository(db),
+      mailer: selectOtpMailer(env, false),
       otpSecret: env.OTP_SECRET,
     }),
-    // Onboarding slides (#10): in-memory repository and the local image
-    // storage adapter. No database and no upload provider are provisioned,
-    // and none may be invented here. The provider choice is an open
-    // decision; when it is made, the real SlideImageStorage is bound in
-    // this function and nothing else changes.
-    slides: createSlideService({
-      repository: new InMemorySlideRepository(),
-      storage: new InMemorySlideImageStorage(),
-    }),
-    // Exercise catalog (#11): seeded in-memory repository, dev/test only
-    // like slides. Postgres binding waits on provisioning; the seed IDs
-    // match the mobile bundled seed so deltas update local rows in place.
-    catalog: createCatalogService({
-      repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
-    }),
+    // Slides/catalog stay seeded in-memory for this deploy: catalog is
+    // read-only seed data; slide writes do not persist yet (image
+    // storage provider still undecided). Named in docs/deploy.md.
+    slides,
+    catalog,
+    corsOrigins,
+    checkDb: async () => {
+      try {
+        await db.execute(sql`select 1`);
+        return 'up';
+      } catch {
+        return 'down';
+      }
+    },
   };
 };
