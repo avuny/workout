@@ -17,6 +17,7 @@ import {
 } from './modules/admin-auth/repository';
 import { createAdminAuthService, type AdminAuthService } from './modules/admin-auth/service';
 import { createAuditLog, type AuditLog } from './modules/audit/log';
+import { createOverrideService, type OverrideService } from './modules/overrides/service';
 import { createPlanService, type PlanService } from './modules/plans/service';
 
 // Single composition root. Wire db/services here; no per-module deps files.
@@ -29,6 +30,8 @@ export interface Deps {
   audit: AuditLog;
   /** Plan definitions (#27 plans/limits); seeded in-memory until Postgres. */
   plans: PlanService;
+  /** Per-user overrides (#15 slice 4); in-memory until the `0005` binding. */
+  overrides: OverrideService;
   /** Resolved APP_ENV, so callers can tell a local run from a deployed one. */
   appEnv: string;
 }
@@ -107,6 +110,7 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     );
   }
 
+  const plans = createPlanService();
   return {
     appEnv,
     slides: createSlideService({
@@ -126,6 +130,7 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     // Plans/limits (#27): seeded in-memory like catalog, dev/test only. The
     // shared Postgres binding is what makes an admin edit reach the
     // entitlements API; until then the seeds match and can drift.
-    plans: createPlanService(),
+    plans,
+    overrides: createOverrideService({ plans }),
   };
 };

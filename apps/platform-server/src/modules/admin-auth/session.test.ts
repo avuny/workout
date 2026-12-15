@@ -16,6 +16,7 @@ import { InMemoryAdminAuthRepository } from './repository';
 import { createAdminAuthService } from './service';
 import { createAuditLog } from '../audit/log';
 import { createPlanService } from '../plans/service';
+import { createOverrideService } from '../overrides/service';
 
 const SEED = { email: 'admin@example.com', password: 'correct horse battery' };
 const image = {
@@ -34,6 +35,7 @@ function clockedDeps(): { deps: Deps; advance: (ms: number) => void } {
       adminAuth: createAdminAuthService({ repository: adminAuthRepository, now: () => now }),
       audit: createAuditLog({ now: () => now }),
       plans: createPlanService(),
+    overrides: createOverrideService({ plans: createPlanService() }),
       slides: createSlideService({
         repository: new InMemorySlideRepository(),
         storage: new InMemorySlideImageStorage(),

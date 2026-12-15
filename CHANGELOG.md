@@ -9,6 +9,13 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Admin per-user entitlement overrides (#15 slice 4): platform admin API
+  can now grant one user a plan and/or custom limits with a mandatory
+  expiry, edit or revoke the grant, and preview the effective
+  entitlements that user resolves to, behind the `users:override`
+  permission with every change audit-logged and versioned. The store is
+  in memory until the shared database binding lands, so grants do not
+  yet reach phones.
 - Admin plans and limits (#27): platform admin now has a Plans and limits
   section — create and edit plan definitions (features on/off, numeric
   limits, blank = unlimited), choose the default plan guests get, and
