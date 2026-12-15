@@ -9,6 +9,13 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Backend deploy readiness (Cloudflare Worker + Neon): Drizzle
+  auth/guest-claim repositories on the Neon HTTP driver, Resend OTP
+  mailer, named fail-closed production env validation, `/health`
+  database readiness, `.env.example` files, and the owner deploy
+  checklist in `docs/deploy.md`. The owner sets secrets and deploys.
+
+### Added
 - Slice 1 saved accounts (#26, PR pending): the sign-in screen offers up to
   three previously used accounts as one tap, and each can be removed. Only
   the identity is stored locally (email, username, last used); no token or

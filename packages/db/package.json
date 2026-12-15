@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
-    "drizzle-orm": "^0.38.0",
-    "postgres": "^3.4.5"
+    "@neondatabase/serverless": "^1.0.0",
+    "drizzle-orm": "^0.38.0"
   },
   "devDependencies": {
     "typescript": "~6.0.2",

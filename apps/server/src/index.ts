@@ -8,8 +8,19 @@ import { registerRoutes, type AuthVariables } from './route-builder';
 
 export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
-  app.use('*', cors({ origin: ['http://localhost:8081', 'http://127.0.0.1:8081'] }));
-  app.get('/health', (c) => c.json({ ok: true }));
+  app.use(
+    '*',
+    cors({
+      origin: ['http://localhost:8081', 'http://127.0.0.1:8081', ...deps.corsOrigins],
+    }),
+  );
+  // Liveness + readiness: db is 'memory' locally, 'up'/'down' in
+  // production (Neon ping). 503 when the database is unreachable so a
+  // deploy smoke check cannot pass against a dead backend.
+  app.get('/health', async (c) => {
+    const db = await deps.checkDb();
+    return c.json({ ok: db !== 'down', db }, db === 'down' ? 503 : 200);
+  });
   registerRoutes(app, authRoutes(deps.authService), {
     authenticate: async (c) => {
       const session = await deps.authService.authenticate(bearerToken(c));
@@ -23,11 +34,21 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
 }
 
 // Build lazily from Worker bindings so `wrangler dev --var APP_ENV:development`
-// reaches createDeps(); a deploy without APP_ENV fails closed on first request.
+// reaches createDeps(). A misconfigured deploy fails loudly: the boot
+// error names the missing variables (never values) in the response and
+// the Worker log instead of a generic 500.
 let workerApp: Hono<{ Variables: AuthVariables }> | null = null;
 export default {
   fetch(request: Request, env: ServerEnv): Promise<Response> {
-    workerApp ??= createApp(createDeps(env));
+    try {
+      workerApp ??= createApp(createDeps(env));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Server misconfigured.';
+      console.error(message);
+      return Promise.resolve(
+        Response.json({ ok: false, error: message }, { status: 500 }),
+      );
+    }
     return Promise.resolve(workerApp.fetch(request, env));
   },
 };
