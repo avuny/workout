@@ -8,8 +8,6 @@ on:
         description: API base URL baked into the APK
         default: https://workout-server.khaledeveloper.workers.dev
         required: true
-  push:
-    branches: [ci/android-apk-live]
 permissions:
   contents: read
 jobs:
