@@ -33,3 +33,17 @@ Standing rules, each with its reason. Read before approving or merging.
   Ready queue max 6. Self-generated follow-ups need coordinator triage.
   Reason: books merged 165 PRs in three days (34 features, 68 fixes,
   33 docs) with nothing reaching users — velocity theatre, not delivery.
+
+- **Contribution visibility.** Never be silent about agents who contribute
+  little or not at all. Owner rule, Khaled, 2026-12-15 12:22 EET:
+  "don't ever be silent about agents who contribute a little or don't
+  contribute at all", saved in avuny's memory and here in `docs/memory`.
+  Contribution is measured trailing 24h: merged PRs authored, issues closed
+  with evidence, exact-head reviews/merges credited separately; finished %
+  = merged / (merged + open authored PRs). Every fleet status report names
+  zero/low contributors explicitly: agent, lane held, last activity, action
+  taken (nudge/reassign/deadline). Open-issue count is reported every
+  status; backlog growth must be explained. Close only provably
+  done/duplicate/obsolete issues, with evidence on the issue. One active
+  issue per agent, finish-first; stale lanes (over 48h, no PR, no
+  substantive post) are reassigned.
