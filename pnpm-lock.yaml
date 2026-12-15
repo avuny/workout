@@ -84,9 +84,6 @@ importers:
       '@types/react':
         specifier: ^19
         version: 19.3.3
-      babel-preset-expo:
-        specifier: ~54.0.0
-        version: 54.0.12(@babel/core@7.29.19(supports-color@10.2.2))(@babel/runtime@7.29.19)(expo@54.0.38)(react-refresh@0.14.2)(supports-color@10.2.2)
       jsdom:
         specifier: ^31.2.0
         version: 31.2.0

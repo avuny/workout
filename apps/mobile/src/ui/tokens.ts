@@ -23,55 +23,110 @@ export const lineHeight = { caption: 16, body: 20, title: 24, heading: 32, displ
 
 export const border = { hairline: 1, thick: 2 } as const;
 
-/** Semantic colours. Every surface a screen can paint comes from here. */
-export interface Palette {
-  background: string;
-  card: string;
-  muted: string;
-  border: string;
-  foreground: string;
-  mutedForeground: string;
-  primary: string;
-  primaryForeground: string;
-  destructive: string;
-  destructiveTint: string;
-  success: string;
-  ring: string;
-  /** Modal and sheet backdrop. Same name in both palettes, different weight. */
-  overlay: string;
-}
+/**
+ * Semantic colours, one role per thing a screen can paint. The names are the
+ * roles the CSS and the spec use (docs/modules/design-system/theme.css), so a
+ * component, a class and a token cannot drift into three vocabularies.
+ *
+ * Values are the spec's, and where the spec departs from the mockups it says
+ * why: a compliant accent text role is darker than the screenshots, because
+ * the mockups themselves sit under 4.5:1 there.
+ */
+export const lightPalette = {
+  background: '#FAFAF8',
+  foreground: '#151513', // 17.50 on background
+  card: '#FFFFFF',
+  cardForeground: '#151513', // 18.28 on card
+  popover: '#FFFFFF',
+  popoverForeground: '#151513',
+  muted: '#F1F2ED',
+  mutedForeground: '#656762', // 5.48 on background, 5.09 on muted
+  subtleForeground: '#72746E', // CHANGED from #8E908A (3.09 failed) - 4.53 on background
+  brandInk: '#1C1E1B',
+  illustration: '#F8F9F4',
+  border: '#E6E6E4',
+  borderStrong: '#D5D7D0', // DERIVED
+  input: '#F1F2ED',
+  inputBorder: '#8E9481', // NEW - 3.00 on background; inputs had no rest edge
+  ring: '#69A111', // CHANGED from #85CC16 (1.89) - 3.00 on background
+  primary: '#85CC16',
+  primaryForeground: '#0B2500', // 8.32 on primary
+  primaryHover: '#78BA10', // DERIVED
+  primaryText: '#53800E', // NEW - 4.50 on background, 4.71 on card
+  primaryTint: '#E9F3D8',
+  primaryTintForeground: '#0B2500', // NEW - 14.29 on primary-tint, 14.96 on tint-soft
+  primaryTintSoft: '#EEF8DF',
+  primaryBorder: '#739537', // CHANGED from #A8C96E (1.63) - 3.00 on primary-tint
+  destructive: '#C42B32', // 4.71 on destructive-tint, 5.37 on background
+  destructiveForeground: '#FFFFFF', // DERIVED - no solid red fill exists in the design
+  destructiveTint: '#F9E7E6',
+  destructiveBorder: '#F0C9C9', // DERIVED
+  success: '#85CC16',
+  successForeground: '#0B2500', // 14.96 on success-tint
+  successTint: '#EEF8DF',
+  warning: '#B7791F', // DERIVED
+  warningForeground: '#2B1A00', // CHANGED from #FFFFFF - 4.61 on warning
+  hero: '#2F3E1D',
+  heroTo: '#141613',
+  heroForeground: '#FFFFFF', // 11.49 on hero
+  heroMutedForeground: 'rgba(255,255,255,0.72)', // 6.83 composited on hero
+  heroGlow: 'rgba(133,204,22,0.16)',
+  sidebar: '#FFFFFF',
+  sidebarForeground: '#151513',
+  sidebarPrimary: '#E9F3D8',
+  overlay: 'rgba(18,20,16,0.46)',
+  skeleton: '#EEEFEA', // DERIVED
+  skeletonSheen: '#F7F8F4', // DERIVED
+} as const;
 
-export const lightPalette: Palette = {
-  background: '#FFFFFF',
-  card: '#F9FAFB',
-  muted: '#F3F4F6',
-  border: '#E5E7EB',
-  foreground: '#111827',
-  mutedForeground: '#6B7280',
-  primary: '#2563EB',
-  primaryForeground: '#FFFFFF',
-  destructive: '#DC2626',
-  destructiveTint: '#FEF2F2',
-  success: '#059669',
-  ring: '#93C5FD',
-  overlay: 'rgba(0, 0, 0, 0.4)',
+export const darkPalette: Record<keyof typeof lightPalette, string> = {
+  background: '#12140F', // DERIVED
+  foreground: '#F2F4EE', // DERIVED - 16.73 on background
+  card: '#1A1D16', // DERIVED
+  cardForeground: '#F2F4EE', // DERIVED - 15.39 on card
+  popover: '#20241B', // DERIVED
+  popoverForeground: '#F2F4EE', // DERIVED
+  muted: '#23271E', // DERIVED
+  mutedForeground: '#A2A79B', // DERIVED - 7.54 on background, 6.18 on muted
+  subtleForeground: '#808578', // CHANGED from #767B6F (4.27 failed) - 4.89 on background
+  brandInk: '#262B21', // DERIVED - lifted so the tile separates from the page
+  illustration: '#1E2119', // DERIVED - pairs with a 1px border
+  border: '#2C3126', // DERIVED
+  borderStrong: '#3C4334', // DERIVED
+  input: '#23271E', // DERIVED
+  inputBorder: '#5A654E', // NEW - 3.01 on background
+  ring: '#9ADE22', // DERIVED - 11.34 on background
+  primary: '#9ADE22', // DERIVED - lifted for contrast on #12140F
+  primaryForeground: '#0B1500', // DERIVED - 11.45 on primary
+  primaryHover: '#A9EA38', // DERIVED
+  primaryText: '#9ADE22', // DERIVED - 11.34 on background, 10.43 on card
+  primaryTint: '#253112', // DERIVED
+  primaryTintForeground: '#CFEA9E', // NEW - 10.42 on primary-tint, 11.64 on tint-soft
+  primaryTintSoft: '#1E2812', // DERIVED
+  primaryBorder: '#5D802B', // CHANGED - 3.01 on primary-tint
+  destructive: '#F2686D', // DERIVED - 5.19 on destructive-tint, 6.16 on background
+  destructiveForeground: '#1A0B0C', // DERIVED
+  destructiveTint: '#3A1A1C', // DERIVED
+  destructiveBorder: '#5A2A2C', // DERIVED
+  success: '#9ADE22', // DERIVED
+  successForeground: '#CFEA9E', // CHANGED from #0B1500 (1.22 failed) - 11.64 on success-tint
+  successTint: '#1E2812', // DERIVED
+  warning: '#E0A33C', // DERIVED
+  warningForeground: '#1A1204', // DERIVED - 8.37 on warning
+  hero: '#1C2613', // DERIVED
+  heroTo: '#0C0E09', // DERIVED
+  heroForeground: '#F4F6F0', // DERIVED - 14.44 on hero
+  heroMutedForeground: 'rgba(244,246,240,0.7)', // DERIVED - 7.77 composited
+  heroGlow: 'rgba(154,222,34,0.14)', // DERIVED
+  sidebar: '#16190F', // DERIVED
+  sidebarForeground: '#F2F4EE', // DERIVED
+  sidebarPrimary: '#253112', // DERIVED
+  overlay: 'rgba(0,0,0,0.62)', // DERIVED
+  skeleton: '#23271E', // DERIVED
+  skeletonSheen: '#2B3025', // DERIVED
 };
 
-export const darkPalette: Palette = {
-  background: '#0B0F19',
-  card: '#111827',
-  muted: '#1F2937',
-  border: '#1F2937',
-  foreground: '#F9FAFB',
-  mutedForeground: '#9CA3AF',
-  primary: '#3B82F6',
-  primaryForeground: '#0B0F19',
-  destructive: '#F87171',
-  destructiveTint: '#3F1D1D',
-  success: '#34D399',
-  ring: '#1D4ED8',
-  overlay: 'rgba(0, 0, 0, 0.6)',
-};
+export type Palette = { [K in keyof typeof lightPalette]: string };
 
 export interface Theme {
   scheme: 'light' | 'dark';
