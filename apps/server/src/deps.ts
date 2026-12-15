@@ -19,12 +19,18 @@ import {
   createCatalogService,
   type CatalogService,
 } from '@avuny/workout-catalog';
+import { InMemoryEntitlementsRepository } from './modules/entitlements/repository';
+import {
+  createEntitlementsService,
+  type EntitlementsService,
+} from './modules/entitlements/service';
 
 // Single composition root. Wire db/services here; no per-module deps files.
 export interface Deps {
   authService: AuthService;
   slides: SlideService;
   catalog: CatalogService;
+  entitlements: EntitlementsService;
   /** Extra CORS origins from CORS_ORIGINS (comma-separated), may be empty. */
   corsOrigins: string[];
   /** Readiness probe for /health: 'memory' locally, DB ping in production. */
@@ -95,6 +101,12 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   const catalog = createCatalogService({
     repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
   });
+  // Seeded in-memory (Free/Pro defaults) until the plans/overrides
+  // server migration is allocated on #18 and the Postgres repository
+  // binds here — same pattern as catalog/slides meanwhile.
+  const entitlements = createEntitlementsService({
+    repository: new InMemoryEntitlementsRepository(),
+  });
 
   if (LOCAL_ENVS.has(appEnv)) {
     return {
@@ -106,6 +118,7 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
       }),
       slides,
       catalog,
+      entitlements,
       corsOrigins,
       checkDb: async () => 'memory',
     };
@@ -149,6 +162,7 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     // storage provider still undecided). Named in docs/deploy.md.
     slides,
     catalog,
+    entitlements,
     corsOrigins,
     checkDb: async () => {
       try {

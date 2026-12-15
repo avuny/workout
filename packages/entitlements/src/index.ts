@@ -70,7 +70,15 @@ export function resolveEntitlements(input: ResolveEntitlementsInput): Entitlemen
             o.revokedAt === null &&
             new Date(o.expiresAt).getTime() > now.getTime(),
         )
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        // Latest created wins; identical createdAt (same-millisecond
+        // grants) tie-breaks deterministically on updatedAt, then id,
+        // so resolution never depends on repository row order.
+        .sort(
+          (a, b) =>
+            a.createdAt.localeCompare(b.createdAt) ||
+            a.updatedAt.localeCompare(b.updatedAt) ||
+            a.id.localeCompare(b.id),
+        );
   const override = active[active.length - 1];
 
   if (!override) {
