@@ -318,3 +318,32 @@ describe('migration v4 wiring', () => {
     expect(v4!.sql.trim()).toBe(EXERCISES_MIGRATION_V4_SQL.trim());
   });
 });
+
+describe('custom exercise creation (#12)', () => {
+  it('persists offline, lists for its owner only, survives a new repository (restart)', async () => {
+    const db = new DatabaseSync(':memory:');
+    const repo = createSqliteExerciseRepository(adapter(db));
+    await repo.ensureSchema();
+    await repo.ensureCatalogSeeded(NOW);
+    await repo.createCustom(customExercise('custom-1'));
+
+    const mine = await repo.list('01900000-0000-4000-8000-000000000099');
+    expect(mine.some((row) => row.id === 'custom-1' && row.isCustom)).toBe(true);
+    const other = await repo.list('someone-else');
+    expect(other.some((row) => row.id === 'custom-1')).toBe(false);
+    const guest = await repo.list(null);
+    expect(guest.some((row) => row.id === 'custom-1')).toBe(false);
+
+    // Restart: a fresh repository over the same DB still sees it.
+    const restarted = createSqliteExerciseRepository(adapter(db));
+    const afterRestart = await restarted.list(
+      '01900000-0000-4000-8000-000000000099',
+    );
+    expect(afterRestart.find((row) => row.id === 'custom-1')?.name).toBe(
+      'My Custom Press',
+    );
+    await expect(
+      repo.createCustom({ ...customExercise('x'), isCustom: false }),
+    ).rejects.toThrow('not-custom');
+  });
+});

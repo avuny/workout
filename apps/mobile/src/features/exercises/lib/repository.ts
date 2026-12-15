@@ -24,6 +24,12 @@ export interface ExerciseRepository {
   recents(ownerUserId: string | null): Promise<ExerciseRecents>;
   recordView(exerciseId: string, viewedAt: string): Promise<void>;
   /**
+   * Persists a custom exercise (#12) in the local DB. The row is
+   * owner-scoped by its ownerUserId (guest = null) and lists/searches
+   * alongside catalog rows for that owner only.
+   */
+  createCustom(exercise: LocalExercise): Promise<void>;
+  /**
    * Cached image file URI for the exercise, or null for placeholder.
    * A hit stamps last-accessed at `accessedAt` so eviction is truly
    * least-recently-used, not download order.
@@ -46,13 +52,20 @@ export function createSeedExerciseRepository(
   seed: readonly LocalExercise[] = CATALOG_SEED,
 ): ExerciseRepository {
   const recents: Record<string, string> = {};
+  const rows: LocalExercise[] = [...seed];
   return {
     async list(ownerUserId) {
-      return seed.filter((row) => isVisibleToOwner(row, ownerUserId));
+      return rows.filter((row) => isVisibleToOwner(row, ownerUserId));
+    },
+    async createCustom(exercise) {
+      if (!exercise.isCustom) throw new Error('not-custom');
+      if (rows.some((row) => row.id === exercise.id))
+        throw new Error('duplicate-id');
+      rows.push(exercise);
     },
     async recents(ownerUserId) {
       const visible = new Set(
-        seed
+        rows
           .filter((row) => isVisibleToOwner(row, ownerUserId))
           .map((row) => row.id),
       );
