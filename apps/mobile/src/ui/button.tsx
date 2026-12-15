@@ -59,7 +59,7 @@ export function Button({
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={variant === 'primary' ? theme.color.primaryText : theme.color.text}
+            color={variant === 'primary' ? theme.color.primaryForeground : theme.color.text}
           />
         ) : null}
         <Text variant="title" tone={textTone} style={styles.label}>

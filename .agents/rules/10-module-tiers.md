@@ -23,7 +23,10 @@ route-builder cannot express the flow.
   defined once and mapped to HTTP once.
 - One composition root per server (`src/deps.ts`). No lazy-singleton proxies,
   no per-module DI ceremony.
-- Explicit imports; colocation; no barrels except package entry points.
+- Explicit imports; colocation. Server packages have no barrels except their
+  package entry points; mobile features barrel per folder (`index.ts`) because
+  their public surface is the only way other code may import them
+  (`apps/mobile/AGENTS.md`).
 - Every query scoped to the authenticated user (or admin, on platform).
 - Permissions/feature keys come from contracts/entitlements, never restated
   as local string files and never derived from plan names.
