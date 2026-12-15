@@ -27,8 +27,13 @@ admin UI overrides screen (slice 5, PR #64 merged to `dev`
 slice 6: plans/overrides persistence on reserved server `0005`
 (shared `PlansRepository` in `packages/db`; platform-server binds
 Postgres when `DATABASE_URL` is set, apps/server production reads the
-same tables, one shared config version). Then server-side over-limit
-rejection and the end-to-end acceptance demo on the exact merged
+same tables, one shared config version). This PR is slice 7: server-side over-limit
+rejection guard (`assertWithinLimit` on the entitlements service,
+typed `LIMIT_EXCEEDED`/403) proven by service tests. Named
+remainder: no server write route for templates/custom
+exercises/workouts exists yet, so the guard's binding point is the
+future sync push endpoint (#16 remainder) — no live write rejection
+is claimed. Then the end-to-end acceptance demo on the exact merged
 head. No ticket ticked yet: the merged-head demo is still owed and
 applying `0005` to Neon is the owner's deploy step, so nothing is
 claimed shipped.
@@ -136,3 +141,16 @@ claimed shipped.
   contracts 7 files/37 tests, platform-server 9 files/62 tests,
   server 10 files/81 tests, `tsc --noEmit` clean in all five,
   ESLint clean on `packages/db`. Exact-head CI evidence on the PR.
+- 15 Dec 2026: server-side over-limit guard (slice 7) local
+  evidence: service tests 8/8 (below cap allowed; at/over cap
+  rejected with exact `LIMIT_EXCEEDED`/403/`limit`/`cap`/`count`
+  and stable error body; `null` cap unlimited at count 10,000;
+  override-raised cap honoured to the raised cap; expired and
+  revoked overrides not honoured; guest default cap enforced;
+  nonsensical count fails loud). Fail-check: disabling the guard's
+  throw fails 5/8, restored green. Full server/entitlements/
+  contracts suites, typecheck and ESLint results recorded on the
+  PR; exact-head CI evidence there. Not claimed: live rejection of
+  a real write route (none exists yet; binding point is the future
+  sync push endpoint, #16), Neon `0005` application and Worker
+  redeploy (owner's).
