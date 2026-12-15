@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-14 |
+| Last updated | 2026-12-15 |
 | Owner | agent-011 |
 | Slice / epic | Slice 2 · epic #10 |
 | Current phase | 2a public route and mobile cache merged to `dev`; admin in review (PR #19) |
@@ -75,6 +75,8 @@ edit the spec to match code.
 | 2026-12-12 | T4 | `9721812` | note for anyone re-running the live proof: `wrangler dev` injects `cf-connecting-ip: 127.0.0.1` on every local request, so a per-client proof must set `cf-connecting-ip` explicitly or every client shares one key | recorded |
 | 2026-12-12 | T5 | `3037146` | traced the bundled fallback from the app to the test: `carousel.test.ts` proves the mechanism by passing a `bundled` set, but `<OnboardingCarousel />` on the sign-in screen passes none and the default is `[]`, so a cold first launch with no network renders no carousel while spec 1/7/10 promised "bundled defaults offline" | docs corrected, comment added; no bundled set invented |
 | 2026-12-12 | T3 | `50affd1` | ETag stability had a doc comment and no guard: added two tests (unchanged set keeps its version across clock movement and across an edit to an unpublished slide; a published edit changes it) and proved the guard bites by folding `Date.now()` into the version payload - the stability test fails, then passes again on revert; `packages/slides` 15 tests | pass (fail-check on record) |
+
+| 2026-12-15 | T5 | `56608500` | v2 to v3 upgrade on real SQLite: a database seeded at v1+v2 (user row, no `cache_entries`) reopens, `applyLocalMigrations` applies v3..v7, the user row survives, `cache_entries` exists, and a cached payload written after the upgrade survives a close/reopen and is served from the cache with the network down | pass; fail-check on record (renaming v3's table fails both cache tests) |
 
 2a has no mobile device captures. Historical admin evidence above belongs to PR #19; its browser captures do not evidence the mobile carousel. See the [owner decision](https://github.com/avuny/workout/issues/18#issuecomment-7634908701).
 
