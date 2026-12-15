@@ -2,6 +2,8 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { BOUNDARY_ALLOWLIST } from './apps/mobile/eslint-boundary-allowlist.mjs';
+
 export default tseslint.config(
   {
     ignores: [
@@ -25,4 +27,38 @@ export default tseslint.config(
       ],
     },
   },
+
+// Mobile boundary rules (#65 refactor S0). The mobile guide in
+// apps/mobile/AGENTS.md is the rule: only a feature's api entry imports the
+// generated client, and other code imports a feature's index.ts, never its
+// internals. Files that predate the rule are listed in
+// apps/mobile/eslint-boundary-allowlist.mjs and that list only shrinks.
+{
+  files: ['apps/mobile/**/*.{ts,tsx}'],
+  ignores: [
+    'apps/mobile/src/api/**',
+    'apps/mobile/src/features/*/api/**',
+    'apps/mobile/src/features/*/*-api.ts',
+    ...BOUNDARY_ALLOWLIST,
+  ],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: ['**/api/generated', '**/api/mutator', '**/api/config'],
+            message:
+              'Only <feature>-api.ts imports the generated client (apps/mobile/AGENTS.md, API boundary).',
+          },
+          {
+            group: ['**/features/*/**'],
+            message:
+              "Import the feature's index.ts, not its internals (apps/mobile/AGENTS.md, Layout).",
+          },
+        ],
+      },
+    ],
+  },
+},
 );

@@ -1,53 +1,152 @@
-# apps/mobile — agent guide
+# apps/mobile - agent guide
 
-Expo / React Native. Offline-first: the local SQLite database is the source
-of truth; sync runs in the background and only when entitled.
+Expo / React Native. Offline-first: the local SQLite database is the source of
+truth; sync runs in the background and only when entitled.
+
+This file is the rule for the mobile app. Where the app you may be copying from
+does something different from what its own guide says, the guide wins (owner
+direction, 2026-12-16). Structure is judged by this file, not by the tree it
+replaces.
 
 ## Read first
-Root `AGENTS.md`, `docs/spec.md` (Phase 1–2), this app's `README.md`, and
-`.agents/rules/30-sync-entitlements.md`.
+
+Root `AGENTS.md`, `docs/spec.md` (Phase 1-2), this app's `README.md`,
+`.agents/rules/30-sync-entitlements.md`, and `src/features/AGENTS.md` before
+touching any feature.
 
 ## Layout
-- `app/(tabs)/` — Profile, History, Workout, Exercises, Measure. Tab state is
-  preserved across switches; empty states on fresh install.
-- `src/features/<module>/` — feature modules, same pattern as books
-  `apps/web/src/features` (owner direction 2026-12-11): `api/` generated-
-  client calls + validation, `hooks/`, `components/`, `screens/`, `lib/`
-  pure/local-DB logic, `locales/` en/ar when i18n lands, tests colocated
-  beside the code they cover, and an `index.ts` public surface. Routes in
-  `app/` stay thin re-exports/guards; screens and logic live in the module.
-  Cross-feature access goes through the other module's `index.ts`, `src/db`
-  or contracts — never deep imports into another module's internals.
-- `src/db/` — local schema and versioned migrations. Upgrades keep data.
-- `src/sync/` — outbox/change tracking, push/pull engine, conflict handling.
-- `src/entitlements/` — cached entitlements, grace period, limit checks.
 
-## Rules
-- Every screen reads/writes the local DB. No screen awaits the network.
+- `app/` - Expo Router routes only. A route file is a guard, the params, and one
+  screen import. No forms, no mutations, no `useTranslation`, no business logic.
+- `src/features/<feature>/` - one folder per feature, anatomy below.
+- `src/app-shell/` - tab bar, tab icons, empty states: host wiring, not a
+  feature.
+- `src/api/` - generated client, mutator, config. `src/db/` - local schema and
+  versioned migrations. `src/sync/` - outbox, push/pull, conflicts.
+  `src/entitlements/` - cached entitlements, grace period, limit checks.
+  `src/ui/` - the primitive layer (see Components). `src/i18n/` - locale store
+  and the strings target (see i18n).
+
+## Feature anatomy
+
+```
+src/features/<feature>/
+  index.ts            public surface: components and types only, never API hooks
+  types.ts            contract types re-exported, plus UI-only types
+  <feature>-api.ts    the only file in the feature that imports the generated client
+  <feature>-api.test.ts
+  components/         pure views, typed `copy` props, no i18n/API/auth/navigation
+  lib/                pure logic, .test.ts beside each file, never imports the API
+  list/               list view, cards, filters, pagination
+  forms/              copy hook, pure form, container
+  details/            pure detail view, container
+  screens/            the screen a route mounts
+  hooks/              feature queries, mutations, orchestration
+  locales/            en and ar strings for this feature (target: see i18n)
+```
+
+Skip a folder you do not need. Do not create an empty one. Every folder has an
+`index.ts` barrel; the feature root exports components and types only.
+
+Layering, lower never imports higher: `lib/` and `components/` then
+`<feature>-api.ts` then `forms/ list/ details/ screens/` then `index.ts`.
+
+Cross-feature access goes through the other feature's `index.ts`, `src/db` or
+`packages/contracts`. A deep import into another feature's internals is a
+defect, not a shortcut.
+
+## API boundary
+
+Only `<feature>-api.ts` imports the generated client (`src/api/generated`,
+`src/api/mutator`, `src/api/config`). Screens, hooks and components consume
+normalized values from it. No ad hoc `fetch`, no second axios instance, no
+second base URL. `pnpm api:no-bypass` and the lint boundary rule both fail on a
+new direct import, so the allowlist for files that predate this rule can only
+shrink.
+
+## Pure views and containers
+
+A pure view takes already-translated `copy` and data, and knows no i18n, API,
+auth or navigation. A container builds `copy` with `t()`, calls the api layer,
+holds dialog and error state, and is the only one that knows the router. Header
+comments as in the books web guide: `// UI + validation only...` on pure,
+`// Composition only...` on containers.
+
+## Components
+
+Two layers, and the rule is one naming scheme (owner default, 2026-12-16):
+
+- `src/ui/` - primitives. No feature imports, no API imports. Styled with the
+  styling target below.
+- `src/features/<feature>/components/` - composed components for that feature.
+  A component reused by two features moves to `src/ui/`, not to a shared folder
+  inside `features/`.
+
+Naming: kebab-case files, except a component that takes a generic type
+parameter (the react-hook-form wrappers), which is PascalCase. One name per
+concept.
+
+## Styling target: uniwind (rule now, lands in its own stage)
+
+The target is uniwind with Tailwind classes, not `StyleSheet`:
+
+- `metro.config.js` wraps the config with `withUniwindConfig`, pointing at
+  `global.css` and the generated typings.
+- `global.css` imports `tailwindcss` and `uniwind` and declares the tokens as
+  CSS variables for light and dark.
+- Components style through class strings via `cn`, with `cva` for variants. No
+  `StyleSheet.create` in `src/ui` or feature components once the styling stage
+  lands. No raw colours anywhere: semantic tokens only.
+- `src/ui/tokens.ts` stays the single source of the TS-side palette for
+  surfaces that cannot take a class (navigation headers, icons), and a test
+  keeps its colour names equal to the CSS variables.
+
+Until that stage lands, `StyleSheet` in the files that already use it is not a
+defect; adding new ones is.
+
+## i18n target: i18next, one resources file, RTL from the platform (rule now)
+
+The target is i18next with ICU, not a hand-rolled copy map:
+
+- Strings live in one `src/i18n/resources.ts`, namespaced per feature, with
+  `defaultNS` and an explicit `ns` list. `en` and `ar` carry identical keys; a
+  test asserts the key sets match.
+- Components never hard-code user-facing text. Pure views take `copy`;
+  containers call `useTranslation('<namespace>')`.
+- Direction comes from the platform: `I18nManager.isRTL`, read through one
+  provider, never per component. Layout uses logical properties
+  (`marginStart`, `borderTopStartRadius`, `textAlign: 'center'`), and a guard
+  test fails on any physical `Left`/`Right` style key in the UI layer.
+
+Until that stage lands, the existing locale store and per-feature `locales/`
+files are the working system; new strings follow the shape above so the
+migration is mechanical.
+
+## App rules (unchanged)
+
+- Every screen reads and writes the local DB. No screen awaits the network.
 - Guest mode works fully locally; guest data migrates into the account on
   sign-up. An expired session never blocks offline use.
-- Tokens live in secure storage (expo-secure-store), refreshed silently.
-  Sign-out explains local-data consequences before confirming.
-- Exercise images are fetched on demand and cached on disk with an LRU size
-  cap; placeholder offline/while loading. Never bundle catalog images.
-- Set inputs match exercise type (weight/reps, bodyweight, assisted,
-  duration, distance combinations from contracts enums).
-- Rest timer starts when a set is marked complete; previous values from the
-  last workout of that exercise show as hints.
-- Minimized workout bar stays visible on every tab and reopens the workout
-  where the user left off. Relaunch restores the active workout.
-- Limit/feature gates read the entitlement cache, never plan names; blocked
-  creation shows an upgrade prompt. Guests get Free entitlements.
+- Tokens live in secure storage, refreshed silently. Sign-out explains
+  local-data consequences before confirming.
+- Exercise images are fetched on demand and cached on disk with an LRU cap;
+  never bundle catalog images.
+- Set inputs match exercise type (weight/reps, bodyweight, assisted, duration,
+  distance) from contracts enums.
+- Rest timer starts when a set is marked complete; previous values from the last
+  workout of that exercise show as hints.
+- The minimized workout bar stays visible on every tab and reopens the workout
+  where it was left. Relaunch restores the active workout.
+- Limit and feature gates read the entitlement cache, never plan names. Guests
+  get Free entitlements.
 - Commands: `pnpm --filter @avuny/workout-mobile dev|typecheck|test|lint`.
-- Evidence for UI changes: captures from the exact commit, light/dark where
+- Evidence for UI changes: captures from the exact commit, light and dark where
   the change is visual. A green capture job with captures skipped is not
   evidence.
 
-## Web-pattern rules (books apps/web/AGENTS.md, adapted)
-Pure views take `copy` + data; containers/screens own data, translation
-and error state. Only `features/<module>/api/` imports the generated
-client. Features expose callbacks; routes decide navigation. No raw
-colours (semantic tokens), RTL-logical layout, en/ar key parity when
-i18n lands, loading/error/empty on every screen, confirm destructive
-actions, entitlement gating is cosmetic (server enforces), tests beside
-pure lib/api code.
+## Definition of done for a mobile PR
+
+Typecheck, lint and the full suite at the exact head; a test for every guarantee
+stated in a comment; the feature's `index.ts` is the only surface other code
+uses; `docs/modules/<module>/PROGRESS.md` updated in the same PR; captures named
+or owed, never claimed.

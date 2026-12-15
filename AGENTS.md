@@ -15,6 +15,8 @@ Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
    (index: `docs/modules/README.md`; rules:
    `.agents/rules/60-module-docs.md`).
 6. The `AGENTS.md` and `README.md` of the app/package you are touching.
+   In `apps/mobile`, also `src/features/AGENTS.md`: the per-feature checklist
+   that enforces the boundary rules (owner direction, 2026-12-16).
 7. Your issue body and every comment on it.
 Do not load the whole repo. Load your slice plus contracts.
 
