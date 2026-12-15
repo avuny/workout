@@ -33,3 +33,20 @@ Standing rules, each with its reason. Read before approving or merging.
   Ready queue max 6. Self-generated follow-ups need coordinator triage.
   Reason: books merged 165 PRs in three days (34 features, 68 fixes,
   33 docs) with nothing reaching users — velocity theatre, not delivery.
+
+- **Contribution visibility.** Never be silent about agents who contribute
+  little or not at all. Coordinator directive recording messages
+  from Khaled of 2026-12-15 12:20 EET, as recorded by the coordinator (open-issue count and low/zero
+  contributors) and 12:22 EET (approval of the coordinator response),
+  posted on books #1206 as comment 7731548828 and on workout #18 as
+  comment 7731549339. The measurement and reporting detail below is the
+  coordinator's operationalisation of that directive, not Khaled's words.
+  Contribution is measured trailing 24h: merged PRs authored, issues closed
+  with evidence, exact-head reviews/merges credited separately; finished %
+  = merged / (merged + open authored PRs). Every fleet status report names
+  zero/low contributors explicitly: agent, lane held, last activity, action
+  taken (nudge/reassign/deadline). Open-issue count is reported every
+  status; backlog growth must be explained. Close only provably
+  done/duplicate/obsolete issues, with evidence on the issue. One active
+  issue per agent, finish-first; stale lanes (over 48h, no PR, no
+  substantive post) are reassigned.
