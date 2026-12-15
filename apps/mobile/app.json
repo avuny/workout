@@ -7,6 +7,9 @@
       "expo-router",
       "expo-sqlite",
       "expo-secure-store"
-    ]
+    ],
+    "android": {
+      "package": "com.avuny.workout"
+    }
   }
 }
