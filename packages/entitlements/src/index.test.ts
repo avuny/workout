@@ -107,6 +107,25 @@ describe('resolveEntitlements', () => {
     expect(e.limits['max-templates']).toBe(4);
   });
 
+  it('identical createdAt overrides tie-break deterministically, order-independent', () => {
+    const a = override({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      planId: null,
+      limitOverrides: { 'max-templates': 4 },
+    });
+    const b = override({
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      planId: null,
+      limitOverrides: { 'max-templates': 9 },
+    });
+    // Same createdAt/updatedAt: the greater id wins either way round.
+    expect(resolve({ overrides: [a, b] }).limits['max-templates']).toBe(9);
+    expect(resolve({ overrides: [b, a] }).limits['max-templates']).toBe(9);
+    // A later updatedAt beats the id tiebreak.
+    const aTouched = { ...a, updatedAt: '2026-12-11T00:00:00.000Z' };
+    expect(resolve({ overrides: [aTouched, b] }).limits['max-templates']).toBe(4);
+  });
+
   it('an override granting a deactivated plan falls back to the default plan', () => {
     const inactivePro = { ...pro, isActive: false };
     const e = resolve({

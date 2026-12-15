@@ -187,6 +187,80 @@ export type GetExerciseCatalogDelta400 = {
   error: GetExerciseCatalogDelta400Error;
 };
 
+export type GetEntitlements200FeaturesItem = typeof GetEntitlements200FeaturesItem[keyof typeof GetEntitlements200FeaturesItem];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetEntitlements200FeaturesItem = {
+  sync: 'sync',
+  charts: 'charts',
+  'ai-plan': 'ai-plan',
+} as const;
+
+export type GetEntitlements200Limits = {
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   * @nullable
+   */
+  'max-templates': number | null;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   * @nullable
+   */
+  'max-exercises-per-workout': number | null;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   * @nullable
+   */
+  'max-custom-exercises': number | null;
+};
+
+export type GetEntitlements200Source = typeof GetEntitlements200Source[keyof typeof GetEntitlements200Source];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const GetEntitlements200Source = {
+  guest: 'guest',
+  default: 'default',
+  override: 'override',
+} as const;
+
+export type GetEntitlements200 = {
+  plan: string;
+  /**
+   * @nullable
+   * @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+   */
+  planId: string | null;
+  features: GetEntitlements200FeaturesItem[];
+  limits: GetEntitlements200Limits;
+  /**
+   * @nullable
+   * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+   */
+  expiresAt: string | null;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  version: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  issuedAt: string;
+  source: GetEntitlements200Source;
+};
+
+export type GetEntitlements401Error = {
+  code: string;
+  message: string;
+};
+
+export type GetEntitlements401 = {
+  error: GetEntitlements401Error;
+};
+
 export type RegisterBody = {
   /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
   email: string;
@@ -728,6 +802,51 @@ export const getGetExerciseCatalogDeltaUrl = (params?: GetExerciseCatalogDeltaPa
 export const getExerciseCatalogDelta = async (params?: GetExerciseCatalogDeltaParams, options?: RequestInit): Promise<getExerciseCatalogDeltaResponse> => {
   
   return customInstance<getExerciseCatalogDeltaResponse>(getGetExerciseCatalogDeltaUrl(params),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+export type getEntitlementsResponse200 = {
+  data: GetEntitlements200
+  status: 200
+}
+
+export type getEntitlementsResponse304 = {
+  data: void
+  status: 304
+}
+
+export type getEntitlementsResponse401 = {
+  data: GetEntitlements401
+  status: 401
+}
+    
+export type getEntitlementsResponseSuccess = (getEntitlementsResponse200) & {
+  headers: Headers;
+};
+export type getEntitlementsResponseError = (getEntitlementsResponse304 | getEntitlementsResponse401) & {
+  headers: Headers;
+};
+
+export type getEntitlementsResponse = (getEntitlementsResponseSuccess | getEntitlementsResponseError)
+
+export const getGetEntitlementsUrl = () => {
+
+
+  
+
+  return `/entitlements`
+}
+
+export const getEntitlements = async ( options?: RequestInit): Promise<getEntitlementsResponse> => {
+  
+  return customInstance<getEntitlementsResponse>(getGetEntitlementsUrl(),
   {      
     ...options,
     method: 'GET'

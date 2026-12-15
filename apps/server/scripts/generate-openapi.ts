@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
   currentUserResponseSchema,
+  entitlementsSchema,
   publicSlidesResponseSchema,
   exerciseCatalogDeltaSchema,
   forgotPasswordRequestSchema,
@@ -109,6 +110,26 @@ const spec = {
           },
           '304': { description: 'The client already has this catalog version' },
           '400': error,
+        },
+      },
+    },
+    '/entitlements': {
+      get: {
+        // Optional auth: no token is a guest (default plan); an invalid
+        // token is 401, never silently guest. ETag covers the resolved
+        // payload, so If-None-Match can 304.
+        operationId: 'getEntitlements',
+        security: [{ bearerAuth: [] }, {}],
+        responses: {
+          '200': {
+            ...ok(entitlementsSchema, 'Effective entitlements for the caller'),
+            headers: {
+              ETag: { schema: { type: 'string' }, description: 'Config version + payload hash, quoted.' },
+              'Cache-Control': { schema: { type: 'string' } },
+            },
+          },
+          '304': { description: 'The client already has these entitlements' },
+          '401': error,
         },
       },
     },
