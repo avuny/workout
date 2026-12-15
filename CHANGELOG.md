@@ -8,6 +8,13 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Fixed
+- Live signup no longer 500s on the deployed backend: password hashing
+  used 600,000 PBKDF2 iterations, above Cloudflare Workers' 100,000 cap,
+  so the first production registration failed. Hashing now uses the
+  platform maximum, and the health check logs why the database is
+  unreachable instead of only reporting it down.
+
 ### Added
 - Admin per-user entitlement overrides (#15 slice 4): platform admin API
   can now grant one user a plan and/or custom limits with a mandatory

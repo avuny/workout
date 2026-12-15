@@ -7,12 +7,17 @@
  */
 
 /**
- * Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations; higher values
- * throw NotSupportedError in production. Keep the stored format self-describing
- * (`pbkdf2$<iterations>$<salt>$<hash>`) so future increases verify old hashes.
+ * Cloudflare Workers caps PBKDF2 at 100,000 iterations: deriveBits above
+ * that throws NotSupportedError (live signup 500, 15 Dec 2026). OWASP
+ * recommends 600,000 for PBKDF2-HMAC-SHA256, but that count cannot run on
+ * the deployed platform at all, so we use the platform maximum. The
+ * stored format carries the iteration count, so verification reads it
+ * back per hash and the count can be raised (with rehash-on-login) if
+ * the platform limit ever moves. Tradeoff recorded in
+ * docs/modules/auth/spec.md (R2).
  */
 export const WORKERS_PBKDF2_MAX_ITERATIONS = 100_000;
-export const PBKDF2_ITERATIONS = 100_000;
+export const PBKDF2_ITERATIONS = WORKERS_PBKDF2_MAX_ITERATIONS;
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -38,11 +43,20 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [scheme, iter, saltB64, hashB64] = stored.split('$');
   if (scheme !== 'pbkdf2' || !iter || !saltB64 || !hashB64) return false;
-  const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations: Number(iter) }, key, 256);
-  return timingSafeEqualHex(toBase64(new Uint8Array(bits)), hashB64);
+  const iterations = Number(iter);
+  if (!Number.isInteger(iterations) || iterations <= 0) return false;
+  try {
+    const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, 256);
+    return timingSafeEqualHex(toBase64(new Uint8Array(bits)), hashB64);
+  } catch {
+    // A hash stored above the platform iteration cap (e.g. created in
+    // Node at 600,000) cannot be derived on Workers; refuse cleanly
+    // instead of 500ing the sign-in path.
+    return false;
+  }
 }
 
 export async function sha256Hex(value: string): Promise<string> {
