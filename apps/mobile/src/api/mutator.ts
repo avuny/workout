@@ -14,6 +14,8 @@
  * by a failed refresh (Slice 1 B1). The caller owns refresh+persist
  * via `onUnauthorized`; the mutator never touches token storage.
  */
+import { API_BASE_URL } from './config';
+
 export interface MutatorOptions extends RequestInit {
   baseUrl?: string;
   token?: string;
@@ -27,8 +29,6 @@ export interface MutatorOptions extends RequestInit {
   onUnauthorized?: () => Promise<string | null>;
 }
 
-const DEFAULT_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 /** Single-flight: concurrent 401s await the same refresh (books queue). */
 let inFlightRefresh: Promise<string | null> | null = null;
@@ -43,7 +43,7 @@ function refreshOnce(handler: () => Promise<string | null>): Promise<string | nu
 }
 
 async function request<T>(url: string, options: MutatorOptions, token?: string): Promise<T> {
-  const { baseUrl = DEFAULT_BASE_URL, fetchFn = fetch, headers, onUnauthorized: _ignored, token: _t, ...init } = options;
+  const { baseUrl = API_BASE_URL, fetchFn = fetch, headers, onUnauthorized: _ignored, token: _t, ...init } = options;
   const response = await fetchFn(`${baseUrl}${url}`, {
     ...init,
     headers: {

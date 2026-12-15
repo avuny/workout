@@ -13,10 +13,8 @@ import {
   loadGuestSession,
   type GuestStore,
 } from '../lib/guest';
+import { API_BASE_URL } from '../../../api/config';
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 /** The contract caps one claim at 500 entities, so a bigger guest cache goes in batches. */
 const CLAIM_BATCH = 500;

@@ -4,6 +4,7 @@ import { getLocalDb } from '../../../db/client';
 import { localSessions, localUsers } from '../../../db/schema';
 import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession, type SignInResult } from '../api/sign-in';
 import { singleFlightByToken, tokenAfterCasLoss } from './refresh';
+import { API_BASE_URL } from '../../../api/config';
 
 export type { LocalSession } from '../api/sign-in';
 
@@ -50,9 +51,6 @@ export async function expoSecureTokenStore(): Promise<SecureTokenStore> {
   };
 }
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 function newLocalId(): string {
   const c = globalThis.crypto as Crypto | undefined;

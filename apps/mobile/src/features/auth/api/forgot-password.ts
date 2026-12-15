@@ -9,10 +9,8 @@ import {
   resetPassword as resetPasswordRequest,
 } from '../../../api/generated';
 import type { MutatorOptions } from '../../../api/mutator';
+import { API_BASE_URL } from '../../../api/config';
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 type CallResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string };
 

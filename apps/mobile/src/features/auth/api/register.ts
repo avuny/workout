@@ -13,13 +13,12 @@ import {
   verifyEmailOtp as verifyEmailOtpRequest,
 } from '../../../api/generated';
 import type { MutatorOptions } from '../../../api/mutator';
+import { API_BASE_URL } from '../../../api/config';
 
 export type RegisterResult =
   | { ok: true; data: RegisterResponse }
   | { ok: false; code: string; message: string };
 
-const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 export function validateRegistration(email: string, username: string, password: string): string | null {
   const parsed = registerRequestSchema.safeParse({ email, username, password });

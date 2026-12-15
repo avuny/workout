@@ -3,10 +3,8 @@ import { FlatList, Image, Text, View, useWindowDimensions } from 'react-native';
 import type { PublicSlide } from '@avuny/workout-contracts';
 import { loadCarousel, type CarouselStorage } from './carousel';
 import { expoCarouselStorage } from './expo-cache-db';
+import { API_BASE_URL } from '../../api/config';
 
-const API_BASE_URL =
-  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    ?.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
 
 /**
  * Onboarding carousel (Slice 2, #10). One slide per page, swipe to move, dots
