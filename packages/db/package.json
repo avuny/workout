@@ -14,7 +14,7 @@
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
     "@neondatabase/serverless": "^1.0.0",
-    "drizzle-orm": "^0.38.0"
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
     "typescript": "~6.0.2",

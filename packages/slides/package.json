@@ -14,7 +14,7 @@
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
     "@avuny/workout-db": "workspace:*",
-    "drizzle-orm": "^0.38.0"
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
     "typescript": "~6.0.2",
