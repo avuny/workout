@@ -4,8 +4,8 @@ import {
   DrizzleAuthRepository,
   DrizzleGuestClaimRepository,
 } from './modules/auth/drizzle-repository';
-import { createResendOtpMailer } from './modules/auth/resend-mailer';
-import { createAuthService, type AuthService, type OtpMailer } from './modules/auth/service';
+import { selectOtpMailer } from './modules/auth/resend-mailer';
+import { createAuthService, type AuthService } from './modules/auth/service';
 import {
   InMemorySlideImageStorage,
   InMemorySlideRepository,
@@ -45,20 +45,16 @@ export interface ServerEnv {
   OTP_SECRET?: string;
   /** Resend API key. Secret. Required in production. */
   RESEND_API_KEY?: string;
-  /** Verified Resend sender. Required in production. */
+  /** Verified Resend sender. Set by owner (secret put). Required in production. */
   EMAIL_FROM?: string;
+  /** Optional; if set must be "resend" (the only provider). */
+  EMAIL_PROVIDER?: string;
   /** Comma-separated extra browser origins for CORS. Plain var, optional. */
   CORS_ORIGINS?: string;
 }
 
 const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
 const OTP_SECRET_MIN_LENGTH = 32;
-
-/** STUB mailer for explicit development/test only; logs nothing. */
-const stubOtpMailer: OtpMailer = {
-  // Honest stub: reports not-sent so API/UI never claim delivery (Codex B5).
-  async sendOtpEmail(): Promise<boolean> { return false; },
-};
 
 function processEnv(): ServerEnv {
   const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
@@ -70,6 +66,7 @@ function processEnv(): ServerEnv {
     OTP_SECRET: env?.OTP_SECRET,
     RESEND_API_KEY: env?.RESEND_API_KEY,
     EMAIL_FROM: env?.EMAIL_FROM,
+    EMAIL_PROVIDER: env?.EMAIL_PROVIDER,
     CORS_ORIGINS: env?.CORS_ORIGINS,
   };
 }
@@ -103,7 +100,8 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     return {
       authService: createAuthService({
         repository: new InMemoryAuthRepository(),
-        mailer: stubOtpMailer,
+        // Honest stub unless Resend is fully configured locally.
+        mailer: selectOtpMailer(env, true),
         otpSecret: env.OTP_SECRET,
       }),
       slides,
@@ -143,10 +141,7 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     authService: createAuthService({
       repository: new DrizzleAuthRepository(db),
       claimRepository: new DrizzleGuestClaimRepository(db),
-      mailer: createResendOtpMailer({
-        apiKey: env.RESEND_API_KEY as string,
-        emailFrom: env.EMAIL_FROM as string,
-      }),
+      mailer: selectOtpMailer(env, false),
       otpSecret: env.OTP_SECRET,
     }),
     // Slides/catalog stay seeded in-memory for this deploy: catalog is

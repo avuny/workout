@@ -54,6 +54,45 @@ describe('guest-to-account claim (#7)', () => {
     expect(await repository.find('exercise', CLIENT)).not.toBeNull();
   });
 
+  it('concurrent claims cannot move client_updated_at backwards (review F2)', async () => {
+    const repository = new InMemoryGuestClaimRepository();
+    // Both claims read the same stale snapshot (the seeded EARLIER row),
+    // as two concurrent requests over HTTP would; the newer claim saves
+    // first, then the older one's save must be refused by the monotonic
+    // save itself, not by its stale read.
+    const seeded = {
+      userId: USER, type: 'workout', clientId: CLIENT,
+      clientUpdatedAt: new Date(EARLIER), claimedAt: new Date(EARLIER),
+    };
+    await repository.save(seeded);
+    const stale = {
+      find: async () => ({ ...seeded }),
+      save: (claim: Parameters<typeof repository.save>[0]) => repository.save(claim),
+    };
+    const claim = createGuestClaimService({ repository: stale, now: () => new Date(LATER) });
+    const newer = await claim.claim(USER, {
+      entities: [{ type: 'workout', clientId: CLIENT, updatedAt: LATER }],
+    });
+    expect(newer.results[0]?.status).toBe('claimed');
+    const older = await claim.claim(USER, {
+      entities: [{ type: 'workout', clientId: CLIENT, updatedAt: '2026-12-14T09:30:00.000Z' }],
+    });
+    expect(older.results[0]?.status).toBe('kept-remote');
+    expect((await repository.find('workout', CLIENT))?.clientUpdatedAt.toISOString()).toBe(LATER);
+  });
+
+  it('save refuses another account and equal timestamps at the repository level', async () => {
+    const repository = new InMemoryGuestClaimRepository();
+    const base = {
+      type: 'workout', clientId: CLIENT,
+      clientUpdatedAt: new Date(LATER), claimedAt: new Date(LATER),
+    };
+    await expect(repository.save({ ...base, userId: USER })).resolves.not.toBeNull();
+    await expect(repository.save({ ...base, userId: OTHER })).resolves.toBeNull();
+    await expect(repository.save({ ...base, userId: USER })).resolves.toBeNull();
+    expect(await repository.find('workout', CLIENT)).toMatchObject({ userId: USER });
+  });
+
   it('reports a row another account owns as a conflict and still claims the rest of the batch', async () => {
     const repository = new InMemoryGuestClaimRepository();
     const claim = createGuestClaimService({ repository, now: () => new Date(LATER) });

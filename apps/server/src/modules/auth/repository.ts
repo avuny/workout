@@ -62,7 +62,14 @@ export interface AuthRepository {
   mostRecentOtp(identifier: string, purpose: OtpPurpose): Promise<StoredOtp | null>;
   countOtpsSince(identifier: string, purpose: OtpPurpose, since: Date): Promise<number>;
   incrementOtpAttempts(id: string): Promise<number>;
-  consumeOtp(id: string, at: Date, verified: boolean): Promise<void>;
+  /**
+   * Compare-and-set: true only if this call transitioned the challenge
+   * from unconsumed to consumed. Postgres impl must be a single
+   * UPDATE ... SET consumed_at=$2 WHERE id=$1 AND consumed_at IS NULL
+   * RETURNING id — verifyOtp relies on it so two concurrent verifies of
+   * one valid code cannot both succeed (agent-011 review of #49, F1).
+   */
+  consumeOtp(id: string, at: Date, verified: boolean): Promise<boolean>;
 }
 
 export class DuplicateEmailError extends Error {
@@ -142,8 +149,9 @@ export class InMemoryAuthRepository implements AuthRepository {
   }
   async consumeOtp(id: string, at: Date, verified: boolean) {
     const o = this.otps.get(id);
-    if (!o) return;
+    if (!o || o.consumedAt) return false;
     o.consumedAt = at;
     if (verified) o.verifiedAt = at;
+    return true;
   }
 }

@@ -158,6 +158,22 @@ describe('username sign-in + email OTP (Codex B3, books OTP)', () => {
     ).rejects.toMatchObject({ code: 'OTP_EXPIRED' });
   });
 
+  it('concurrent verifies of one valid code: exactly one winner (review F1)', async () => {
+    const { service, sent } = setup();
+    const reg = await service.register({ email: 'a@b.co', username: 'user_1', password: 'password8' });
+    const attempt = () => service.verifyEmailOtp(reg.session.token, {
+      challengeId: reg.otp.challengeId, code: sent[0]!.code,
+    });
+    const results = await Promise.allSettled([attempt(), attempt(), attempt()]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+    for (const r of rejected) {
+      expect((r as PromiseRejectedResult).reason).toMatchObject({ code: 'OTP_EXPIRED' });
+    }
+  });
+
   it('resend is cooldown-gated, then issues a fresh challenge', async () => {
     let clock = new Date('2026-12-11T00:00:00.000Z');
     const { service, sent } = setup(() => clock);

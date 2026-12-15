@@ -237,11 +237,15 @@ export class DrizzleAuthRepository implements AuthRepository {
     return rows[0]?.attempts ?? 0;
   }
 
-  async consumeOtp(id: string, at: Date, verified: boolean): Promise<void> {
-    await this.db
+  async consumeOtp(id: string, at: Date, verified: boolean): Promise<boolean> {
+    // Single-statement compare-and-set: exactly one concurrent verify
+    // transitions the row and gets a row back (review F1 on #49).
+    const rows = await this.db
       .update(otps)
       .set(verified ? { consumedAt: at, verifiedAt: at } : { consumedAt: at })
-      .where(eq(otps.id, id));
+      .where(and(eq(otps.id, id), isNull(otps.consumedAt)))
+      .returning({ id: otps.id });
+    return rows.length === 1;
   }
 }
 
@@ -268,8 +272,13 @@ export class DrizzleGuestClaimRepository implements GuestClaimRepository {
       : null;
   }
 
-  async save(claim: StoredClaim): Promise<void> {
-    await this.db
+  async save(claim: StoredClaim): Promise<StoredClaim | null> {
+    // Monotonic upsert (review F2 on #49): the conflict update applies
+    // only for the same owner with a strictly newer client_updated_at,
+    // enforced by Postgres in the statement itself, so two concurrent
+    // claims cannot move the row backwards or steal another account's
+    // row. No row back = nothing moved.
+    const rows = await this.db
       .insert(claimedEntities)
       .values({
         id: crypto.randomUUID(),
@@ -286,6 +295,19 @@ export class DrizzleGuestClaimRepository implements GuestClaimRepository {
           clientUpdatedAt: claim.clientUpdatedAt,
           claimedAt: claim.claimedAt,
         },
-      });
+        where: sql`${claimedEntities.userId} = excluded.user_id
+          and excluded.client_updated_at > ${claimedEntities.clientUpdatedAt}`,
+      })
+      .returning();
+    const row = rows[0];
+    return row
+      ? {
+          userId: row.userId,
+          type: row.entityType,
+          clientId: row.clientId,
+          clientUpdatedAt: row.clientUpdatedAt,
+          claimedAt: row.claimedAt,
+        }
+      : null;
   }
 }
