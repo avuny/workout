@@ -26,12 +26,22 @@ radii were measured from pixel masks and are tighter.
 One file, two sets, one swap. A component author references a role and never types a hex.
 
 **Names are roles, not appearances.** The vocabulary is the shadcn one the primitives already
-speak: `background`, `foreground`, `card`, `card-foreground`, `popover`, `muted`,
-`muted-foreground`, `subtle-foreground`, `border`, `input`, `ring`, `primary`,
-`primary-foreground`, `primary-tint`, `destructive`, `destructive-foreground`, `destructive-tint`,
-`success`, `success-foreground`, `success-tint`, `warning`, `hero`, `sidebar`, `overlay`,
-`skeleton`. Nothing called `--color-light-grey` or `--color-green-dark`, because those stop meaning
-anything the moment the theme flips.
+speak: `background`, `foreground`, `card`, `card-foreground`, `popover`, `popover-foreground`,
+`muted`, `muted-foreground`, `subtle-foreground`, `brand-ink`, `illustration`, `border`,
+`border-strong`, `input`, `input-border`, `ring`, `primary`, `primary-foreground`, `primary-hover`,
+`primary-text`, `primary-tint`, `primary-tint-foreground`, `primary-tint-soft`, `primary-border`,
+`destructive`, `destructive-foreground`, `destructive-tint`, `destructive-border`, `success`,
+`success-foreground`, `success-tint`, `warning`, `warning-foreground`, `hero`, `hero-to`,
+`hero-foreground`, `hero-muted-foreground`, `hero-glow`, `sidebar`, `sidebar-foreground`,
+`sidebar-primary`, `overlay`, `skeleton`, `skeleton-sheen`. Nothing called `--color-light-grey` or
+`--color-green-dark`, because those stop meaning anything the moment the theme flips.
+
+Three of those exist because one role was doing two jobs and failed at one of them:
+`primary-foreground` is text on the green fill and cannot also serve the pale tint (it read 1.36:1
+in dark), so `primary-tint-foreground` carries the tint; `primary` is a fill and cannot be text
+(1.89:1 in light), so `primary-text` carries accent text; and `input` is the fill while
+`input-border` is the rest edge. A role that is asked to do two jobs is how a contrast failure gets
+in, so the answer is a new role, never a literal.
 
 **Structure.** `:root, [data-theme='light']` carries the light set. `[data-theme='dark']` carries
 the dark set. Both declare the identical list of names; a name present in one and missing in the
@@ -74,13 +84,16 @@ So `text-white` is wrong and `text-foreground` is right. The pairs that catch pe
 | The surface | The text role on it | Wrong, and why |
 | --- | --- | --- |
 | `bg-primary` (filled green button, active tab pill, checkmark) | `text-primary-foreground` | `text-white` - it is near-black green here, and it stays dark-on-green in both themes because green does not invert |
-| `bg-primary-tint` (selected chip, badge, medallion) | `text-primary-foreground` | `text-white` or `text-primary` - the tint is pale in light and dark green in dark, so the label has to come from the role |
+| `bg-primary-tint` (selected chip, badge, medallion) | `text-primary-tint-foreground` | `text-primary-foreground` read 1.36:1 in dark; `text-white` is wrong in both |
+| `bg-primary-tint-soft` (completed set rows) | `text-primary-tint-foreground`, check icon `text-success` | same role as the tint; `text-primary-foreground` read 1.22:1 in dark |
 | `bg-destructive-tint` (Delete Workout, Sign Out) | `text-destructive` | `text-white` - the design never puts white on red; destructive is a tinted surface with red text |
 | `bg-destructive` (solid red, if it is ever added) | `text-destructive-foreground` | `text-white` - defined as white in light, near-black in dark |
-| `bg-success-tint` (completed set rows) | `text-foreground`, icon `text-success` | `text-white` - the row is a pale green surface, its text is the normal foreground |
+| `bg-success-tint` | `text-foreground`, icon `text-success-foreground` | `text-white`, or a near-black icon in dark, where it reads 1.22:1 |
 | `bg-card` / `bg-popover` | `text-card-foreground` / `text-popover-foreground` | `text-black` - both invert in dark |
 | `bg-muted` (input, ghost button, table head) | `text-foreground` for values, `text-muted-foreground` for labels, `text-subtle-foreground` for placeholders | `text-gray-500` |
 | `bg-background` | `text-foreground` | `text-black` |
+| `bg-background` or `bg-card`, accent text (links, Resume, Edit, + New, the timer line) | `text-primary-text` | `text-primary` - 1.89:1 in light; the fill colour is not a text colour |
+| `bg-input` | `text-foreground`; edge `border-input-border`; focus `ring` | `border-transparent` at rest - 1.08:1, no visible field |
 | `bg-sidebar` (admin) | `text-sidebar-foreground` | `text-white` |
 
 And the contrast fact behind the first row: `#85CC16` against white is about 1.9:1, so white on the
@@ -91,87 +104,188 @@ accent was never an option. Every label that sits on green in the mockups is nea
 
 ## 2. Colour
 
-### Light set (read from the pixels)
+### Light set
+
+All 44 colour roles, complete, matching `theme.css` line for line. Every value is sampled off the
+mockups except the ones marked CHANGED or NEW, each of which moved to clear a contrast minimum or
+to replace a literal that had no role.
 
 | Role | Value | Where it appears |
 | --- | --- | --- |
-| `--background` | `#FAFAF8` | page background on every app screen and the admin shell |
-| `--card` | `#FFFFFF` | cards, sheets, dialogs, tab bar, sidebar, table body |
-| `--muted` | `#F1F2ED` | inputs, ghost buttons, segmented-control track, table header |
-| `--border` | `#E6E6E4` | card outline, table row dividers, tab-bar divider |
-| `--foreground` | `#151513` | headings, row titles, values, tab labels when active |
-| `--muted-foreground` | `#656762` | body copy, meta lines, inactive labels |
-| `--subtle-foreground` | `#8E908A` DERIVED | placeholders ("Search exercises..."), disabled |
-| `--primary` | `#85CC16` | primary button fill, active tab pill, checkmarks, ring |
-| `--primary-foreground` | `#0B2500` | text and icons on any accent surface |
-| `--primary-tint` | `#E9F3D8` | selected chip fill, icon medallions, "Default" badge |
-| `--primary-tint-soft` | `#EEF8DF` | completed set rows, success rows |
-| `--primary-border` | `#A8C96E` | outline of a selected chip, outlined "Start" button |
-| `--destructive` | `#C42B32` | "Delete Workout", "Sign Out", "Revoked", "DELETE" |
-| `--destructive-tint` | `#F9E7E6` | destructive button fill |
-| `--popover` | `#FFFFFF` | dialogs and bottom sheets |
-| `--input` | `#F1F2ED` | input fill (same value as muted, separate role) |
-| `--border-strong` | `#D5D7D0` DERIVED | focused input outline |
-| `--destructive-foreground` | `#FFFFFF` DERIVED | text on a solid red fill; no solid red exists in the mockups |
-| `--success` | `#85CC16` | same as primary in this design |
-| `--success-foreground` | `#0B2500` | checkmark and icon on a success row |
-| `--success-tint` | `#EEF8DF` | completed set row, success row |
-| `--warning` | `#B7791F` DERIVED | not present in any mockup; reserved |
-| `--sidebar` / `--sidebar-foreground` / `--sidebar-primary` | `#FFFFFF` / `#151513` / `#E9F3D8` | admin shell, active nav pill |
-| `--skeleton` | `#EEEFEA` DERIVED | loading placeholders |
-| `--overlay` | `rgba(18,20,16,0.46)` | backdrop behind sheet and dialog |
-| hero from / to | `#2F3E1D` -> `#141613` | the dark band on Log In / Sign Up only |
-
-Two tints, not one: `#E9F3D8` is the stronger selected/medallion tint, `#EEF8DF` is the softer
-row tint. They are 6 units apart and the mockups use them in different places, so both are kept.
-
-The grey `#DEE0DD` that appears in all 22 app images at about 1% is the mockup's own backdrop
-behind the phone, not a UI colour. Do not use it.
+| `--background` | `#fafaf8` | page background, every screen and the admin shell |
+| `--foreground` | `#151513` | headings, row titles, values, the active tab label |
+| `--card` | `#ffffff` | cards, tab bar, sidebar, table body |
+| `--card-foreground` | `#151513` | text on a card |
+| `--popover` | `#ffffff` | dialogs and bottom sheets |
+| `--popover-foreground` | `#151513` | text in a dialog or sheet |
+| `--muted` | `#f1f2ed` | ghost buttons, segment track, table header (inputs use `--input`, same value) |
+| `--muted-foreground` | `#656762` | body copy, meta lines, labels at rest |
+| `--subtle-foreground` | `#72746e` | placeholders, inactive tab labels, disabled - **CHANGED from `#8E908A` (3.09:1)** |
+| `--brand-ink` | `#1c1e1b` | splash icon tile and logo background - **NEW, replaces a literal `#1C1E1B`** |
+| `--illustration` | `#f8f9f4` | onboarding illustration panel - **NEW, replaces a literal `#F8F9F4`** |
+| `--border` | `#e6e6e4` | card and table borders, dividers |
+| `--border-strong` | `#d5d7d0` | sheet drag handle and a heavier divider - **carries the handle, replacing a literal `#D1D4C9`** |
+| `--input` | `#f1f2ed` | input fill |
+| `--input-border` | `#8e9481` | input rest edge - **NEW - inputs had no rest edge at 1.08:1** |
+| `--ring` | `#69a111` | focus ring - **CHANGED from `#85CC16` (1.89:1)** |
+| `--primary` | `#85cc16` | primary fill, active tab pill, checkmark |
+| `--primary-foreground` | `#0b2500` | text and icons on primary |
+| `--primary-hover` | `#78ba10` | pressed primary |
+| `--primary-text` | `#53800e` | accent used as text: links, "34:18 - KG", the password helper - **NEW - accent as text measured 1.89:1** |
+| `--primary-tint` | `#e9f3d8` | selected chip, medallion, Default badge |
+| `--primary-tint-foreground` | `#0b2500` | text and icons on primary-tint and primary-tint-soft - **NEW - `primary-foreground` read 1.36:1 on the dark tint** |
+| `--primary-tint-soft` | `#eef8df` | completed set rows, success rows |
+| `--primary-border` | `#739537` | selected chip outline, outlined Start - **CHANGED from `#A8C96E` (1.63:1)** |
+| `--destructive` | `#c42b32` | destructive text, icon and border |
+| `--destructive-foreground` | `#ffffff` | text on a solid red fill |
+| `--destructive-tint` | `#f9e7e6` | destructive button fill |
+| `--destructive-border` | `#f0c9c9` | destructive button outline |
+| `--success` | `#85cc16` | same as primary in this design |
+| `--success-foreground` | `#0b2500` | check and icon on success-tint (the dark value changed, see below) |
+| `--success-tint` | `#eef8df` | completed set row |
+| `--warning` | `#b7791f` | reserved, not in any mockup |
+| `--warning-foreground` | `#2b1a00` | text on warning - **CHANGED from `#FFFFFF` (4.61 on warning)** |
+| `--hero` | `#2f3e1d` | auth hero band, top |
+| `--hero-to` | `#141613` | auth hero band, bottom |
+| `--hero-foreground` | `#ffffff` | hero heading and lockup |
+| `--hero-muted-foreground` | `rgba(255, 255, 255, 0.72)` | hero subcopy |
+| `--hero-glow` | `rgba(133, 204, 22, 0.16)` | radial glow behind the hero lockup |
+| `--sidebar` | `#ffffff` | admin sidebar |
+| `--sidebar-foreground` | `#151513` | admin sidebar text |
+| `--sidebar-primary` | `#e9f3d8` | admin active nav pill |
+| `--overlay` | `rgba(18, 20, 16, 0.46)` | scrim behind sheet and dialog |
+| `--skeleton` | `#eeefea` | loading placeholder |
+| `--skeleton-sheen` | `#f7f8f4` | loading sheen |
 
 ### Dark set (DERIVED - nothing dark existed in any screenshot)
 
 Khaled asked for a dark theme created here and configured in the CSS so the two swap. The rule used
-to derive it: keep the hue family, invert lightness, lift the accent so it survives a dark surface,
-turn tints into dark green surfaces instead of pale ones, and lighten danger. All of it is marked
-DERIVED in `theme.css` and `tokens.ts` so he can correct it in one place.
+to derive it: keep the hue family, invert lightness, lift the primary so it survives a dark surface,
+turn tints into dark green surfaces instead of pale ones, and lighten destructive. Every value below
+is DERIVED and marked in the file so he can correct it in one place.
 
-| Role | Light | Dark (DERIVED) |
-| --- | --- | --- |
-| background | `#FAFAF8` | `#12140F` |
-| foreground | `#151513` | `#F2F4EE` |
-| card / card-foreground | `#FFFFFF` / `#151513` | `#1A1D16` / `#F2F4EE` |
-| popover / popover-foreground | `#FFFFFF` / `#151513` | `#20241B` / `#F2F4EE` |
-| muted | `#F1F2ED` | `#23271E` |
-| muted-foreground | `#656762` | `#A2A79B` |
-| subtle-foreground | `#8E908A` | `#767B6F` |
-| border | `#E6E6E4` | `#2C3126` |
-| border-strong | `#D5D7D0` | `#3C4334` |
-| input | `#F1F2ED` | `#23271E` |
-| ring | `#85CC16` | `#9ADE22` |
-| primary | `#85CC16` | `#9ADE22` |
-| primary-foreground | `#0B2500` | `#0B1500` |
-| primary-hover | `#78BA10` | `#A9EA38` |
-| primary-tint | `#E9F3D8` | `#253112` |
-| primary-tint-soft | `#EEF8DF` | `#1E2812` |
-| primary-border | `#A8C96E` | `#4E6B24` |
-| destructive | `#C42B32` | `#F2686D` |
-| destructive-foreground | `#FFFFFF` | `#1A0B0C` |
-| destructive-tint | `#F9E7E6` | `#3A1A1C` |
-| destructive-border | `#F0C9C9` | `#5A2A2C` |
-| success | `#85CC16` | `#9ADE22` |
-| success-foreground | `#0B2500` | `#0B1500` |
-| success-tint | `#EEF8DF` | `#1E2812` |
-| warning | `#B7791F` | `#E0A33C` |
-| hero / hero-to | `#2F3E1D` / `#141613` | `#1C2613` / `#0C0E09` |
-| hero-foreground | `#FFFFFF` | `#F4F6F0` |
-| sidebar / sidebar-foreground / sidebar-primary | `#FFFFFF` / `#151513` / `#E9F3D8` | `#16190F` / `#F2F4EE` / `#253112` |
-| overlay | `rgba(18,20,16,.46)` | `rgba(0,0,0,.62)` |
-| skeleton | `#EEEFEA` | `#23271E` |
+| Role | Value |
+| --- | --- |
+| `--background` | `#12140f` |
+| `--foreground` | `#f2f4ee` |
+| `--card` | `#1a1d16` |
+| `--card-foreground` | `#f2f4ee` |
+| `--popover` | `#20241b` |
+| `--popover-foreground` | `#f2f4ee` |
+| `--muted` | `#23271e` |
+| `--muted-foreground` | `#a2a79b` |
+| `--subtle-foreground` | `#808578` - **CHANGED from `#8E908A` (3.09:1)** |
+| `--brand-ink` | `#262b21` - **NEW, replaces a literal `#1C1E1B`** |
+| `--illustration` | `#1e2119` - **NEW, replaces a literal `#F8F9F4`** |
+| `--border` | `#2c3126` |
+| `--border-strong` | `#3c4334` - **also carries the sheet drag handle, replacing a literal `#D1D4C9`** |
+| `--input` | `#23271e` |
+| `--input-border` | `#5a654e` - **NEW - inputs had no rest edge at 1.08:1** |
+| `--ring` | `#9ade22` - **CHANGED from `#85CC16` (1.89:1)** |
+| `--primary` | `#9ade22` |
+| `--primary-foreground` | `#0b1500` |
+| `--primary-hover` | `#a9ea38` |
+| `--primary-text` | `#9ade22` - **NEW - accent as text measured 1.89:1** |
+| `--primary-tint` | `#253112` |
+| `--primary-tint-foreground` | `#cfea9e` - **NEW - `primary-foreground` read 1.36:1 on the dark tint** |
+| `--primary-tint-soft` | `#1e2812` |
+| `--primary-border` | `#5d802b` - **CHANGED from `#A8C96E` (1.63:1)** |
+| `--destructive` | `#f2686d` |
+| `--destructive-foreground` | `#1a0b0c` |
+| `--destructive-tint` | `#3a1a1c` |
+| `--destructive-border` | `#5a2a2c` |
+| `--success` | `#9ade22` |
+| `--success-foreground` | `#cfea9e` - **CHANGED from `#0B1500` (1.22:1)** |
+| `--success-tint` | `#1e2812` |
+| `--warning` | `#e0a33c` |
+| `--warning-foreground` | `#1a1204` - **CHANGED from `#FFFFFF` (4.61 on warning)** |
+| `--hero` | `#1c2613` |
+| `--hero-to` | `#0c0e09` |
+| `--hero-foreground` | `#f4f6f0` |
+| `--hero-muted-foreground` | `rgba(244, 246, 240, 0.7)` |
+| `--hero-glow` | `rgba(154, 222, 34, 0.14)` |
+| `--sidebar` | `#16190f` |
+| `--sidebar-foreground` | `#f2f4ee` |
+| `--sidebar-primary` | `#253112` |
+| `--overlay` | `rgba(0, 0, 0, 0.62)` |
+| `--skeleton` | `#23271e` |
+| `--skeleton-sheen` | `#2b3025` |
 
-Two things to check when he reviews the dark set: the accent at `#9ADE22` on `#12140F` clears
-contrast for large text and icons but not for 13pt body copy, so dark mode keeps accent text rare;
-and the completed-set tint (`#1E2812`) is deliberately faint, so the green check carries the
-meaning rather than the row colour.
+### 2a. Contrast, computed
+
+WCAG relative-luminance ratios, computed rather than estimated. Minimums applied: 4.5:1 for text,
+3:1 for a non-text state signal (input edge, focus ring, selected chip outline). Every text pair in
+the theme is listed; a pair not listed is not used as text anywhere in the spec.
+
+| Pair | Kind | Minimum | Light | Dark |
+| --- | --- | --- | --- | --- |
+| `foreground` on `background` | text | 4.5 | 17.5 | 16.73 |
+| `foreground` on `card` | text | 4.5 | 18.28 | 15.39 |
+| `muted-foreground` on `background` | text | 4.5 | 5.48 | 7.54 |
+| `muted-foreground` on `muted` | text | 4.5 | 5.09 | 6.18 |
+| `subtle-foreground` on `background` | text | 4.5 | 4.53 | 4.89 |
+| `primary-foreground` on `primary` | text | 4.5 | 8.32 | 11.45 |
+| `primary-text` on `background` | text | 4.5 | 4.5 | 11.34 |
+| `primary-text` on `card` | text | 4.5 | 4.71 | 10.43 |
+| `primary-tint-foreground` on `primary-tint` | text | 4.5 | 14.29 | 10.42 |
+| `primary-tint-foreground` on `primary-tint-soft` | text | 4.5 | 14.96 | 11.64 |
+| `success-foreground` on `success-tint` | text | 4.5 | 14.96 | 11.64 |
+| `destructive` on `destructive-tint` | text | 4.5 | 4.71 | 5.19 |
+| `destructive` on `background` | text | 4.5 | 5.37 | 6.16 |
+| `destructive-foreground` on `destructive` | text | 4.5 | 5.62 | 6.36 |
+| `warning-foreground` on `warning` | text | 4.5 | 4.61 | 8.37 |
+| `hero-foreground` on `hero` | text | 4.5 | 11.49 | 14.44 |
+| `ring` on `background` | non-text | 3.0 | 3.0 | 11.34 |
+| `primary-border` on `primary-tint` | non-text | 3.0 | 3.0 | 3.01 |
+| `input-border` on `background` | non-text | 3.0 | 3.0 | 3.01 |
+| `primary` on `background` | fill only, never text | - | 1.89 | 11.34 |
+| `primary-tint` on `card` | fill only | - | 1.15 | 1.24 |
+| `hero-muted-foreground` on `hero` | text | 4.5 | 6.83 (composited) | 7.77 (composited) |
+
+Three failures were found in the first version of this spec and are fixed here, not softened:
+
+1. **Text on a tint was unreadable in dark.** `primary-foreground` on `primary-tint` read 14.29:1 in
+   light and **1.36:1** in dark (`#0B1500` on `#253112`), and 1.22:1 on `primary-tint-soft`. That is
+   every selected chip, the medallion, the Default badge and every completed set row. Fixed with a
+   dedicated role, `primary-tint-foreground`: `#0B2500` light and `#CFEA9E` dark, 14.29 / 10.42 on
+   the tint and 14.96 / 11.64 on the soft tint. `success-foreground` takes the same pair, because it
+   had the same defect at 1.22:1.
+2. **The accent could not be text.** `primary` on `background` is **1.89:1** in light, and it was
+   carrying the text link, Resume, Edit, + New, the "34:18 - KG" line and the password helper. Fixed
+   with `primary-text`: `#53800E` light (4.50 on background, 4.71 on card) and `#9ADE22` dark (11.34).
+   The fill keeps `primary`; a fill and a text role are now separate names, which is why this cannot
+   regress.
+3. **Two greys and two edges failed.** `subtle-foreground` was 3.09 light and 4.27 dark; it is now
+   `#72746E` / `#808578` at 4.53 / 4.89. `ring` was 1.89 light; now `#69A111` at 3.00. The selected
+   chip outline was 1.63 on its own tint; `primary-border` is now `#739537` light and `#5D802B` dark
+   at 3.00 / 3.01, which is what gives a selected chip a state signal that is not colour-fill alone.
+   `warning-foreground` moves to `#2B1A00` at 4.61. And inputs, which had no rest edge at 1.08:1, gain
+   `input-border` at `#8E9481` light / `#5A654E` dark, 3.00 / 3.01 against the page they sit on.
+
+The two "fill only" rows are there to stop a future mistake: a tint at 1.15 against the card is not
+a state signal on its own, so selection is carried by the outline (3.00) and the label, never by the
+fill. And `primary` at 1.89 in light is a fill, never text, at any size.
+
+### 2b. Where the build will differ from the screenshots
+
+Stated plainly so nobody discovers it later. The mockups' own accent text measures 2.74 to 2.96:1,
+so a compliant accent-text role is darker than his screenshots. That is a deliberate deviation and
+it is the only place the look changes by decision rather than by measurement:
+
+- Accent text (links, Resume, Edit, + New, the workout timer line, the password helper) renders in
+  `#53800E` in light, visibly deeper than the green in the shots. The fill, the tab pill and the
+  checkmarks stay exactly the mockup green.
+- Inputs gain a 1px `--input-border` edge at rest, which the mockups do not show. Without it an input
+  is a 1.08:1 rectangle on the page.
+- A selected chip's outline is deeper (`#739537` against the mockup's `#A8C96E`) and its label is the
+  dark tint-foreground, so the selected state reads as selected at a glance and survives dark.
+- Placeholder and inactive-tab grey is `#72746E`, a step darker than `#8E908A`. At 4.5:1 there is no
+  room for a third grey, so `#8E908A` becomes non-text only: decorative icon strokes and the like.
+- The sheet drag handle uses `--border-strong` (`#D5D7D0`) instead of the measured `#D1D4C9`, a
+  four-unit shift that buys a role instead of a literal.
+- The splash tile uses `--brand-ink`, the illustration panel uses `--illustration` with a 1px border,
+  and every "white" fill in the component inventory is `--card`. None of those change the light
+  rendering; they change what a component is allowed to say.
 
 ---
 
@@ -225,9 +339,10 @@ card 22px (16pt), input 13px (10-12pt), primary button 24px (18pt - 16 and 18 ar
 that measurement, 16 is the scale value), chip 14px on a 40px height so it is a true pill, sheet 29px
 (24pt is close enough at this scale).
 
-**Borders**: 1px `--border` on every card, table and divider. Inputs use the muted fill and no
-visible border at rest, which is what the mockups show; give them a 1px `--border-strong`
-outline on focus, since no focused input appears in any screenshot (DERIVED).
+**Borders**: 1px `--border` on every card, table and divider. Inputs carry a 1px `--input-border`
+at rest: the mockups show no edge, but the fill alone is 1.08:1 against the page, which is not a
+field, so the edge is added and marked in 2b. Focus is a 1px `--ring` outline, and `--border-strong`
+carries the sheet drag handle.
 
 **Elevation**: cards are flat with a 1px border plus a very soft shadow
 (`0 1px 2px rgb(0 0 0 / .04), 0 8px 24px rgb(0 0 0 / .04)`). The bottom sheet is the only strongly
@@ -249,7 +364,7 @@ bottom with a 1px top divider and the safe-area inset below it.
 2. *Centered title with actions* - back chevron leading, title centered at 17/700, action trailing
    in accent green ("Edit Template" with "Save Changes", "Session Details" with "Edit").
 3. *Hero band* - auth screens only: a dark gradient band about 200pt tall carrying the logo lockup,
-   a display heading and one line of subcopy, with a white sheet rounded 24pt overlapping its
+   a display heading and one line of subcopy, with a `--card` sheet rounded 24pt overlapping its
    bottom edge.
 
 **Tab bar**: five tabs, Profile, History, Workout, Exercises, Measure. The active tab is a green
@@ -280,7 +395,7 @@ States: default; pressed (fill darkens to `--border`); disabled; loading. No bor
 ### Button - outline
 Pill, 36-40pt tall, 1px border, transparent fill, label `chip` or `link` type. Two flavours:
 neutral (`--border`, label `--foreground`) for "Edit", "Skip", "KG", "Active" plan badge;
-accent (`--primary-border`, label `--primary-foreground`, fill `--primary-tint` when
+accent (`--primary-border`, label `--primary-tint-foreground`, fill `--primary-tint` when
 selected) for "Start" on template rows and selected chips.
 
 ### Button - destructive
@@ -289,15 +404,18 @@ selected) for "Start" on template rows and selected chips.
 destructive is always a tinted surface with red text.
 
 ### Text link
-15/600. Accent flavour ("Resume", "Edit", "+ New", "+ Add Exercise" when it sits outside a control),
-muted flavour ("Back to Sign In", "Request Another Code", "Skip" which is underlined).
+15/600. Accent flavour ("Resume", "Edit", "+ New", "+ Add Exercise" when it sits outside a control,
+the "34:18 - KG" timer line, the "Minimum 8 characters" helper) uses `--primary-text`, never
+`--primary`, which is a fill and reads 1.89:1 as text. Muted flavour ("Back to Sign In", "Request
+Another Code", "Skip" which is grey and underlined in the mockups) uses `--muted-foreground` at
+5.48:1.
 
 ### Input
-44pt tall, radius 12, fill `--muted`, no border at rest, 16pt horizontal padding, text
-`body` in `--foreground`, placeholder in `--subtle-foreground`. Above it a `label` at 14/600 in
-`--foreground` with 8pt gap; a required field gets a trailing ` *`. Search inputs carry a 16pt leading
-icon. Password fields show dots, no reveal toggle in the mockups (IMPLIED: add one, trailing).
-States: rest, focus (1px `--border-strong` plus a 2pt accent ring at 20% - DERIVED), filled,
+44pt tall, radius 12, fill `--input`, 1px `--input-border` at rest, 16pt horizontal padding, text
+`body` in `--foreground`, placeholder in `--subtle-foreground` (4.53:1). Above it a `label` at 14/600 in
+`--foreground` with 8pt gap; a required field gets a trailing ` *`. Search inputs carry no leading
+icon in the mockups - the Exercises field is text only - so none is specified. Password fields show dots, no reveal toggle in the mockups (IMPLIED: add one, trailing).
+States: rest, focus (1px `--ring`, 3.00:1 on the page - DERIVED), filled,
 error (1px `--destructive`, helper text 13 in `--destructive` - DERIVED), disabled. Helper line
 under a field at 13, accent green when it is a passed rule ("Minimum 8 characters" with a check).
 
@@ -308,20 +426,20 @@ digit. Resend sits below as muted text with a live countdown ("Resend Code (00:4
 
 ### Segmented control
 Full width, 44pt tall, fill `--muted`, radius 999, 4pt inner padding. Active segment
-is a white pill with a soft shadow and label 15/700 in `--foreground`; inactive label 15/600 in
+is a `bg-card` pill with a soft shadow and label 15/700 in `--foreground`; inactive label 15/600 in
 `--muted-foreground`. Used once, on the auth screens, to swap Log In and Sign Up.
 
 ### Chip / pill
 30pt tall, pill radius, 12pt side padding, label `chip`. Four variants:
-selected (fill `--primary-tint`, 1px `--primary-border`, label `--primary-foreground`),
-unselected (white fill, 1px `--border`, label `--muted-foreground`),
+selected (fill `--primary-tint`, 1px `--primary-border`, label `--primary-tint-foreground`),
+unselected (`bg-card`, 1px `--border`, label `--muted-foreground`),
 info/read-only ("Custom", "Catalog Exercise") which is the selected style but non-interactive,
 status badge ("Active", "Default", "Expired", "Revoked", "CREATE", "UPDATE", "DELETE") which is the
 same geometry at 28pt tall with a 1px border in the semantic colour.
 Chips wrap onto multiple lines with 8pt gaps (see Secondary Muscles).
 
 ### Card
-White, radius 16, 1px `--border`, padding 16, soft shadow. Variants: plain content card; card
+`bg-card`, radius 16, 1px `--border`, padding 16, soft shadow. Variants: plain content card; card
 with a full-bleed image header (home hero, exercise detail) where the top corners are rounded and
 the bottom of the image is square; pressable list card (Templates rows) which adds a pressed state of
 `--muted` at 40%.
@@ -333,7 +451,7 @@ badge, or a value). Rows are cards (bordered, separated by 12pt) rather than hai
 except inside the admin tables.
 
 ### Stat tile
-Half width in a 2-up grid, radius 16, white, 1px border, centered content: `statLabel` above a
+Half width in a 2-up grid, radius 16, `--card`, 1px border, centered content: `statLabel` above a
 `statValue`. Used on Workout Completed (2x2) and Session Details.
 
 ### Set row (the workout table)
@@ -352,7 +470,7 @@ diameter, 4pt stroke, `--primary` on a `--border` track, the remaining time cent
 
 ### Bottom sheet
 Slides from the bottom, radius 24 on the top corners only, `--card`, `--shadow-sheet`,
-40x4 drag handle in `#D1D4C9` centered 8pt from the top, title `cardTitle` with a trailing `x` close
+40x4 drag handle in `--border-strong` centered 8pt from the top, title `cardTitle` with a trailing `x` close
 button, then content. Behind it a `--overlay` over the whole screen. Used for Add Exercise.
 
 ### Dialog
@@ -381,13 +499,13 @@ buttons and the rest timer.
 
 ### App
 
-**1. Splash** - `--background`, centered: a 96pt rounded-square app icon (radius 28) in `#1C1E1B`
+**1. Splash** - `--background`, centered: a 96pt rounded-square app icon (radius 28) in `--brand-ink`
 carrying the green "N" mark, with a soft accent glow behind it; wordmark "Avuny Workout" at
 onboardingTitle; tagline "Track. Progress. Get Stronger." at `body` in `--muted-foreground`; a 64x4
 progress track with a 24pt accent fill centered 64pt below. No navigation, no controls.
 
 **2. Onboarding 1, Train Your Way** - illustration card (full width, 4:3, radius 20, fill a very
-pale green-to-white gradient around `#F8F9F4`) at the top third; title `onboardingTitle` centered;
+pale panel in `--illustration` with a 1px `--border`, no gradient) at the top third; title `onboardingTitle` centered;
 body two lines centered, `body` muted; three dots (active 20x6 pill in accent, inactive 6x6 in
 `--border`); primary "Next"; text link "Skip" centered, underlined, muted.
 
@@ -401,7 +519,8 @@ hero white; display heading "Create Your Account"; subcopy "Start building your 
 `body` in hero-muted. White sheet overlapping the band by 32pt with 24pt top corners: segmented
 control (Log In | Sign Up, Sign Up active), fields Email address, Username, Password, the
 "Minimum 8 characters" helper with a check, primary "Create Account", a divider with "Or continue
-with" centered, then two outline buttons side by side, Google and Apple, each with its glyph.
+with" centered, then two muted-filled buttons with no visible border (`bg-muted`, label
+`--foreground`) side by side, Google and Apple, each with its glyph.
 
 **6. Log In** - same hero, display "Welcome Back", subcopy "Continue your journey. Get stronger
 every day."; sheet: segmented with Log In active; a row of saved-account chips (avatar 24 with
@@ -423,7 +542,7 @@ six filled OTP boxes; label "New Password" plus input; label "Confirm New Passwo
 primary "Reset Password"; text link "Request Another Code".
 
 **10. Home** - header row: date "Tue, Dec 15" at `meta` muted above the greeting "Good evening,
-Alex" at `title`, with a 40pt avatar trailing. Hero card: 16:9 photo with rounded top corners, then
+Alex" at `title`, with a 40pt avatar trailing. Hero card: photo at about 2:1 with rounded top corners, then
 padding: "Ready to Train?" at `cardTitle`, "Upper Body Push - 45 min target" at `body` muted,
 primary "Start Workout". Section "Quick Start" at `section` with a ghost row "+ Start Empty
 Workout". Section "My Templates" with a trailing accent link "+ New", then a 2-up grid of template
@@ -443,7 +562,8 @@ Exercise" (40%) and primary "Finish Workout" (60%).
 at `rowTitle`, "Dumbbell - Upper Chest" at `meta`, an inline "Custom" chip where it applies, and a
 green `+` at 20pt trailing.
 
-**13. Workout Completed** - centered 64pt accent-tint circle with a 24pt check; display "Workout
+**13. Workout Completed** - centered 64pt accent-tint circle, empty in the mockup (no glyph inside;
+if we put one there it is `--primary-tint-foreground`); display "Workout
 Completed"; "Upper Body Push" at `section` muted; a 2x2 grid of stat tiles (Duration 42m, Exercises
 4, Sets 14, Volume 4,820 kg); a prompt card: "Would you like to update your template with the
 changes from this workout?" at `section`, then primary "Keep Existing Template" and ghost
@@ -460,13 +580,13 @@ Section "Example Templates", one card with title, "6 exercises - Read-only" and 
 cards (title plus "4 sets - 8-10 reps target" at `meta`), then a full-width ghost row "+ Add
 Exercise". No tab bar.
 
-**16. Exercises** - title "Exercises" at `title` with compact primary "+ Custom" trailing; search
-input; a row of filter chips, "Recent" selected (accent tint fill, accent border, dark green label)
-and "A-Z", "Equipment", "Muscle" unselected; four list rows with thumbnail 56 radius 10, title,
+**16. Exercises** - title "Exercises" at `title` with compact primary "+ Custom" trailing; a search
+input with no leading icon (the field is text only); a row of filter chips, "Recent" selected
+(accent tint fill, accent border, dark green label) and "A-Z", "Equipment", "Muscle" unselected; four list rows with thumbnail 56 radius 10, title,
 "Back - Cable" at `meta`, an inline "Custom" chip on the third. Tab bar, Workout active (the
 mockups keep Workout highlighted on this screen; see the open questions).
 
-**17. Exercise detail** - full-bleed 260pt photo header with a 40pt circular back button in a
+**17. Exercise detail** - full-bleed 238pt photo header with a 40pt circular back button in a
 translucent dark circle over it. Title at `title`; "Catalog Exercise - Offline Ready" at `body`
 muted; two info tiles side by side (label `statLabel` muted, value `rowTitle`): Equipment Dumbbell,
 Exercise Type Weight & Reps; an info card with "Primary Muscle" and a selected chip "Upper Chest",
@@ -505,7 +625,8 @@ active (again - see open questions).
 "Avuny Workout" at `section` and "Platform Admin" at `meta` muted; fields Email address and
 Password; primary "Sign In" full width. No sidebar, no other chrome.
 
-**24. Onboarding Slides** - shell: 260pt white sidebar with a 1px right border carrying the logo
+**24. Onboarding Slides** - shell: 260pt sidebar in `--sidebar` with a 1px right border (that edge
+moves to the left in RTL) carrying the logo
 lockup, five nav items (Onboarding Slides, Exercise Catalog, Plans & Limits, User Overrides, Audit
 Trail) where the active item is a full-width pill in `--primary-tint` with `--foreground` at
 15/600, and an identity block pinned to the bottom (email at 15/700, role at `meta` muted). Content:
@@ -517,7 +638,7 @@ thumbnail radius 10, title at `rowTitle`, description at `meta` muted, an "Activ
 **25. Exercise Catalog** - H1, a chip row ("Catalog Version: v24" selected, "148 Exercises"
 unselected) and a compact primary "+ Add Exercise" on the right. Table: header row on
 `--muted` with 13/700 labels (Name, Equipment, Primary Muscle, Type, Actions), body
-rows on white with 1px dividers, name at 15/700, cells at 15/400, a ghost "Edit" pill per row.
+rows on `--card` with 1px dividers, name at 15/700, cells at 15/400, a ghost "Edit" pill per row.
 
 **26. Plans & Limits** - H1. Three plan cards in a row, radius 16: name at `section`, a badge
 ("Default" accent, "Active" neutral), three label/value lines (Max Templates, Exercises/Workout,
@@ -599,6 +720,21 @@ DERIVED from the layout and must be checked against an Arabic capture once built
 - the 2-up template grid and the 2x2 stat grid fill from the right
 - "+ Add Set", "+ Add Exercise", "+ New", "+ Custom": the plus sits on the leading edge
 - the session bar (dot, text, Resume)
+- the tab bar as a whole: the five tabs run right to left with Profile at the right edge, the green
+  pill stays behind whichever tab is active, and the bar's own side padding stays symmetric. Which
+  tab is active never changes with direction
+- header trailing clusters: the large-title headers move their action to the opposite edge ("+
+  Custom" on Exercises, "+ New" on Templates, "Finish" on the active workout), and the centered-title
+  headers move theirs too ("Save Changes" on Edit Template, "Edit" on Session Details)
+- the rest timer card's internal order: ring, then "Rest Timer" with its "120s default" sub-line,
+  then "Skip Rest", read right to left
+- the rest timer ring's sweep: mirror the stroke so the countdown runs counter-clockwise in RTL. The
+  digits inside the ring do not mirror
+- the exercise detail info tiles: Equipment then Exercise Type reads right to left
+- wrapping chip groups (Secondary Muscles, the filter chips) fill from the right and wrap the same way
+- the inline "Custom" chip follows the text flow it sits in, so it moves with the name rather than to
+  a fixed side
+- the admin sidebar's 1px border moves to its left edge
 - the bottom sheet close `x` moves to the opposite corner from the title
 - the dialog's button order stays destructive-first, but its leading alignment mirrors
 - the admin sidebar moves to the right edge; table column order mirrors (Actions ends on the left)
@@ -615,7 +751,12 @@ DERIVED from the layout and must be checked against an Arabic capture once built
 - the `x` glyph itself stays a cross, not a mirrored cross
 - the checkmark glyph
 - the rest timer digits
-- the ring: its stroke starts at the same angle
+- the ring: its stroke starts at the same angle (only its direction mirrors, above)
+- centred content does not mirror: the splash lockup, the onboarding block, Workout Completed, the
+  Measure empty state and a dialog's title stay centred; only their internal icon-plus-text rows
+  mirror
+- Arabic month and weekday names localise - "Tue, Dec 15" becomes the Arabic weekday and month - but
+  the order stays LTR inside the line, and the date is one ICU message, not a concatenation
 
 **Text-level:**
 - every string goes through i18n with ICU; nothing concatenates `"5 ex - 16 sets"` from parts,
@@ -628,6 +769,11 @@ DERIVED from the layout and must be checked against an Arabic capture once built
   will need their own Arabic line heights
 - the empty state's max line length (30 characters) does not hold for Arabic; make it a width, not a
   character count
+- the separator in the mockups is a bullet (`•`), not the hyphen this document uses for readability,
+  and which half comes first is a per-string decision, not a global rule: "Dumbbell • Chest" leads
+  with equipment, "Upper Body Push • 45 min target" leads with the workout, "Catalog Exercise •
+  Offline Ready" leads with the kind. In Arabic each of those is one ICU message with its own order,
+  and the bullet is part of the message, not a layout character
 - fonts: Inter has no Arabic. The Arabic face is a separate family decision and must be chosen before
   the i18n stage, not during it
 
@@ -644,30 +790,6 @@ DERIVED from the layout and must be checked against an Arabic capture once built
 4. Does the admin console ship in this phase, and is it a separate app or a route in the same repo?
 5. The illustrations: are they supplied as assets, and in both themes?
 6. Arabic typeface, and whether digits stay Latin.
-
----
-
-## 11. Owner answers, 2026-12-16
-
-Recorded here so the spec and the decision cannot drift. Both questions in
-section 10 were answered by Khaled on his channel at 01:12.
-
-**Tab bar: three destinations, for now.** Profile, Workout, Exercises, in that
-order. Templates and History live under Workout rather than having tabs of their
-own, and Measure is out of this phase.
-
-Consequences this spec now carries:
-
-- The green pill is the **selection indicator** and moves with the active tab.
-  It is not a permanent weight on Workout. Section 5's five-tab paragraph is
-  superseded: read it as three.
-- Workout is the **default landing tab** and sits in the middle.
-- History has no tab, so the Workout home needs an entry point for it. Default:
-  a History action in the Workout home header, on the same baseline as the
-  screen title and beside the My Templates entry, opening the existing History
-  screen. Templates already has its entry through My Templates.
-- Measure keeps its screen and its copy, and its tab is gated out of this phase.
-- The capture matrix drops to three tab routes: `workout`, `exercises`,
-  `profile`.
-
-**Measure: out of this phase.** It ships as a screen, not as a tab.
+7. The contrast fixes make accent text darker than his screenshots (`#53800E` in light) and add a
+   rest edge to every input. Both are deliberate; he should confirm the first, since it is the one
+   place the look changes on purpose. Section 2b lists every such difference.

@@ -16,42 +16,49 @@
  * Names are the same roles the CSS and the primitives use: foreground,
  * background, card, muted, primary, destructive. Never an appearance.
  *
- * Values: light = sampled from Khaled's mockups. dark = DERIVED, marked.
+ * Values: light = sampled from the mockups, except where a value moved to clear
+ * contrast (marked CHANGED). Dark = DERIVED, marked. Contrast ratios for every
+ * text pair are in the spec, section 2a.
  */
 
 export const lightPalette = {
   background: '#FAFAF8',
-  foreground: '#151513',
+  foreground: '#151513', // 17.50 on background
   card: '#FFFFFF',
-  cardForeground: '#151513',
+  cardForeground: '#151513', // 18.28 on card
   popover: '#FFFFFF',
   popoverForeground: '#151513',
   muted: '#F1F2ED',
-  mutedForeground: '#656762',
-  subtleForeground: '#8E908A', // DERIVED
+  mutedForeground: '#656762', // 5.48 on background, 5.09 on muted
+  subtleForeground: '#72746E', // CHANGED from #8E908A (3.09 failed) - 4.53 on background
+  brandInk: '#1C1E1B',
+  illustration: '#F8F9F4',
   border: '#E6E6E4',
   borderStrong: '#D5D7D0', // DERIVED
   input: '#F1F2ED',
-  ring: '#85CC16',
+  inputBorder: '#8E9481', // NEW - 3.00 on background; inputs had no rest edge
+  ring: '#69A111', // CHANGED from #85CC16 (1.89) - 3.00 on background
   primary: '#85CC16',
-  primaryForeground: '#0B2500',
+  primaryForeground: '#0B2500', // 8.32 on primary
   primaryHover: '#78BA10', // DERIVED
+  primaryText: '#53800E', // NEW - 4.50 on background, 4.71 on card
   primaryTint: '#E9F3D8',
+  primaryTintForeground: '#0B2500', // NEW - 14.29 on primary-tint, 14.96 on tint-soft
   primaryTintSoft: '#EEF8DF',
-  primaryBorder: '#A8C96E',
-  destructive: '#C42B32',
+  primaryBorder: '#739537', // CHANGED from #A8C96E (1.63) - 3.00 on primary-tint
+  destructive: '#C42B32', // 4.71 on destructive-tint, 5.37 on background
   destructiveForeground: '#FFFFFF', // DERIVED - no solid red fill exists in the design
   destructiveTint: '#F9E7E6',
   destructiveBorder: '#F0C9C9', // DERIVED
   success: '#85CC16',
-  successForeground: '#0B2500',
+  successForeground: '#0B2500', // 14.96 on success-tint
   successTint: '#EEF8DF',
   warning: '#B7791F', // DERIVED
-  warningForeground: '#FFFFFF', // DERIVED
+  warningForeground: '#2B1A00', // CHANGED from #FFFFFF - 4.61 on warning
   hero: '#2F3E1D',
   heroTo: '#141613',
-  heroForeground: '#FFFFFF',
-  heroMutedForeground: 'rgba(255,255,255,0.72)',
+  heroForeground: '#FFFFFF', // 11.49 on hero
+  heroMutedForeground: 'rgba(255,255,255,0.72)', // 6.83 composited on hero
   heroGlow: 'rgba(133,204,22,0.16)',
   sidebar: '#FFFFFF',
   sidebarForeground: '#151513',
@@ -63,37 +70,42 @@ export const lightPalette = {
 
 export const darkPalette: Record<keyof typeof lightPalette, string> = {
   background: '#12140F', // DERIVED
-  foreground: '#F2F4EE', // DERIVED
+  foreground: '#F2F4EE', // DERIVED - 16.73 on background
   card: '#1A1D16', // DERIVED
-  cardForeground: '#F2F4EE', // DERIVED
+  cardForeground: '#F2F4EE', // DERIVED - 15.39 on card
   popover: '#20241B', // DERIVED
   popoverForeground: '#F2F4EE', // DERIVED
   muted: '#23271E', // DERIVED
-  mutedForeground: '#A2A79B', // DERIVED
-  subtleForeground: '#767B6F', // DERIVED
+  mutedForeground: '#A2A79B', // DERIVED - 7.54 on background, 6.18 on muted
+  subtleForeground: '#808578', // CHANGED from #767B6F (4.27 failed) - 4.89 on background
+  brandInk: '#262B21', // DERIVED - lifted so the tile separates from the page
+  illustration: '#1E2119', // DERIVED - pairs with a 1px border
   border: '#2C3126', // DERIVED
   borderStrong: '#3C4334', // DERIVED
   input: '#23271E', // DERIVED
-  ring: '#9ADE22', // DERIVED
+  inputBorder: '#5A654E', // NEW - 3.01 on background
+  ring: '#9ADE22', // DERIVED - 11.34 on background
   primary: '#9ADE22', // DERIVED - lifted for contrast on #12140F
-  primaryForeground: '#0B1500', // DERIVED
+  primaryForeground: '#0B1500', // DERIVED - 11.45 on primary
   primaryHover: '#A9EA38', // DERIVED
+  primaryText: '#9ADE22', // DERIVED - 11.34 on background, 10.43 on card
   primaryTint: '#253112', // DERIVED
+  primaryTintForeground: '#CFEA9E', // NEW - 10.42 on primary-tint, 11.64 on tint-soft
   primaryTintSoft: '#1E2812', // DERIVED
-  primaryBorder: '#4E6B24', // DERIVED
-  destructive: '#F2686D', // DERIVED
+  primaryBorder: '#5D802B', // CHANGED - 3.01 on primary-tint
+  destructive: '#F2686D', // DERIVED - 5.19 on destructive-tint, 6.16 on background
   destructiveForeground: '#1A0B0C', // DERIVED
   destructiveTint: '#3A1A1C', // DERIVED
   destructiveBorder: '#5A2A2C', // DERIVED
   success: '#9ADE22', // DERIVED
-  successForeground: '#0B1500', // DERIVED
+  successForeground: '#CFEA9E', // CHANGED from #0B1500 (1.22 failed) - 11.64 on success-tint
   successTint: '#1E2812', // DERIVED
   warning: '#E0A33C', // DERIVED
-  warningForeground: '#1A1204', // DERIVED
+  warningForeground: '#1A1204', // DERIVED - 8.37 on warning
   hero: '#1C2613', // DERIVED
   heroTo: '#0C0E09', // DERIVED
-  heroForeground: '#F4F6F0', // DERIVED
-  heroMutedForeground: 'rgba(244,246,240,0.7)', // DERIVED
+  heroForeground: '#F4F6F0', // DERIVED - 14.44 on hero
+  heroMutedForeground: 'rgba(244,246,240,0.7)', // DERIVED - 7.77 composited
   heroGlow: 'rgba(154,222,34,0.14)', // DERIVED
   sidebar: '#16190F', // DERIVED
   sidebarForeground: '#F2F4EE', // DERIVED
@@ -161,5 +173,7 @@ export const size = {
   tabPill: { width: 48, height: 34 }, // pill behind the active tab
   avatar: { sm: 32, md: 40, lg: 56 },
   thumbnail: { sm: 48, lg: 56 },
+  heroPhotoRatio: 2.0, // home hero image, measured about 2:1
+  detailPhotoHeight: 238, // exercise detail header, measured 238pt
   hitSlop: 8,
 } as const;
