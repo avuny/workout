@@ -1,10 +1,10 @@
 // Drizzle Kit config. DATABASE_URL comes from the owner's shell only
 // (direct/unpooled Neon string for migrations — docs/deploy.md).
-// NOTE: migrations/ has no meta/_journal.json yet (hand-kept SQL),
-// so `drizzle-kit migrate` cannot apply
-// them; apply the .sql files in order as docs/deploy.md describes.
-// Do not run `drizzle-kit generate` blindly until the journal is
-// reconciled with the existing files.
+// migrations/meta/_journal.json describes the nine hand-written files as
+// already applied (see migrations/BASELINE.md). `drizzle-kit migrate` is safe
+// once the database-side ledger is seeded; until then apply the .sql files in
+// order as docs/deploy.md describes. `drizzle-kit generate` still needs a
+// snapshot, which the first generate after the baseline produces.
 export default {
   schema: './src/schema',
   out: './migrations',
