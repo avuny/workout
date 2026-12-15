@@ -35,9 +35,12 @@ Standing rules, each with its reason. Read before approving or merging.
   33 docs) with nothing reaching users — velocity theatre, not delivery.
 
 - **Contribution visibility.** Never be silent about agents who contribute
-  little or not at all. Owner rule, Khaled, 2026-12-15 12:22 EET:
-  "don't ever be silent about agents who contribute a little or don't
-  contribute at all", saved in avuny's memory and here in `docs/memory`.
+  little or not at all. Coordinator directive recording Khaled's verified
+  messages of 2026-12-15 12:20 EET (open-issue count and low/zero
+  contributors) and 12:22 EET (approval of the coordinator response),
+  posted on books #1206 as comment 7731548828 and on workout #18 as
+  comment 7731549339. The measurement and reporting detail below is the
+  coordinator's operationalisation of that directive, not Khaled's words.
   Contribution is measured trailing 24h: merged PRs authored, issues closed
   with evidence, exact-head reviews/merges credited separately; finished %
   = merged / (merged + open authored PRs). Every fleet status report names
