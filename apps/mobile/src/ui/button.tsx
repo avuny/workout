@@ -33,7 +33,7 @@ export function Button({
     variant === 'primary'
       ? theme.color.primary
       : variant === 'secondary'
-        ? theme.color.surfaceMuted
+        ? theme.color.muted
         : 'transparent';
   const textTone = variant === 'primary' ? 'onPrimary' : 'default';
   return (
@@ -59,7 +59,7 @@ export function Button({
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={variant === 'primary' ? theme.color.primaryForeground : theme.color.text}
+            color={variant === 'primary' ? theme.color.primaryForeground : theme.color.foreground}
           />
         ) : null}
         <Text variant="title" tone={textTone} style={styles.label}>

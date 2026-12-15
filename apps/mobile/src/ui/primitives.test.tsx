@@ -106,14 +106,14 @@ describe('tokens', () => {
     expect(tokens.spacing.lg).toBe(16);
     expect(tokens.type.body).toBe(14);
     expect(tokens.weight.bold).toBe('700');
-    expect(tokens.color.text).toBe(lightPalette.text);
-    expect(tokens.color.muted).toBe(lightPalette.textMuted);
+    expect(tokens.color.foreground).toBe(lightPalette.foreground);
+    expect(tokens.color.mutedForeground).toBe(lightPalette.mutedForeground);
   });
 
   it('gives light and dark a full palette each, and they differ', () => {
     expect(Object.keys(darkPalette).sort()).toEqual(Object.keys(lightPalette).sort());
     expect(darkPalette.background).not.toBe(lightPalette.background);
-    expect(darkPalette.text).not.toBe(lightPalette.text);
+    expect(darkPalette.foreground).not.toBe(lightPalette.foreground);
   });
 });
 
@@ -122,17 +122,17 @@ describe('Text', () => {
     inTheme(<Text variant="heading">Today</Text>);
     const node = screen.getByText('Today');
     expect(node.style.fontSize).toBe(`${type.heading}px`);
-    expect(node.style.color).toBe(rgb(lightPalette.text));
+    expect(node.style.color).toBe(rgb(lightPalette.foreground));
   });
 
   it('follows the palette into dark mode', () => {
     inTheme(<Text>Today</Text>, 'dark');
-    expect(screen.getByText('Today').style.color).toBe(rgb(darkPalette.text));
+    expect(screen.getByText('Today').style.color).toBe(rgb(darkPalette.foreground));
   });
 
   it('muted tone uses the muted colour, not an opacity trick', () => {
     inTheme(<Text tone="muted">Hint</Text>);
-    expect(screen.getByText('Hint').style.color).toBe(rgb(lightPalette.textMuted));
+    expect(screen.getByText('Hint').style.color).toBe(rgb(lightPalette.mutedForeground));
   });
 });
 
@@ -188,7 +188,7 @@ describe('Input', () => {
 
   it('uses the danger border when there is an error', () => {
     inTheme(<Input label="Email" value="" onChangeText={() => {}} error="Bad" />);
-    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.danger));
+    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.destructive));
   });
 
   it('uses the plain border when there is only a hint', () => {
@@ -201,13 +201,13 @@ describe('surfaces', () => {
   it('Card uses the surface colour and the large radius', () => {
     inTheme(<Card testID="card" />);
     const card = screen.getByTestId('card');
-    expect(card.style.backgroundColor).toBe(rgb(lightPalette.surface));
+    expect(card.style.backgroundColor).toBe(rgb(lightPalette.card));
     expect(card.style.borderRadius).toBe(`${radius.lg}px`);
   });
 
   it('Badge paints the danger pair for a danger tone', () => {
     inTheme(<Badge label="Expired" tone="danger" />);
-    expect(screen.getByText('Expired').style.color).toBe(rgb(lightPalette.danger));
+    expect(screen.getByText('Expired').style.color).toBe(rgb(lightPalette.destructive));
   });
 
   it('Separator is a hairline in the border colour', () => {

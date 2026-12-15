@@ -62,16 +62,16 @@ export function FormTextArea({
         multiline
         accessibilityLabel={label}
         aria-invalid={error !== null}
-        placeholderTextColor={theme.color.textMuted}
+        placeholderTextColor={theme.color.mutedForeground}
         style={{
           minHeight: 44 * minLines,
           paddingHorizontal: theme.spacing.md,
           paddingVertical: theme.spacing.sm,
           borderRadius: theme.radius.md,
           borderWidth: theme.border.hairline,
-          borderColor: error ? theme.color.danger : theme.color.border,
-          backgroundColor: theme.color.surface,
-          color: theme.color.text,
+          borderColor: error ? theme.color.destructive : theme.color.border,
+          backgroundColor: theme.color.card,
+          color: theme.color.foreground,
           textAlignVertical: 'top',
         }}
       />

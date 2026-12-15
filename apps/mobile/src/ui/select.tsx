@@ -46,8 +46,8 @@ export function FormSelect<T extends string = string>({
           paddingHorizontal: theme.spacing.md,
           borderRadius: theme.radius.md,
           borderWidth: theme.border.hairline,
-          borderColor: error ? theme.color.danger : theme.color.border,
-          backgroundColor: theme.color.surface,
+          borderColor: error ? theme.color.destructive : theme.color.border,
+          backgroundColor: theme.color.card,
         }}
       >
         <Text tone={selected ? 'default' : 'muted'}>{selected?.label ?? placeholder}</Text>
@@ -56,7 +56,7 @@ export function FormSelect<T extends string = string>({
         <Pressable
           accessibilityLabel="Close"
           onPress={() => setOpen(false)}
-          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.scrim }}
+          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.overlay }}
         >
           <View
             style={{

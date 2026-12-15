@@ -26,51 +26,51 @@ export const border = { hairline: 1, thick: 2 } as const;
 /** Semantic colours. Every surface a screen can paint comes from here. */
 export interface Palette {
   background: string;
-  surface: string;
-  surfaceMuted: string;
+  card: string;
+  muted: string;
   border: string;
-  text: string;
-  textMuted: string;
+  foreground: string;
+  mutedForeground: string;
   primary: string;
   primaryForeground: string;
-  danger: string;
-  dangerSurface: string;
+  destructive: string;
+  destructiveTint: string;
   success: string;
-  focusRing: string;
+  ring: string;
   /** Modal and sheet backdrop. Same name in both palettes, different weight. */
-  scrim: string;
+  overlay: string;
 }
 
 export const lightPalette: Palette = {
   background: '#FFFFFF',
-  surface: '#F9FAFB',
-  surfaceMuted: '#F3F4F6',
+  card: '#F9FAFB',
+  muted: '#F3F4F6',
   border: '#E5E7EB',
-  text: '#111827',
-  textMuted: '#6B7280',
+  foreground: '#111827',
+  mutedForeground: '#6B7280',
   primary: '#2563EB',
   primaryForeground: '#FFFFFF',
-  danger: '#DC2626',
-  dangerSurface: '#FEF2F2',
+  destructive: '#DC2626',
+  destructiveTint: '#FEF2F2',
   success: '#059669',
-  focusRing: '#93C5FD',
-  scrim: 'rgba(0, 0, 0, 0.4)',
+  ring: '#93C5FD',
+  overlay: 'rgba(0, 0, 0, 0.4)',
 };
 
 export const darkPalette: Palette = {
   background: '#0B0F19',
-  surface: '#111827',
-  surfaceMuted: '#1F2937',
+  card: '#111827',
+  muted: '#1F2937',
   border: '#1F2937',
-  text: '#F9FAFB',
-  textMuted: '#9CA3AF',
+  foreground: '#F9FAFB',
+  mutedForeground: '#9CA3AF',
   primary: '#3B82F6',
   primaryForeground: '#0B0F19',
-  danger: '#F87171',
-  dangerSurface: '#3F1D1D',
+  destructive: '#F87171',
+  destructiveTint: '#3F1D1D',
   success: '#34D399',
-  focusRing: '#1D4ED8',
-  scrim: 'rgba(0, 0, 0, 0.6)',
+  ring: '#1D4ED8',
+  overlay: 'rgba(0, 0, 0, 0.6)',
 };
 
 export interface Theme {
@@ -107,14 +107,14 @@ export const darkTheme: Theme = {
 };
 
 /**
- * Backwards-compatible flat colour export. The auth screens were built
- * against `color.text` and `color.muted`; keep both names pointing at
- * the light palette so nothing breaks while screens migrate to
- * `useTheme()`.
+ * Backwards-compatible flat colour export for the auth stylesheet, which
+ * was built before the theme provider existed. Role names, not appearance:
+ * the same two names the palette uses, so a screen that migrates to
+ * `useTheme()` keeps the same vocabulary.
  */
 export const color = {
-  text: lightPalette.text,
-  muted: lightPalette.textMuted,
+  foreground: lightPalette.foreground,
+  mutedForeground: lightPalette.mutedForeground,
 } as const;
 
 export const themes = { light: lightTheme, dark: darkTheme } as const;
