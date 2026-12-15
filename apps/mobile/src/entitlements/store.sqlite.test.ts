@@ -107,6 +107,16 @@ describe('entitlement cache store on real SQLite (#15 slice 3)', () => {
 
     db.prepare("UPDATE entitlement_cache SET payload = 'not-json'").run();
     expect(await store.read()).toBeNull();
+
+    // Valid JSON that fails entitlementsSchema (a limit as a string)
+    // is also no cache: the schema guard, not just JSON.parse,
+    // decides what a screen may gate on.
+    const schemaInvalid = JSON.stringify({
+      ...pro,
+      limits: { ...pro.limits, 'max-templates': 'unlimited' },
+    });
+    db.prepare('UPDATE entitlement_cache SET payload = ?').run(schemaInvalid);
+    expect(await store.read()).toBeNull();
     db.close();
   });
 

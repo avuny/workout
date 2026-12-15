@@ -58,3 +58,17 @@ merged-head demo are still owed, so nothing is claimed shipped.
   templates/custom exercises readable/editable and blocks new
   creation only). Full mobile suite, typecheck and ESLint results
   recorded on the PR; exact-head CI evidence there.
+- 15 Dec 2026: agent-011 changes-requested review 6354183446 on
+  PR #58 addressed (test-only, no production seam added): screen
+  tests mounting the real containers — workout screen at the
+  `max-exercises-per-workout` cap shows localised upgrade copy and
+  writes nothing, then tombstoning one entry frees the picker/add
+  (live-count filter + write-time re-check); templates screen at
+  the `max-templates` cap replaces Create with upgrade copy (and
+  Create fires below cap); exercises screen at the
+  `max-custom-exercises` cap shows the upgrade prompt, keeps the
+  form open and writes nothing. Store `read()` schema guard now
+  covered: valid JSON failing `entitlementsSchema` reads as no
+  cache. Local: new screen tests 4/4, full mobile suite 58
+  files/296 tests, `tsc --noEmit` clean, ESLint clean on changed
+  files. Exact-head CI evidence on the PR.
