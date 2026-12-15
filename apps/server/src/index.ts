@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { createDeps, type Deps, type ServerEnv } from './deps';
-import { authRoutes, bearerToken } from './modules/auth/routes';
+import { bearerToken, createAuthApp } from './modules/auth/routes';
 import { publicSlideRoutes } from './modules/slides/routes';
 import { publicCatalogRoutes } from './modules/catalog/routes';
 import { entitlementsRoutes } from './modules/entitlements/routes';
@@ -22,12 +22,15 @@ export function createApp(deps: Deps = createDeps()): Hono<{ Variables: AuthVari
     const db = await deps.checkDb();
     return c.json({ ok: db !== 'down', db }, db === 'down' ? 503 : 200);
   });
-  registerRoutes(app, authRoutes(deps.authService), {
-    authenticate: async (c) => {
+  // Auth is on OpenAPIHono/createRoute (#71 step 1); the remaining
+  // modules still register RouteDefs until their own step.
+  app.route(
+    '/',
+    createAuthApp(deps.authService, async (c) => {
       const session = await deps.authService.authenticate(bearerToken(c));
       return session ? { userId: session.user.id, permissions: session.permissions } : null;
-    },
-  });
+    }),
+  );
   registerRoutes(app, publicSlideRoutes(deps.slides));
   registerRoutes(app, publicCatalogRoutes(deps.catalog));
   registerRoutes(

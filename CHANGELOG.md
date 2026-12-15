@@ -8,6 +8,15 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Changed
+- Auth API routes now run on Hono OpenAPI (`OpenAPIHono`/`createRoute`)
+  with the shared contract schemas as the route schemas, so the OpenAPI
+  document's auth paths are derived from the routes instead of
+  hand-assembled beside them; a CI check now fails on hand-rolled
+  `fetch(`/base-URL use outside the generated-client folder in the
+  client apps (seven known files allowlisted, shrinking only). No API
+  behaviour change.
+
 ### Fixed
 - Live signup no longer 500s on the deployed backend: password hashing
   used 600,000 PBKDF2 iterations, above Cloudflare Workers' 100,000 cap,

@@ -63,9 +63,12 @@ upgrade, sync columns (client UUID, `updated_at`, `deleted_at`).
 
 ## 6. Contracts and API
 Contracts-first Zod schemas; Orval generated clients for mobile and
-platform-admin; `GET /auth/me` validates the session; route permissions
-enforced in the route builder; production fails closed rather than
-silently using in-memory repositories or a stub mailer.
+platform-admin; `GET /auth/me` validates the session; auth routes are
+`OpenAPIHono`/`createRoute` with the contract schemas as route schemas
+(#71 step 1), so the OpenAPI auth paths derive from the routes, and
+route permissions are enforced in route middleware before validation;
+production fails closed rather than silently using in-memory
+repositories or a stub mailer.
 
 ## 10. Acceptance criteria
 Fresh install → sign up → protected tabs → kill/relaunch → still signed

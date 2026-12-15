@@ -537,9 +537,7 @@
                 "type": "object",
                 "properties": {
                   "email": {
-                    "type": "string",
-                    "format": "email",
-                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                    "type": "string"
                   },
                   "username": {
                     "type": "string",
@@ -555,8 +553,7 @@
                   "email",
                   "username",
                   "password"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -574,13 +571,11 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "email": {
                           "type": "string",
-                          "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "format": "email"
                         },
                         "username": {
                           "type": "string",
@@ -595,8 +590,7 @@
                         "email",
                         "username",
                         "emailVerified"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "session": {
                       "type": "object",
@@ -607,15 +601,13 @@
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "token",
                         "expiresAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "verificationEmailSent": {
                       "type": "boolean"
@@ -625,26 +617,22 @@
                       "properties": {
                         "challengeId": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         },
                         "resendAvailableAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "challengeId",
                         "expiresAt",
                         "resendAvailableAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "canUseAppLocally": {
                       "type": "boolean",
@@ -659,8 +647,7 @@
                     "verificationEmailSent",
                     "otp",
                     "canUseAppLocally"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -752,8 +739,7 @@
                 "required": [
                   "identifier",
                   "password"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -771,13 +757,11 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "email": {
                           "type": "string",
-                          "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "format": "email"
                         },
                         "username": {
                           "type": "string",
@@ -792,8 +776,7 @@
                         "email",
                         "username",
                         "emailVerified"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "session": {
                       "type": "object",
@@ -804,22 +787,19 @@
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "token",
                         "expiresAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "user",
                     "session"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -938,13 +918,11 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "email": {
                           "type": "string",
-                          "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "format": "email"
                         },
                         "username": {
                           "type": "string",
@@ -959,8 +937,7 @@
                         "email",
                         "username",
                         "emailVerified"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "session": {
                       "type": "object",
@@ -971,22 +948,19 @@
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "token",
                         "expiresAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "user",
                     "session"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1046,8 +1020,7 @@
                   },
                   "required": [
                     "ok"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1076,13 +1049,11 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "email": {
                           "type": "string",
-                          "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "format": "email"
                         },
                         "username": {
                           "type": "string",
@@ -1097,29 +1068,25 @@
                         "email",
                         "username",
                         "emailVerified"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "session": {
                       "type": "object",
                       "properties": {
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "expiresAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "user",
                     "session"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1204,8 +1171,7 @@
                 "properties": {
                   "challengeId": {
                     "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    "format": "uuid"
                   },
                   "code": {
                     "type": "string",
@@ -1215,8 +1181,7 @@
                 "required": [
                   "challengeId",
                   "code"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1234,13 +1199,11 @@
                       "properties": {
                         "id": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "email": {
                           "type": "string",
-                          "format": "email",
-                          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          "format": "email"
                         },
                         "username": {
                           "type": "string",
@@ -1255,14 +1218,12 @@
                         "email",
                         "username",
                         "emailVerified"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "user"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1384,33 +1345,28 @@
                       "properties": {
                         "challengeId": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         },
                         "resendAvailableAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "challengeId",
                         "expiresAt",
                         "resendAvailableAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     }
                   },
                   "required": [
                     "verificationEmailSent",
                     "otp"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1496,8 +1452,7 @@
                 },
                 "required": [
                   "identifier"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1511,31 +1466,27 @@
                   "type": "object",
                   "properties": {
                     "otp": {
-                      "nullable": true,
                       "type": "object",
+                      "nullable": true,
                       "properties": {
                         "challengeId": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "expiresAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         },
                         "resendAvailableAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "challengeId",
                         "expiresAt",
                         "resendAvailableAt"
-                      ],
-                      "additionalProperties": false
+                      ]
                     },
                     "verificationEmailSent": {
                       "type": "boolean"
@@ -1544,8 +1495,7 @@
                   "required": [
                     "otp",
                     "verificationEmailSent"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1595,8 +1545,7 @@
                 "properties": {
                   "challengeId": {
                     "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    "format": "uuid"
                   },
                   "code": {
                     "type": "string",
@@ -1612,8 +1561,7 @@
                   "challengeId",
                   "code",
                   "password"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1632,8 +1580,7 @@
                   },
                   "required": [
                     "ok"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1732,21 +1679,18 @@
                           },
                           "email": {
                             "type": "string",
-                            "format": "email",
-                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            "format": "email"
                           },
                           "linkedAt": {
                             "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            "format": "date-time"
                           }
                         },
                         "required": [
                           "provider",
                           "email",
                           "linkedAt"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "hasPassword": {
@@ -1754,16 +1698,14 @@
                     },
                     "signInMethodCount": {
                       "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "minimum": 0
                     }
                   },
                   "required": [
                     "identities",
                     "hasPassword",
                     "signInMethodCount"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -1833,8 +1775,7 @@
                 "required": [
                   "provider",
                   "providerToken"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -1862,21 +1803,18 @@
                           },
                           "email": {
                             "type": "string",
-                            "format": "email",
-                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            "format": "email"
                           },
                           "linkedAt": {
                             "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            "format": "date-time"
                           }
                         },
                         "required": [
                           "provider",
                           "email",
                           "linkedAt"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "hasPassword": {
@@ -1884,16 +1822,14 @@
                     },
                     "signInMethodCount": {
                       "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "minimum": 0
                     }
                   },
                   "required": [
                     "identities",
                     "hasPassword",
                     "signInMethodCount"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2077,8 +2013,7 @@
                 },
                 "required": [
                   "provider"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -2106,21 +2041,18 @@
                           },
                           "email": {
                             "type": "string",
-                            "format": "email",
-                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                            "format": "email"
                           },
                           "linkedAt": {
                             "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            "format": "date-time"
                           }
                         },
                         "required": [
                           "provider",
                           "email",
                           "linkedAt"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     },
                     "hasPassword": {
@@ -2128,16 +2060,14 @@
                     },
                     "signInMethodCount": {
                       "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                      "minimum": 0
                     }
                   },
                   "required": [
                     "identities",
                     "hasPassword",
                     "signInMethodCount"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }
@@ -2281,8 +2211,6 @@
                 "type": "object",
                 "properties": {
                   "entities": {
-                    "minItems": 1,
-                    "maxItems": 500,
                     "type": "array",
                     "items": {
                       "type": "object",
@@ -2298,28 +2226,26 @@
                         },
                         "clientId": {
                           "type": "string",
-                          "format": "uuid",
-                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          "format": "uuid"
                         },
                         "updatedAt": {
                           "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          "format": "date-time"
                         }
                       },
                       "required": [
                         "type",
                         "clientId",
                         "updatedAt"
-                      ],
-                      "additionalProperties": false
-                    }
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
                   }
                 },
                 "required": [
                   "entities"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -2348,8 +2274,7 @@
                           },
                           "clientId": {
                             "type": "string",
-                            "format": "uuid",
-                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            "format": "uuid"
                           },
                           "status": {
                             "type": "string",
@@ -2365,15 +2290,13 @@
                           "type",
                           "clientId",
                           "status"
-                        ],
-                        "additionalProperties": false
+                        ]
                       }
                     }
                   },
                   "required": [
                     "results"
-                  ],
-                  "additionalProperties": false
+                  ]
                 }
               }
             }

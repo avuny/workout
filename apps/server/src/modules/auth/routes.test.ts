@@ -1,26 +1,22 @@
-import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { registerRoutes, type AuthVariables } from '../../route-builder';
+import { createDeps } from '../../deps';
+import { createApp } from '../../index';
 import { InMemoryAuthRepository } from './repository';
-import { authRoutes, bearerToken } from './routes';
-import { createAuthService } from './service';
+import { authOpenAPIDocument, bearerToken, createAuthApp } from './routes';
+import { AuthServiceError, createAuthService } from './service';
 
 function app() {
   const service = createAuthService({
     repository: new InMemoryAuthRepository(),
     mailer: { async sendOtpEmail() { return false; } },
   });
-  const hono = new Hono<{ Variables: AuthVariables }>();
-  registerRoutes(hono, authRoutes(service), {
-    authenticate: async (c) => {
-      const session = await service.authenticate(bearerToken(c));
-      return session ? { userId: session.user.id, permissions: session.permissions } : null;
-    },
+  return createAuthApp(service, async (c) => {
+    const session = await service.authenticate(bearerToken(c));
+    return session ? { userId: session.user.id, permissions: session.permissions } : null;
   });
-  return hono;
 }
 
-const post = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, headers: Record<string, string> = {}) =>
+const post = (hono: ReturnType<typeof createAuthApp>, body: unknown, headers: Record<string, string> = {}) =>
   hono.request('/auth/register', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
@@ -118,14 +114,10 @@ describe('POST /auth/sign-in, GET /auth/me, POST /auth/sign-out', () => {
       repository: new InMemoryAuthRepository(),
       mailer: { async sendOtpEmail() { return false; } },
     });
-    const unconfigured = new Hono<{ Variables: AuthVariables }>();
-    registerRoutes(unconfigured, authRoutes(service));
+    const unconfigured = createAuthApp(service);
     expect((await unconfigured.request('/auth/me')).status).toBe(403);
 
-    const noPermission = new Hono<{ Variables: AuthVariables }>();
-    registerRoutes(noPermission, authRoutes(service), {
-      authenticate: async () => ({ userId: 'u1', permissions: [] }),
-    });
+    const noPermission = createAuthApp(service, async () => ({ userId: 'u1', permissions: [] }));
     expect((await noPermission.request('/auth/me')).status).toBe(403);
   });
 
@@ -147,7 +139,7 @@ describe('POST /auth/guest/claim (#7)', () => {
   const claimBody = {
     entities: [{ type: 'workout', clientId: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' }],
   };
-  const claim = (hono: Hono<{ Variables: AuthVariables }>, body: unknown, token?: string) =>
+  const claim = (hono: ReturnType<typeof createAuthApp>, body: unknown, token?: string) =>
     hono.request('/auth/guest/claim', {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -187,6 +179,84 @@ describe('POST /auth/guest/claim (#7)', () => {
     expect(conflict.status).toBe(200);
     expect(await conflict.json()).toEqual({
       results: [{ type: 'workout', clientId: claimBody.entities[0]!.clientId, status: 'conflict' }],
+    });
+  });
+});
+
+describe('OpenAPI chain step 1 (#71)', () => {
+  it('malformed JSON and schema failures answer the typed VALIDATION body, en/ar', async () => {
+    const malformed = await app().request('/auth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'accept-language': 'ar' },
+      body: '{oops',
+    });
+    expect(malformed.status).toBe(400);
+    const malformedBody = (await malformed.json()) as { error: { code: string; message: string } };
+    expect(malformedBody.error.code).toBe('VALIDATION');
+    expect(malformedBody.error.message).toContain('تحقق');
+
+    const invalid = await post(app(), { email: 'nope', username: 'user_1', password: 'password8' });
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { error: { code: string } }).error.code).toBe('VALIDATION');
+  });
+
+  it('permission gate runs before body validation', async () => {
+    const res = await app().request('/auth/email-otp/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ nope: true }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it('mounted auth app keeps the main app CORS middleware', async () => {
+    const main = createApp(createDeps({ APP_ENV: 'test' }));
+    const res = await main.request('/auth/me', { headers: { origin: 'http://localhost:8081' } });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+  });
+
+  it('undeclared service-error status rethrows instead of answering outside the document', async () => {
+    // Register declares 400/409 only. A service error carrying 429 must
+    // fail loud (rethrow), never answer a status the derived OpenAPI
+    // document does not carry for this route — that invariant is what
+    // keeps the generated client's types honest.
+    const service = createAuthService({
+      repository: new InMemoryAuthRepository(),
+      mailer: { async sendOtpEmail() { return false; } },
+    });
+    service.register = async () => {
+      throw new AuthServiceError('RATE_LIMITED', 429, 'Too many attempts. Try again later.');
+    };
+    const hono = createAuthApp(service);
+    hono.onError((error) => { throw error; });
+    await expect(
+      post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' }),
+    ).rejects.toMatchObject({ name: 'AuthServiceError', code: 'RATE_LIMITED', status: 429 });
+  });
+
+  it('derived OpenAPI document carries exactly the 13 auth operations', () => {
+    const doc = authOpenAPIDocument();
+    const operations = Object.entries(doc.paths ?? {}).flatMap(([path, ops]) =>
+      Object.entries(ops ?? {}).map(([method, op]) => `${method} ${path} ${(op as { operationId?: string }).operationId}`),
+    );
+    expect(operations.sort()).toEqual([
+      'get /auth/identities listLinkedIdentities',
+      'get /auth/me getCurrentUser',
+      'post /auth/email-otp/resend resendEmailOtp',
+      'post /auth/email-otp/verify verifyEmailOtp',
+      'post /auth/forgot-password forgotPassword',
+      'post /auth/guest/claim claimGuestData',
+      'post /auth/identities/link linkIdentity',
+      'post /auth/identities/unlink unlinkIdentity',
+      'post /auth/refresh refreshSession',
+      'post /auth/register register',
+      'post /auth/reset-password resetPassword',
+      'post /auth/sign-in signIn',
+      'post /auth/sign-out signOut',
+    ]);
+    expect(doc.components?.securitySchemes).toEqual({
+      bearerAuth: { type: 'http', scheme: 'bearer' },
     });
   });
 });

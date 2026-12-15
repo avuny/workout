@@ -1,35 +1,28 @@
 /**
- * Generates apps/server/openapi/openapi.json from contracts Zod schemas
- * (single source of truth). Orval clients for mobile/platform-admin are
- * generated from this document — never hand-write client types.
- * Adapted from books apps/server/scripts/generate-openapi.ts.
+ * Generates apps/server/openapi/openapi.json, the document Orval clients
+ * for mobile/platform-admin are generated from — never hand-write client
+ * types.
+ *
+ * Whole-document derivation (#71, OpenAPI chain step 1): paths whose
+ * module has converted to OpenAPIHono/createRoute are derived from the
+ * route definitions the server runs (auth, via authOpenAPIDocument).
+ * The remaining paths are still hand-assembled below from contract Zod
+ * schemas until their module's step; they are named in
+ * HAND_ASSEMBLED_PATHS, a checked-in list that only shrinks — converting
+ * a module removes its paths from the list, and the generator fails if
+ * a hand-assembled path collides with a derived one, so a converted
+ * module can never be silently overridden by the leftover list.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
-  currentUserResponseSchema,
   entitlementsSchema,
   publicSlidesResponseSchema,
   exerciseCatalogDeltaSchema,
-  forgotPasswordRequestSchema,
-  forgotPasswordResponseSchema,
-  guestClaimRequestSchema,
-  guestClaimResponseSchema,
-  linkIdentityRequestSchema,
-  linkedIdentitiesResponseSchema,
-  unlinkIdentityRequestSchema,
-  registerRequestSchema,
-  refreshResponseSchema,
-  registerResponseSchema,
-  resendEmailOtpResponseSchema,
-  resetPasswordRequestSchema,
-  signInRequestSchema,
-  signInResponseSchema,
-  verifyEmailOtpRequestSchema,
-  verifyEmailOtpResponseSchema,
 } from '@avuny/workout-contracts';
+import { authOpenAPIDocument } from '../src/modules/auth/routes';
 
 const json = (schema: z.ZodType) => {
   const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, { target: 'openapi-3.0' }) as Record<string, unknown>;
@@ -54,7 +47,112 @@ const error = {
     },
   },
 };
-const bearer = [{ bearerAuth: [] }];
+
+/**
+ * Paths still hand-assembled below. This list only shrinks: a module's
+ * OpenAPI step deletes its entries here and in handAssembledPaths, and
+ * the derived document takes over. Adding a path here is a step
+ * backwards — new routes land on OpenAPIHono/createRoute instead.
+ */
+const HAND_ASSEMBLED_PATHS = [
+  '/health',
+  '/onboarding/slides',
+  '/catalog/exercises',
+  '/entitlements',
+] as const;
+
+const handAssembledPaths = {
+  '/health': {
+    get: {
+      operationId: 'getHealth',
+      responses: {
+        '200': ok(z.object({ ok: z.boolean() })),
+      },
+    },
+  },
+  '/onboarding/slides': {
+    get: {
+      // Public: no security. The version doubles as the ETag, so a client that
+      // sends it back as If-None-Match gets 304 and keeps its cache.
+      operationId: 'getPublicOnboardingSlides',
+      responses: {
+        '200': {
+          ...ok(publicSlidesResponseSchema, 'Published slides in order'),
+          headers: {
+            ETag: { schema: { type: 'string' }, description: 'The payload version, quoted.' },
+            'Cache-Control': { schema: { type: 'string' } },
+          },
+        },
+        '304': { description: 'The client already has this version' },
+      },
+    },
+  },
+  '/catalog/exercises': {
+    get: {
+      // Public: no security. Delta since the client's stored catalog
+      // version; ETag is the catalog version.
+      operationId: 'getExerciseCatalogDelta',
+      parameters: [
+        {
+          name: 'sinceVersion',
+          in: 'query',
+          required: false,
+          schema: { type: 'integer', minimum: 0, default: 0 },
+        },
+      ],
+      responses: {
+        '200': {
+          ...ok(exerciseCatalogDeltaSchema, 'Catalog delta since sinceVersion'),
+          headers: {
+            ETag: { schema: { type: 'string' }, description: 'The catalog version, quoted.' },
+            'Cache-Control': { schema: { type: 'string' } },
+          },
+        },
+        '304': { description: 'The client already has this catalog version' },
+        '400': error,
+      },
+    },
+  },
+  '/entitlements': {
+    get: {
+      // Optional auth: no token is a guest (default plan); an invalid
+      // token is 401, never silently guest. ETag covers the resolved
+      // payload, so If-None-Match can 304.
+      operationId: 'getEntitlements',
+      security: [{ bearerAuth: [] }, {}],
+      responses: {
+        '200': {
+          ...ok(entitlementsSchema, 'Effective entitlements for the caller'),
+          headers: {
+            ETag: { schema: { type: 'string' }, description: 'Config version + payload hash, quoted.' },
+            'Cache-Control': { schema: { type: 'string' } },
+          },
+        },
+        '304': { description: 'The client already has these entitlements' },
+        '401': error,
+      },
+    },
+  },
+};
+
+const derivedPaths = authOpenAPIDocument().paths ?? {};
+
+const handKeys = Object.keys(handAssembledPaths);
+const listedKeys = [...HAND_ASSEMBLED_PATHS];
+if (handKeys.length !== listedKeys.length || handKeys.some((path) => !listedKeys.includes(path as never))) {
+  throw new Error(
+    `HAND_ASSEMBLED_PATHS (${listedKeys.join(', ')}) does not match the hand-assembled ` +
+      `paths (${handKeys.join(', ')}); the list only shrinks as modules convert.`,
+  );
+}
+for (const path of handKeys) {
+  if (path in derivedPaths) {
+    throw new Error(
+      `Hand-assembled path ${path} collides with a derived path; remove it from ` +
+        'HAND_ASSEMBLED_PATHS and handAssembledPaths — the route definitions own it now.',
+    );
+  }
+}
 
 const spec = {
   openapi: '3.0.0',
@@ -65,181 +163,8 @@ const spec = {
     },
   },
   paths: {
-    '/health': {
-      get: {
-        operationId: 'getHealth',
-        responses: {
-          '200': ok(z.object({ ok: z.boolean() })),
-        },
-      },
-    },
-    '/onboarding/slides': {
-      get: {
-        // Public: no security. The version doubles as the ETag, so a client that
-        // sends it back as If-None-Match gets 304 and keeps its cache.
-        operationId: 'getPublicOnboardingSlides',
-        responses: {
-          '200': {
-            ...ok(publicSlidesResponseSchema, 'Published slides in order'),
-            headers: {
-              ETag: { schema: { type: 'string' }, description: 'The payload version, quoted.' },
-              'Cache-Control': { schema: { type: 'string' } },
-            },
-          },
-          '304': { description: 'The client already has this version' },
-        },
-      },
-    },
-    '/catalog/exercises': {
-      get: {
-        // Public: no security. Delta since the client's stored catalog
-        // version; ETag is the catalog version.
-        operationId: 'getExerciseCatalogDelta',
-        parameters: [
-          {
-            name: 'sinceVersion',
-            in: 'query',
-            required: false,
-            schema: { type: 'integer', minimum: 0, default: 0 },
-          },
-        ],
-        responses: {
-          '200': {
-            ...ok(exerciseCatalogDeltaSchema, 'Catalog delta since sinceVersion'),
-            headers: {
-              ETag: { schema: { type: 'string' }, description: 'The catalog version, quoted.' },
-              'Cache-Control': { schema: { type: 'string' } },
-            },
-          },
-          '304': { description: 'The client already has this catalog version' },
-          '400': error,
-        },
-      },
-    },
-    '/entitlements': {
-      get: {
-        // Optional auth: no token is a guest (default plan); an invalid
-        // token is 401, never silently guest. ETag covers the resolved
-        // payload, so If-None-Match can 304.
-        operationId: 'getEntitlements',
-        security: [{ bearerAuth: [] }, {}],
-        responses: {
-          '200': {
-            ...ok(entitlementsSchema, 'Effective entitlements for the caller'),
-            headers: {
-              ETag: { schema: { type: 'string' }, description: 'Config version + payload hash, quoted.' },
-              'Cache-Control': { schema: { type: 'string' } },
-            },
-          },
-          '304': { description: 'The client already has these entitlements' },
-          '401': error,
-        },
-      },
-    },
-    '/auth/register': {
-      post: {
-        operationId: 'register',
-        requestBody: { required: true, ...json(registerRequestSchema) },
-        responses: { '201': ok(registerResponseSchema, 'Registered'), '400': error, '409': error },
-      },
-    },
-    '/auth/sign-in': {
-      post: {
-        operationId: 'signIn',
-        requestBody: { required: true, ...json(signInRequestSchema) },
-        responses: { '200': ok(signInResponseSchema), '400': error, '401': error, '429': error },
-      },
-    },
-    '/auth/refresh': {
-      post: {
-        operationId: 'refreshSession',
-        security: bearer,
-        responses: { '200': ok(refreshResponseSchema), '401': error },
-      },
-    },
-    '/auth/sign-out': {
-      post: {
-        operationId: 'signOut',
-        security: bearer,
-        responses: { '200': ok(z.object({ ok: z.boolean() })) },
-      },
-    },
-    '/auth/me': {
-      get: {
-        operationId: 'getCurrentUser',
-        security: bearer,
-        responses: { '200': ok(currentUserResponseSchema), '401': error, '403': error },
-      },
-    },
-    '/auth/email-otp/verify': {
-      post: {
-        operationId: 'verifyEmailOtp',
-        security: bearer,
-        requestBody: { required: true, ...json(verifyEmailOtpRequestSchema) },
-        responses: { '200': ok(verifyEmailOtpResponseSchema), '400': error, '401': error, '429': error },
-      },
-    },
-    '/auth/email-otp/resend': {
-      post: {
-        operationId: 'resendEmailOtp',
-        security: bearer,
-        responses: { '200': ok(resendEmailOtpResponseSchema), '401': error, '429': error },
-      },
-    },
-    '/auth/forgot-password': {
-      post: {
-        operationId: 'forgotPassword',
-        requestBody: { required: true, ...json(forgotPasswordRequestSchema) },
-        responses: { '200': ok(forgotPasswordResponseSchema), '400': error },
-      },
-    },
-    '/auth/reset-password': {
-      post: {
-        operationId: 'resetPassword',
-        requestBody: { required: true, ...json(resetPasswordRequestSchema) },
-        responses: { '200': ok(z.object({ ok: z.boolean() })), '400': error, '429': error },
-      },
-    },
-    '/auth/identities': {
-      get: {
-        // Account linking (#6): linked providers + sign-in method count.
-        operationId: 'listLinkedIdentities',
-        security: bearer,
-        responses: { '200': ok(linkedIdentitiesResponseSchema), '401': error },
-      },
-    },
-    '/auth/identities/link': {
-      post: {
-        operationId: 'linkIdentity',
-        security: bearer,
-        requestBody: { required: true, ...json(linkIdentityRequestSchema) },
-        responses: {
-          '200': ok(linkedIdentitiesResponseSchema),
-          '400': error, '401': error, '409': error, '429': error, '503': error,
-        },
-      },
-    },
-    '/auth/identities/unlink': {
-      post: {
-        operationId: 'unlinkIdentity',
-        security: bearer,
-        requestBody: { required: true, ...json(unlinkIdentityRequestSchema) },
-        responses: {
-          '200': ok(linkedIdentitiesResponseSchema),
-          '400': error, '401': error, '404': error, '409': error,
-        },
-      },
-    },
-    '/auth/guest/claim': {
-      post: {
-        // Guest rows claimed on sign-up (#7). Per entry: a row another account
-        // owns comes back as `conflict` while the rest of the batch claims.
-        operationId: 'claimGuestData',
-        security: bearer,
-        requestBody: { required: true, ...json(guestClaimRequestSchema) },
-        responses: { '200': ok(guestClaimResponseSchema, 'One result per requested entry'), '400': error, '401': error },
-      },
-    },
+    ...handAssembledPaths,
+    ...derivedPaths,
   },
 };
 
