@@ -61,7 +61,7 @@ export async function requestPasswordReset(
   return callGenerated(
     () => forgotPasswordRequest(
       { identifier: parsed.data.identifier },
-      opts(fetchFn, baseUrl) as RequestInit),
+      opts(fetchFn, baseUrl)),
     (value) => {
       const result = forgotPasswordResponseSchema.safeParse(value);
       return result.success ? result.data : null;
@@ -91,7 +91,7 @@ export async function resetPasswordWithCode(
     };
   }
   return callGenerated(
-    () => resetPasswordRequest(parsed.data, opts(fetchFn, baseUrl) as RequestInit),
+    () => resetPasswordRequest(parsed.data, opts(fetchFn, baseUrl)),
     (value) =>
       value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true
         ? { ok: true as const }
