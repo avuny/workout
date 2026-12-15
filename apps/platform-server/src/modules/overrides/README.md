@@ -12,3 +12,6 @@ apply and the latest active grant wins. The preview resolves through
 Dev/test store is in memory (see `src/deps.ts`); the shared Postgres
 binding on reserved server migration `0005` is what makes a grant here
 reach the entitlements API, so until it lands the two stores can drift.
+The preview `version` is this store's counter only: a plan edit changes
+the preview without moving it, so never cache a preview on `version`
+alone.

@@ -190,7 +190,9 @@ export function createOverrideService(deps: {
 
     async preview(userId) {
       const { plans } = await deps.plans.listAdmin();
-      const defaultPlan = plans.find((plan) => plan.isDefault && plan.isActive);
+      const defaultPlan = plans.find(
+        (plan) => plan.isDefault && plan.isActive && plan.deletedAt === null,
+      );
       if (!defaultPlan) {
         throw conflict('No active default plan is configured, so entitlements cannot resolve.');
       }

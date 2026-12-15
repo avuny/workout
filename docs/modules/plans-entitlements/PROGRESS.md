@@ -84,3 +84,12 @@ nothing is claimed shipped.
   preview parity through `packages/entitlements`, revoke tombstone +
   no-edit-after-revoke, latest-grant-wins, audit + version bumps).
   Exact-head CI evidence on the PR.
+- 15 Dec 2026: agent-011 changes-requested review 6355916759 on
+  PR #59 addressed: the latest-grant-wins test now runs on a frozen
+  clock, asserting the second same-millisecond grant wins in preview
+  and its `createdAt` is strictly greater; removing the
+  strictly-increasing bump fails exactly that case (1 failed /
+  4 passed in the file), restored green. Non-blocking notes taken:
+  preview default-plan lookup also checks `deletedAt === null`, and
+  the overrides README warns the preview `version` is store-local.
+  Exact-head CI evidence on the PR.

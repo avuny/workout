@@ -30,7 +30,7 @@ const OTHER_USER_ID = '01970000-0000-4000-8000-0000000000bb';
 const FUTURE = '2027-01-01T00:00:00.000Z';
 const PAST = '2020-01-01T00:00:00.000Z';
 
-function deps(): Deps {
+function deps(now?: () => Date): Deps {
   const adminAuthRepository = new InMemoryAdminAuthRepository();
   const plans = createPlanService();
   return {
@@ -46,12 +46,12 @@ function deps(): Deps {
     }),
     audit: createAuditLog(),
     plans,
-    overrides: createOverrideService({ plans }),
+    overrides: createOverrideService({ plans, now }),
   };
 }
 
-async function signedIn() {
-  const d = deps();
+async function signedIn(now?: () => Date) {
+  const d = deps(now);
   await d.adminAuth.seed(SEED);
   const session = await d.adminAuth.signIn(SEED);
   return { ...d, app: createApp(d), token: session.token };
@@ -282,8 +282,11 @@ describe('admin overrides API through the real admin boundary (#15 slice 4)', ()
     expect(listed.version).toBe(OVERRIDE_SEED_VERSION + 3);
   });
 
-  it('latest active grant wins in preview; unknown ids 404 without audit entries', async () => {
-    const { app, token, audit } = await signedIn();
+  it('latest active grant wins in preview, even in the same millisecond; unknown ids 404 without audit entries', async () => {
+    // Frozen clock: both grants are created at the same wall-clock instant,
+    // so only the strictly-increasing createdAt guard can make the second
+    // grant win deterministically instead of the random-id tiebreak.
+    const { app, token, audit } = await signedIn(() => new Date('2026-12-15T12:00:00.000Z'));
     const post = (limit: number) =>
       app.request('/admin/overrides', {
         method: 'POST',
@@ -295,8 +298,13 @@ describe('admin overrides API through the real admin boundary (#15 slice 4)', ()
           expiresAt: FUTURE,
         }),
       });
-    expect((await post(7)).status).toBe(201);
-    expect((await post(8)).status).toBe(201);
+    const firstRes = await post(7);
+    expect(firstRes.status).toBe(201);
+    const first = (await firstRes.json()) as EntitlementOverride;
+    const secondRes = await post(8);
+    expect(secondRes.status).toBe(201);
+    const second = (await secondRes.json()) as EntitlementOverride;
+    expect(second.createdAt > first.createdAt).toBe(true);
 
     const preview = (await (
       await app.request(`/admin/overrides/preview/${USER_ID}`, { headers: auth(token) })
