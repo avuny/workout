@@ -3,7 +3,7 @@ import { createDeps } from '../../deps';
 import { createApp } from '../../index';
 import { InMemoryAuthRepository } from './repository';
 import { authOpenAPIDocument, bearerToken, createAuthApp } from './routes';
-import { createAuthService } from './service';
+import { AuthServiceError, createAuthService } from './service';
 
 function app() {
   const service = createAuthService({
@@ -214,6 +214,25 @@ describe('OpenAPI chain step 1 (#71)', () => {
     const res = await main.request('/auth/me', { headers: { origin: 'http://localhost:8081' } });
     expect(res.status).toBe(401);
     expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:8081');
+  });
+
+  it('undeclared service-error status rethrows instead of answering outside the document', async () => {
+    // Register declares 400/409 only. A service error carrying 429 must
+    // fail loud (rethrow), never answer a status the derived OpenAPI
+    // document does not carry for this route — that invariant is what
+    // keeps the generated client's types honest.
+    const service = createAuthService({
+      repository: new InMemoryAuthRepository(),
+      mailer: { async sendOtpEmail() { return false; } },
+    });
+    service.register = async () => {
+      throw new AuthServiceError('RATE_LIMITED', 429, 'Too many attempts. Try again later.');
+    };
+    const hono = createAuthApp(service);
+    hono.onError((error) => { throw error; });
+    await expect(
+      post(hono, { email: 'a@b.co', username: 'user_1', password: 'password8' }),
+    ).rejects.toMatchObject({ name: 'AuthServiceError', code: 'RATE_LIMITED', status: 429 });
   });
 
   it('derived OpenAPI document carries exactly the 13 auth operations', () => {
