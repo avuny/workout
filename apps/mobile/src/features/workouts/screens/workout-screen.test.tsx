@@ -25,9 +25,15 @@ import type { Exercise, WorkoutDetail } from '../types';
  * and the add goes through. The stub repository keeps the
  * tombstoned row in the detail it returns (the detail type carries
  * tombstoned rows), so the picker opening at 2 rows / 1 live only
- * holds if the screen counts live entries, and the select passing
- * proves the write-time re-check. react-native primitives map to
- * host elements, as in the auth screen tests.
+ * holds if the screen counts live entries. The second case proves
+ * the write-time re-check's refusal: the picker opens below the
+ * cap, the gate tightens to the live count before selection (a
+ * downgrade/cache refresh landing while the picker is open — the
+ * screen re-reads the supplied entitlements on every render, while
+ * its detail is the state the select handler closes over), and the
+ * select must write nothing and keep the picker open. Removing
+ * the re-check block fails that case. react-native primitives map
+ * to host elements, as in the auth screen tests.
  */
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
@@ -268,7 +274,8 @@ describe('workout screen entitlement gate (#15 slice 3)', () => {
 
     // The tombstone does not count toward the cap: the picker opens
     // (2 rows would block if tombstones counted), and selecting
-    // passes the write-time re-check and persists the add.
+    // persists the add. (This is the re-check's allow path only;
+    // its refusal is the next case.)
     fireEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
     expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Squat/ }));
@@ -282,5 +289,66 @@ describe('workout screen entitlement gate (#15 slice 3)', () => {
         .filter((e) => e.workoutExercise.deletedAt === null)
         .map((e) => e.exercise.name),
     ).toEqual(['Barbell Row', 'Squat']);
+  });
+
+  it('write-time re-check refuses when the gate tightens to the live count while the picker is open', async () => {
+    // One live entry against a cap of two: the picker opens.
+    const current = detail([
+      entry('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', bench, 0),
+    ]);
+    const addExercise = vi.fn(async () => current);
+    const repository = {
+      getActiveWorkout: vi.fn(async () => current),
+      getWeightUnit: vi.fn(async () => 'kg' as const),
+      previousHints: vi.fn(async () => []),
+      addExercise,
+      removeExercise: vi.fn(async () => current),
+    } as unknown as WorkoutRepository;
+    const pickerSource: ExercisePickerSource = {
+      listPickerExercises: vi.fn(async () => [bench, row, squat]),
+    };
+
+    const { rerender } = render(
+      <WorkoutScreen
+        repository={repository}
+        pickerSource={pickerSource}
+        ownerUserId={null}
+        entitlements={entitlements}
+        locale="en"
+      />,
+    );
+    expect(await screen.findByText('Bench Press')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add exercise' }));
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
+
+    // The gate moves to the live count before selection (downgrade /
+    // entitlement refresh landing while the picker is open). Only
+    // the select handler's write-time re-check can stop this add:
+    // the picker-open check already passed.
+    rerender(
+      <WorkoutScreen
+        repository={repository}
+        pickerSource={pickerSource}
+        ownerUserId={null}
+        entitlements={{
+          ...entitlements,
+          limits: { ...entitlements.limits, 'max-exercises-per-workout': 1 },
+        }}
+        locale="en"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Squat/ }));
+
+    expect(
+      await screen.findByText(
+        'Your plan allows 1 exercises per workout. Upgrade to add more.',
+      ),
+    ).toBeTruthy();
+    expect(addExercise).not.toHaveBeenCalled();
+    // Blocked stays in the picker with the prompt; nothing written.
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(
+      current.exercises.filter((e) => e.workoutExercise.deletedAt === null),
+    ).toHaveLength(1);
   });
 });

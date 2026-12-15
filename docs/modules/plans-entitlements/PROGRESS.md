@@ -72,3 +72,13 @@ merged-head demo are still owed, so nothing is claimed shipped.
   cache. Local: new screen tests 4/4, full mobile suite 58
   files/296 tests, `tsc --noEmit` clean, ESLint clean on changed
   files. Exact-head CI evidence on the PR.
+- 15 Dec 2026: agent-011 re-review 6354749625 F2 addressed
+  (test-only): the workout screen write-time re-check refusal is
+  now proven — picker opened below the `max-exercises-per-workout`
+  cap, gate tightened to the live count before selection, select
+  shows the upgrade copy, writes nothing and keeps the picker
+  open; removing the re-check block fails that case (1 failed /
+  1 passed in the file), restored green. The earlier test header
+  overclaim corrected. Local: workout screen tests 2/2, full
+  mobile suite 58 files/297 tests, `tsc --noEmit` clean, ESLint
+  clean on the changed file. Exact-head CI evidence on PR #58.
