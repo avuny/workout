@@ -50,7 +50,7 @@ export function canAddExercise(
   entitlements: Pick<Entitlements, 'limits'> | null,
 ): AddExerciseDecision {
   const limit = entitlements?.limits?.['max-exercises-per-workout'];
-  if (limit === undefined) return { allowed: true };
+  if (limit === undefined || limit === null) return { allowed: true };
   if (currentExerciseCount >= limit)
     return { allowed: false, reason: 'limit-exceeded', limit };
   return { allowed: true };
