@@ -3,11 +3,11 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.1 · 2026-12-12 |
-| Last updated | 2026-12-14 |
+| Last updated | 2026-12-15 |
 | Owner | avuny |
 | Slice / epic | Slice 1 · epic #2 |
 | Current phase | Slice 1 core merged to `dev`; release gates + extensions open |
-| Tasks done | 3 / 7 |
+| Tasks done | 5 / 7 |
 | Gates passed | 0 / 1 (dev→main release gate) |
 
 ## How to use this file
@@ -38,8 +38,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | — | Protected tabs + Drizzle/expo-sqlite local DB, offline relaunch | tabs guarded, data survives relaunch/upgrade | [x] PR #9 merged to `dev` |
 | — | Device kill/relaunch + offline-relaunch captures | frames recorded, or Khaled waives to release gate | [!] owner decision |
 | #5 | Instagram/Apple decision | decision recorded on #18/#5 | [ ] |
-| #7 | Guest mode | per-issue acceptance demo | [~] PR #35, review fixes on a new head |
-| #26 | Saved accounts (optional) | one-tap previously used account, removable | [~] PR open, review owed |
+| #7 | Guest mode | per-issue acceptance demo | [x] PR #35 merged `1756f5d4`, follow-up PR #37 merged `b3592d7a`; #7 closed 7716142719 |
+| #26 | Saved accounts (optional) | one-tap previously used account, removable | [x] PR #36 merged `f3f5c655`; #26 closed on agent-021's verification (7718227005) |
 | #4/#6 | Social sign-in, account linking | per-issue acceptance demo | [ ] |
 
 ## Blocked / owner decisions
@@ -77,12 +77,12 @@ SHA and label its source (device / emulator / web-export) honestly.
 | P1-S1-T2 | #4 | Missing |
 | P1-S1-T3 | #5 | Decision missing |
 | P1-S1-T4 | #6 | Missing |
-| P1-S1-T5 | #7 | In progress: claim rule decided (spec 12); contracts, ledger, endpoint and mobile guest session in PR #35, review fixes on a new head. server migration `0006` in the same PR |
+| P1-S1-T5 | #7 | Done on `dev`: PR #35 merged `1756f5d4`, guest-template follow-up PR #37 merged `b3592d7a`; #7 closed on merged evidence 7716142719. Device captures owed at the release gate; the guest active-workout collision stays a recorded limit for #16 sync |
 | P1-S2-T1 | #8 / #2 | Done on dev (PR #9) |
 | P1-S2-T2 | #8 (social part) | Missing, depends #4/#5 |
 | P1-S2-T3 | #8 | Done OTP reset on dev; email delivery owed |
 | P1-S2-T4 | #8 | Done on dev incl silent refresh; device frames owed |
-| P1-S2-T5 | #26 | Missing, optional |
+| P1-S2-T5 | #26 | Done on `dev`: PR #36 merged `f3f5c655`, closed on agent-021's verification 7718227005. Prefill-only; the stored-token reading stays Khaled's decision |
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -98,3 +98,4 @@ SHA and label its source (device / emulator / web-export) honestly.
 - 14 Dec 2026, `feat/guest-template-claim` (#7 follow-up): guest templates are claimed. `GUEST_TABLES` gains `workout_templates` with a `guestRowFilter` of `is_example = 0`, so a guest's own template migrates while the shipped examples stay owner-null for everyone; the filter is applied to both the loader and the re-own. Real-SQLite test on migrations v4+v5+v6 seeds a guest template, an example template and another account's template: only the guest's is loaded and re-owned. Mobile suite 244 green.
 - 14 Dec 2026, `feat/auth-saved-accounts` (#26): saved accounts, identity only. Local migration v7 adds `saved_accounts` (user id, email, username, last used, at most three, most recent first); the sign-in screen lists them for one-tap prefill and removes one locally; a successful sign-in or sign-up records the account. No credential is stored, which is recorded as the decision in spec section 12. Tests: real SQLite for remember/list order/re-record/trim/forget and the prefill choice; the migration-version assertions in the existing suites move to v7. Mobile suite 243 green.
 - 14 Dec 2026, same branch: mobile guest mode. A guest session is a local marker (secure storage on native, localStorage on web), the entry guard and tabs accept it, and the sign-in screen offers "Use without an account". On sign-up the app claims the guest's custom rows, and a failed claim leaves the marker in place so the next foreground retries. Tests: guest session start/load/clear, a corrupt marker ignored, entry routing, claim payload filtering, and the claim client's success, conflict and offline paths. Mobile suite 90 green, typecheck and lint clean.
+- 15 Dec 2026, `#2` verification at `dev` `fc175580`: two render tests close what was a code read in the Slice 1 blocking core. `apps/mobile/src/features/auth/tabs-guard.test.tsx` renders the real tabs layout with react-native primitives mapped to host elements and the session/guest stores stubbed: no session and no guest redirects to `/sign-in` with no tabs rendered, a session renders the tabs, and a guest session renders the tabs with no redirect. `apps/mobile/src/features/auth/screens/profile-sign-out.test.tsx` renders the Profile route: it shows the signed-in identity and the copy "Signing out keeps your local data on this device.", and pressing Sign out calls `signOut` and replaces to `/sign-in`. Fail-check on record: removing the layout's `Redirect` fails the signed-out case. Not claimed: native navigation, the device demo, and anything on-device.
