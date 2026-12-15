@@ -5,8 +5,8 @@
  *
  * Whole-document derivation (#71, OpenAPI chain step 1): paths whose
  * module has converted to OpenAPIHono/createRoute are derived from the
- * route definitions the server runs (auth and sync, via
- * authOpenAPIDocument / syncOpenAPIDocument).
+ * route definitions the server runs (auth, sync and catalog, via
+ * authOpenAPIDocument / syncOpenAPIDocument / catalogOpenAPIDocument).
  * The remaining paths are still hand-assembled below from contract Zod
  * schemas until their module's step; they are named in
  * HAND_ASSEMBLED_PATHS, a checked-in list that only shrinks — converting
@@ -18,12 +18,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import {
-  entitlementsSchema,
-  publicSlidesResponseSchema,
-  exerciseCatalogDeltaSchema,
-} from '@avuny/workout-contracts';
+import { entitlementsSchema, publicSlidesResponseSchema } from '@avuny/workout-contracts';
 import { authOpenAPIDocument } from '../src/modules/auth/routes';
+import { catalogOpenAPIDocument } from '../src/modules/catalog/routes';
 import { syncOpenAPIDocument } from '../src/modules/sync/routes';
 
 const json = (schema: z.ZodType) => {
@@ -59,7 +56,6 @@ const error = {
 const HAND_ASSEMBLED_PATHS = [
   '/health',
   '/onboarding/slides',
-  '/catalog/exercises',
   '/entitlements',
 ] as const;
 
@@ -89,32 +85,6 @@ const handAssembledPaths = {
       },
     },
   },
-  '/catalog/exercises': {
-    get: {
-      // Public: no security. Delta since the client's stored catalog
-      // version; ETag is the catalog version.
-      operationId: 'getExerciseCatalogDelta',
-      parameters: [
-        {
-          name: 'sinceVersion',
-          in: 'query',
-          required: false,
-          schema: { type: 'integer', minimum: 0, default: 0 },
-        },
-      ],
-      responses: {
-        '200': {
-          ...ok(exerciseCatalogDeltaSchema, 'Catalog delta since sinceVersion'),
-          headers: {
-            ETag: { schema: { type: 'string' }, description: 'The catalog version, quoted.' },
-            'Cache-Control': { schema: { type: 'string' } },
-          },
-        },
-        '304': { description: 'The client already has this catalog version' },
-        '400': error,
-      },
-    },
-  },
   '/entitlements': {
     get: {
       // Optional auth: no token is a guest (default plan); an invalid
@@ -140,6 +110,7 @@ const handAssembledPaths = {
 const derivedPaths = {
   ...(authOpenAPIDocument().paths ?? {}),
   ...(syncOpenAPIDocument().paths ?? {}),
+  ...(catalogOpenAPIDocument().paths ?? {}),
 };
 
 const handKeys = Object.keys(handAssembledPaths);

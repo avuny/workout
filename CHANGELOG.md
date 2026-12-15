@@ -9,6 +9,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- Catalog API route (`GET /catalog/exercises`) now runs on Hono OpenAPI
+  (`OpenAPIHono`/`createRoute`) with the shared contract schema as the
+  route schema, so its OpenAPI path is derived from the route instead
+  of hand-assembled beside it (OpenAPI chain step 2). No API behaviour
+  change: ETag/304, cache headers and the typed error body are pinned
+  by tests.
 - Auth API routes now run on Hono OpenAPI (`OpenAPIHono`/`createRoute`)
   with the shared contract schemas as the route schemas, so the OpenAPI
   document's auth paths are derived from the routes instead of

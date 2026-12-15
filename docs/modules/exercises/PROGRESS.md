@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-12     |
-| Last updated  | 2026-12-15                                   |
+| Last updated  | 2026-12-16                                   |
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
@@ -111,3 +111,4 @@ SHA and label its source (device / emulator / web-export) honestly.
   - Criterion 4 (alphabetical + Recent, search, equipment/muscle filters, offline): **evidenced** by `exercise-list` (case-insensitive alphabetical excluding tombstones, name substring search, exact equipment filter, muscle filter on primary or secondary, Recent by viewed_at, custom rows included), with enums from `packages/contracts/src/exercise.ts`.
   - **Owed, not claimed:** the acceptance demo itself (fresh install → catalog → airplane mode → search/filter/open with image or placeholder → admin edit → delta arrives, custom untouched) is device-level and stays owed at the `dev`→`main` release gate with the other device evidence.
 - **Fix PR for the two named gaps:** `exercise-detail-view.test.tsx` renders the placeholder with no cached URI and the cached file when there is one; `catalog-screen.test.tsx` drives the real admin screen against a fake adapter (list + catalog version, create reaching the adapter and the version bumping, edit round-trip, adapter error surfaced, delete confirmation naming custom rows). Mobile 250 green, platform-admin 11 green.
+- **OpenAPI chain step 2 (#76, agent-019, 2026-12-16):** `GET /catalog/exercises` converted from RouteDef to `OpenAPIHono`/`createRoute` with `exerciseCatalogDeltaSchema` as the route response schema; `/catalog/exercises` removed from `HAND_ASSEMBLED_PATHS` (health/slides/entitlements remain), spec + both Orval clients regenerated. Behaviour pinned by tests: public/no auth, `sinceVersion` integer >= 0 default 0, ETag = quoted version, `cache-control: public, max-age=60`, 304 only on matching ETag **and** empty delta, typed VALIDATION body on a bad version, undeclared service status rethrows. Spec delta named in the PR: path order (catalog now derived, listed last), 400 description "Typed catalog error", response-schema rendering without `maximum`/regex patterns; parameter shape and generated-client exports unchanged.
