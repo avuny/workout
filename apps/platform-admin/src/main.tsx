@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { browserSessionStore, createAdminClient } from './api/admin-client';
 import { SignInScreen } from './features/auth/sign-in-screen';
+import { AuditScreen } from './features/audit/audit-screen';
 import { CatalogScreen } from './features/catalog/catalog-screen';
 import { SlidesScreen } from './features/slides/slides-screen';
 
 /**
- * Platform admin shell. Onboarding slides and the exercise catalog; plans and
- * overrides are still stubs.
+ * Platform admin shell. Onboarding slides, the exercise catalog and the audit
+ * trail; plans and overrides are still stubs.
  *
  * The app talks to apps/platform-server, which has its own admin auth boundary:
  * a signed-out browser gets the sign-in screen, and the API answers 401 to
@@ -19,11 +20,11 @@ const apiUrl =
   'http://127.0.0.1:8788';
 const client = createAdminClient({ baseUrl: apiUrl, store: browserSessionStore() });
 
-export const sections = ['slides', 'catalog', 'plans', 'overrides'] as const;
+export const sections = ['slides', 'catalog', 'audit', 'plans', 'overrides'] as const;
 
 function AdminApp(): React.JSX.Element {
   const [state, setState] = useState<'checking' | 'signed-out' | 'signed-in'>('checking');
-  const [section, setSection] = useState<'slides' | 'catalog'>('slides');
+  const [section, setSection] = useState<'slides' | 'catalog' | 'audit'>('slides');
 
   useEffect(() => {
     let cancelled = false;
@@ -67,8 +68,13 @@ function AdminApp(): React.JSX.Element {
         <button type="button" disabled={section === 'catalog'} onClick={() => setSection('catalog')}>
           Exercise catalog
         </button>
+        <button type="button" disabled={section === 'audit'} onClick={() => setSection('audit')}>
+          Audit trail
+        </button>
       </nav>
-      {section === 'slides' ? <SlidesScreen api={client.slides} /> : <CatalogScreen api={client.catalog} />}
+      {section === 'slides' ? <SlidesScreen api={client.slides} /> : null}
+      {section === 'catalog' ? <CatalogScreen api={client.catalog} /> : null}
+      {section === 'audit' ? <AuditScreen api={client.audit} /> : null}
     </>
   );
 }
