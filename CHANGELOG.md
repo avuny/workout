@@ -16,6 +16,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   permission with every change audit-logged and versioned. The store is
   in memory until the shared database binding lands, so grants do not
   yet reach phones.
+- Account linking (#6): Profile now lists your sign-in methods
+  (password plus linked Google/Facebook/Apple identities) and can
+  unlink a provider after confirmation, in English and Arabic. The
+  server refuses to unlink your last remaining sign-in method.
+  Provider sign-in itself is not available yet, so linking a new
+  provider cannot start from the app today and the app says so.
 - Admin plans and limits (#27): platform admin now has a Plans and limits
   section — create and edit plan definitions (features on/off, numeric
   limits, blank = unlimited), choose the default plan guests get, and

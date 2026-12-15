@@ -1,5 +1,12 @@
 import { createGuestClaimService, InMemoryGuestClaimRepository, type GuestClaimRepository } from './claim';
 import {
+  createLinkingService,
+  type LinkingService,
+  type ProviderAccountResolution,
+  type ProviderVerifier,
+  type VerifiedProviderIdentity,
+} from './linking';
+import {
   forgotPasswordRequestSchema,
   registerRequestSchema,
   resetPasswordRequestSchema,
@@ -8,6 +15,8 @@ import {
   type CurrentUserResponse,
   type ForgotPasswordResponse,
   type GuestClaimResponse,
+  type IdentityProvider,
+  type LinkedIdentitiesResponse,
   type OtpChallenge,
   type Permission,
   type RefreshResponse,
@@ -137,6 +146,15 @@ export interface AuthService {
   resetPassword(input: unknown): Promise<{ ok: true }>;
   /** Guest-to-account claim (#7): records ownership of the guest's client UUIDs. */
   claimGuestData(userId: string, input: unknown): Promise<GuestClaimResponse>;
+  /** Account linking (#6): list/link/unlink provider identities, session-scoped. */
+  listIdentities(token: string): Promise<LinkedIdentitiesResponse>;
+  linkIdentity(token: string, input: unknown): Promise<LinkedIdentitiesResponse>;
+  unlinkIdentity(token: string, input: unknown): Promise<LinkedIdentitiesResponse>;
+  /** Resolution rule for #4 social sign-in; see linking.ts. */
+  resolveProviderAccount(
+    provider: IdentityProvider,
+    verified: VerifiedProviderIdentity,
+  ): Promise<ProviderAccountResolution>;
 }
 
 function publicUser(user: StoredUser) {
@@ -153,6 +171,8 @@ export function createAuthService(deps: {
   otpSecret?: string;
   rateLimiter?: SignInRateLimiter;
   claimRepository?: GuestClaimRepository;
+  /** Provider token verifier (#6); fail-closed default until #4 config. */
+  providerVerifier?: ProviderVerifier;
   now?: () => Date;
 }): AuthService {
   const now = deps.now ?? (() => new Date());
@@ -160,6 +180,12 @@ export function createAuthService(deps: {
   const otpSecret = deps.otpSecret ?? 'dev-only-otp-secret';
   const guestClaims = createGuestClaimService({
     repository: deps.claimRepository ?? new InMemoryGuestClaimRepository(),
+    now: deps.now,
+  });
+  const linking: LinkingService = createLinkingService({
+    repository: deps.repository,
+    verifier: deps.providerVerifier,
+    rateLimiter,
     now: deps.now,
   });
 
@@ -385,6 +411,22 @@ export function createAuthService(deps: {
     /** Guest-to-account claim (#7): ownership of the guest's client UUIDs. */
     claimGuestData(userId, input) {
       return guestClaims.claim(userId, input);
+    },
+
+    async listIdentities(token) {
+      return linking.listIdentities(await requireUser(token));
+    },
+
+    async linkIdentity(token, input) {
+      return linking.linkIdentity(await requireUser(token), input);
+    },
+
+    async unlinkIdentity(token, input) {
+      return linking.unlinkIdentity(await requireUser(token), input);
+    },
+
+    resolveProviderAccount(provider, verified) {
+      return linking.resolveProviderAccount(provider, verified);
     },
   };
   return service;

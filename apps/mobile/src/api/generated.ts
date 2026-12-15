@@ -609,6 +609,213 @@ export type ResetPassword429 = {
   error: ResetPassword429Error;
 };
 
+export type ListLinkedIdentities200IdentitiesItemProvider = typeof ListLinkedIdentities200IdentitiesItemProvider[keyof typeof ListLinkedIdentities200IdentitiesItemProvider];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const ListLinkedIdentities200IdentitiesItemProvider = {
+  google: 'google',
+  facebook: 'facebook',
+  apple: 'apple',
+} as const;
+
+export type ListLinkedIdentities200IdentitiesItem = {
+  provider: ListLinkedIdentities200IdentitiesItemProvider;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  linkedAt: string;
+};
+
+export type ListLinkedIdentities200 = {
+  identities: ListLinkedIdentities200IdentitiesItem[];
+  hasPassword: boolean;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  signInMethodCount: number;
+};
+
+export type ListLinkedIdentities401Error = {
+  code: string;
+  message: string;
+};
+
+export type ListLinkedIdentities401 = {
+  error: ListLinkedIdentities401Error;
+};
+
+export type LinkIdentityBodyProvider = typeof LinkIdentityBodyProvider[keyof typeof LinkIdentityBodyProvider];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const LinkIdentityBodyProvider = {
+  google: 'google',
+  facebook: 'facebook',
+  apple: 'apple',
+} as const;
+
+export type LinkIdentityBody = {
+  provider: LinkIdentityBodyProvider;
+  /**
+   * @minLength 1
+   * @maxLength 8192
+   */
+  providerToken: string;
+};
+
+export type LinkIdentity200IdentitiesItemProvider = typeof LinkIdentity200IdentitiesItemProvider[keyof typeof LinkIdentity200IdentitiesItemProvider];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const LinkIdentity200IdentitiesItemProvider = {
+  google: 'google',
+  facebook: 'facebook',
+  apple: 'apple',
+} as const;
+
+export type LinkIdentity200IdentitiesItem = {
+  provider: LinkIdentity200IdentitiesItemProvider;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  linkedAt: string;
+};
+
+export type LinkIdentity200 = {
+  identities: LinkIdentity200IdentitiesItem[];
+  hasPassword: boolean;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  signInMethodCount: number;
+};
+
+export type LinkIdentity400Error = {
+  code: string;
+  message: string;
+};
+
+export type LinkIdentity400 = {
+  error: LinkIdentity400Error;
+};
+
+export type LinkIdentity401Error = {
+  code: string;
+  message: string;
+};
+
+export type LinkIdentity401 = {
+  error: LinkIdentity401Error;
+};
+
+export type LinkIdentity409Error = {
+  code: string;
+  message: string;
+};
+
+export type LinkIdentity409 = {
+  error: LinkIdentity409Error;
+};
+
+export type LinkIdentity429Error = {
+  code: string;
+  message: string;
+};
+
+export type LinkIdentity429 = {
+  error: LinkIdentity429Error;
+};
+
+export type LinkIdentity503Error = {
+  code: string;
+  message: string;
+};
+
+export type LinkIdentity503 = {
+  error: LinkIdentity503Error;
+};
+
+export type UnlinkIdentityBodyProvider = typeof UnlinkIdentityBodyProvider[keyof typeof UnlinkIdentityBodyProvider];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const UnlinkIdentityBodyProvider = {
+  google: 'google',
+  facebook: 'facebook',
+  apple: 'apple',
+} as const;
+
+export type UnlinkIdentityBody = {
+  provider: UnlinkIdentityBodyProvider;
+};
+
+export type UnlinkIdentity200IdentitiesItemProvider = typeof UnlinkIdentity200IdentitiesItemProvider[keyof typeof UnlinkIdentity200IdentitiesItemProvider];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const UnlinkIdentity200IdentitiesItemProvider = {
+  google: 'google',
+  facebook: 'facebook',
+  apple: 'apple',
+} as const;
+
+export type UnlinkIdentity200IdentitiesItem = {
+  provider: UnlinkIdentity200IdentitiesItemProvider;
+  /** @pattern ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$ */
+  email: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  linkedAt: string;
+};
+
+export type UnlinkIdentity200 = {
+  identities: UnlinkIdentity200IdentitiesItem[];
+  hasPassword: boolean;
+  /**
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
+  signInMethodCount: number;
+};
+
+export type UnlinkIdentity400Error = {
+  code: string;
+  message: string;
+};
+
+export type UnlinkIdentity400 = {
+  error: UnlinkIdentity400Error;
+};
+
+export type UnlinkIdentity401Error = {
+  code: string;
+  message: string;
+};
+
+export type UnlinkIdentity401 = {
+  error: UnlinkIdentity401Error;
+};
+
+export type UnlinkIdentity404Error = {
+  code: string;
+  message: string;
+};
+
+export type UnlinkIdentity404 = {
+  error: UnlinkIdentity404Error;
+};
+
+export type UnlinkIdentity409Error = {
+  code: string;
+  message: string;
+};
+
+export type UnlinkIdentity409 = {
+  error: UnlinkIdentity409Error;
+};
+
 export type ClaimGuestDataBodyEntitiesItemType = typeof ClaimGuestDataBodyEntitiesItemType[keyof typeof ClaimGuestDataBodyEntitiesItemType];
 
 
@@ -1250,6 +1457,163 @@ export const resetPassword = async (resetPasswordBody: ResetPasswordBody, option
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     body: JSON.stringify(
       resetPasswordBody,)
+  }
+);}
+
+
+
+export type listLinkedIdentitiesResponse200 = {
+  data: ListLinkedIdentities200
+  status: 200
+}
+
+export type listLinkedIdentitiesResponse401 = {
+  data: ListLinkedIdentities401
+  status: 401
+}
+    
+export type listLinkedIdentitiesResponseSuccess = (listLinkedIdentitiesResponse200) & {
+  headers: Headers;
+};
+export type listLinkedIdentitiesResponseError = (listLinkedIdentitiesResponse401) & {
+  headers: Headers;
+};
+
+export type listLinkedIdentitiesResponse = (listLinkedIdentitiesResponseSuccess | listLinkedIdentitiesResponseError)
+
+export const getListLinkedIdentitiesUrl = () => {
+
+
+  
+
+  return `/auth/identities`
+}
+
+export const listLinkedIdentities = async ( options?: RequestInit): Promise<listLinkedIdentitiesResponse> => {
+  
+  return customInstance<listLinkedIdentitiesResponse>(getListLinkedIdentitiesUrl(),
+  {      
+    ...options,
+    method: 'GET'
+    
+    
+  }
+);}
+
+
+
+export type linkIdentityResponse200 = {
+  data: LinkIdentity200
+  status: 200
+}
+
+export type linkIdentityResponse400 = {
+  data: LinkIdentity400
+  status: 400
+}
+
+export type linkIdentityResponse401 = {
+  data: LinkIdentity401
+  status: 401
+}
+
+export type linkIdentityResponse409 = {
+  data: LinkIdentity409
+  status: 409
+}
+
+export type linkIdentityResponse429 = {
+  data: LinkIdentity429
+  status: 429
+}
+
+export type linkIdentityResponse503 = {
+  data: LinkIdentity503
+  status: 503
+}
+    
+export type linkIdentityResponseSuccess = (linkIdentityResponse200) & {
+  headers: Headers;
+};
+export type linkIdentityResponseError = (linkIdentityResponse400 | linkIdentityResponse401 | linkIdentityResponse409 | linkIdentityResponse429 | linkIdentityResponse503) & {
+  headers: Headers;
+};
+
+export type linkIdentityResponse = (linkIdentityResponseSuccess | linkIdentityResponseError)
+
+export const getLinkIdentityUrl = () => {
+
+
+  
+
+  return `/auth/identities/link`
+}
+
+export const linkIdentity = async (linkIdentityBody: LinkIdentityBody, options?: RequestInit): Promise<linkIdentityResponse> => {
+  
+  return customInstance<linkIdentityResponse>(getLinkIdentityUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      linkIdentityBody,)
+  }
+);}
+
+
+
+export type unlinkIdentityResponse200 = {
+  data: UnlinkIdentity200
+  status: 200
+}
+
+export type unlinkIdentityResponse400 = {
+  data: UnlinkIdentity400
+  status: 400
+}
+
+export type unlinkIdentityResponse401 = {
+  data: UnlinkIdentity401
+  status: 401
+}
+
+export type unlinkIdentityResponse404 = {
+  data: UnlinkIdentity404
+  status: 404
+}
+
+export type unlinkIdentityResponse409 = {
+  data: UnlinkIdentity409
+  status: 409
+}
+    
+export type unlinkIdentityResponseSuccess = (unlinkIdentityResponse200) & {
+  headers: Headers;
+};
+export type unlinkIdentityResponseError = (unlinkIdentityResponse400 | unlinkIdentityResponse401 | unlinkIdentityResponse404 | unlinkIdentityResponse409) & {
+  headers: Headers;
+};
+
+export type unlinkIdentityResponse = (unlinkIdentityResponseSuccess | unlinkIdentityResponseError)
+
+export const getUnlinkIdentityUrl = () => {
+
+
+  
+
+  return `/auth/identities/unlink`
+}
+
+export const unlinkIdentity = async (unlinkIdentityBody: UnlinkIdentityBody, options?: RequestInit): Promise<unlinkIdentityResponse> => {
+  
+  return customInstance<unlinkIdentityResponse>(getUnlinkIdentityUrl(),
+  {      
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      unlinkIdentityBody,)
   }
 );}
 
