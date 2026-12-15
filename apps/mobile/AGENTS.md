@@ -122,6 +122,26 @@ Until that stage lands, the existing locale store and per-feature `locales/`
 files are the working system; new strings follow the shape above so the
 migration is mechanical.
 
+## Theme and colour (rule now, mechanically checked)
+
+Light and dark are one theme with two palettes, not a light app with a dark
+mode added later.
+
+- A colour exists in both palettes or neither. `src/ui/tokens.ts` holds
+  `lightPalette` and `darkPalette`; adding a name to one fails the build until
+  the other has it.
+- `src/ui/tokens.ts` is the only place a colour literal may live. A hex or
+  `rgb(` value anywhere else fails `src/ui/theme-parity.test.ts`. Two files
+  predate the rule and are allowlisted there; that list only shrinks.
+- The device scheme is read in exactly one place, `src/ui/theme.tsx`. Screens
+  read colours through `useTheme()`, and a second `useColorScheme` fails the
+  build.
+- When the uniwind stage lands, `global.css` declares the same colour names as
+  the token module in both themes, and the same test fails when either layer
+  gains a name the other lacks.
+- A UI change is captured in both themes and both directions, en and ar, from
+  the exact head.
+
 ## App rules (unchanged)
 
 - Every screen reads and writes the local DB. No screen awaits the network.
