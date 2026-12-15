@@ -5,4 +5,6 @@ export * from './schema/identities';
 export * from './schema/slides';
 export * from './schema/admin-users';
 export * from './schema/claimed-entities';
+export * from './schema/plans';
+export * from './plans-repository';
 export * from './client';

@@ -30,6 +30,23 @@ describe('admin seed configuration', () => {
     ).toBeTruthy();
   });
 
+  it('binds plans/overrides to Postgres when DATABASE_URL is set (#15 slice 6)', async () => {
+    // Seeded in-memory store: the seed plans answer with no database.
+    const memory = await createDeps({ APP_ENV: 'development' });
+    expect((await memory.plans.listAdmin()).plans.map((plan) => plan.slug)).toEqual([
+      'free',
+      'pro',
+    ]);
+    // With DATABASE_URL the same call goes to Postgres (unreachable
+    // here), proving the Drizzle store is bound, not the seed.
+    const postgres = await createDeps({
+      APP_ENV: 'development',
+      DATABASE_URL: 'postgresql://user:pass@localhost:1/workout',
+    });
+    await expect(postgres.plans.listAdmin()).rejects.toThrow();
+    await expect(postgres.overrides.listAdmin()).rejects.toThrow();
+  });
+
   it('refuses to start outside an explicit development/test environment', async () => {
     await expect(createDeps({ APP_ENV: 'production' })).rejects.toThrow(/Refusing to start/);
   });

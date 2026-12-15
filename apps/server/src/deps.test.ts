@@ -33,6 +33,22 @@ describe('createDeps fail-closed guard', () => {
     expect(deps.corsOrigins).toEqual([]);
   });
 
+  it('binds production entitlements to Postgres, local to the seed (#15 slice 6)', async () => {
+    // Local: guest entitlements resolve from the seeded defaults.
+    const local = createDeps({ APP_ENV: 'development' });
+    expect(await local.entitlements.getEntitlements(null)).toMatchObject({
+      plan: 'free',
+      source: 'guest',
+    });
+    // Production: the same call goes to Postgres (unreachable here),
+    // proving the shared plans store is bound, not the seed.
+    const prod = createDeps({
+      ...PROD_ENV,
+      DATABASE_URL: 'postgresql://user:pass@localhost:1/workout',
+    });
+    await expect(prod.entitlements.getEntitlements(null)).rejects.toThrow();
+  });
+
   it('parses CORS_ORIGINS and allows explicit development/test', () => {
     const deps = createDeps({
       APP_ENV: 'development',

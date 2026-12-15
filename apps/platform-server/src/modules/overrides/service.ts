@@ -5,17 +5,19 @@ import {
   type EntitlementOverride,
   type Entitlements,
 } from '@avuny/workout-contracts';
+import { InMemoryPlansRepository, type PlansRepository } from '@avuny/workout-db';
 import { resolveEntitlements } from '@avuny/workout-entitlements';
 import type { PlanService } from '../plans/service';
 
 /**
  * Per-user entitlement overrides admin (#15 slice 4, CRUD tier): the grants
- * an admin gives one user on top of the default plan. In-memory dev/test
- * store like plans/catalog/slides — the shared Postgres binding (reserved
- * server migration `0005`, owner-sequenced) is what makes a grant here reach
- * `GET /entitlements`; until it lands this store and the server
- * entitlements seed can drift, and the version counter is local to this
- * store for the same reason.
+ * an admin gives one user on top of the default plan. Rows persist behind
+ * the shared `PlansRepository` port (packages/db, migration `0005`):
+ * platform-server binds Postgres when `DATABASE_URL` is set and the seeded
+ * in-memory store otherwise, and apps/server resolves `GET /entitlements`
+ * from the same tables, so a grant here reaches clients with the shared
+ * config version bumped in the same write. This service holds no state
+ * of its own.
  *
  * Rules: a grant always expires and the expiry must lie in the future; a
  * granted plan must exist and be active (resolution would silently fall
@@ -61,31 +63,19 @@ function conflict(message: string): OverrideServiceError {
 
 export function createOverrideService(deps: {
   plans: PlanService;
+  repository?: PlansRepository;
   now?: () => Date;
   newId?: () => string;
+  /** Dev/test seed override; ignored when a repository is supplied. */
   seed?: EntitlementOverride[];
 }): OverrideService {
   const now = deps.now ?? (() => new Date());
   const newId = deps.newId ?? (() => crypto.randomUUID());
-  const overrides = new Map<string, EntitlementOverride>(
-    (deps.seed ?? []).map((override) => [override.id, structuredClone(override)]),
-  );
-  let version = OVERRIDE_SEED_VERSION;
-  // Resolution is latest-created-wins with an id tiebreak, so two grants in
-  // the same millisecond could resolve in id order instead of grant order.
-  // Keep createdAt strictly increasing so the newest grant always wins.
-  let lastCreatedMs = Math.max(
-    0,
-    ...(deps.seed ?? []).map((override) => new Date(override.createdAt).getTime()),
-  );
+  const repository =
+    deps.repository ?? new InMemoryPlansRepository(undefined, deps.seed ?? []);
 
-  const sorted = (): EntitlementOverride[] =>
-    [...overrides.values()]
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
-      .map((override) => structuredClone(override));
-
-  function find(id: string): EntitlementOverride {
-    const override = overrides.get(id);
+  function find(overrides: EntitlementOverride[], id: string): EntitlementOverride {
+    const override = overrides.find((candidate) => candidate.id === id);
     if (!override) {
       throw new OverrideServiceError(
         'NOT_FOUND',
@@ -122,7 +112,10 @@ export function createOverrideService(deps: {
 
   return {
     async listAdmin(userId) {
-      const all = sorted();
+      const [version, all] = await Promise.all([
+        repository.getVersion(),
+        repository.listOverrides(),
+      ]);
       return {
         version,
         overrides: userId ? all.filter((override) => override.userId === userId) : all,
@@ -135,8 +128,17 @@ export function createOverrideService(deps: {
       const data = parsed.data;
       checkExpiry(data.expiresAt);
       await checkPlan(data.planId);
+      // Resolution is latest-created-wins with an id tiebreak, so two
+      // grants in the same millisecond could resolve in id order instead
+      // of grant order. Keep createdAt strictly increasing against the
+      // persisted rows (not a closure counter), so the newest grant
+      // always wins even across a store reopen.
+      const existing = await repository.listOverrides();
+      const lastCreatedMs = Math.max(
+        0,
+        ...existing.map((override) => new Date(override.createdAt).getTime()),
+      );
       const createdMs = Math.max(now().getTime(), lastCreatedMs + 1);
-      lastCreatedMs = createdMs;
       const at = new Date(createdMs).toISOString();
       const override: EntitlementOverride = {
         id: newId(),
@@ -149,8 +151,7 @@ export function createOverrideService(deps: {
         expiresAt: data.expiresAt,
         revokedAt: null,
       };
-      overrides.set(override.id, override);
-      version += 1;
+      await repository.saveOverride(override);
       return structuredClone(override);
     },
 
@@ -158,7 +159,7 @@ export function createOverrideService(deps: {
       const parsed = updateOverrideRequestSchema.safeParse(input);
       if (!parsed.success) throw validation('Check the override fields and try again.');
       const data = parsed.data;
-      const override = find(id);
+      const override = { ...find(await repository.listOverrides(), id) };
       if (override.revokedAt !== null || override.deletedAt !== null) {
         throw conflict('That override was revoked and cannot be edited. Grant a new one instead.');
       }
@@ -173,23 +174,27 @@ export function createOverrideService(deps: {
       override.limitOverrides = nextLimits;
       override.expiresAt = nextExpiry;
       override.updatedAt = now().toISOString();
-      version += 1;
+      await repository.saveOverride(override);
       return structuredClone(override);
     },
 
     async deleteOverride(id) {
-      const override = find(id);
+      const override = { ...find(await repository.listOverrides(), id) };
       if (override.revokedAt !== null) return structuredClone(override);
       const at = now().toISOString();
       override.revokedAt = at;
       override.deletedAt = at;
       override.updatedAt = at;
-      version += 1;
+      await repository.saveOverride(override);
       return structuredClone(override);
     },
 
     async preview(userId) {
-      const { plans } = await deps.plans.listAdmin();
+      const [{ plans }, overrides, version] = await Promise.all([
+        deps.plans.listAdmin(),
+        repository.listOverridesForUser(userId),
+        repository.getVersion(),
+      ]);
       const defaultPlan = plans.find(
         (plan) => plan.isDefault && plan.isActive && plan.deletedAt === null,
       );
@@ -199,7 +204,7 @@ export function createOverrideService(deps: {
       return resolveEntitlements({
         defaultPlan,
         plansById: new Map(plans.map((plan) => [plan.id, plan])),
-        overrides: sorted().filter((override) => override.userId === userId),
+        overrides,
         isGuest: false,
         version,
         now: now(),

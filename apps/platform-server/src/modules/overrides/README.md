@@ -9,9 +9,10 @@ a granted plan must exist and be active, revoke is `revokedAt` plus the
 sync tombstone and cannot be edited back, expired/revoked grants never
 apply and the latest active grant wins. The preview resolves through
 `packages/entitlements`, the same resolution `GET /entitlements` serves.
-Dev/test store is in memory (see `src/deps.ts`); the shared Postgres
-binding on reserved server migration `0005` is what makes a grant here
-reach the entitlements API, so until it lands the two stores can drift.
-The preview `version` is this store's counter only: a plan edit changes
-the preview without moving it, so never cache a preview on `version`
-alone.
+Rows persist behind the shared `PlansRepository` port
+(`packages/db`, migration `0005`, #15 slice 6): `src/deps.ts` binds
+Postgres when `DATABASE_URL` is set, the seeded in-memory store
+otherwise, and apps/server resolves `GET /entitlements` from the same
+tables — a grant here reaches clients with the shared config version
+bumped in the same write. The preview `version` is that shared
+counter: a plan edit moves it too.

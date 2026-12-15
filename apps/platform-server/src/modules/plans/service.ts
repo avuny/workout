@@ -4,15 +4,21 @@ import {
   type AdminPlansResponse,
   type Plan,
 } from '@avuny/workout-contracts';
+import {
+  InMemoryPlansRepository,
+  PLAN_SEED,
+  PLAN_SEED_VERSION,
+  type PlansRepository,
+} from '@avuny/workout-db';
 
 /**
  * Plans/limits admin (#27, CRUD tier): the plan definitions an admin edits.
- * Seeded in memory, dev/test only like slides/catalog/audit — the shared
- * Postgres binding (owner decision, no migration self-picked) is what makes
- * an edit here reach the entitlements API, and it binds in the composition
- * roots only. Until then this store and the server entitlements seed carry
- * the same editable defaults and can drift; the version counter is local to
- * this store for the same reason.
+ * Rows persist behind the shared `PlansRepository` port
+ * (packages/db, migration `0005`): platform-server binds Postgres when
+ * `DATABASE_URL` is set and the seeded in-memory store otherwise, and
+ * apps/server resolves `GET /entitlements` from the same tables, so an
+ * edit here reaches clients with the shared config version bumped in
+ * the same write. This service holds no state of its own.
  *
  * Invariants (from the plan contract): exactly one active plan is the
  * default, the default cannot be deactivated or un-defaulted without a
@@ -39,49 +45,8 @@ export interface PlanService {
   deletePlan(id: string): Promise<Plan>;
 }
 
-const SEED_AT = '2026-12-15T00:00:00.000Z';
-
-/** Editable defaults, matching the server entitlements seed (#15 slice 2). */
-export const PLAN_SEED: Plan[] = [
-  {
-    id: '00000000-0000-4000-8000-000000000001',
-    createdAt: SEED_AT,
-    updatedAt: SEED_AT,
-    deletedAt: null,
-    slug: 'free',
-    name: 'Free',
-    description: null,
-    isDefault: true,
-    isActive: true,
-    sortOrder: 0,
-    features: [],
-    limits: {
-      'max-templates': 3,
-      'max-exercises-per-workout': 10,
-      'max-custom-exercises': 5,
-    },
-  },
-  {
-    id: '00000000-0000-4000-8000-000000000002',
-    createdAt: SEED_AT,
-    updatedAt: SEED_AT,
-    deletedAt: null,
-    slug: 'pro',
-    name: 'Pro',
-    description: null,
-    isDefault: false,
-    isActive: true,
-    sortOrder: 1,
-    features: ['sync', 'charts', 'ai-plan'],
-    limits: {
-      'max-templates': null,
-      'max-exercises-per-workout': null,
-      'max-custom-exercises': null,
-    },
-  },
-];
-
-export const PLAN_SEED_VERSION = 1;
+/** Seed defaults now live with the repository (migration `0005` inserts them). */
+export { PLAN_SEED, PLAN_SEED_VERSION };
 
 function validation(message: string): PlanServiceError {
   return new PlanServiceError('VALIDATION', 400, message);
@@ -92,49 +57,54 @@ function conflict(message: string): PlanServiceError {
 }
 
 export function createPlanService(deps: {
+  repository?: PlansRepository;
   now?: () => Date;
   newId?: () => string;
+  /** Dev/test seed override; ignored when a repository is supplied. */
   seed?: Plan[];
 } = {}): PlanService {
   const now = deps.now ?? (() => new Date());
   const newId = deps.newId ?? (() => crypto.randomUUID());
-  const plans = new Map<string, Plan>(
-    (deps.seed ?? PLAN_SEED).map((plan) => [plan.id, structuredClone(plan)]),
-  );
-  let version = PLAN_SEED_VERSION;
+  const repository =
+    deps.repository ?? new InMemoryPlansRepository(deps.seed ?? PLAN_SEED);
 
-  const sorted = (): Plan[] =>
-    [...plans.values()]
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.slug.localeCompare(b.slug))
-      .map((plan) => structuredClone(plan));
-
-  function find(id: string): Plan {
-    const plan = plans.get(id);
+  function find(plans: Plan[], id: string): Plan {
+    const plan = plans.find((candidate) => candidate.id === id);
     if (!plan) throw new PlanServiceError('NOT_FOUND', 404, 'That plan no longer exists. Reload and try again.');
     return plan;
   }
 
-  /** Making `plan` the default demotes the previous default in the same write. */
-  function promoteDefault(plan: Plan, at: string): void {
-    for (const other of plans.values()) {
+  /**
+   * Making `plan` the default demotes the previous default; the demoted
+   * rows are returned so the caller saves them in the same write (one
+   * version bump, and the one-default index never sees two defaults).
+   */
+  function promoteDefault(plans: Plan[], plan: Plan, at: string): Plan[] {
+    const demoted: Plan[] = [];
+    for (const other of plans) {
       if (other.id !== plan.id && other.isDefault) {
-        other.isDefault = false;
-        other.updatedAt = at;
+        demoted.push({ ...other, isDefault: false, updatedAt: at });
       }
     }
     plan.isDefault = true;
+    return demoted;
   }
 
   return {
     async listAdmin() {
-      return { version, plans: sorted() };
+      const [version, plans] = await Promise.all([
+        repository.getVersion(),
+        repository.listPlans(),
+      ]);
+      return { version, plans };
     },
 
     async createPlan(input) {
       const parsed = createPlanRequestSchema.safeParse(input);
       if (!parsed.success) throw validation('Check the plan fields and try again.');
       const data = parsed.data;
-      if ([...plans.values()].some((plan) => plan.slug === data.slug)) {
+      const plans = await repository.listPlans();
+      if (plans.some((plan) => plan.slug === data.slug)) {
         throw conflict(`A plan with slug "${data.slug}" already exists.`);
       }
       const at = now().toISOString();
@@ -152,9 +122,8 @@ export function createPlanService(deps: {
         features: data.features,
         limits: data.limits,
       };
-      plans.set(plan.id, plan);
-      if (data.isDefault) promoteDefault(plan, at);
-      version += 1;
+      const demoted = data.isDefault ? promoteDefault(plans, plan, at) : [];
+      await repository.savePlans([...demoted, plan]);
       return structuredClone(plan);
     },
 
@@ -162,7 +131,8 @@ export function createPlanService(deps: {
       const parsed = updatePlanRequestSchema.safeParse(input);
       if (!parsed.success) throw validation('Check the plan fields and try again.');
       const data = parsed.data;
-      const plan = find(id);
+      const plans = await repository.listPlans();
+      const plan = { ...find(plans, id) };
       const nextActive = data.isActive ?? plan.isActive;
       const nextDefault = data.isDefault ?? plan.isDefault;
       if (nextDefault && !nextActive) {
@@ -182,14 +152,15 @@ export function createPlanService(deps: {
         // Deactivation carries the sync tombstone; reactivating clears it.
         plan.deletedAt = data.isActive ? null : at;
       }
-      if (nextDefault && !plan.isDefault) promoteDefault(plan, at);
+      const demoted = nextDefault && !plan.isDefault ? promoteDefault(plans, plan, at) : [];
       plan.updatedAt = at;
-      version += 1;
+      await repository.savePlans([...demoted, plan]);
       return structuredClone(plan);
     },
 
     async deletePlan(id) {
-      const plan = find(id);
+      const plans = await repository.listPlans();
+      const plan = { ...find(plans, id) };
       if (plan.isDefault) {
         throw conflict('The default plan cannot be deactivated. Make another plan the default first.');
       }
@@ -198,7 +169,7 @@ export function createPlanService(deps: {
       plan.isActive = false;
       plan.deletedAt = at;
       plan.updatedAt = at;
-      version += 1;
+      await repository.savePlans([plan]);
       return structuredClone(plan);
     },
   };

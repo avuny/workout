@@ -7,7 +7,10 @@ server entitlements seed, exactly one active default (promotion demotes the
 previous default in the same write), the default cannot be deactivated or
 un-defaulted without a replacement, delete is deactivation plus the sync
 tombstone, slugs unique and immutable, every mutation bumps the config
-version. Dev/test store is in memory (see `src/deps.ts`); the shared
-Postgres binding (owner decision, no migration self-picked) is what makes
-an edit here reach the entitlements API, so until it lands the two seeds
-match but can drift. User overrides are a separate stub (#15).
+version. Rows persist behind the shared `PlansRepository` port
+(`packages/db`, migration `0005`, #15 slice 6): `src/deps.ts` binds
+Postgres when `DATABASE_URL` is set, the seeded in-memory store
+otherwise, and apps/server resolves `GET /entitlements` from the same
+tables — an edit here reaches clients with the shared config version
+bumped in the same write. User overrides live in `../overrides/` on
+the same store.
