@@ -16,6 +16,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   every change audit-logged and versioned. Seeded Free/Pro defaults match
   the entitlements seed; the store is in memory until the shared database
   binding lands, so edits do not yet reach phones.
+- Mobile entitlement cache + limit enforcement (#15 slice 3):
+  entitlements refresh on launch into a local cache (migration
+  v9), keep applying offline for a 7-day grace period, then fall
+  back to guest/Free limits without locking existing data;
+  creating templates, workout exercises or custom exercises past
+  the plan limit shows an upgrade prompt instead of saving.
 - Sign-out now asks first: the confirmation explains that your workouts,
   templates and exercises stay on this device and come back when you sign
   in again with the same account, in English and Arabic.

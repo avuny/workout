@@ -37,7 +37,7 @@ export async function saveWorkoutTemplateDraft(input: {
   repository: WorkoutTemplateRepository;
   ownerUserId: string | null;
   exerciseTypesById: Readonly<Record<string, ExerciseType>>;
-  limits?: Readonly<Partial<Record<string, number>>>;
+  limits?: Readonly<Partial<Record<string, number | null>>>;
   newId: () => string;
   now: string;
 }): Promise<SaveWorkoutTemplateDraftResult> {

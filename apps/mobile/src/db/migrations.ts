@@ -1,3 +1,4 @@
+import { ENTITLEMENT_CACHE_MIGRATION_V9_SQL } from '../entitlements/store';
 import { SYNC_FOUNDATION_MIGRATION_SQL } from '../sync/outbox';
 
 /** Versioned local migrations. Append only; never edit a shipped migration. */
@@ -234,6 +235,17 @@ CREATE INDEX IF NOT EXISTS saved_accounts_last_used_idx
     // so the tested SQL and the shipped SQL cannot drift.
     version: 8,
     sql: SYNC_FOUNDATION_MIGRATION_SQL,
+  },
+  {
+    // v9 (agent-019, #15 Slice 7 mobile entitlement cache):
+    // singleton cached effective-entitlements row. Allocated to
+    // agent-019 by avuny on #15 (comments 7738743873/7738770896;
+    // #18 comment 7738743142: v8 = sync foundation, append v9, do
+    // not renumber; server 0005 stays reserved for plans
+    // persistence). SQL appended unchanged by reference so the
+    // tested SQL and the shipped SQL cannot drift.
+    version: 9,
+    sql: ENTITLEMENT_CACHE_MIGRATION_V9_SQL,
   },
 ];
 

@@ -63,7 +63,7 @@ export const workoutTemplatesAr: {
       'distance-invalid': 'يجب أن تكون المسافة صفرًا أو أكثر.',
       'target-field-not-used': 'أحد الأهداف لا ينطبق على نوع هذا التمرين.',
       'example-read-only': 'قوالب الأمثلة للقراءة فقط.',
-      'template-limit': 'تم الوصول إلى حد القوالب.',
+      'template-limit': 'تم الوصول إلى حد القوالب. قم بالترقية لإنشاء المزيد.',
       'owner-mismatch': 'ينتمي هذا القالب إلى حساب آخر.',
       'template-deleted': 'حُذف هذا القالب ولا يمكن تعديله.',
     },
@@ -84,7 +84,7 @@ export const workoutTemplatesAr: {
       'workout-deleted': 'حُذف هذا التمرين ولا يمكن حفظه.',
       'owner-mismatch': 'ينتمي هذا التمرين إلى حساب آخر.',
       'exercises-required': 'أضف تمرينًا واحدًا على الأقل قبل الحفظ.',
-      'template-limit': 'تم الوصول إلى حد القوالب.',
+      'template-limit': 'تم الوصول إلى حد القوالب. قم بالترقية لإنشاء المزيد.',
     },
   },
 };

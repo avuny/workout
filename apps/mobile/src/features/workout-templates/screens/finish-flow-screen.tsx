@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLocalSession } from '../../auth';
+import {
+  defaultEntitlements,
+  loadEffectiveEntitlements,
+} from '../../../entitlements';
 import type { WorkoutDetail } from '../../workouts';
 import WorkoutTemplateSaveAsTemplateView from '../components/save-as-template-view';
 import WorkoutTemplateUpdatePromptView from '../components/update-template-prompt-view';
@@ -40,7 +44,7 @@ export default function WorkoutTemplateFinishFlowScreen(props: {
   detail: WorkoutDetail;
   repository?: WorkoutTemplateRepository;
   ownerUserId?: string | null;
-  limits?: Readonly<Partial<Record<string, number>>>;
+  limits?: Readonly<Partial<Record<string, number | null>>>;
   locale?: 'en' | 'ar';
   onDone: () => void;
 }) {
@@ -123,12 +127,20 @@ export default function WorkoutTemplateFinishFlowScreen(props: {
       error={saveError ?? undefined}
       onDismiss={props.onDone}
       onSave={() =>
-        void withRepository((repository, ownerUserId) =>
+        void withRepository(async (repository, ownerUserId) =>
           saveAction({
             workout,
             repository,
             ownerUserId,
-            limits: props.limits,
+            // Slice 7 (#15): save-as-template is new creation, so
+            // it gates on the cached entitlements (default path).
+            limits:
+              props.limits ??
+              (props.repository
+                ? undefined
+                : await loadEffectiveEntitlements(ownerUserId)
+                    .catch(() => defaultEntitlements(new Date()))
+                    .then((entitlements) => entitlements.limits)),
             newId: newLocalId,
             now: new Date().toISOString(),
           }),

@@ -269,16 +269,19 @@ export interface WorkoutTemplateLimitCheck {
 }
 
 /**
- * `max-templates` entitlement limit, never a plan name. An absent limit
- * does not block creation until Slice 7 supplies plan limits; a
- * supplied limit blocks only new creation beyond it.
+ * `max-templates` entitlement limit, never a plan name. An absent
+ * limit (no entitlements supplied) and a null limit (unlimited)
+ * do not block creation; a supplied cap blocks only new creation
+ * beyond it, so edits after a downgrade stay allowed.
  */
 export function canCreateWorkoutTemplate(
   count: number,
-  limits: Readonly<Partial<Record<string, number>>> | undefined,
+  limits: Readonly<Partial<Record<string, number | null>>> | undefined,
 ): WorkoutTemplateLimitCheck {
   const limit = limits?.['max-templates'];
-  if (limit === undefined) return { allowed: true, limit: null, count };
+  if (limit === undefined || limit === null) {
+    return { allowed: true, limit: null, count };
+  }
   return { allowed: count < limit, limit, count };
 }
 

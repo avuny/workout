@@ -3,6 +3,10 @@ import { Alert } from 'react-native';
 import WorkoutTemplateEditorView from '../components/template-editor-view';
 import { loadLocalSession } from '../../auth';
 import {
+  defaultEntitlements,
+  loadEffectiveEntitlements,
+} from '../../../entitlements';
+import {
   ExercisePickerView,
   workoutsAr,
   workoutsEn,
@@ -40,7 +44,7 @@ export interface WorkoutTemplateEditorScreenProps {
   exerciseTypesById: Readonly<Record<string, ExerciseType>>;
   /** Local catalog rows for the add-exercise picker (Slice 3 join). */
   pickerExercises?: readonly PickerExercise[];
-  limits?: Readonly<Partial<Record<string, number>>>;
+  limits?: Readonly<Partial<Record<string, number | null>>>;
   locale?: 'en' | 'ar';
   onSaved: (template: WorkoutTemplate) => void;
   onClose: () => void;
@@ -92,13 +96,22 @@ export default function WorkoutTemplateEditorScreen(
       );
       const repository =
         props.repository ?? (await getLocalWorkoutTemplateRepository());
+      // Slice 7 (#15): new-template creation gates on the cached
+      // entitlements on the default path; edits never re-check.
+      const limits =
+        props.limits ??
+        (props.repository
+          ? undefined
+          : await loadEffectiveEntitlements(ownerUserId)
+              .catch(() => defaultEntitlements(new Date()))
+              .then((entitlements) => entitlements.limits));
       const result = await saveWorkoutTemplateDraft({
         draft,
         existing: props.existing,
         repository,
         ownerUserId,
         exerciseTypesById: props.exerciseTypesById,
-        limits: props.limits,
+        limits,
         newId: newLocalId,
         now: new Date().toISOString(),
       });

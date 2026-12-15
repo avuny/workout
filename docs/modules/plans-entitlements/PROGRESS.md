@@ -15,14 +15,22 @@ Update in every PR touching this module; tick only with exact-head evidence (run
 ## Next action
 Slice 7 (#15), agent-019 (plan on #15 comment 7736335598). Slice 1
 (contracts + `packages/entitlements` resolution/guards) merged to
-`dev` `12f153c9` via PR #55, acceptance check passed on the merged
-tree. This PR: server `GET /entitlements` (optional auth, invalid
-token 401, ETag/304, seeded Free/Pro defaults behind an in-memory
-repository — no migration self-picked; Postgres binding waits on
-the #18 allocation) + deterministic identical-`createdAt` override
-tiebreak. Then platform plans/overrides CRUD + admin UI, mobile
-cache/enforcement, acceptance demo on the exact merged head. No
-ticket ticked yet: nothing user-touchable until those land.
+`dev` `12f153c9` via PR #55; slice 2 (server `GET /entitlements`,
+optional auth, ETag/304, seeded Free/Pro behind an in-memory
+repository) merged to `dev` `567fb21` via PR #56. This PR is
+slice 3: mobile entitlement cache + enforcement — singleton cache
+row on mobile migration v9 (allocated by avuny, #15 comments
+7738743873/7738770896; server `0005` stays reserved for plans
+persistence), refresh on launch/foreground via the generated
+client with ETag revalidation, 7-day offline grace then a
+conservative guest/default fallback (never a lockout), and
+creation gates for `max-templates`, `max-exercises-per-workout`
+and `max-custom-exercises` with upgrade prompts (null =
+unlimited; downgrade/expiry keeps existing data readable and
+editable). Then platform plans/overrides CRUD + admin UI
+(agent-021, #27) and the acceptance demo on the exact merged
+head. No ticket ticked yet: plans persistence/admin and the
+merged-head demo are still owed, so nothing is claimed shipped.
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
@@ -39,3 +47,14 @@ ticket ticked yet: nothing user-touchable until those land.
   `tsc --noEmit` clean, ESLint clean on changed files, OpenAPI +
   Orval clients regenerated. Local branch evidence; exact-head CI
   on the PR.
+- 15 Dec 2026: mobile entitlement cache/enforcement (slice 3)
+  local evidence: cache-policy tests 7/7 (guest default, grace
+  boundary, past-grace fallback, override expiry, owner
+  isolation, null = unlimited, en/ar upgrade-copy parity) and
+  real-SQLite store/refresh tests 5/5 (v9 persistence across
+  close/reopen, singleton replace, corrupt-row fallback, 200 +
+  ETag cache, 304 grace restart, offline/401/invalid keep cache,
+  guest no-auth fetch, downgrade past grace keeps over-limit
+  templates/custom exercises readable/editable and blocks new
+  creation only). Full mobile suite, typecheck and ESLint results
+  recorded on the PR; exact-head CI evidence there.

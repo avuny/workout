@@ -215,6 +215,10 @@ describe('entitlement limit', () => {
       limit: null,
       count: 99,
     });
+    // Slice 7 (#15): null limit from entitlements = unlimited.
+    expect(
+      canCreateWorkoutTemplate(99, { 'max-templates': null }),
+    ).toEqual({ allowed: true, limit: null, count: 99 });
   });
 
   it('blocks only new creation beyond a supplied max-templates limit', () => {

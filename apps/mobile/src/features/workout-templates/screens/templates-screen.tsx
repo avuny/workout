@@ -6,6 +6,7 @@ import {
   type WorkoutTemplateSummary,
 } from '../lib/template';
 import { loadLocalSession } from '../../auth';
+import { useEffectiveEntitlements } from '../../../entitlements';
 import { getLocalWorkoutRepository } from '../../workouts';
 import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
 import { resolveWorkoutTemplateOwner } from '../lib/owner';
@@ -24,7 +25,7 @@ export interface WorkoutTemplatesScreenProps {
    */
   ownerUserId?: string | null;
   exerciseNamesById?: Readonly<Record<string, string>>;
-  limits?: Readonly<Partial<Record<string, number>>>;
+  limits?: Readonly<Partial<Record<string, number | null>>>;
   locale?: 'en' | 'ar';
   onCreate?: () => void;
   /** Overrides the default start-from-template action (tests). */
@@ -106,12 +107,20 @@ export default function WorkoutTemplatesScreen(
     copy.loadError,
   ]);
 
+  // Slice 7 (#15): default path gates Create on the cached
+  // entitlements (guest/default fallback); an explicit limits
+  // prop or an injected repository (tests) keeps the old seam.
+  const effective = useEffectiveEntitlements(
+    props.ownerUserId,
+    props.limits === undefined && !props.repository ? undefined : null,
+  );
+  const limits = props.limits ?? effective?.limits;
   const mine = templates.filter((template) => !template.isExample);
   const examples = templates.filter((template) => template.isExample);
 
   return (
     <WorkoutTemplateListView
-      canCreate={canCreateWorkoutTemplate(mine.length, props.limits).allowed}
+      canCreate={canCreateWorkoutTemplate(mine.length, limits).allowed}
       copy={copy}
       error={error}
       exampleTemplates={examples}

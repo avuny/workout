@@ -1,4 +1,11 @@
+import type { Entitlements } from '@avuny/workout-contracts';
 import { useEffect, useMemo, useState } from 'react';
+import {
+  checkCreation,
+  defaultEntitlements,
+  loadEffectiveEntitlements,
+  upgradePromptEn,
+} from '../../../entitlements';
 import { CustomExerciseFormView } from '../components/custom-exercise-form-view';
 import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
@@ -25,10 +32,17 @@ import type { ExerciseListMode, LocalExercise } from '../types';
 export default function ExercisesScreen({
   repository: injectedRepository,
   ownerUserId: injectedOwnerUserId,
+  entitlements: suppliedEntitlements,
 }: {
   repository?: ExerciseRepository;
   /** Owner for custom-row scoping; explicit null = guest, omitted = local session. */
   ownerUserId?: string | null;
+  /**
+   * Explicit entitlements (null = no gate, test seam). Omitted on
+   * the default path: cached entitlements / guest-default
+   * fallback gate custom-exercise creation (Slice 7, #15).
+   */
+  entitlements?: Entitlements | null;
 }) {
   const [repository, setRepository] = useState<ExerciseRepository | null>(
     injectedRepository ?? null,
@@ -45,6 +59,7 @@ export default function ExercisesScreen({
   const [selectedImageUri, setSelectedImageUri] = useState<string | null>(null);
   const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +131,38 @@ export default function ExercisesScreen({
 
   async function onCreateCustom(input: CustomExerciseInput) {
     if (!repository) return;
+    // Slice 7 (#15): max-custom-exercises gates new creation only;
+    // existing custom rows stay listed/editable after a downgrade.
+    // Injected repositories (tests) skip the local-cache load
+    // unless entitlements are supplied explicitly, mirroring the
+    // catalog-sync default-path rule above.
+    const entitlements =
+      suppliedEntitlements !== undefined
+        ? suppliedEntitlements
+        : injectedRepository
+          ? null
+          : await loadEffectiveEntitlements(ownerUserId).catch(() =>
+              defaultEntitlements(new Date()),
+            );
+    if (entitlements) {
+      const customCount = exercises.filter(
+        (row) =>
+          row.isCustom &&
+          row.deletedAt === null &&
+          row.ownerUserId === ownerUserId,
+      ).length;
+      const decision = checkCreation(
+        entitlements,
+        'max-custom-exercises',
+        customCount,
+      );
+      if (!decision.allowed) {
+        const prompt = upgradePromptEn['max-custom-exercises'];
+        setCreateError(`${prompt.title}. ${prompt.body(decision.cap)}`);
+        return;
+      }
+    }
+    setCreateError(null);
     const exercise = createCustomExercise(
       input,
       globalThis.crypto.randomUUID(),
@@ -142,7 +189,11 @@ export default function ExercisesScreen({
           save: 'Save',
           cancel: 'Cancel',
         }}
-        onCancel={() => setCreating(false)}
+        error={createError}
+        onCancel={() => {
+          setCreating(false);
+          setCreateError(null);
+        }}
         onSave={(input) => void onCreateCustom(input)}
       />
     );

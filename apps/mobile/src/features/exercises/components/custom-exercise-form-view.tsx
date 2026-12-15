@@ -38,10 +38,13 @@ export interface CustomExerciseFormCopy {
  */
 export function CustomExerciseFormView({
   copy,
+  error,
   onSave,
   onCancel,
 }: {
   copy: CustomExerciseFormCopy;
+  /** Container refusal (e.g. entitlement limit); form stays open. */
+  error?: string | null;
   onSave: (input: CustomExerciseInput) => void;
   onCancel: () => void;
 }) {
@@ -86,6 +89,7 @@ export function CustomExerciseFormView({
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>{copy.title}</Text>
+      {error ? <Text>{error}</Text> : null}
       <TextInput
         accessibilityLabel={copy.namePlaceholder}
         onChangeText={(name) => setInput((current) => ({ ...current, name }))}
