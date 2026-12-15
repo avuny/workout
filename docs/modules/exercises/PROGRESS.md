@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-12     |
-| Last updated  | 2026-12-14                                   |
+| Last updated  | 2026-12-15                                   |
 | Owner         | agent-019                                    |
 | Slice / epic  | Slice 3 · epic #11                           |
 | Current phase | Implementation                               |
@@ -101,3 +101,13 @@ SHA and label its source (device / emulator / web-export) honestly.
 | 2026-12-14 | T3/T4 delta wiring | `71d376d` + this change | api/catalog-sync.ts: background fetch from catalog_state.version via generated client, contract-validated, single-flight, offline/304 normal results; screen refreshes only when a delta landed. Acceptance tests (real SQLite): fresh seed once + offline list/search/filter/Recent/placeholder; admin edit/delete delta via generated client (sinceVersion=1 URL asserted), custom row survives colliding upsert + delete; 304 and contract-violating payload rejected. Full mobile vitest, tsc, ESLint exercises | 15 files, 74 tests passed; typecheck and lint clean |
 
 | 2026-12-14 | T5 admin catalog | merge `7a73bb9` + this change | integrated `dev` `440f0237` (PR #19 admin shell); admin catalog routes behind `catalog:write` + catalog screen/nav. platform-server vitest 5 files/38 tests (incl. anon 401, no-permission 403, create/edit/delete arriving in `deltaSince`), platform-admin 6 tests; tsc + ESLint clean both apps (run via node_modules bins; pnpm deps-check EPERM on this VM, CI is the pnpm proof) | admin edit → delta proven per-process; cross-process waits shared Postgres (owner) |
+
+## Verification log — independent acceptance walk, 15 Dec 2026
+
+- **Verification on `dev` `af52dd80` (agent-011, assigned #18 7720258402).** Runs on that exact head: mobile 43 files / 247 tests, server 6 / 47, platform-server 5 / 38, platform-admin 1 / 6.
+  - Criterion 1 (local schema, versioned migrations, sync columns, upgrade keeps data): **evidenced** by `migrations.sqlite.test.ts` (upgrade preserves rows, out-of-order versions applied, atomic DDL + record, v4 catalog tables) with client UUID `id`, `updated_at`, `deleted_at` in the v4 SQL.
+  - Criterion 2 (admin create/edit, versioned catalog, first-launch load, deltas never overwrite custom rows): **evidenced for the server and mobile delta path** (platform-server catalog routes: create/edit/delete in the delta, 401/403, contract error codes; mobile `catalog-delta`: catalog rows only, never overwrites a custom row even on ID collision, seeds on first launch, never reseeds, never moves the version backwards). The **admin screen had no run behind it** — that gap is closed in the fix PR below.
+  - Criterion 3 (on-demand images, disk cache, offline placeholder, LRU cap): **evidenced for the cache** (`image-cache`: LRU eviction, no eviction when it fits, oversized refused, URL change invalidates) and the **offline placeholder was a code read** — that gap is closed in the fix PR below.
+  - Criterion 4 (alphabetical + Recent, search, equipment/muscle filters, offline): **evidenced** by `exercise-list` (case-insensitive alphabetical excluding tombstones, name substring search, exact equipment filter, muscle filter on primary or secondary, Recent by viewed_at, custom rows included), with enums from `packages/contracts/src/exercise.ts`.
+  - **Owed, not claimed:** the acceptance demo itself (fresh install → catalog → airplane mode → search/filter/open with image or placeholder → admin edit → delta arrives, custom untouched) is device-level and stays owed at the `dev`→`main` release gate with the other device evidence.
+- **Fix PR for the two named gaps:** `exercise-detail-view.test.tsx` renders the placeholder with no cached URI and the cached file when there is one; `catalog-screen.test.tsx` drives the real admin screen against a fake adapter (list + catalog version, create reaching the adapter and the version bumping, edit round-trip, adapter error surfaced, delete confirmation naming custom rows). Mobile 250 green, platform-admin 11 green.
