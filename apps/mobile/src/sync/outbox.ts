@@ -254,13 +254,23 @@ function toEntry(row: OutboxRow): OutboxEntry {
   };
 }
 
-/** Pending entries in record order — the push slice drains these. */
+/**
+ * Pending entries in record order — the push slice drains these.
+ * Filtered to SYNCED_ENTITIES: a row with any other entity_type
+ * (corruption, or a future version's table read by an older build)
+ * can never be accepted by the sync contract, so it stays pending
+ * for inspection instead of being pushed, rejected, and blocking
+ * the head of the drain order forever. `countPendingOutbox` still
+ * counts it, so it is not silently lost.
+ */
 export async function listPendingOutbox(
   db: OutboxDb,
   limit = 100,
 ): Promise<OutboxEntry[]> {
+  const tables = SYNCED_ENTITIES.map((e) => `'${e.table}'`).join(', ');
   const rows = await db.getAllAsync<OutboxRow>(
-    `SELECT * FROM sync_outbox WHERE acked_at IS NULL
+    `SELECT * FROM sync_outbox
+     WHERE acked_at IS NULL AND entity_type IN (${tables})
      ORDER BY seq ASC LIMIT ?;`,
     [limit],
   );
