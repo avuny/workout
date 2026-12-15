@@ -36,7 +36,7 @@ export function resourceFromPath(path: string): string {
 export function createAuditLog(
   options: { limit?: number; now?: () => Date; newId?: () => string } = {},
 ): AuditLog {
-  const limit = Math.max(1, options.limit ?? DEFAULT_LIMIT);
+  const limit = Math.max(1, Math.floor(options.limit ?? DEFAULT_LIMIT));
   const now = options.now ?? (() => new Date());
   const newId = options.newId ?? (() => crypto.randomUUID());
   const entries: AuditEntry[] = [];
@@ -52,6 +52,7 @@ export function createAuditLog(
         method: record.method.toUpperCase() as AuditEntry['method'],
         path: record.path,
         resource: resourceFromPath(record.path),
+        resourceId: record.resourceId,
       };
       total += 1;
       entries.unshift(entry);

@@ -16,10 +16,17 @@ export const auditEntrySchema = z.object({
   action: auditActionSchema,
   /** HTTP method as it arrived, so a reader can tell a replace from a patch. */
   method: z.enum(['POST', 'PATCH', 'DELETE']),
-  /** Route pattern, not the concrete URL: ids belong in `resource`. */
+  /** Route pattern, not the concrete URL: the concrete id is `resourceId`. */
   path: z.string().min(1),
   /** First segment under /admin, e.g. `catalog` or `slides`. */
   resource: z.string().min(1),
+  /**
+   * The record this entry touched: the `:id` path param for an update or a
+   * delete, the created row's id for a create, null where the route carries
+   * neither (reorder, image upload). Without it a delete entry cannot say
+   * which exercise was deleted.
+   */
+  resourceId: z.uuid().nullable(),
 });
 
 export const adminAuditResponseSchema = z.object({

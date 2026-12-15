@@ -23,6 +23,30 @@ export interface MutationRecord {
   method: 'post' | 'patch' | 'delete';
   /** Route pattern as declared, not the concrete URL. */
   path: string;
+  /** The touched record: `:id` param, or the created row's id. Null if neither. */
+  resourceId: string | null;
+}
+
+/**
+ * Which record did this mutation touch? The `:id` path param when the route has
+ * one (update/delete), otherwise the `id` of a created row from the response
+ * body. Read from a clone so the client's response is untouched; a body that is
+ * not JSON, or has no string id, yields null rather than failing the request.
+ */
+async function targetId(
+  c: Context,
+  method: MutationRecord['method'],
+  response: Response,
+): Promise<string | null> {
+  const param = c.req.param('id');
+  if (param) return param;
+  if (method !== 'post') return null;
+  try {
+    const body = (await response.clone().json()) as { id?: unknown } | null;
+    return typeof body?.id === 'string' ? body.id : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface RegisterRoutesOptions {
@@ -74,7 +98,12 @@ export const registerRoutes = (
         route.method !== 'get' &&
         response.status < 400
       ) {
-        options.onMutation({ principal, method: route.method, path: route.path });
+        options.onMutation({
+          principal,
+          method: route.method,
+          path: route.path,
+          resourceId: await targetId(c, route.method, response),
+        });
       }
       return response;
     });

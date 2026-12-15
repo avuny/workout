@@ -83,6 +83,8 @@ describe('admin audit trail (#27)', () => {
       path: '/admin/catalog/exercises',
       resource: 'catalog',
     });
+    const createdId = ((await created.json()) as { id: string }).id;
+    expect(body.entries[0]?.resourceId).toBe(createdId);
   });
 
   it('records nothing when the write is refused', async () => {
@@ -101,6 +103,68 @@ describe('admin audit trail (#27)', () => {
     expect(res.status).toBe(403);
     expect(audit.list().total).toBe(0);
     expect(audit.list().entries).toHaveLength(0);
+  });
+
+  it('names the record an update and a delete touched', async () => {
+    const { app, token } = await signedIn();
+    const created = await createExercise(app, token, 'Audit Target Row');
+    const id = ((await created.json()) as { id: string }).id;
+
+    expect(
+      (
+        await app.request(`/admin/catalog/exercises/${id}`, {
+          method: 'PATCH',
+          headers: auth(token),
+          body: JSON.stringify({ name: 'Audit Target Renamed' }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await app.request(`/admin/catalog/exercises/${id}`, { method: 'DELETE', headers: auth(token) }))
+        .status,
+    ).toBe(200);
+
+    const trail = (await (await app.request('/admin/audit', { headers: auth(token) })).json()) as AdminAuditResponse;
+    expect(trail.entries[0]).toMatchObject({ action: 'delete', resourceId: id });
+    expect(trail.entries[1]).toMatchObject({ action: 'update', resourceId: id });
+  });
+
+  it('a failing audit write never fails a mutation that already committed', async () => {
+    const audit = createAuditLog();
+    const throwing = { ...audit, record: () => { throw new Error('audit store unavailable'); } };
+    const d = deps(throwing);
+    await d.adminAuth.seed(SEED);
+    const session = await d.adminAuth.signIn(SEED);
+    const app = createApp(d);
+    const errors: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => { errors.push(args.map(String).join(' ')); };
+    try {
+      const res = await app.request('/admin/catalog/exercises', {
+        method: 'POST',
+        headers: auth(session.token),
+        body: JSON.stringify(NEW_EXERCISE),
+      });
+      expect(res.status).toBe(201);
+      const list = (await (await app.request('/admin/catalog/exercises', { headers: auth(session.token) })).json()) as { exercises: unknown[] };
+      expect(list.exercises.length).toBeGreaterThan(0);
+      expect(errors.join(' ')).toContain('audit record failed');
+    } finally {
+      console.error = original;
+    }
+  });
+
+  it('floors a fractional cap instead of throwing on the first record', async () => {
+    const audit = createAuditLog({ limit: 1.5 });
+    expect(audit.list().limit).toBe(1);
+    expect(() =>
+      audit.record({
+        principal: { userId: crypto.randomUUID(), permissions: [] },
+        method: 'post',
+        path: '/admin/catalog/exercises',
+        resourceId: null,
+      }),
+    ).not.toThrow();
   });
 
   it('records nothing when the handler refuses the payload', async () => {

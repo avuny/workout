@@ -10,7 +10,16 @@ that at this log. A new admin write route therefore records itself; no route
 opts in and none can forget.
 
 Recorded: acting admin id, action (`create`/`update`/`delete`), method, route
-pattern, the first segment under `/admin` as `resource`, and the time.
+pattern, the first segment under `/admin` as `resource`, the record actually
+touched as `resourceId` (the `:id` path param for an update or a delete, the
+created row's id for a create, null where the route carries neither, such as
+reorder or an image upload), and the time. Without `resourceId` a delete entry
+says only that some catalog row was deleted, which is not an audit trail.
+
+Failure mode: if the trail cannot be written, the mutation still stands and the
+error is logged with a fixed message. Failing the response instead would tell
+the client a committed change failed, and the client would retry and duplicate
+it. That choice matters most when the trail moves to Postgres.
 Not recorded: request bodies (they can carry slide copy or exercise text, and
 an audit trail is not a data copy), refused requests (nothing changed; the
 401/403 is in the request log), and reads.
