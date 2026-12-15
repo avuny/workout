@@ -16,6 +16,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+- Server-side over-limit guard (#15 slice 7): the entitlements
+  service now refuses a write that would exceed the caller's
+  effective limit with a typed `LIMIT_EXCEEDED` (403) error,
+  honouring overrides and treating a null cap as unlimited. No
+  server write route exists yet, so nothing user-visible changes
+  until the sync push endpoint calls the guard.
 - Admin user-overrides screen (#15 slice 5): the platform admin now has
   a User overrides section to grant one user a plan and/or custom
   limits with a mandatory expiry, edit or revoke the grant, and
