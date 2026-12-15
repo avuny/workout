@@ -8,7 +8,7 @@ Update in every PR touching this module; tick only with exact-head evidence.
 | P2-DS-T2 | #65 | Built (agent-011): form kit — FormField, FormInput, FormTextArea, FormSelect, FormError, SubmitButton |
 | P2-DS-T3 | #65 | Built (agent-011): list and state shells — DataList, DataListCard, DataListMenuRow, LoadingScreen, EmptyStateView, ErrorStateView |
 | P2-DS-T4 | #65 | Built (agent-011): TabBar shell, router-free, selected state for assistive tech |
-| P2-DS-T5 | #65 | Missing: auth screens on the layer (slice 2) |
+| P2-DS-T5 | #65 | Missing: auth screens on the layer (slice 3) |
 | P2-DS-T6 | #65 | Missing: device capture path. The repo has no device or emulator, so the acceptance bar (device screenshots en/ar from the exact head) cannot be produced by any agent today |
 
 ## Verification log
