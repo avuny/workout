@@ -6,6 +6,7 @@ import { LocaleProvider } from '../src/i18n';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { claimPendingGuestData } from '../src/features/auth/api/claim';
 import { refreshEntitlementsOnLaunch } from '../src/entitlements';
+import { syncOnLaunch } from '../src/sync';
 import { loadGuestOwnedRows, ownClaimedRows } from '../src/features/auth/lib/guest-rows';
 
 /**
@@ -25,8 +26,11 @@ export default function RootLayout() {
         // Retry a guest claim that did not land when they signed up.
         // Slice 7 (#15): refresh cached entitlements in the
         // background on launch/foreground; never blocks UI and
-        // offline keeps the cache + 7-day grace.
-        void refreshEntitlementsOnLaunch();
+        // offline keeps the cache + 7-day grace. Slice 8 (#16):
+        // then run one background sync pass against the fresh
+        // cache — entitlement-gated, guest/no-feature sends
+        // nothing, local DB stays the source of truth.
+        void refreshEntitlementsOnLaunch().then(() => syncOnLaunch());
         const token = await tokens.get();
         if (token && session) {
           await claimPendingGuestData({

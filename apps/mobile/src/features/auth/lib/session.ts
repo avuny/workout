@@ -152,6 +152,25 @@ async function refreshShared(
   return result;
 }
 
+/**
+ * Mutator `onUnauthorized` handler for authenticated callers
+ * outside auth (e.g. the sync transport, #16): refresh+persist
+ * after a 401 on `staleToken` through the one shared refresh
+ * path, returning the fresh token or null to give up. A token
+ * another caller already rotated is returned as-is (CAS-loser
+ * re-read in refreshShared); local state is never cleared here —
+ * offline/local access is not gated by a failed refresh.
+ */
+export async function refreshSessionToken(
+  tokens: SecureTokenStore,
+  staleToken: string,
+  fetchFn: typeof fetch = fetch,
+  baseUrl: string = API_BASE_URL,
+): Promise<string | null> {
+  const refreshed = await refreshShared(staleToken, tokens, fetchFn, baseUrl);
+  return refreshed.ok ? refreshed.token : null;
+}
+
 /** Validates the stored token against the server's authenticated route. */
 export async function validateRemoteSession(
   tokens: SecureTokenStore,

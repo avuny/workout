@@ -27,14 +27,14 @@ import {
  * PR #52) and applies pulled changes back into the same tables.
  *
  * Transport is injected, host-adapter style (books sync pattern):
- * the production adapter is the Orval generated client, one
- * mutator, one base URL — no hand-rolled fetch or per-file
- * `API_BASE_URL` (owner correction 7745095255). The generated
- * client has no sync endpoints until the server slice lands its
- * `OpenAPIHono`/`createRoute` sync routes, so nothing here sends
- * live traffic yet; the engine is exercised against an in-test
- * fake implementing the confirmed contract. That is stated
- * plainly rather than claimed as live sync.
+ * the production adapter (`sync-api.ts`, wired by `runner.ts` on
+ * launch/foreground) is the Orval generated client, one mutator,
+ * one base URL — no hand-rolled fetch or per-file `API_BASE_URL`
+ * (owner correction 7745095255), responses contract-validated,
+ * non-200 throws into the backoff below. Live sync is still not
+ * claimed: server persistence is in-memory-first until the Neon
+ * migration + Worker redeploy owner steps land, and the
+ * two-device demo is owed with them.
  *
  * Entitlement gate: without the `sync` feature (checked through
  * entitlements, never a plan name) `syncOnce` is a no-op and the

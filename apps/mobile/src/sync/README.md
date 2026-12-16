@@ -26,9 +26,22 @@ from payload keys, and a payload without its record `id` throws
 instead of advancing the cursor past an unapplied change.
 Entitlement gate: without the `sync` feature it is a no-op and the
 transport is never called. Wire shape is `packages/contracts/src/sync.ts`,
-confirmed on #18 (comment 7745894637). Transport is injected: the
-production adapter is the Orval generated client (one mutator, one
-base URL, no hand-rolled fetch) once the server slice lands its
-sync routes — until then the engine is exercised against an
-in-test fake implementing the contract, and no live sync is claimed.
-Server persistence and new-device restore are sequenced after.
+confirmed on #18 (comment 7745894637).
+
+Production transport (#16 transport swap): `sync-api.ts` binds the
+engine's injected transport to the Orval generated client
+(`syncPush`/`syncPull`) — the only sync file importing the
+generated client, one mutator, one base URL, no hand-rolled fetch.
+The session token is read fresh per call; a 401 goes through the
+mutator's single-flight refresh (`refreshSessionToken` in auth) +
+retry-original-once with the same idempotency keys. Responses are
+validated against the contracts schemas before the engine sees
+them; non-200 or malformed 200 throws into engine
+backoff/attempt recording. `runner.ts` wires local DB + effective
+entitlements + session and runs one background pass on
+launch/foreground (after the entitlement refresh, single-flight,
+never blocks UI, never throws to the caller); guests skip before
+the engine. No live sync claimed: server persistence is
+in-memory-first until the Neon migration + Worker redeploy owner
+steps, and new-device restore + the two-device demo are sequenced
+after.
