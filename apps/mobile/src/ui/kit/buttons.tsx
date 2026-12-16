@@ -60,11 +60,20 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
         // brandInk rather than a black literal: the parity gate bans raw
         // colours, and in dark this is a near-black that makes the shadow
         // invisible, which is the intended behaviour.
-        shadowColor: theme.color.brandInk,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.12,
-        shadowRadius: 8,
-        elevation: 2,
+        //
+        // Not on an inert button. The first capture pass showed the disabled
+        // "Send Reset Code" raised off the sheet by the same shadow as a live
+        // action, which reads as pressable when it is not - depth is a promise
+        // that the thing can be pressed.
+        ...(inert
+          ? {}
+          : {
+              shadowColor: theme.color.brandInk,
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.12,
+              shadowRadius: 8,
+              elevation: 2,
+            }),
         transform: [{ scale: pressed && !inert ? 0.98 : 1 }],
       })}
     >
