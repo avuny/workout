@@ -14,6 +14,8 @@ set -euo pipefail
 LOCALE="${1:?usage: capture-screens.sh <locale> <scheme>}"
 SCHEME="${2:?usage: capture-screens.sh <locale> <scheme>}"
 OUT_DIR="${OUT_DIR:-captures}"
+# Settle time after a deep link, in seconds. The test harness sets 0.
+SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
 
 # Direction comes from the device, not the app: set the locale, let zygote
 # restart it, then wait for the device to settle.
@@ -43,12 +45,23 @@ if [ ! -s /tmp/screens.txt ]; then
   exit 1
 fi
 
-while IFS='|' read -r id deep_link; do
+# Read the screen list on fd 3, not stdin: `adb shell` forwards its stdin to the
+# device, so a loop reading the list from stdin loses every line after the first
+# command and captures exactly one screen per cell without failing.
+while IFS='|' read -r id deep_link <&3; do
   [ -z "$id" ] && continue
   echo "capturing $id from $deep_link"
-  adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" > /dev/null
-  sleep 4
-  adb exec-out screencap -p > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
-done < /tmp/screens.txt
+  adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" < /dev/null > /dev/null
+  sleep "$SETTLE"
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
+done 3< /tmp/screens.txt
+
+expected=$(grep -c . /tmp/screens.txt || true)
+actual=$(find "$OUT_DIR" -name "*-${LOCALE}-${SCHEME}.png" | wc -l | tr -d ' ')
+echo "captured $actual of $expected screens for ${LOCALE}/${SCHEME}"
+if [ "$actual" -lt "$expected" ]; then
+  echo "capture incomplete: $actual of $expected. Refusing to upload a partial set." >&2
+  exit 1
+fi
 
 ls -l "$OUT_DIR"
