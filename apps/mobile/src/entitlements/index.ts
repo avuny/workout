@@ -36,5 +36,5 @@ export {
   refreshEntitlementsOnLaunch,
 } from './local';
 export { useEffectiveEntitlements } from './use-effective-entitlements';
-export { upgradePromptAr } from './locales/ar';
-export { upgradePromptEn, type UpgradePromptCopy } from './locales/en';
+export { upgradePromptAr } from '@avuny/workout-contracts';
+export { upgradePromptEn, type UpgradePromptCopy } from '@avuny/workout-contracts';

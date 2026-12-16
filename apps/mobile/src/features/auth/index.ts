@@ -19,6 +19,6 @@ export {
   type LocalSession,
   type SecureTokenStore,
 } from './lib/session';
-export { profileSignOutAr } from './locales/ar';
-export { profileSignOutEn, type ProfileSignOutCopy } from './locales/en';
+export { profileSignOutAr } from '@avuny/workout-contracts';
+export { profileSignOutEn, type ProfileSignOutCopy } from '@avuny/workout-contracts';
 export { guardRoute, isCredentialExpired, shouldRefreshSession } from './api/sign-in';

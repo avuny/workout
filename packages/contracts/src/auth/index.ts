@@ -163,3 +163,6 @@ export const authErrorMessages: Record<AuthErrorCode, { en: string; ar: string }
   PROVIDER_TOKEN_INVALID: { en: 'That provider sign-in could not be verified. Please try again.', ar: 'تعذّر التحقق من تسجيل الدخول عبر هذا المزوّد. يرجى المحاولة مرة أخرى.' },
   PROVIDER_EMAIL_UNVERIFIED: { en: 'That provider account does not have a verified email, so it cannot be linked.', ar: 'حساب المزوّد هذا ليس لديه بريد إلكتروني مؤكد، لذا لا يمكن ربطه.' },
 };
+
+export * from './locales/en';
+export * from './locales/ar';

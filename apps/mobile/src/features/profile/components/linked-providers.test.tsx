@@ -3,8 +3,8 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { linkedProvidersAr } from '../locales/ar';
-import { linkedProvidersEn } from '../locales/en';
+import { linkedProvidersAr } from '@avuny/workout-contracts';
+import { linkedProvidersEn } from '@avuny/workout-contracts';
 import { LinkedProvidersSection, type LinkedProvidersApi } from './linked-providers';
 
 vi.mock('react-native', () => ({

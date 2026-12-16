@@ -3,5 +3,5 @@
  * Profile route itself still lives in app/(tabs)/profile.tsx.
  */
 export { LinkedProvidersSection, type LinkedProvidersApi } from './components/linked-providers';
-export { linkedProvidersAr } from './locales/ar';
-export { linkedProvidersEn, type LinkedProvidersCopy } from './locales/en';
+export { linkedProvidersAr } from '@avuny/workout-contracts';
+export { linkedProvidersEn, type LinkedProvidersCopy } from '@avuny/workout-contracts';

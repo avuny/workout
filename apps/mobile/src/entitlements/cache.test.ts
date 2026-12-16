@@ -7,8 +7,8 @@ import {
   type CachedEntitlements,
 } from './cache';
 import { assertCanCreate, checkCreation, EntitlementLimitError } from './enforcement';
-import { upgradePromptAr } from './locales/ar';
-import { upgradePromptEn } from './locales/en';
+import { upgradePromptAr } from '@avuny/workout-contracts';
+import { upgradePromptEn } from '@avuny/workout-contracts';
 
 const NOW = new Date('2026-12-15T12:00:00.000Z');
 const OWNER = '01900000-0000-4000-8000-000000000099';

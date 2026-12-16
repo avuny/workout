@@ -6,7 +6,7 @@ import {
   unlinkProviderIdentity,
   type IdentitiesResult,
 } from '../api/identities';
-import type { LinkedProvidersCopy } from '../locales/en';
+import type { LinkedProvidersCopy } from '@avuny/workout-contracts';
 
 const PROVIDERS: IdentityProvider[] = ['google', 'facebook', 'apple'];
 
