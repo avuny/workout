@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -11,17 +9,7 @@ import { deviceLocaleTag, resolveLocale, type Locale } from './locale';
 import { createLocaleChoice, type LocaleChoice } from './locale-choice';
 import { getLocalLocaleStore } from './local-locale-store';
 import type { LocaleStore } from './locale-store';
-
-export interface LocaleContextValue {
-  locale: Locale;
-  /** Persists the device-level choice; reverts on persist failure. */
-  setLocale: (locale: Locale) => Promise<void>;
-}
-
-const LocaleContext = createContext<LocaleContextValue>({
-  locale: 'en',
-  setLocale: async () => {},
-});
+import { LocaleContext } from './locale-context';
 
 /**
  * Mounted once by the root layout. Starts from the device locale so
@@ -84,8 +72,4 @@ export function LocaleProvider({
       {children}
     </LocaleContext.Provider>
   );
-}
-
-export function useLocale(): LocaleContextValue {
-  return useContext(LocaleContext);
 }

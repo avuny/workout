@@ -9,6 +9,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+
 - Verify Your Email screen rebuilt to the mockup from the design kit:
   brand mark in the tinted square, six-box code field, filled Verify
   and ghost Continue to App (disabled until verification succeeds),
@@ -33,6 +34,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   behaviour change.
 
 ### Fixed
+
 - Live signup no longer 500s on the deployed backend: password hashing
   used 600,000 PBKDF2 iterations, above Cloudflare Workers' 100,000 cap,
   so the first production registration failed. Hashing now uses the
@@ -40,6 +42,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+
+- String catalogue infrastructure (#131): a typed message catalogue in
+  contracts (one file per locale, English as the key source), a
+  translation function with plural and interpolation support, and
+  English fallback for keys with no Arabic entry yet, asserted in a
+  test. Onboarding, tab titles, entry loading, empty states, UI
+  primitive labels and template counts now read from it; no Arabic
+  copy was invented, existing shipped Arabic was carried across.
 - Mobile sync transport (#16 transport swap): the app now runs one
   background sync pass on launch/foreground through the generated
   API client — push of the durable outbox, pull since the stored

@@ -3,6 +3,7 @@ import { Modal, Pressable, View } from 'react-native';
 import { FormField } from './form';
 import { Text } from './text';
 import { useTheme } from './theme';
+import { useTranslation } from '../i18n/use-translation';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -21,7 +22,7 @@ export function FormSelect<T extends string = string>({
   options,
   onChange,
   error = null,
-  placeholder = 'Choose',
+  placeholder,
 }: {
   label: string;
   value: T | null;
@@ -31,6 +32,8 @@ export function FormSelect<T extends string = string>({
   placeholder?: string;
 }) {
   const theme = useTheme();
+  const t = useTranslation();
+  const placeholderText = placeholder ?? t('common.choose');
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
   return (
@@ -38,7 +41,7 @@ export function FormSelect<T extends string = string>({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityValue={{ text: selected?.label ?? placeholder }}
+        accessibilityValue={{ text: selected?.label ?? placeholderText }}
         onPress={() => setOpen(true)}
         style={{
           minHeight: 44,
@@ -50,13 +53,24 @@ export function FormSelect<T extends string = string>({
           backgroundColor: theme.color.card,
         }}
       >
-        <Text tone={selected ? 'default' : 'muted'}>{selected?.label ?? placeholder}</Text>
+        <Text tone={selected ? 'default' : 'muted'}>
+          {selected?.label ?? placeholderText}
+        </Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal
+        visible={open}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpen(false)}
+      >
         <Pressable
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
           onPress={() => setOpen(false)}
-          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.overlay }}
+          style={{
+            flex: 1,
+            justifyContent: 'flex-end',
+            backgroundColor: theme.color.overlay,
+          }}
         >
           <View
             style={{
@@ -76,9 +90,15 @@ export function FormSelect<T extends string = string>({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.sm }}
+                style={{
+                  minHeight: 44,
+                  justifyContent: 'center',
+                  paddingHorizontal: theme.spacing.sm,
+                }}
               >
-                <Text tone={option.value === value ? 'primary' : 'default'}>{option.label}</Text>
+                <Text tone={option.value === value ? 'primary' : 'default'}>
+                  {option.label}
+                </Text>
               </Pressable>
             ))}
           </View>

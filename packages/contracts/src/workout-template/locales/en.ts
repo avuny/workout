@@ -4,6 +4,7 @@ import type {
   WorkoutTemplateSaveAsTemplateCopy,
   WorkoutTemplateUpdatePromptCopy,
 } from './copy';
+import { translate } from '../../i18n/translate';
 
 /** English strings; `ar.ts` carries identical keys (en/ar parity). */
 export const workoutTemplatesEn: {
@@ -28,8 +29,8 @@ export const workoutTemplatesEn: {
     startError:
       'That workout could not be started. Finish or discard the workout in progress first.',
     exerciseCount: (count) =>
-      `${count} ${count === 1 ? 'exercise' : 'exercises'}`,
-    setCount: (count) => `${count} ${count === 1 ? 'set' : 'sets'}`,
+      translate('en', 'templates.exerciseCount', { count }),
+    setCount: (count) => translate('en', 'templates.setCount', { count }),
   },
   editor: {
     titleLabel: 'Template title',
@@ -43,7 +44,7 @@ export const workoutTemplatesEn: {
     moveUp: 'Move up',
     moveDown: 'Move down',
     restSeconds: (seconds) => `Rest ${seconds}s`,
-    targetSets: (count) => `${count} ${count === 1 ? 'set' : 'sets'}`,
+    targetSets: (count) => translate('en', 'templates.setCount', { count }),
     targetField: {
       weightKg: 'Weight (kg)',
       reps: 'Reps',

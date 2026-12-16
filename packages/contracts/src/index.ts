@@ -14,6 +14,7 @@ export * from './entitlements';
 export * from './exercise';
 export * from './guest';
 export * from './history';
+export * from './i18n';
 export * from './onboarding';
 export * from './profile';
 export * from './sync';

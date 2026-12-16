@@ -2,6 +2,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { Button } from './button';
 import { Text } from './text';
 import { useTheme } from './theme';
+import { useTranslation } from '../i18n/use-translation';
 
 /**
  * Screen-state shells (#65 slice 2): loading, empty and error. Each one
@@ -9,12 +10,14 @@ import { useTheme } from './theme';
  * a bare spinner or a blank page, and each carries an accessible label
  * for the state rather than only a visual.
  */
-export function LoadingScreen({ message = 'Loading' }: { message?: string }) {
+export function LoadingScreen({ message }: { message?: string }) {
   const theme = useTheme();
+  const t = useTranslation();
+  const label = message ?? t('common.loading');
   return (
     <View
       accessibilityRole="progressbar"
-      accessibilityLabel={message}
+      accessibilityLabel={label}
       style={{
         flex: 1,
         alignItems: 'center',
@@ -26,7 +29,7 @@ export function LoadingScreen({ message = 'Loading' }: { message?: string }) {
     >
       <ActivityIndicator size="large" color={theme.color.primary} />
       <Text variant="body" tone="muted">
-        {message}
+        {label}
       </Text>
     </View>
   );
@@ -71,9 +74,9 @@ export function EmptyStateView({
 }
 
 export function ErrorStateView({
-  title = 'Something went wrong',
+  title,
   body,
-  retryLabel = 'Try again',
+  retryLabel,
   onRetry,
 }: {
   title?: string;
@@ -82,10 +85,13 @@ export function ErrorStateView({
   onRetry: () => void;
 }) {
   const theme = useTheme();
+  const t = useTranslation();
+  const heading = title ?? t('common.somethingWentWrong');
+  const retry = retryLabel ?? t('common.tryAgain');
   return (
     <View
       accessibilityRole="alert"
-      accessibilityLabel={title}
+      accessibilityLabel={heading}
       style={{
         flex: 1,
         alignItems: 'center',
@@ -95,7 +101,7 @@ export function ErrorStateView({
       }}
     >
       <Text variant="title" tone="danger">
-        {title}
+        {heading}
       </Text>
       {body ? (
         <Text variant="body" tone="muted">
@@ -103,7 +109,7 @@ export function ErrorStateView({
         </Text>
       ) : null}
       <View style={{ paddingTop: theme.spacing.sm }}>
-        <Button title={retryLabel} onPress={onRetry} variant="secondary" />
+        <Button title={retry} onPress={onRetry} variant="secondary" />
       </View>
     </View>
   );

@@ -4,6 +4,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Text } from '../text';
 import { useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
+import { useTranslation } from '../../i18n/use-translation';
 
 /**
  * Six-box OTP field (spec §6): 48x56 boxes, radius 12, `--muted` fill, the
@@ -33,6 +34,7 @@ export function OtpField({
   testID?: string;
 }) {
   const theme = useTheme();
+  const t = useTranslation();
   const refs = useRef<Array<TextInput | null>>([]);
   const [focused, setFocused] = useState<number | null>(null);
   const digits = Array.from({ length }, (_, i) => value[i] ?? '');
@@ -66,22 +68,35 @@ export function OtpField({
   }
 
   return (
-    <View accessibilityRole="none" testID={testID} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+    <View
+      accessibilityRole="none"
+      testID={testID}
+      style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}
+    >
       {digits.map((digit, index) => (
         <Pressable key={index} onPress={() => refs.current[index]?.focus()}>
           <TextInput
             ref={(node) => {
               refs.current[index] = node;
             }}
-            accessibilityLabel={`Digit ${index + 1} of ${length}`}
+            accessibilityLabel={t('common.digitOf', {
+              digit: index + 1,
+              total: length,
+            })}
             keyboardType="number-pad"
             maxLength={length}
             value={digit}
             onFocus={() => setFocused(index)}
-            onBlur={() => setFocused((current) => (current === index ? null : current))}
+            onBlur={() =>
+              setFocused((current) => (current === index ? null : current))
+            }
             onChangeText={(text) => handleInput(index, text)}
             onKeyPress={(event) => {
-              if (event.nativeEvent.key === 'Backspace' && !digit && index > 0) {
+              if (
+                event.nativeEvent.key === 'Backspace' &&
+                !digit &&
+                index > 0
+              ) {
                 refs.current[index - 1]?.focus();
               }
             }}
@@ -91,7 +106,8 @@ export function OtpField({
               borderRadius: theme.radius.md,
               backgroundColor: theme.color.muted,
               borderWidth: focused === index ? 1.5 : theme.border.hairline,
-              borderColor: focused === index ? theme.color.primary : theme.color.border,
+              borderColor:
+                focused === index ? theme.color.primary : theme.color.border,
               textAlign: 'center',
               color: theme.color.foreground,
               ...typeStyle('otpDigit'),

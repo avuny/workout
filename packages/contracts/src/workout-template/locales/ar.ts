@@ -4,6 +4,7 @@ import type {
   WorkoutTemplateSaveAsTemplateCopy,
   WorkoutTemplateUpdatePromptCopy,
 } from './copy';
+import { translate } from '../../i18n/translate';
 
 /** Arabic strings; identical keys to `en.ts` (en/ar parity). */
 export const workoutTemplatesAr: {
@@ -26,8 +27,9 @@ export const workoutTemplatesAr: {
     limitReached: 'تم الوصول إلى حد القوالب. قم بالترقية لإنشاء المزيد.',
     loadError: 'تعذّر تحميل القوالب من هذا الجهاز.',
     startError: 'تعذّر بدء هذا التمرين. أنهِ التمرين الجاري أو تجاهله أولًا.',
-    exerciseCount: (count) => `${count} تمرين`,
-    setCount: (count) => `${count} مجموعة`,
+    exerciseCount: (count) =>
+      translate('ar', 'templates.exerciseCount', { count }),
+    setCount: (count) => translate('ar', 'templates.setCount', { count }),
   },
   editor: {
     titleLabel: 'عنوان القالب',
@@ -41,7 +43,7 @@ export const workoutTemplatesAr: {
     moveUp: 'تحريك لأعلى',
     moveDown: 'تحريك لأسفل',
     restSeconds: (seconds) => `راحة ${seconds} ث`,
-    targetSets: (count) => `${count} مجموعة`,
+    targetSets: (count) => translate('ar', 'templates.setCount', { count }),
     targetField: {
       weightKg: 'الوزن (كجم)',
       reps: 'التكرارات',

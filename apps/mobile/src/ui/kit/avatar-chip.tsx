@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Text } from '../text';
 import { useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
+import { useTranslation } from '../../i18n/use-translation';
 
 /**
  * Saved-account chip (spec §7.6): a 24pt `--primary` circle carrying the
@@ -23,6 +24,7 @@ export function AvatarChip({
   testID?: string;
 }) {
   const theme = useTheme();
+  const t = useTranslation();
   const initial = label.trim().charAt(0).toUpperCase();
   return (
     <View
@@ -39,7 +41,7 @@ export function AvatarChip({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Use ${label}`}
+        accessibilityLabel={t('common.useLabel', { label })}
         onPress={onSelect}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
       >
@@ -53,19 +55,31 @@ export function AvatarChip({
             justifyContent: 'center',
           }}
         >
-          <Text style={{ ...typeStyle('meta'), fontWeight: '800', color: theme.color.primaryForeground }}>
+          <Text
+            style={{
+              ...typeStyle('meta'),
+              fontWeight: '800',
+              color: theme.color.primaryForeground,
+            }}
+          >
             {initial}
           </Text>
         </View>
-        <Text style={{ ...typeStyle('meta'), color: theme.color.foreground }}>{label}</Text>
+        <Text style={{ ...typeStyle('meta'), color: theme.color.foreground }}>
+          {label}
+        </Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Remove ${label}`}
+        accessibilityLabel={t('common.removeLabel', { label })}
         onPress={onRemove}
         hitSlop={8}
       >
-        <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>✕</Text>
+        <Text
+          style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}
+        >
+          ✕
+        </Text>
       </Pressable>
     </View>
   );

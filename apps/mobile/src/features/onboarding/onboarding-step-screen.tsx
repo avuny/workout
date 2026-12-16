@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
 
+import { useTranslation } from '../../i18n/use-translation';
 import { useTopInsetPadding } from '../../ui/screen-inset';
 import { Text } from '../../ui/text';
 import { PrimaryButton } from '../../ui/kit';
@@ -29,52 +30,89 @@ export type OnboardingStep = 1 | 2 | 3;
 
 const STEPS: OnboardingStep[] = [1, 2, 3];
 
+/** Catalogue keys per step (#131): the copy lives in contracts, not routes. */
+const STEP_KEYS = {
+  1: {
+    title: 'onboarding.train.title',
+    body: 'onboarding.train.body',
+    cta: 'onboarding.next',
+  },
+  2: {
+    title: 'onboarding.track.title',
+    body: 'onboarding.track.body',
+    cta: 'onboarding.next',
+  },
+  3: {
+    title: 'onboarding.progress.title',
+    body: 'onboarding.progress.body',
+    cta: 'onboarding.getStarted',
+  },
+} as const;
+
 export function OnboardingStepScreen({
   step,
-  title,
-  body,
-  ctaLabel,
   onNext,
   onBack,
   onSkip,
 }: {
   step: OnboardingStep;
-  title: string;
-  body: string;
-  ctaLabel: string;
   onNext: () => void;
   onBack: () => void;
   onSkip: () => void;
 }): React.JSX.Element {
+  const t = useTranslation();
+  const keys = STEP_KEYS[step];
+  const title = t(keys.title);
   const topPadding = useTopInsetPadding();
   // F1: the slide moves on the button and on a horizontal swipe, forwards and
   // back. PanResponder is react-native's own, so no gesture dependency is added
   // for three fixed screens; the decision lives in `decideSwipe` and is tested
   // there rather than through a simulated device gesture.
   const swipe = useMemo(
-    () => PanResponder.create(makeSwipeHandlers({ onNext, onBack })).panHandlers,
+    () =>
+      PanResponder.create(makeSwipeHandlers({ onNext, onBack })).panHandlers,
     [onNext, onBack],
   );
   return (
-    <View className="flex-1 gap-6 bg-background p-6" style={topPadding} {...swipe}>
+    <View
+      className="flex-1 gap-6 bg-background p-6"
+      style={topPadding}
+      {...swipe}
+    >
       <View
-        accessibilityLabel={`${title} illustration`}
+        accessibilityLabel={t('onboarding.illustration', { title })}
         className="w-full border border-border bg-illustration"
         style={{ aspectRatio: 4 / 3, borderRadius: radius.lg + 4 }}
         testID={`onboarding-illustration-${step}`}
       />
       <View className="gap-3">
-        <Text className="text-center text-[28px] font-extrabold text-foreground">{title}</Text>
-        <Text className="text-center text-[15px] text-muted-foreground">{body}</Text>
+        <Text className="text-center text-[28px] font-extrabold text-foreground">
+          {title}
+        </Text>
+        <Text className="text-center text-[15px] text-muted-foreground">
+          {t(keys.body)}
+        </Text>
       </View>
-      <View className="flex-row items-center justify-center gap-2" testID="onboarding-dots">
+      <View
+        className="flex-row items-center justify-center gap-2"
+        testID="onboarding-dots"
+      >
         {STEPS.map((dot) => (
           <View
             key={dot}
             accessibilityRole="image"
-            accessibilityLabel={dot === step ? `Step ${dot} of 3, current` : `Step ${dot} of 3`}
+            accessibilityLabel={
+              dot === step
+                ? t('onboarding.stepOfCurrent', {
+                    step: dot,
+                    total: STEPS.length,
+                  })
+                : t('onboarding.stepOf', { step: dot, total: STEPS.length })
+            }
             className={dot === step ? 'bg-primary' : 'bg-border'}
-            testID={dot === step ? 'onboarding-dot-active' : `onboarding-dot-${dot}`}
+            testID={
+              dot === step ? 'onboarding-dot-active' : `onboarding-dot-${dot}`
+            }
             // The class layer carries the colour so no raw literal lands in a
             // screen; only the geometry is here, and the active dot is the
             // 20x6 pill the spec asks for.
@@ -87,9 +125,19 @@ export function OnboardingStepScreen({
         ))}
       </View>
       <View className="gap-3">
-        <PrimaryButton title={ctaLabel} onPress={onNext} testID={`onboarding-next-${step}`} />
-        <Pressable accessibilityRole="button" onPress={onSkip} testID={`onboarding-skip-${step}`}>
-          <Text className="text-center text-[15px] text-muted-foreground underline">Skip</Text>
+        <PrimaryButton
+          title={t(keys.cta)}
+          onPress={onNext}
+          testID={`onboarding-next-${step}`}
+        />
+        <Pressable
+          accessibilityRole="button"
+          onPress={onSkip}
+          testID={`onboarding-skip-${step}`}
+        >
+          <Text className="text-center text-[15px] text-muted-foreground underline">
+            {t('onboarding.skip')}
+          </Text>
         </Pressable>
       </View>
     </View>

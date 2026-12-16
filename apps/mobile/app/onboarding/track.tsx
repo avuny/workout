@@ -1,6 +1,10 @@
 import { useRouter } from 'expo-router';
 
-import { OnboardingStepScreen, markOnboardingSeen, expoOnboardingStore } from '../../src/features/onboarding';
+import {
+  OnboardingStepScreen,
+  markOnboardingSeen,
+  expoOnboardingStore,
+} from '../../src/features/onboarding';
 
 /**
  * Onboarding 2 of 3 (spec 7.3), a back swipe returns to the previous slide. Skip and the
@@ -15,13 +19,12 @@ export default function OnboardingTrackScreen() {
   };
   return (
     <OnboardingStepScreen
-      body="Log every set as you finish it, and see the week fill in without a spreadsheet."
-      ctaLabel="Next"
       onBack={() => router.back()}
       onNext={() => router.push('/onboarding/progress')}
-      onSkip={() => { void finish(); }}
+      onSkip={() => {
+        void finish();
+      }}
       step={2}
-      title="Track Every Rep"
     />
   );
 }

@@ -13,15 +13,37 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * the guard is a run rather than a read. It does not prove native navigation.
  */
 const h = vi.hoisted(() => ({
-  session: null as null | { userId: string; email: string; emailVerified: boolean; expiresAt: string; username: string | null },
+  session: null as null | {
+    userId: string;
+    email: string;
+    emailVerified: boolean;
+    expiresAt: string;
+    username: string | null;
+  },
   guest: null as null | { startedAt: string },
   redirects: [] as string[],
 }));
 
-vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeModule: () => null }));
+vi.mock('expo', () => ({
+  requireNativeModule: () => ({}),
+  requireOptionalNativeModule: () => null,
+}));
 vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
-vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
-vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync() {},
+    prepareSync: () => ({
+      executeSync() {},
+      allSync: () => [],
+      getSync: () => null,
+    }),
+  }),
+}));
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
 
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -30,16 +52,25 @@ vi.mock('expo-router', () => ({
     return <div data-testid="redirect" data-href={href} />;
   },
   Tabs: Object.assign(
-    ({ children }: { children?: unknown }) => <div data-testid="tabs">{children as never}</div>,
+    ({ children }: { children?: unknown }) => (
+      <div data-testid="tabs">{children as never}</div>
+    ),
     { Screen: () => null },
   ),
 }));
 
-vi.mock('react-native', () => ({ View: 'div', Text: 'span', StyleSheet: { create: (s: unknown) => s } }));
-vi.mock('../../i18n', () => ({
-  useLocale: () => ({ locale: 'en' }),
-  tabTitles: { en: { profile: 'Profile', history: 'History', workout: 'Workout', exercises: 'Exercises', measure: 'Measure', loading: 'Loading…' } },
+vi.mock('react-native', () => ({
+  View: 'div',
+  Text: 'span',
+  StyleSheet: { create: (s: unknown) => s },
 }));
+vi.mock('../../i18n', async () => {
+  const { createTranslator } = await import('@avuny/workout-contracts');
+  return {
+    useLocale: () => ({ locale: 'en' }),
+    useTranslation: () => createTranslator('en'),
+  };
+});
 vi.mock('../app-shell/tab-icon', () => ({ TabBarIcon: () => null }));
 vi.mock('../../workouts', () => ({ MinimizedWorkoutBarContainer: () => null }));
 vi.mock('./lib/guest', () => ({
@@ -87,7 +118,13 @@ describe('protected tabs (#2 Slice 1)', () => {
   });
 
   it('renders the tabs for a signed-in session', async () => {
-    h.session = { userId: 'user-1', email: 'a@b.co', emailVerified: true, expiresAt: '2030-01-01T00:00:00.000Z', username: 'khaled' };
+    h.session = {
+      userId: 'user-1',
+      email: 'a@b.co',
+      emailVerified: true,
+      expiresAt: '2030-01-01T00:00:00.000Z',
+      username: 'khaled',
+    };
     h.guest = null;
     render(<TabsLayout />);
     expect(await screen.findByTestId('tabs')).toBeTruthy();

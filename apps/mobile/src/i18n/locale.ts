@@ -5,8 +5,10 @@
  * wins, otherwise the device locale decides (`ar*` -> `ar`, anything
  * else -> `en`). Invalid stored values fall back the same way. The
  * choice is device-level and never synced, so guest, signed-in and
- * signed-out states all keep it. No i18n dependency: feature modules
- * keep their own en/ar copy and take `locale` as a prop.
+ * signed-out states all keep it. No i18n dependency: the string catalogue
+ * lives in contracts (#131) and containers bind it to this locale through
+ * `useTranslation`, while module copy that already shipped en/ar pairs
+ * keeps taking `locale` as a prop.
  */
 export type Locale = 'en' | 'ar';
 
