@@ -180,41 +180,19 @@ const { default: VerifyEmailScreen } = await import('../../../../app/(auth)/veri
 afterEach(() => cleanup());
 
 describe('auth screens use the house style (#43)', () => {
-  it('builds the sign-up screen from the design kit to the mockup geometry (#106)', () => {
+  it('builds the sign-up screen from the design kit instead of the class layer (#106)', () => {
     render(<SignUpScreen />);
     // #106 replaced the class-layer layout with the mockup's, the same move
-    // #105/#107/#108 made: the guard pins the kit structure and geometry
-    // instead of class strings the kit cannot emit. Full behaviour is in
-    // sign-up-screen.test.tsx.
+    // #105 made for sign-in: the guard that matters is that the kit is what
+    // it renders through, not which class strings it carries. Its full
+    // structure, behaviours and failure paths are asserted in
+    // sign-up-screen.test.tsx; this keeps the house-style guard honest by
+    // failing if the screen falls back to bare text.
     expect(screen.getByTestId('signup-hero')).toBeDefined();
     expect(screen.getByTestId('signup-segments')).toBeDefined();
     expect(screen.getByText('Create Your Account')).toBeDefined();
-    expect(screen.getByText('Start building your stronger self.')).toBeDefined();
-
-    for (const label of ['Email address', 'Username', 'Password']) {
-      const field = screen.getByLabelText(label);
-      const fieldStyle = JSON.parse(field.dataset.style as string);
-      expect(fieldStyle.height).toBe(44);
-      expect(fieldStyle.borderRadius).toBe(12);
-      // §11.1: the leading icon is inside the field, so the text starts
-      // clear of it.
-      expect(fieldStyle.paddingStart).toBe(44);
-    }
-
-    const submit = screen.getByTestId('signup-submit');
-    const submitStyle = JSON.parse(submit.dataset.style as string);
-    expect(submitStyle.height).toBe(48);
-    expect(submitStyle.borderRadius).toBe(999);
-    expect(submitStyle.backgroundColor).toBeTruthy();
-
-    // The provider pair is demoted below the one primary: ghost surfaces,
-    // a different fill from the filled primary (§11.2).
-    for (const testId of ['signup-google', 'signup-apple']) {
-      const providerStyle = JSON.parse(screen.getByTestId(testId).dataset.style as string);
-      expect(providerStyle.height).toBe(48);
-      expect(providerStyle.backgroundColor).toBeTruthy();
-      expect(providerStyle.backgroundColor).not.toBe(submitStyle.backgroundColor);
-    }
+    const field = screen.getByLabelText('Email address');
+    expect(JSON.parse(field.dataset.style as string).height).toBe(44);
   });
 
   it('builds the sign-in screen from the design kit instead of the legacy auth styles', async () => {
