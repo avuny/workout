@@ -135,10 +135,15 @@ vi.mock('../lib/guest', () => ({
   startGuestSession: h.startGuest,
 }));
 vi.mock('../api/sign-in', () => ({ signInWithEmail: h.signIn }));
+const savedAccounts = vi.hoisted(() => ({
+  list: vi.fn(async () => [] as { userId: string; email: string }[]),
+  forget: vi.fn(async () => undefined),
+}));
+
 vi.mock('../lib/saved-accounts', () => ({
   accountLabel: (account: { email: string }) => account.email,
-  forgetAccount: vi.fn(async () => undefined),
-  listSavedAccounts: vi.fn(async () => []),
+  forgetAccount: savedAccounts.forget,
+  listSavedAccounts: savedAccounts.list,
   prefillIdentifier: (account: { email: string }) => account.email,
   rememberAccount: vi.fn(async () => undefined),
 }));
@@ -187,6 +192,25 @@ describe('sign-in screen (#105)', () => {
     fireEvent.click(screen.getByText('Apple'));
     expect(screen.getByRole('alert').textContent).toContain('Apple sign-in is not available yet');
     expect(h.replace).not.toHaveBeenCalled();
+  });
+
+  it('shows a chip per stored account, prefills from it, and removes it for good', async () => {
+    savedAccounts.list.mockResolvedValue([{ userId: 'u1', email: 'alex@avuny.fit' }]);
+    render(<SignInScreen />);
+    const chip = await screen.findByLabelText('Use alex@avuny.fit');
+    fireEvent.click(chip);
+    expect((screen.getByLabelText('Email or Username') as HTMLInputElement).value).toBe('alex@avuny.fit');
+    savedAccounts.list.mockResolvedValue([]);
+    fireEvent.click(screen.getByLabelText('Remove alex@avuny.fit'));
+    await waitFor(() => expect(savedAccounts.forget).toHaveBeenCalledWith('u1'));
+    await waitFor(() => expect(screen.queryByLabelText('Use alex@avuny.fit')).toBeNull());
+  });
+
+  it('collapses the chip row when no account is stored', async () => {
+    savedAccounts.list.mockResolvedValue([]);
+    render(<SignInScreen />);
+    await waitFor(() => expect(savedAccounts.list).toHaveBeenCalled());
+    expect(screen.queryByLabelText(/^Use /)).toBeNull();
   });
 
   it('pushes /sign-up from the Sign Up segment', () => {
