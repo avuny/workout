@@ -90,8 +90,13 @@ export function TextField({
         />
         {leadingIcon ? (
           <View
-            pointerEvents="none"
-            style={{ position: 'absolute', start: 14, alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              position: 'absolute',
+              start: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
           >
             {leadingIcon}
           </View>
