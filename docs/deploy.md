@@ -123,9 +123,11 @@ Set at APK/app build time (baked into the bundle, not secret):
 EXPO_PUBLIC_API_URL=https://workout-server.<your-subdomain>.workers.dev
 ```
 
-No trailing slash. Unset means `http://localhost:8787` for local
-dev. Rebuild the APK after setting it; an already-built APK keeps
-the old URL.
+No trailing slash. Unset means the deployed Worker itself
+(`https://workout-server.khaledeveloper.workers.dev`), so the default is
+never a developer's own machine. Set it to `http://localhost:8787` in
+`apps/mobile/.env` to develop against `wrangler dev`. Rebuild the APK
+after setting it; an already-built APK keeps the old URL.
 
 ## Local development (unchanged)
 

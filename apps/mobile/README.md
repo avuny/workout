@@ -11,6 +11,9 @@ Scaffold only; features land per docs/spec.md build order.
 
 ## API URL
 `EXPO_PUBLIC_API_URL` (see `.env.example`) sets the backend base URL
-at build time; unset means `http://localhost:8787`. For a test APK
-against the deployed Worker, set it to the Worker URL from
-`docs/deploy.md` and rebuild.
+at build time. Unset means the deployed Worker
+(`https://workout-server.khaledeveloper.workers.dev`), so the app works
+on a phone and in Expo Go with no setup. Point it at
+`http://localhost:8787` in `.env` to run against `wrangler dev`, and
+restart with `expo start -c` - the value is inlined at bundle time, so a
+running server keeps the old one.
