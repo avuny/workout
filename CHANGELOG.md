@@ -9,6 +9,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- Verify Your Email screen rebuilt to the mockup from the design kit:
+  brand mark in the tinted square, six-box code field, filled Verify
+  and ghost Continue to App (disabled until verification succeeds),
+  and a resend countdown derived from the server's availability
+  instant so backgrounding cannot stretch it.
 - The admin audit trail now persists in the database when one is
   configured, so it survives restarts instead of resetting; the panel
   shows the newest entries and names how much older history exists
