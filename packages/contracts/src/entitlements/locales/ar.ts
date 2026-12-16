@@ -1,4 +1,4 @@
-import type { Limit } from '@avuny/workout-contracts';
+import type { Limit } from '../index';
 import type { UpgradePromptCopy } from './en';
 
 /** Arabic upgrade-prompt copy; identical keys to `en.ts`. */

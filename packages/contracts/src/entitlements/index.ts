@@ -85,3 +85,6 @@ export const entitlementsSchema = z.object({
   source: entitlementsSourceSchema,
 });
 export type Entitlements = z.infer<typeof entitlementsSchema>;
+
+export * from './locales/en';
+export * from './locales/ar';
