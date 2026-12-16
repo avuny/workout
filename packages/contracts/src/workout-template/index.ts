@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { syncColumnsSchema } from '../common';
+import type { SetMeasurements } from '../workout';
 
 /**
  * Workout template contract (Slice 6, #14; Khaled's model change
@@ -49,3 +50,11 @@ export const workoutTemplateSetSchema = syncColumnsSchema.extend({
 export type WorkoutTemplateSet = z.infer<typeof workoutTemplateSetSchema>;
 
 export * from './errors';
+export * from './locales';
+
+/**
+ * The four canonical measurement fields a template set can target, named the
+ * same way the workout set names them. The app's editor and the localised copy
+ * both use it, so it lives here rather than in the feature.
+ */
+export type TargetField = keyof SetMeasurements;

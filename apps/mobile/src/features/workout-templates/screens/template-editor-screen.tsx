@@ -25,8 +25,7 @@ import {
   workoutTemplateToDraft,
   type TargetField,
 } from '../lib/template';
-import { workoutTemplatesAr } from '../locales/ar';
-import { workoutTemplatesEn } from '../locales/en';
+import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
 import type {
   ExerciseType,
   WorkoutTemplate,

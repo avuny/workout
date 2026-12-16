@@ -80,5 +80,4 @@ export type {
   WorkoutTemplateSet,
   WorkoutShape,
 } from './types';
-export { workoutTemplatesEn } from './locales/en';
-export { workoutTemplatesAr } from './locales/ar';
+export { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';

@@ -1,24 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import type { WorkoutTemplateSummary } from '../lib/template';
+import type { WorkoutTemplateListCopy } from '@avuny/workout-contracts';
 
-export interface WorkoutTemplateListCopy {
-  /** Workout tab section heading. */
-  quickStart: string;
-  myTemplates: string;
-  exampleTemplates: string;
-  loading: string;
-  emptyTitle: string;
-  emptyBody: string;
-  examplesEmpty: string;
-  create: string;
-  start: string;
-  edit: string;
-  limitReached: string;
-  loadError: string;
-  startError: string;
-  exerciseCount: (count: number) => string;
-  setCount: (count: number) => string;
-}
+export type { WorkoutTemplateListCopy };
 
 export interface WorkoutTemplateListViewProps {
   copy: WorkoutTemplateListCopy;

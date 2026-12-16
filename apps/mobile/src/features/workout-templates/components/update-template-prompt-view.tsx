@@ -1,12 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
+import type { WorkoutTemplateUpdatePromptCopy } from '@avuny/workout-contracts';
 
-export interface WorkoutTemplateUpdatePromptCopy {
-  title: (templateTitle: string) => string;
-  body: string;
-  /** Accept label; decline is the default action (spec R4/D1). */
-  update: string;
-  keep: string;
-}
+export type { WorkoutTemplateUpdatePromptCopy };
 
 export interface WorkoutTemplateUpdatePromptViewProps {
   copy: WorkoutTemplateUpdatePromptCopy;
