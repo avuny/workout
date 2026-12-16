@@ -17,9 +17,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * agent-011), guarded the same way. Forgot Password (#107, U4) is the first
  * screen rebuilt on the design kit: its guard pins the kit geometry the
  * mockup names (title 26/800, 44pt field, 48pt pill primary, muted 15/600
- * link) instead of class strings. It proves the values are applied, not how
- * they look on a device; the captures at the exact head are the visual
- * evidence.
+ * link) instead of class strings. Verify Your Email (#108, U5) is the second
+ * kit screen: per the coordinator ruling on the board (2026-12-16) its guard
+ * gets the same treatment — pin the kit structure and geometry, plus the
+ * surface the screen itself owns — rather than the class strings the kit
+ * cannot emit. What catches a ThemeProvider that never mounts (the dark-leg
+ * failure behind #117) is the capture gate's darkness floor, not this unit
+ * assertion; nobody deletes that floor on the belief that a test covers it.
+ * These guards prove the values are applied, not how they look on a device;
+ * the captures at the exact head are the visual evidence.
  */
 const h = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 
@@ -124,6 +130,11 @@ vi.mock('react-native', () => {
       </button>
     ),
     StyleSheet: { create: (styles: unknown) => styles },
+    // Verify-email recomputes its resend countdown on foreground, so it
+    // subscribes on mount; the guard only needs the subscription to exist.
+    AppState: {
+      addEventListener: () => ({ remove: () => undefined }),
+    },
   };
 });
 vi.mock('../lib/session', () => ({
@@ -243,35 +254,85 @@ describe('auth screens use the house style (#43)', () => {
     expect(linkStyle.fontWeight).toBe('600');
   });
 
-  it('lays the verify-email screen out on the class layer, so it follows the scheme', async () => {
+  it('builds the verify-email screen from the design kit to the mockup geometry (#108)', async () => {
     render(<VerifyEmailScreen />);
-    const heading = await screen.findByText('Verify your email');
-    expect(heading.className).toContain('text-2xl');
-    expect(heading.className).toContain('font-bold');
-    // text-foreground is the assertion that matters: it is the role that flips
-    // with the resolved variant. On the static palette this screen kept a light
-    // surface in the dark leg while its placeholder turned near-white, which is
-    // what the captures showed and what this guard now pins.
-    expect(heading.className).toContain('text-foreground');
-    expect(heading.getAttribute('style')).toBeNull();
 
-    const container = heading.parentElement as HTMLElement;
-    expect(container.className).toContain('bg-background');
-    expect(container.className).toContain('p-6');
-    expect(container.className).toContain('gap-3');
-    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
+    // The surface the screen itself owns: a centred column on the theme
+    // background, xl padding, lg gap, and the device top inset on top of
+    // the padding (mocked inset 24 + spacing.xl 24). The background is a
+    // resolved theme colour, distinct from the title's foreground — a bare
+    // unstyled screen has neither.
+    const title = await screen.findByText('Verify Your Email');
+    const container = title.parentElement as HTMLElement;
+    const containerStyle = JSON.parse(container.dataset.style as string);
+    expect(containerStyle.flex).toBe(1);
+    expect(containerStyle.padding).toBe(24);
+    expect(containerStyle.paddingTop).toBe(48);
+    expect(containerStyle.gap).toBe(16);
+    expect(containerStyle.alignItems).toBe('center');
+    expect(containerStyle.justifyContent).toBe('center');
+    expect(containerStyle.backgroundColor).toBeTruthy();
 
-    const input = screen.getByPlaceholderText('6-digit code');
-    expect(input.className).toContain('border-muted-foreground');
-    expect(input.className).toContain('text-foreground');
-    expect(input.getAttribute('style')).toBeNull();
+    // The tinted square holding the brand mark: 64pt, radius lg, themed fill.
+    const square = container.firstElementChild as HTMLElement;
+    const squareStyle = JSON.parse(square.dataset.style as string);
+    expect(squareStyle.width).toBe(64);
+    expect(squareStyle.height).toBe(64);
+    expect(squareStyle.borderRadius).toBe(16);
+    expect(squareStyle.backgroundColor).toBeTruthy();
+    expect(squareStyle.backgroundColor).not.toBe(containerStyle.backgroundColor);
 
-    const verifyLabel = screen.getByText('Verify');
-    expect(verifyLabel.className).toContain('text-foreground');
-    expect(verifyLabel.getAttribute('style')).toBeNull();
+    const titleStyle = JSON.parse(title.dataset.style as string);
+    expect(titleStyle.fontSize).toBe(26);
+    expect(titleStyle.fontWeight).toBe('800');
+    expect(titleStyle.textAlign).toBe('center');
+    expect(titleStyle.color).toBeTruthy();
+    expect(titleStyle.color).not.toBe(containerStyle.backgroundColor);
 
-    const continueLabel = screen.getByText('Continue to app');
-    expect(continueLabel.className).toContain('text-muted-foreground');
-    expect(continueLabel.getAttribute('style')).toBeNull();
+    const subtitle = screen.getByText(/Email delivery is not configured yet/);
+    const subtitleStyle = JSON.parse(subtitle.dataset.style as string);
+    expect(subtitleStyle.fontSize).toBe(15);
+    expect(subtitleStyle.textAlign).toBe('center');
+    expect(subtitleStyle.color).toBeTruthy();
+    expect(subtitleStyle.color).not.toBe(titleStyle.color);
+
+    // The kit OTP field: six labelled boxes at the spec geometry, digit at
+    // 24/700, each carrying a themed fill and border. A single class-layer
+    // input (the mechanism this recompose replaces) fails every line here.
+    const otpRow = screen.getByTestId('verify-otp');
+    const otpRowStyle = JSON.parse(otpRow.dataset.style as string);
+    expect(otpRowStyle.flexDirection).toBe('row');
+    expect(otpRowStyle.gap).toBe(8);
+    for (let digit = 1; digit <= 6; digit += 1) {
+      const box = screen.getByLabelText(`Digit ${digit} of 6`);
+      const boxStyle = JSON.parse(box.dataset.style as string);
+      expect(boxStyle.width).toBe(48);
+      expect(boxStyle.height).toBe(56);
+      expect(boxStyle.borderRadius).toBe(12);
+      expect(boxStyle.fontSize).toBe(24);
+      expect(boxStyle.fontWeight).toBe('700');
+      expect(boxStyle.backgroundColor).toBeTruthy();
+      expect(boxStyle.borderColor).toBeTruthy();
+      expect(boxStyle.color).toBe(titleStyle.color);
+    }
+
+    // Kit buttons: 48pt pills, button type role on the labels.
+    for (const [testId, label] of [
+      ['verify-submit', 'Verify'],
+      ['verify-continue', 'Continue to App'],
+    ] as const) {
+      const buttonStyle = JSON.parse(screen.getByTestId(testId).dataset.style as string);
+      expect(buttonStyle.height).toBe(48);
+      expect(buttonStyle.borderRadius).toBe(999);
+      expect(buttonStyle.backgroundColor).toBeTruthy();
+      const labelStyle = JSON.parse(screen.getByText(label).dataset.style as string);
+      expect(labelStyle.fontSize).toBe(17);
+      expect(labelStyle.fontWeight).toBe('700');
+      expect(labelStyle.color).toBeTruthy();
+    }
+
+    const resendStyle = JSON.parse(screen.getByText('Resend Code').dataset.style as string);
+    expect(resendStyle.fontSize).toBe(13);
+    expect(resendStyle.color).toBe(subtitleStyle.color);
   });
 });
