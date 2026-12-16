@@ -4,11 +4,19 @@ name: Android captures (en/ar, light/dark)
 # apps/mobile/captures/manifest.json is captured in each locale and scheme,
 # uploaded as captures/<screen>-<locale>-<scheme>.png, and a final gate job
 # fails when any expected file is missing. A missing capture is red, not silent.
-# Dispatch only until the job is proven: four emulators per run is real CI
-# cost, and a pull_request trigger before it is reliable would teach people to
-# ignore a red capture job. Add the trigger in the PR that proves a dispatch.
+# Two ways in, because one of them cannot work yet. Dispatch only reaches a
+# workflow that exists on the default branch, and `main` does not carry this
+# file: it arrives through the dev-to-main gate these captures are meant to
+# prove. So the pull_request trigger is the only reachable one before `main`,
+# and it is scoped to the mobile tree and this file so the four-emulator cost
+# only lands on a PR that can actually change a screen. Dispatch stays for
+# after the gate is on `main`.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/android-captures.yml'
 
 permissions:
   contents: read
@@ -62,38 +70,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            set -euo pipefail
-            adb install -r apk/*.apk
-            # Direction comes from the device, not the app: set the locale, let
-            # zygote restart it, then wait for the device to settle.
-            if [ "${{ matrix.locale }}" = "ar" ]; then
-              adb root || true
-              adb shell "setprop persist.sys.locale ar-EG"
-              adb reboot
-              adb wait-for-device
-              for i in $(seq 1 60); do
-                [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-                sleep 2
-              done
-              sleep 5
-            fi
-            if [ "${{ matrix.scheme }}" = "dark" ]; then
-              adb shell cmd uimode night yes
-            else
-              adb shell cmd uimode night no
-            fi
-            sleep 3
-            mkdir -p captures
-            node scripts/check-captures.mjs captures --allow-auth --list-screens > /tmp/screens.txt || true
-            while IFS='|' read -r id deep_link; do
-              [ -z "$id" ] && continue
-              echo "capturing $id from $deep_link"
-              adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" > /dev/null
-              sleep 4
-              adb exec-out screencap -p > "captures/${id}-${{ matrix.locale }}-${{ matrix.scheme }}.png"
-            done < /tmp/screens.txt
-            ls -l captures
+          script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
