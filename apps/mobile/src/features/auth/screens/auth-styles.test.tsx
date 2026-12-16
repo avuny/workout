@@ -25,6 +25,11 @@ vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }), useLocalSearchParams: () => ({}) }));
+// The screens take their top inset from the device; the guard pins that the
+// inset is applied, so the mock returns a fixed one (24 + spacing.xl = 48).
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock('react-native', () => {
   // Flattened, because the app's Text/View merge className-derived style with
   // the style prop into an array and react-dom cannot set an array as style.
@@ -127,7 +132,11 @@ vi.mock('../lib/session', () => ({
   revalidateLocalSession: vi.fn(),
   validateRemoteSession: vi.fn(),
 }));
-vi.mock('../api/register', () => ({ registerWithEmail: vi.fn() }));
+vi.mock('../api/register', () => ({
+  registerWithEmail: vi.fn(),
+  resendEmailOtp: vi.fn(),
+  verifyEmailOtp: vi.fn(),
+}));
 vi.mock('../api/claim', () => ({ claimPendingGuestData: vi.fn() }));
 vi.mock('../lib/guest-rows', () => ({ loadGuestOwnedRows: vi.fn(), ownClaimedRows: vi.fn() }));
 vi.mock('../lib/saved-accounts', () => ({
@@ -145,6 +154,7 @@ vi.mock('../api/forgot-password', () => ({ requestPasswordReset: vi.fn(), resetP
 const { default: SignUpScreen } = await import('../../../../app/(auth)/sign-up');
 const { default: SignInScreen } = await import('../../../../app/(auth)/sign-in');
 const { default: ForgotPasswordScreen } = await import('../../../../app/(auth)/forgot-password');
+const { default: VerifyEmailScreen } = await import('../../../../app/(auth)/verify-email');
 
 afterEach(() => cleanup());
 
@@ -162,7 +172,9 @@ describe('auth screens use the house style (#43)', () => {
     expect(container.className).toContain('bg-background');
     expect(container.className).toContain('p-6');
     expect(container.className).toContain('gap-3');
-    expect(container.getAttribute('style')).toBeNull();
+    // The one inline style allowed on these screens: the device's top inset,
+    // because the fixed p-6 cannot know it and the title sat under the clock.
+    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
 
     for (const placeholder of ['Email', 'Username', 'Password (at least 8 characters)']) {
       const input = screen.getByPlaceholderText(placeholder);
@@ -201,7 +213,7 @@ describe('auth screens use the house style (#43)', () => {
     expect(container.className).toContain('bg-background');
     expect(container.className).toContain('p-6');
     expect(container.className).toContain('gap-3');
-    expect(container.getAttribute('style')).toBeNull();
+    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
 
     const body = screen.getByText(/Enter your email or username/);
     expect(body.className).toContain('text-sm');
@@ -234,5 +246,37 @@ describe('auth screens use the house style (#43)', () => {
     expect(link.className).toContain('items-center');
     expect(link.className).toContain('py-2');
     expect(link.getAttribute('style')).toBeNull();
+  });
+
+  it('lays the verify-email screen out on the class layer, so it follows the scheme', async () => {
+    render(<VerifyEmailScreen />);
+    const heading = await screen.findByText('Verify your email');
+    expect(heading.className).toContain('text-2xl');
+    expect(heading.className).toContain('font-bold');
+    // text-foreground is the assertion that matters: it is the role that flips
+    // with the resolved variant. On the static palette this screen kept a light
+    // surface in the dark leg while its placeholder turned near-white, which is
+    // what the captures showed and what this guard now pins.
+    expect(heading.className).toContain('text-foreground');
+    expect(heading.getAttribute('style')).toBeNull();
+
+    const container = heading.parentElement as HTMLElement;
+    expect(container.className).toContain('bg-background');
+    expect(container.className).toContain('p-6');
+    expect(container.className).toContain('gap-3');
+    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
+
+    const input = screen.getByPlaceholderText('6-digit code');
+    expect(input.className).toContain('border-muted-foreground');
+    expect(input.className).toContain('text-foreground');
+    expect(input.getAttribute('style')).toBeNull();
+
+    const verifyLabel = screen.getByText('Verify');
+    expect(verifyLabel.className).toContain('text-foreground');
+    expect(verifyLabel.getAttribute('style')).toBeNull();
+
+    const continueLabel = screen.getByText('Continue to app');
+    expect(continueLabel.className).toContain('text-muted-foreground');
+    expect(continueLabel.getAttribute('style')).toBeNull();
   });
 });
