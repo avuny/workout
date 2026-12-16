@@ -140,7 +140,7 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }}
           placeholder="you@example.com"
-          leadingIcon={<Ionicons name="mail-outline" size={20} color={iconColour} />}
+          leadingIcon={<View />}
           error={fieldErrors.email ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -155,7 +155,7 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, username: undefined }));
           }}
           placeholder="Choose a username"
-          leadingIcon={<Ionicons name="person-outline" size={20} color={iconColour} />}
+          leadingIcon={<View />}
           error={fieldErrors.username ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -166,7 +166,7 @@ export default function SignUpScreen() {
           value={password}
           onChangeText={setPassword}
           placeholder="Create a password"
-          leadingIcon={<Ionicons name="lock-closed-outline" size={20} color={iconColour} />}
+          leadingIcon={<View />}
           helper="Minimum 8 characters"
           helperState={ruleState}
           secureTextEntry
