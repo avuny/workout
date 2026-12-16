@@ -4,7 +4,7 @@ Update in every PR touching this module; tick only with exact-head evidence (run
 
 | Ticket | Issue | State |
 |---|---|---|
-| Admin scope | #27 | Slides admin merged (#10); exercise catalog admin merged (#11); audit trail + panel merged (#27); plans/limits admin merged (#27, on #15 slice-1 contracts); user overrides merged (#15); images: Cloudflare R2 is the standing decision, but no catalog image surface exists yet and slide-upload durability is not evidenced; deployed-console parity not evidenced (#27 gap 1) |
+| Admin scope | #27 | Slides admin merged (#10); exercise catalog admin merged (#11); audit trail + panel merged (#27); plans/limits admin merged (#27, on #15 slice-1 contracts); user overrides merged (#15); images: Cloudflare R2 is proposed and is the default applied (7602188626, 7722510264), but the provider is still Khaled's to name; no catalog image surface exists yet and slide-upload durability is not evidenced; deployed-console parity not evidenced (#27 gap 1) |
 
 ## Verification log
 - 12 Dec 2026: plan rebuild audit against open issues/PRs; states above, no new behaviour claimed.
