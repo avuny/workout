@@ -9,17 +9,17 @@ import { color, spacing, type, weight } from '../../../ui/tokens';
  */
 export const authStyles = StyleSheet.create({
   screen: { flex: 1, padding: spacing.xl, gap: spacing.md },
-  heading: { fontSize: type.heading, fontWeight: weight.bold, color: color.text },
-  body: { fontSize: type.body, color: color.muted },
+  heading: { fontSize: type.heading, fontWeight: weight.bold, color: color.foreground },
+  body: { fontSize: type.body, color: color.mutedForeground },
   // A visible edge so a field reads as a field. This is the one addition
   // beyond the values copied from the other screens: react-native-web draws
   // TextInput with no border, so without it the fields look like labels.
   // It uses the existing muted colour, and one line removes it.
-  input: { fontSize: type.body, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: color.muted },
+  input: { fontSize: type.body, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: color.mutedForeground },
   button: { paddingVertical: spacing.md, alignItems: 'center' },
-  buttonLabel: { fontSize: type.title, fontWeight: weight.semibold, color: color.text },
+  buttonLabel: { fontSize: type.title, fontWeight: weight.semibold, color: color.foreground },
   link: { paddingVertical: spacing.sm, alignItems: 'center' },
-  linkLabel: { fontSize: type.body, color: color.muted },
-  error: { fontSize: type.body, color: color.text, fontWeight: weight.semibold },
+  linkLabel: { fontSize: type.body, color: color.mutedForeground },
+  error: { fontSize: type.body, color: color.foreground, fontWeight: weight.semibold },
   row: { gap: spacing.xs },
 });

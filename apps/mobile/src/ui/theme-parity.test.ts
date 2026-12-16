@@ -129,3 +129,38 @@ describe('theme parity', () => {
     expect([...new Set(names)].sort()).toEqual(expected.sort());
   });
 });
+
+/**
+ * The spec's token file and this module must name the same roles with the same
+ * values. They are two copies of one palette on purpose (the spec is the
+ * record, this is the code), and a copy that drifts is how a screen ends up
+ * painting a colour the spec says fails contrast.
+ */
+const SPEC_TOKENS = readFileSync(
+  join(__dirname, '../../../../docs/modules/design-system/tokens.ts'),
+  'utf8',
+);
+
+function specPalette(name: 'lightPalette' | 'darkPalette'): Record<string, string> {
+  // The light block ends where the dark one starts: it closes with `} as const;`,
+  // so slicing to the first `};` would swallow both palettes and return dark.
+  const start = SPEC_TOKENS.indexOf(`export const ${name}`);
+  const end =
+    name === 'lightPalette'
+      ? SPEC_TOKENS.indexOf('export const darkPalette')
+      : SPEC_TOKENS.indexOf('};', start);
+  const block = SPEC_TOKENS.slice(start, end);
+  const out: Record<string, string> = {};
+  for (const m of block.matchAll(/^ {2}([a-zA-Z]+): '([^']+)'/gm)) out[m[1]] = m[2];
+  return out;
+}
+
+describe('the token module and the spec agree', () => {
+  it('light palette matches the spec value for value', () => {
+    expect({ ...lightPalette }).toEqual(specPalette('lightPalette'));
+  });
+
+  it('dark palette matches the spec value for value', () => {
+    expect({ ...darkPalette }).toEqual(specPalette('darkPalette'));
+  });
+});

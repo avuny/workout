@@ -9,7 +9,7 @@ export function Card({ style, ...rest }: ViewProps) {
       {...rest}
       style={[
         {
-          backgroundColor: theme.color.surface,
+          backgroundColor: theme.color.card,
           borderRadius: theme.radius.lg,
           borderWidth: theme.border.hairline,
           borderColor: theme.color.border,

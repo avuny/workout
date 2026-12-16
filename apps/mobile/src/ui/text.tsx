@@ -19,16 +19,16 @@ export function Text({ variant = 'body', tone = 'default', style, ...rest }: Tex
   const theme = useTheme();
   const colour =
     tone === 'muted'
-      ? theme.color.textMuted
+      ? theme.color.mutedForeground
       : tone === 'danger'
-        ? theme.color.danger
+        ? theme.color.destructive
         : tone === 'success'
           ? theme.color.success
           : tone === 'primary'
             ? theme.color.primary
             : tone === 'onPrimary'
               ? theme.color.primaryForeground
-              : theme.color.text;
+              : theme.color.foreground;
   return (
     <RNText
       {...rest}

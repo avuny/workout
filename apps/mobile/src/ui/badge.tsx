@@ -9,10 +9,10 @@ export function Badge({ label, tone = 'neutral' }: { label: string; tone?: Badge
   const theme = useTheme();
   const background =
     tone === 'danger'
-      ? theme.color.dangerSurface
+      ? theme.color.destructiveTint
       : tone === 'success'
-        ? theme.color.surfaceMuted
-        : theme.color.surfaceMuted;
+        ? theme.color.muted
+        : theme.color.muted;
   const textTone = tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : 'muted';
   return (
     <View

@@ -11,7 +11,7 @@ export function Skeleton({ height = 16, width = '100%' as const }: { height?: nu
   return (
     <View
       accessibilityRole="progressbar"
-      style={{ height, width, backgroundColor: theme.color.surfaceMuted, borderRadius: theme.radius.sm }}
+      style={{ height, width, backgroundColor: theme.color.muted, borderRadius: theme.radius.sm }}
     />
   );
 }
