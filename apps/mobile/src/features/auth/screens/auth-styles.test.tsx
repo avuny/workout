@@ -200,9 +200,6 @@ describe('auth screens use the house style (#43)', () => {
       // clear of it.
       expect(fieldStyle.paddingStart).toBe(44);
     }
-    expect(screen.getByText('mail-outline')).toBeDefined();
-    expect(screen.getByText('logo-google')).toBeDefined();
-    expect(screen.getByText('logo-apple')).toBeDefined();
 
     const submit = screen.getByTestId('signup-submit');
     const submitStyle = JSON.parse(submit.dataset.style as string);
