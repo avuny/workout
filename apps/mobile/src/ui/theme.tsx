@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
+import { Uniwind } from 'uniwind';
 import { darkTheme, lightTheme, type Theme } from './tokens';
 
 /**
@@ -19,6 +20,11 @@ export function ThemeProvider({
 }): ReactNode {
   const system = useColorScheme();
   const resolved = scheme ?? (system === 'dark' ? 'dark' : 'light');
+  // One owner for the scheme: this provider resolves it, and the uniwind
+  // class layer follows the same resolved value (#65 uniwind unit).
+  useEffect(() => {
+    Uniwind.setTheme(resolved);
+  }, [resolved]);
   const value = useMemo(
     () => (resolved === 'dark' ? darkTheme : lightTheme),
     [resolved],
