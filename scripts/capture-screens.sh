@@ -180,6 +180,9 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
   # enabled state differs from its empty state - a primary that lights up once
   # the field is valid - had no evidence either way, and a disabled primary
   # photographed alone reads like a broken fill.
+  #
+  # The text is typed and never submitted. These images show what a screen looks
+  # like in a state; none of them is evidence that a form works end to end.
   if [ -n "$fill_spec" ]; then
     filled_before="$(filled_fields "$ui_tree")"
     while IFS= read -r step; do
