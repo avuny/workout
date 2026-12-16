@@ -234,8 +234,6 @@ jobs:
           name: small-device-en-light
           path: captures/*.png
           if-no-files-found: error
-          path: captures/*.png
-          if-no-files-found: error
 
   gate:
     needs: [capture, capture-small]
