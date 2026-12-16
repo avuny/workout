@@ -72,6 +72,12 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          # A tall phone, because the mockups are drawn at 610x1280 and the
+          # default profile here was 320x640: the Log In sheet needs ~542px of
+          # content in ~472px of space at that height, and tightening every gap
+          # to 8 still left it 14px over. Design fidelity needs the device the
+          # design was drawn for; the small-device proof is a separate leg.
+          profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"

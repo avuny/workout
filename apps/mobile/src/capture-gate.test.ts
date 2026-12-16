@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -14,15 +15,77 @@ import { describe, expect, it } from 'vitest';
  */
 const REPO = join(__dirname, '../../..');
 
-const PNG = Buffer.concat([
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-  Buffer.alloc(2048),
-]);
+/**
+ * A real PNG, because the gate now decodes pixels to compare the light and dark
+ * legs. A fake file with a PNG signature would fail that check as undecodable,
+ * which is the correct behaviour and a useless fixture.
+ */
+function crc32(buffer: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
 
-function png(tag: string): Buffer {
-  const body = Buffer.from(PNG);
-  body.write(tag, 8, 'utf8');
-  return body;
+function chunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/**
+ * A 32x32 PNG in one base colour with a little deterministic noise, so it is
+ * over the gate's 1KB floor, differs between two colours by a wide margin, and
+ * still hashes uniquely per file.
+ */
+function png([r, g, b]: [number, number, number], top?: [number, number, number]): Buffer {
+  const width = 32;
+  const height = 32;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 2; // colour type: truecolour
+  const rows = Buffer.alloc(height * (1 + width * 3));
+  let seed = 12345;
+  const next = () => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed >> 8) % 7;
+  };
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (1 + width * 3);
+    rows[rowStart] = 0; // filter: none
+    for (let x = 0; x < width; x++) {
+      const at = rowStart + 1 + x * 3;
+      // `top` paints the band the gate ignores (the status bar), so a fixture
+      // can differ in bytes while being identical where the gate looks.
+      const [cr, cg, cb] = top && y < 3 ? top : [r, g, b];
+      rows[at] = Math.max(0, Math.min(255, cr + next() - 3));
+      rows[at + 1] = Math.max(0, Math.min(255, cg + next() - 3));
+      rows[at + 2] = Math.max(0, Math.min(255, cb + next() - 3));
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const LIGHT: [number, number, number] = [250, 250, 248];
+const DARK: [number, number, number] = [18, 20, 22];
+
+/** Distinct per screen/locale, and light and dark differ as they must. */
+function shade(screen: string, locale: string, scheme: string): [number, number, number] {
+  const base = scheme === 'dark' ? DARK : LIGHT;
+  const offset = (SCREENS.indexOf(screen) * 2 + LOCALES.indexOf(locale)) % 8;
+  return [base[0] - offset, base[1] - offset, base[2] - offset];
 }
 
 const SCREENS = ['sign-in', 'sign-up', 'forgot-password', 'verify-email'];
@@ -57,27 +120,43 @@ function gate(dir: string): { ok: boolean; out: string } {
 
 describe('the capture gate checks content, not just filenames', () => {
   it('passes sixteen distinct images', () => {
-    const { ok, out } = gate(dirWith((s, l, c) => png(`${s}-${l}-${c}`)));
+    const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c))));
     expect(out).toContain('distinct images: 16 of 4 screens');
+    expect(out).toContain('scheme: every light/dark pair differs');
     expect(ok).toBe(true);
   });
 
   it('fails when one image is reused across files', () => {
     // The launcher case: every file is the same photograph.
-    const { ok, out } = gate(dirWith(() => png('launcher')));
+    const { ok, out } = gate(dirWith(() => png(DARK)));
     expect(ok).toBe(false);
     expect(out).toContain('DUPLICATE captures');
   });
 
   it('fails when distinct images are fewer than screens', () => {
     // Duplicates spread across locales so no two files sit side by side.
-    const { ok, out } = gate(dirWith((s) => png(s === 'sign-in' ? 'a' : 'b')));
+    const { ok, out } = gate(dirWith((s) => png(s === 'sign-in' ? DARK : LIGHT)));
     expect(ok).toBe(false);
     expect(out).toMatch(/DISTINCT IMAGES \d+ < SCREENS 4|DUPLICATE captures/);
   });
 
+  it('fails when a screen renders the same pixels in both schemes', () => {
+    // The #112 case: the app resolved light for both legs, so the files differ
+    // only by the status-bar clock. Hashes pass that; the pixel check must not.
+    const { ok, out } = gate(
+      dirWith((s, l, c) =>
+        // Same pixels below the status bar, different clock in it: the bytes
+        // differ, so the hash check passes and only the pixel check catches it.
+        c === 'dark' ? png(shade(s, l, 'light'), [200, 10, 10]) : png(shade(s, l, c)),
+      ),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('SCHEME NOT APPLIED');
+    expect(out).toContain('light and dark are the same pixels');
+  });
+
   it('still fails when a file is missing', () => {
-    const dir = dirWith((s, l, c) => png(`${s}-${l}-${c}`));
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
     rmSync(join(dir, 'sign-in-en-light.png'));
     const { ok, out } = gate(dir);
     expect(ok).toBe(false);

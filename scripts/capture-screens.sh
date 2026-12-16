@@ -87,6 +87,11 @@ while IFS='|' read -r id deep_link <&3; do
     exit 1
   fi
   sleep "$SETTLE"
+  # Which scheme did the app resolve? Read it from the app's own log line rather
+  # than inferring it from the pixels, so a light/dark pair that looks identical
+  # tells us immediately whether the app or the emulator is at fault.
+  resolved_scheme="$(adb logcat -d -s ReactNativeJS:I 2>/dev/null | grep -o 'theme-resolved:[a-z]*' | tail -1 || true)"
+  echo "capture $id: app reports ${resolved_scheme:-<no theme-resolved line>} (leg $SCHEME)"
   # A deep link that resolves is not proof the app is on screen; the resumed
   # activity is. This is the assertion that would have failed on the launcher.
   resumed="$(adb shell dumpsys activity activities < /dev/null 2>&1 | grep -m1 -E 'mResumedActivity|topResumedActivity' || true)"

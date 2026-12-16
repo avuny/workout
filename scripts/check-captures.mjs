@@ -17,6 +17,7 @@
  * screens asked for, is a failed gate rather than a green one.
  */
 import { createHash } from 'node:crypto';
+import { inflateSync } from 'node:zlib';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +51,97 @@ function captureProblem(path) {
   if (!head.equals(PNG_SIGNATURE)) return 'not a PNG (bad signature)';
   return null;
 }
+
+
+/**
+ * A minimal PNG reader, so the gate can compare pixels without a dependency.
+ * Device captures are 8-bit non-interlaced screenshots (colour type 6 or 2),
+ * which is all this needs to handle; anything else is a loud failure rather
+ * than a silently skipped check.
+ */
+function decodePng(buffer) {
+  if (!buffer.subarray(0, 8).equals(PNG_SIGNATURE)) throw new Error('not a PNG');
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  let interlace = 0;
+  const idat = [];
+  while (pos + 8 <= buffer.length) {
+    const length = buffer.readUInt32BE(pos);
+    const type = buffer.toString('ascii', pos + 4, pos + 8);
+    const data = buffer.subarray(pos + 8, pos + 8 + length);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+      interlace = data[12];
+    } else if (type === 'IDAT') {
+      idat.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+    pos += 12 + length;
+  }
+  if (bitDepth !== 8 || interlace !== 0) {
+    throw new Error(`unsupported PNG (bit depth ${bitDepth}, interlace ${interlace})`);
+  }
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  if (!channels) throw new Error(`unsupported colour type ${colorType}`);
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = Buffer.alloc(height * stride);
+  let prev = Buffer.alloc(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const cur = Buffer.from(raw.subarray(y * (stride + 1) + 1, y * (stride + 1) + 1 + stride));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? cur[x - channels] : 0;
+      const b = prev[x];
+      const c = x >= channels ? prev[x - channels] : 0;
+      if (filter === 1) cur[x] = (cur[x] + a) & 0xff;
+      else if (filter === 2) cur[x] = (cur[x] + b) & 0xff;
+      else if (filter === 3) cur[x] = (cur[x] + ((a + b) >> 1)) & 0xff;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        cur[x] = (cur[x] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xff;
+      } else if (filter !== 0) throw new Error(`bad scanline filter ${filter}`);
+    }
+    cur.copy(out, y * stride);
+    prev = cur;
+  }
+  return { width, height, channels, data: out };
+}
+
+/**
+ * Mean absolute difference between two captures, ignoring the top band where
+ * the status bar clock lives. A light and a dark leg of the same screen must
+ * differ by far more than this threshold; identical legs measure 0.00.
+ */
+function meanAbsDifference(a, b) {
+  if (a.width !== b.width || a.height !== b.height) return null;
+  const top = Math.floor(a.height * 0.1);
+  let total = 0;
+  let count = 0;
+  for (let y = top; y < a.height; y++) {
+    for (let x = 0; x < a.width; x++) {
+      const ia = (y * a.width + x) * a.channels;
+      const ib = (y * b.width + x) * b.channels;
+      for (let c = 0; c < 3; c++) {
+        total += Math.abs(a.data[ia + c] - b.data[ib + c]);
+        count++;
+      }
+    }
+  }
+  return count ? total / count : null;
+}
+
+const SCHEME_MAD_FLOOR = 2;
 
 if (listScreens) {
   for (const screen of manifest.screens) {
@@ -119,4 +211,45 @@ if (distinctImages < screensAsked) {
 }
 console.log(`distinct images: ${distinctImages} of ${screensAsked} screens`);
 if (contentFailed) process.exit(1);
+
+/**
+ * Scheme check, which the hash check cannot make. A screen that ignores the
+ * device scheme renders light in both legs; the files still differ, because the
+ * status-bar clock differs, so hashes pass it. Comparing the pixels below the
+ * status bar is the only thing that catches it.
+ */
+const schemeFailed = [];
+for (const screen of new Set(wanted.map((w) => w.screen))) {
+  for (const locale of manifest.locales) {
+    const lightFile = `${screen}-${locale}-light.png`;
+    const darkFile = `${screen}-${locale}-dark.png`;
+    if (!manifest.schemes.includes('light') || !manifest.schemes.includes('dark')) continue;
+    let mad = null;
+    try {
+      mad = meanAbsDifference(
+        decodePng(readFileSync(join(dir, lightFile))),
+        decodePng(readFileSync(join(dir, darkFile))),
+      );
+    } catch (error) {
+      schemeFailed.push(`${screen} ${locale}: could not compare (${error.message})`);
+      continue;
+    }
+    if (mad === null) {
+      schemeFailed.push(`${screen} ${locale}: light and dark differ in size, so they are not the same screen`);
+      continue;
+    }
+    if (mad < SCHEME_MAD_FLOOR) {
+      schemeFailed.push(
+        `${screen} ${locale}: light and dark are the same pixels (mean abs difference ${mad.toFixed(2)} < ${SCHEME_MAD_FLOOR}) - the screen ignores the device scheme`,
+      );
+    }
+  }
+}
+if (schemeFailed.length) {
+  console.error(`\nSCHEME NOT APPLIED: ${schemeFailed.length} screen/locale pair(s)`);
+  for (const line of schemeFailed) console.error(`  ${line}`);
+  process.exit(1);
+}
+console.log('scheme: every light/dark pair differs below the status bar');
+
 console.log('\nall expected captures present, one distinct image per screen');

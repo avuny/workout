@@ -24,6 +24,10 @@ export function ThemeProvider({
   // class layer follows the same resolved value (#65 uniwind unit).
   useEffect(() => {
     Uniwind.setTheme(resolved);
+    // One line at mount, so a capture run states which scheme the app believed
+    // it was in instead of inferring it from pixels. The capture harness reads
+    // it back from logcat and prints it beside the images (issue 112).
+    console.info(`theme-resolved:${resolved}`);
   }, [resolved]);
   const value = useMemo(
     () => (resolved === 'dark' ? darkTheme : lightTheme),
