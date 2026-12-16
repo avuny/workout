@@ -23,6 +23,10 @@ MODE="${3:-set}"
 OUT_DIR="${OUT_DIR:-captures}"
 # Settle time after a deep link, in seconds. The test harness sets 0.
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# Settle after tapping a field and again after typing into it, in seconds. A
+# real device needs both: the keyboard animation moves the field, and a dump
+# taken mid-animation reads the old tree. The test harness sets 0.
+FILL_SETTLE="${CAPTURE_FILL_SETTLE_SECONDS:-2}"
 # The app under capture. Until this script installed the APK, the emulator never
 # had it, every deep link resolved to nothing, and screencap photographed the
 # launcher sixteen times while the gate went green on sixteen correct filenames
@@ -85,6 +89,27 @@ fi
 sleep 3
 
 mkdir -p "$OUT_DIR"
+
+# Reading the UI tree. Both helpers take the dumped XML as their first argument
+# and never touch the device, so the parsing stays separate from the capture.
+#
+# A form field is an EditText node. Nodes are split onto their own lines first,
+# because the XML is one long line and a line-based grep would only ever see the
+# first node in it.
+edit_texts() {
+  printf '%s' "$1" | tr '<' '\n' | grep 'class="android.widget.EditText"' || true
+}
+# The field to tap, as bounds "x1 y1 x2 y2", by zero-based index. Index rather
+# than accessibility label: Arabic translates the label, the tree order does not.
+field_bounds() {
+  edit_texts "$1" | sed -n "$(( $2 + 1 ))p" \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+}
+# How many fields carry text: how a fill is proven to have landed.
+filled_fields() {
+  edit_texts "$1" | grep -c 'text="[^"]' || true
+}
+
 node scripts/check-captures.mjs "$OUT_DIR" --allow-auth --list-screens > /tmp/screens.txt
 if [ ! -s /tmp/screens.txt ]; then
   echo "no screens listed from the manifest; refusing to upload an empty set" >&2
@@ -102,7 +127,7 @@ if ! install_out="$(adb install -r "$APK" 2>&1)"; then
 fi
 echo "$install_out"
 
-while IFS='|' read -r id deep_link <&3; do
+while IFS='|' read -r id deep_link fill_spec <&3; do
   [ -z "$id" ] && continue
   echo "capturing $id from $deep_link"
   # The launch result is printed, not discarded: an intent that resolves to
@@ -149,13 +174,59 @@ while IFS='|' read -r id deep_link <&3; do
     fi
   done
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
+
+  # The live state, when the manifest asks for one (issue 133 follow-up). Until
+  # now the harness could only photograph an empty form, so a screen whose
+  # enabled state differs from its empty state - a primary that lights up once
+  # the field is valid - had no evidence either way, and a disabled primary
+  # photographed alone reads like a broken fill.
+  if [ -n "$fill_spec" ]; then
+    filled_before="$(filled_fields "$ui_tree")"
+    while IFS= read -r step; do
+      [ -z "$step" ] && continue
+      field_index="${step%%::*}"
+      field_text="${step#*::}"
+      adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+      field_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+      bounds="$(field_bounds "$field_tree" "$field_index")"
+      if [ -z "$bounds" ]; then
+        echo "capture $id: no input #$field_index in the UI tree, so '$field_text' was not typed" >&2
+        edit_texts "$field_tree" | grep -o 'bounds="[^"]*"' >&2 || true
+        exit 1
+      fi
+      read -r x1 y1 x2 y2 <<< "$bounds"
+      adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
+      sleep "$FILL_SETTLE"
+      adb shell input text "$field_text" < /dev/null > /dev/null
+      sleep "$FILL_SETTLE"
+    done <<< "$(printf '%s' "$fill_spec" | tr ';' '\n' | grep . || true)"
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    filled_after="$(filled_fields "$filled_tree")"
+    if [ "$filled_after" -le "$filled_before" ]; then
+      echo "capture $id: the fill did not land (fields carrying text went $filled_before -> $filled_after); refusing to name an empty form a filled state" >&2
+      exit 1
+    fi
+    adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
+    if cmp -s "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png" "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"; then
+      echo "capture $id: the filled capture is byte-identical to the empty one" >&2
+      exit 1
+    fi
+    echo "capture $id: filled state saved ($filled_before -> $filled_after fields carrying text)"
+  fi
 done 3< /tmp/screens.txt
 
 expected=$(grep -c . /tmp/screens.txt || true)
-actual=$(find "$OUT_DIR" -name "*-${LOCALE}-${SCHEME}.png" | wc -l | tr -d ' ')
-echo "captured $actual of $expected screens for ${LOCALE}/${SCHEME}"
+actual=$(find "$OUT_DIR" -name "*-${LOCALE}-${SCHEME}.png" ! -name "*-filled-${LOCALE}-${SCHEME}.png" | wc -l | tr -d ' ')
+expected_filled=$(awk -F'|' '$3 != ""' /tmp/screens.txt | grep -c . || true)
+actual_filled=$(find "$OUT_DIR" -name "*-filled-${LOCALE}-${SCHEME}.png" | wc -l | tr -d ' ')
+echo "captured $actual of $expected screens and $actual_filled of $expected_filled filled states for ${LOCALE}/${SCHEME}"
 if [ "$actual" -lt "$expected" ]; then
-  echo "capture incomplete: $actual of $expected. Refusing to upload a partial set." >&2
+  echo "capture incomplete: $actual of $expected screens. Refusing to upload a partial set." >&2
+  exit 1
+fi
+if [ "$actual_filled" -lt "$expected_filled" ]; then
+  echo "capture incomplete: $actual_filled of $expected_filled filled states. Refusing to upload a partial set." >&2
   exit 1
 fi
 

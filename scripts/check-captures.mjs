@@ -33,6 +33,24 @@ const manifest = JSON.parse(
   readFileSync(join(repoRoot, 'apps/mobile/captures/manifest.json'), 'utf8'),
 );
 
+// `fill` is checked rather than trusted: a malformed entry would silently
+// produce an empty form photographed twice, the second image carrying the
+// "filled" name while showing nothing of the kind.
+for (const screen of manifest.screens) {
+  if (screen.fill === undefined) continue;
+  if (!Array.isArray(screen.fill) || screen.fill.length === 0) {
+    throw new Error(`manifest: ${screen.id}.fill must be a non-empty array when present`);
+  }
+  screen.fill.forEach((step, index) => {
+    if (!Number.isInteger(step.input) || step.input < 0) {
+      throw new Error(`manifest: ${screen.id}.fill[${index}].input must be a non-negative integer`);
+    }
+    if (typeof step.text !== 'string' || step.text.length === 0) {
+      throw new Error(`manifest: ${screen.id}.fill[${index}].text must be a non-empty string`);
+    }
+  });
+}
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MIN_BYTES = 1024;
 
@@ -175,7 +193,10 @@ const SCHEME_LUMINANCE_DROP = 40;
 if (listScreens) {
   for (const screen of manifest.screens) {
     if (allowAuth && screen.requiresAuth) continue;
-    console.log(`${screen.id}|${screen.deepLink}`);
+    // Third field: the fill steps, `input::text` pairs joined by `;;`. Empty for
+    // a screen with no fill, so the capture script reads one shape either way.
+    const fillSpec = (screen.fill ?? []).map((step) => `${step.input}::${step.text}`).join(';;');
+    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}`);
   }
   process.exit(0);
 }
@@ -186,6 +207,19 @@ for (const screen of manifest.screens) {
   for (const locale of manifest.locales) {
     for (const scheme of manifest.schemes) {
       wanted.push({ file: `${screen.id}-${locale}-${scheme}.png`, screen: screen.id, locale, scheme });
+      // The filled state is a capture the job must produce too, and it is named
+      // as its own screen so the light/dark comparison below runs on it as well:
+      // a filled form that ignores the device scheme is the same defect as an
+      // empty one that does. It also makes a fill that never landed fail the
+      // hash check, because that pair would be byte-identical.
+      if (screen.fill !== undefined) {
+        wanted.push({
+          file: `${screen.id}-filled-${locale}-${scheme}.png`,
+          screen: `${screen.id}-filled`,
+          locale,
+          scheme,
+        });
+      }
     }
   }
 }

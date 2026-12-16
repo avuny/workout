@@ -1,5 +1,5 @@
 {
-  "$comment": "Screens the capture job must produce for every locale and scheme. deepLink is an Expo Router deep link served by the app scheme in app.json. Tab bar is three destinations, owner decision 2026-12-16: Profile, Workout, Exercises, with Templates and History under Workout and Measure out of this phase. requiresAuth entries need a seeded session, which is the next increment.",
+  "$comment": "Screens the capture job must produce for every locale and scheme. deepLink is an Expo Router deep link served by the app scheme in app.json. Tab bar is three destinations, owner decision 2026-12-16: Profile, Workout, Exercises, with Templates and History under Workout and Measure out of this phase. requiresAuth entries need a seeded session, which is the next increment. fill is optional: it types into the screen before a second capture named <screen>-filled-<locale>-<scheme>.png, so a form can be photographed in its live state and not only its empty one. input is the zero-based index of the EditText nodes in the UI tree (labels are translated per direction, tree order is not); text is what gets typed; note is for the reader and is never parsed.",
   "locales": [
     "en",
     "ar"
@@ -27,12 +27,26 @@
     {
       "id": "forgot-password",
       "deepLink": "workout://forgot-password",
-      "requiresAuth": false
+      "requiresAuth": false,
+      "fill": [
+        {
+          "input": 0,
+          "text": "alex@avuny.fit",
+          "note": "Email or Username"
+        }
+      ]
     },
     {
       "id": "verify-email",
       "deepLink": "workout://verify-email",
-      "requiresAuth": false
+      "requiresAuth": false,
+      "fill": [
+        {
+          "input": 0,
+          "text": "123456",
+          "note": "first of the six code boxes; the six digits spread rightwards from it"
+        }
+      ]
     },
     {
       "id": "onboarding-train",
