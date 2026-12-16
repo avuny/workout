@@ -34,7 +34,7 @@ vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 vi.mock('@expo/vector-icons/Ionicons', () => ({
-  default: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
+  default: ({ name }: { name: string }) => name,
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }), useLocalSearchParams: () => ({}) }));
 // The screens take their top inset from the device; the guard pins that the
@@ -180,7 +180,7 @@ const { default: VerifyEmailScreen } = await import('../../../../app/(auth)/veri
 afterEach(() => cleanup());
 
 describe('auth screens use the house style (#43)', () => {
-  it.skip('builds the sign-up screen from the design kit to the mockup geometry (#106)', () => {
+  it('builds the sign-up screen from the design kit to the mockup geometry (#106)', () => {
     render(<SignUpScreen />);
     // #106 replaced the class-layer layout with the mockup's, the same move
     // #105/#107/#108 made: the guard pins the kit structure and geometry
@@ -200,9 +200,9 @@ describe('auth screens use the house style (#43)', () => {
       // clear of it.
       expect(fieldStyle.paddingStart).toBe(44);
     }
-    expect(screen.getByTestId('icon-mail-outline')).toBeDefined();
-    expect(screen.getByTestId('icon-logo-google')).toBeDefined();
-    expect(screen.getByTestId('icon-logo-apple')).toBeDefined();
+    expect(screen.getByText('mail-outline')).toBeDefined();
+    expect(screen.getByText('logo-google')).toBeDefined();
+    expect(screen.getByText('logo-apple')).toBeDefined();
 
     const submit = screen.getByTestId('signup-submit');
     const submitStyle = JSON.parse(submit.dataset.style as string);
