@@ -5,7 +5,7 @@ import { AppState, Pressable, View } from 'react-native';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
 import { typeStyle } from '../../../ui/type-scale';
-import { BrandMark, GhostButton, OtpField, PrimaryButton } from '../../../ui/kit';
+import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../ui/kit';
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
@@ -208,10 +208,15 @@ export default function VerifyEmailScreen() {
       </Pressable>
 
       <View style={{ alignSelf: 'stretch' }}>
-        <GhostButton
+        {/* Outlined, not a second filled button: the standard's point 2 says a
+            secondary action is text or outlined so it does not compete with the
+            primary. Outlined rather than text because once the code is verified
+            this is the way forward, and it should still read as a control. */}
+        <OutlineButton
           title="Continue to App"
           onPress={() => router.replace('/(tabs)/workout')}
           disabled={!verified}
+          height={48}
           testID="verify-continue"
         />
       </View>

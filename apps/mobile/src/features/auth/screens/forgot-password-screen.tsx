@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useLocale } from '../../../i18n';
+import { Feather } from '@expo/vector-icons';
+
 import { OtpField, PrimaryButton, TextField } from '../../../ui/kit';
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { Text } from '../../../ui/text';
@@ -151,6 +153,8 @@ export default function ForgotPasswordScreen() {
             onChangeText={setIdentifier}
             autoCapitalize="none"
             autoCorrect={false}
+            placeholder="Enter email or username"
+            leadingIcon={<Feather name="mail" size={18} color={theme.color.mutedForeground} />}
             testID="forgot-identifier"
           />
 
@@ -204,6 +208,9 @@ export default function ForgotPasswordScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
+            reveal
+            placeholder="At least 8 characters"
+            leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
             helper="Minimum 8 characters"
             helperState={password.length >= 8 ? 'passed' : 'idle'}
             testID="forgot-password"
@@ -213,6 +220,9 @@ export default function ForgotPasswordScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
+            reveal
+            placeholder="Repeat the new password"
+            leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
             testID="forgot-confirm-password"
           />
 

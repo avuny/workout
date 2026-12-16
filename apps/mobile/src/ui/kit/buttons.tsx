@@ -53,6 +53,18 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
           : pressed
             ? theme.color.primaryHover
             : theme.color.primary,
+        // Gentle depth, not a hard cast shadow (spec section 11, point 3): a
+        // 12% shadow over 8pt of blur under a filled action reads as the button
+        // sitting on the sheet, and it is invisible in dark, which is correct -
+        // a primary action must not depend on it to be seen.
+        // brandInk rather than a black literal: the parity gate bans raw
+        // colours, and in dark this is a near-black that makes the shadow
+        // invisible, which is the intended behaviour.
+        shadowColor: theme.color.brandInk,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.12,
+        shadowRadius: 8,
+        elevation: 2,
         transform: [{ scale: pressed && !inert ? 0.98 : 1 }],
       })}
     >
@@ -90,7 +102,14 @@ export function GhostButton({ title, onPress, disabled = false, loading = false,
   );
 }
 
-export function OutlineButton({ title, onPress, disabled = false, loading = false, testID }: Common) {
+export function OutlineButton({
+  title,
+  onPress,
+  disabled = false,
+  loading = false,
+  testID,
+  height = 40,
+}: Common & { height?: number }) {
   const theme = useTheme();
   const inert = disabled || loading;
   return (
@@ -101,7 +120,7 @@ export function OutlineButton({ title, onPress, disabled = false, loading = fals
       onPress={inert ? undefined : onPress}
       testID={testID}
       style={({ pressed }) => ({
-        height: 40,
+        height,
         borderRadius: theme.radius.pill,
         alignItems: 'center',
         justifyContent: 'center',

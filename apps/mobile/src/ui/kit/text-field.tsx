@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+
+import { Feather } from '@expo/vector-icons';
 
 import { Text } from '../text';
 import { useTheme } from '../theme';
@@ -26,6 +28,8 @@ export function TextField({
   helperState = 'idle',
   error = null,
   required = false,
+  leadingIcon,
+  reveal = false,
   testID,
   ...rest
 }: TextInputProps & {
@@ -34,10 +38,15 @@ export function TextField({
   helperState?: 'idle' | 'passed' | 'failed';
   error?: string | null;
   required?: boolean;
+  /** The icon that says what goes in the field (spec section 11, point 1). */
+  leadingIcon?: ReactNode;
+  /** A password reveal, drawn at the trailing edge. Off by default. */
+  reveal?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const [shown, setShown] = useState(false);
   const helperColour =
     helperState === 'passed'
       ? theme.color.primaryText
@@ -50,29 +59,60 @@ export function TextField({
         {label}
         {required ? ' *' : ''}
       </Text>
-      <TextInput
-        {...rest}
-        accessibilityLabel={label}
-        onFocus={(event) => {
-          setFocused(true);
-          rest.onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          rest.onBlur?.(event);
-        }}
-        placeholderTextColor={theme.color.subtleForeground}
+      <View
         style={{
           height: 44,
           borderRadius: theme.radius.md,
-          paddingHorizontal: 16,
+          paddingHorizontal: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
           backgroundColor: theme.color.card,
           borderWidth: error ? 1.5 : theme.border.hairline,
           borderColor: error ? theme.color.destructive : focused ? theme.color.ring : theme.color.inputBorder,
-          color: theme.color.foreground,
-          ...typeStyle('body'),
         }}
-      />
+      >
+        {leadingIcon}
+        <TextInput
+          {...rest}
+          accessibilityLabel={label}
+          secureTextEntry={reveal ? !shown : rest.secureTextEntry}
+          onFocus={(event) => {
+            setFocused(true);
+            rest.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            rest.onBlur?.(event);
+          }}
+          placeholderTextColor={theme.color.subtleForeground}
+          style={{
+            flex: 1,
+            // The row is 44pt and the input fills it; the height is stated here
+            // too because the geometry guard measures the input, and a field
+            // that measures differently from the row it sits in is the kind of
+            // drift the guard exists to catch.
+            height: 44,
+            borderRadius: theme.radius.md,
+            color: theme.color.foreground,
+            ...typeStyle('body'),
+          }}
+        />
+        {reveal ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+            onPress={() => setShown((value) => !value)}
+            hitSlop={8}
+          >
+            <Feather
+              name={shown ? 'eye-off' : 'eye'}
+              size={18}
+              color={theme.color.mutedForeground}
+            />
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <Text style={{ ...typeStyle('meta'), color: theme.color.destructive }}>{error}</Text>
       ) : helper ? (
