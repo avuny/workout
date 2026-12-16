@@ -238,8 +238,24 @@ describe('design kit', () => {
     expect(screen.getByText('Enter a valid email')).toBeDefined();
   });
 
-  it('renders the brand mark', () => {
+  it('renders the brand mark as the mockup rounded square, not a circle', () => {
+    // The mark in Khaled's mockups is a squircle: the asset is cut with that
+    // silhouette and this wrapper paints the same shape behind it. A circle
+    // would be a different mark, so the geometry is pinned rather than left to
+    // whoever next touches the radius.
     render(<BrandMark size={28} />);
-    expect(screen.getByLabelText('Avuny Workout')).toBeDefined();
+    const mark = screen.getByLabelText('Avuny Workout');
+    const style = JSON.parse(mark.dataset.style as string);
+    expect(style.width).toBe(28);
+    expect(style.height).toBe(28);
+    expect(style.borderRadius).toBe(8); // round(28 * 0.28)
+    expect(style.borderRadius).toBeLessThan(14); // 14 is size / 2, a circle
+  });
+
+  it('scales the brand mark radius with its size, keeping the squircle', () => {
+    render(<BrandMark size={96} />);
+    const style = JSON.parse(screen.getByLabelText('Avuny Workout').dataset.style as string);
+    expect(style.borderRadius).toBe(27); // round(96 * 0.28)
+    expect(style.borderRadius).toBeLessThan(48);
   });
 });
