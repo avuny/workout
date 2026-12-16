@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { authStyles as s } from './auth-styles';
 import { registerWithEmail } from '../api/register';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
@@ -11,6 +10,18 @@ import { rememberAccount } from '../lib/saved-accounts';
 /**
  * Sign-up lands on protected tabs (session issued at registration, unverified
  * local use allowed). Email OTP verification is offered next and never blocks.
+ *
+ * First screen on the uniwind class layer (#65 screen migration, adoption
+ * shape on #65): every style below is a class string naming a semantic role
+ * (`bg-background`, `text-foreground`, `border-muted-foreground`), never a
+ * palette class or a raw colour, and the spacing/type values are the exact
+ * ones `authStyles` carried (p-6 = spacing.xl, gap-3 = spacing.md,
+ * text-2xl = type.heading, text-sm = type.body, text-[17px] = type.title),
+ * so this is a layer migration, not a redesign. The other auth screens stay
+ * on `authStyles` until their own migration PR — one screen per PR, never
+ * half. Unlike the static light-palette `authStyles`, the class layer
+ * follows the resolved light/dark variant, so this screen now paints the
+ * background/foreground roles in dark instead of inheriting defaults.
  */
 export default function SignUpScreen() {
   const router = useRouter();
@@ -52,17 +63,20 @@ export default function SignUpScreen() {
   }
 
   return (
-    <View style={s.screen}>
-      <Text style={s.heading}>Create account</Text>
+    <View className="flex-1 gap-3 bg-background p-6">
+      <Text className="text-2xl font-bold text-foreground">Create account</Text>
       <TextInput accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address"
-        onChangeText={setEmail} placeholder="Email" style={s.input} value={email} />
+        className="border-b border-muted-foreground py-2 text-sm text-foreground"
+        onChangeText={setEmail} placeholder="Email" value={email} />
       <TextInput accessibilityLabel="Username" autoCapitalize="none"
-        onChangeText={setUsername} placeholder="Username" style={s.input} value={username} />
+        className="border-b border-muted-foreground py-2 text-sm text-foreground"
+        onChangeText={setUsername} placeholder="Username" value={username} />
       <TextInput accessibilityLabel="Password" onChangeText={setPassword}
-        placeholder="Password (at least 8 characters)" secureTextEntry style={s.input} value={password} />
-      {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit} style={s.button}>
-        <Text style={s.buttonLabel}>{busy ? 'Creating…' : 'Sign up'}</Text>
+        className="border-b border-muted-foreground py-2 text-sm text-foreground"
+        placeholder="Password (at least 8 characters)" secureTextEntry value={password} />
+      {error ? <Text accessibilityRole="alert" className="text-sm font-semibold text-foreground">{error}</Text> : null}
+      <Pressable accessibilityRole="button" className="items-center py-3" disabled={busy} onPress={onSubmit}>
+        <Text className="text-[17px] font-semibold text-foreground">{busy ? 'Creating…' : 'Sign up'}</Text>
       </Pressable>
     </View>
   );
