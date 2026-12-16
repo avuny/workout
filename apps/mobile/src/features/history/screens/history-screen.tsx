@@ -15,8 +15,8 @@ import {
 import { HistoryDetailView } from '../components/history-detail-view';
 import { HistoryListView } from '../components/history-list-view';
 import { historyEntries, type HistoryEntry } from '../lib/history';
-import { historyAr } from '../locales/ar';
-import { historyEn } from '../locales/en';
+import { historyAr } from '@avuny/workout-contracts';
+import { historyEn } from '@avuny/workout-contracts';
 
 /**
  * History tab container: owns local data and error state, renders

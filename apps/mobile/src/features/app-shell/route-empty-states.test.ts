@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_STATES } from './empty-state-copy';
-import { historyEn } from '../history/locales/en';
+import { historyEn } from '@avuny/workout-contracts';
 import { workoutsEn } from '../workouts/locales/en';
 import { workoutTemplatesEn } from '../workout-templates/locales/en';
 

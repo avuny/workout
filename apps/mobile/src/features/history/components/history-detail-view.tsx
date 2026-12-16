@@ -14,22 +14,7 @@ import {
   type WeightUnit,
 } from '../../workouts';
 import type { HistoryEntry } from '../lib/history';
-
-export interface HistoryDetailCopy {
-  back: string;
-  titleLabel: string;
-  saveTitle: string;
-  delete: string;
-  deleteConfirm: string;
-  deleteYes: string;
-  deleteNo: string;
-  completed: string;
-  weightKg: string;
-  weightLb: string;
-  reps: string;
-  durationSeconds: string;
-  distanceMeters: string;
-}
+import type { HistoryDetailCopy } from '@avuny/workout-contracts';
 
 export interface HistoryDetailViewProps {
   copy: HistoryDetailCopy;

@@ -2,15 +2,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatDuration, formatWeight } from '../../workouts';
 import type { HistoryEntry } from '../lib/history';
 import type { WeightUnit } from '../../workouts';
-
-export interface HistoryListCopy {
-  title: string;
-  loading: string;
-  empty: string;
-  exercises: string;
-  sets: string;
-  volume: string;
-}
+import type { HistoryListCopy } from '@avuny/workout-contracts';
 
 export interface HistoryListViewProps {
   copy: HistoryListCopy;
