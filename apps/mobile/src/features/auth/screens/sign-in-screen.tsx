@@ -154,7 +154,10 @@ export default function SignInScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Checkbox checked={remember} onChange={setRemember} label="Remember me" testID="login-remember" />
         <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')}>
-          <Text style={{ ...typeStyle('link'), color: theme.color.foreground }}>Forgot Password?</Text>
+          {/* Brand green, not foreground: the mockup draws this as a link and a
+              bold black label reads as a third field label. --primary-text is
+              the role with the contrast for text on the background (4.50). */}
+          <Text style={{ ...typeStyle('link'), color: theme.color.primaryText }}>Forgot Password?</Text>
         </Pressable>
       </View>
 
