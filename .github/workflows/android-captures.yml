@@ -67,6 +67,23 @@ jobs:
           EOF
           tail -20 app/build.gradle
 
+      # Gradle and Maven artifacts between runs (#114). Without this every run
+      # resolves the React Native Gradle plugin classpath from the network, and
+      # a Maven 429 fails the apk job before anything is captured, so capture
+      # and gate skip behind it and a rate limit reads as a missing screen. A
+      # warm cache means the resolve step usually does not touch the network.
+      # After prebuild, because apps/mobile/android is generated there and the
+      # key hashes the Gradle files it produces.
+      - name: Cache Gradle and Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/mobile/android/**/*.gradle', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
       # back to http://localhost:8787, which is what shipped on 15 December as
       # "Could not reach the server" in a test APK - the config file's own comment
@@ -77,7 +94,24 @@ jobs:
         working-directory: apps/mobile/android
         env:
           EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
-        run: ./gradlew assembleRelease --no-daemon
+        # One bounded retry, only for the failure #114 records: dependency
+        # resolution dying on the network (a Maven 429, or the artifact not
+        # found in any repository after one). A compile error is not retried,
+        # so a real break still fails once, at full speed, with its own log.
+        # The retry is a second attempt after a short backoff, not a loop, and
+        # nothing here raises a timeout or silences a failure.
+        run: |
+          set -uo pipefail
+          if ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/assemble.log; then
+            exit 0
+          fi
+          if ! grep -Eq 'Could not (GET|resolve|find)|429|Too Many Requests' /tmp/assemble.log; then
+            echo "assemble failed for a reason that is not dependency resolution; not retrying" >&2
+            exit 1
+          fi
+          echo "dependency resolution failed; one retry after backoff (#114)"
+          sleep 30
+          ./gradlew assembleRelease --no-daemon
       # The guard that would have caught the localhost APK twice over. It reads
       # the built bundle inside the APK rather than the build log, because the
       # failure mode is a value that is absent from the bundle, not an error.
