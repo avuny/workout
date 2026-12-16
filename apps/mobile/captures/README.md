@@ -11,10 +11,14 @@ screens must be captured; the images themselves come from the
   Workout and Measure is out of this phase, so none of the three has a tab of
   its own. `requiresAuth: true` entries are listed but not produced yet; they
   need a seeded session, which is the next increment.
-- `.github/workflows/android-captures.yml` - builds a debug APK, boots one
+- `.github/workflows/android-captures.yml` - builds a release APK, boots one
   emulator per matrix cell, deep-links each screen, and screenshots it as
-  `captures/<screen>-<locale>-<scheme>.png`.
-- `scripts/check-captures.mjs` - the gate. `node scripts/check-captures.mjs
+  `captures/<screen>-<locale>-<scheme>.png`. Two device profiles run the same
+  locale/scheme matrix: a tall phone (`captures-*` artifacts) and a small one
+  (`small-device-*` artifacts, #136), so a small-screen regression in dark or
+  Arabic is visible to the gate rather than only in en/light.
+- `scripts/check-captures.mjs` - the gate, run by the workflow on both the
+  tall set and the small set. `node scripts/check-captures.mjs
   <dir> --allow-auth` exits non-zero and lists every capture that is missing,
   empty, too small to be a screen, or not a PNG at all, so a screen that
   produced nothing is red rather than silent. Existence alone is not enough:
@@ -22,6 +26,7 @@ screens must be captured; the images themselves come from the
   the device is not ready, which would upload a blank capture and pass a
   naive check. `--list-screens` prints `id|deepLink` for the job.
 
-To add a screen, add it to the manifest with its deep link. To use the captures
-on a PR, dispatch the workflow on that head, download `captures-all`, and cite
-the artifact in the PR's evidence.
+To add a screen, add it to the manifest with its deep link; both device sets
+and the gate follow the manifest. To use the captures on a PR, dispatch the
+workflow on that head, download `captures-all` (and `captures-small-all` for
+the small device), and cite the artifacts in the PR's evidence.
