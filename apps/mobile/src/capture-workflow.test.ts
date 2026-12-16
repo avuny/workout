@@ -74,6 +74,24 @@ describe('the capture workflow can actually be run', () => {
     expect(scope(listingInvocations[0])).toBe(scope(gateInvocations[0]));
   });
 
+  it('caches Gradle artifacts and retries only a resolution failure (#114)', () => {
+    // A Maven 429 resolving the Gradle plugin classpath failed the apk job
+    // before anything was captured, and capture/gate skipped behind it, so a
+    // rate limit read as a missing screen. The cache keeps the resolve step
+    // off the network; the retry is bounded to that failure class, so a
+    // compile error still fails once with its own log.
+    expect(WORKFLOW).toContain('actions/cache@v4');
+    expect(WORKFLOW).toContain('~/.gradle/caches');
+    expect(WORKFLOW).toContain('~/.gradle/wrapper');
+    expect(WORKFLOW).toMatch(/key: gradle-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\(/);
+    // Exactly two assemble attempts: the first, and one retry after backoff.
+    const attempts = WORKFLOW.split('./gradlew assembleRelease').length - 1;
+    expect(attempts).toBe(2);
+    expect(WORKFLOW).toContain('sleep 30');
+    expect(WORKFLOW).toMatch(/Could not \(GET\|resolve\|find\)/);
+    expect(WORKFLOW).toContain('not retrying');
+  });
+
   it('fails on a missing capture rather than listing what is there', () => {
     expect(gateInvocations[0]).not.toContain('--list-screens');
     expect(listingInvocations[0]).toContain('--list-screens');
