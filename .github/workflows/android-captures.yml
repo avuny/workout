@@ -76,7 +76,7 @@ jobs:
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+          EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: ./gradlew assembleRelease --no-daemon
       # The guard that would have caught the localhost APK twice over. It reads
       # the built bundle inside the APK rather than the build log, because the
@@ -84,7 +84,7 @@ jobs:
       - name: Assert the bundle carries the API base URL, not localhost
         working-directory: apps/mobile/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+          EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: |
           set -euo pipefail
           APK="$(ls app/build/outputs/apk/release/*arm64-v8a*.apk 2>/dev/null | head -1)"
