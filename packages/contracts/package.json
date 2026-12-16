@@ -9,7 +9,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "barrel:check": "node scripts/generate-barrel.mjs --check",
+    "barrel:write": "node scripts/generate-barrel.mjs --write"
   },
   "dependencies": {
     "zod": "^4.0.5"
