@@ -9,7 +9,6 @@ import {
   draftToWorkoutTemplate,
   isWorkoutTemplateDraftDirty,
   validateWorkoutTemplateDraft,
-  type WorkoutTemplateValidationErrorCode,
 } from './template';
 
 /**
