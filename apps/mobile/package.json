@@ -6,7 +6,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "expo start --dev-client",
+    "dev": "expo start",
     "build": "expo export --platform ios --platform android",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
