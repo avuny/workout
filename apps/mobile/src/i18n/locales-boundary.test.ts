@@ -7,18 +7,15 @@ import { describe, expect, it } from 'vitest';
  * user web may come later and it must not re-type the strings (#65 / #83,
  * Khaled's decision 2026-12-16).
  *
- * Two modules have not moved yet, for two different reasons: `workout-templates`
- * is a straight copy move like history's, while `workouts` needs its repository
- * error-code union in contracts first, because its copy is typed against
- * `Record<WorkoutRepositoryErrorCode, string>` and that union lives in the app.
+ * `workouts` moved once its blocker cleared: the copy is typed against
+ * `Record<WorkoutRepositoryErrorCode, string>`, and that union reached contracts
+ * before the move, so the copy shapes went with it (`workout/locales/copy.ts`).
+ * `workout-templates` is the last one and is a straight copy move like history's.
  * This list only shrinks. Move a module, delete its line, and lower the count in
  * the same commit, so the boundary cannot drift back.
  */
-const ALLOWLIST = [
-  'features/workout-templates/locales',
-  'features/workouts/locales',
-];
-const ALLOWLIST_SIZE = 2;
+const ALLOWLIST = ['features/workout-templates/locales'];
+const ALLOWLIST_SIZE = 1;
 
 const SRC = join(process.cwd(), 'src');
 

@@ -7,8 +7,7 @@
  * contracts, never deep imports into this module's internals.
  */
 export { default as WorkoutScreen } from './screens/workout-screen';
-export { workoutsAr } from './locales/ar';
-export { workoutsEn } from './locales/en';
+export { workoutsAr, workoutsEn } from '@avuny/workout-contracts';
 export { workoutErrorMessage, type WorkoutErrorCopy } from './lib/error-copy';
 export { createSingleFlight } from './lib/in-flight';
 export { MinimizedWorkoutBarContainer } from './screens/minimized-workout-bar-container';

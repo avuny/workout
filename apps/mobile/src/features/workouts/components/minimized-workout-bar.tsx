@@ -3,11 +3,9 @@ import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
 import { formatDuration } from '../lib/units';
 import { workoutTitle } from '../lib/workout-logic';
 import type { Workout } from '../types';
+import type { MinimizedWorkoutBarCopy } from '@avuny/workout-contracts';
 
-export interface MinimizedWorkoutBarCopy {
-  inProgress: string;
-  rest: string;
-}
+export type { MinimizedWorkoutBarCopy };
 
 /**
  * Minimized workout bar shown on every tab while a workout is active.

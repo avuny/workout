@@ -1,7 +1,9 @@
-import type { ExercisePickerCopy } from '../components/exercise-picker-view';
-import type { MinimizedWorkoutBarCopy } from '../components/minimized-workout-bar';
-import type { WorkoutCopy } from '../components/workout-view';
-import type { WorkoutErrorCopy } from '../lib/error-copy';
+import type {
+  ExercisePickerCopy,
+  MinimizedWorkoutBarCopy,
+  WorkoutCopy,
+  WorkoutErrorCopy,
+} from './copy';
 
 /** Arabic strings; identical keys to `en.ts` (en/ar parity). */
 export const workoutsAr: {
