@@ -33,7 +33,6 @@ vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeM
 vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
-vi.mock('../../../ui/kit/icon', () => ({ KitIcon: () => null }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }), useLocalSearchParams: () => ({}) }));
 // The screens take their top inset from the device; the guard pins that the
 // inset is applied, so the mock returns a fixed one (24 + spacing.xl = 48).

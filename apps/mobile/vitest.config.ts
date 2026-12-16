@@ -8,6 +8,11 @@ export default defineConfig({
       // Uniwind resolves classNames through Metro; its ESM entry does not
       // load under vitest, so tests use the recording stub (#65).
       uniwind: fileURLToPath(new URL('./src/test/uniwind-stub.ts', import.meta.url)),
+      // The icon font component throws under jsdom when rendered (#106);
+      // glyphs are capture evidence, so tests alias the package to a stub.
+      '@expo/vector-icons/Ionicons': fileURLToPath(
+        new URL('./src/test/vector-icons-stub.tsx', import.meta.url),
+      ),
     },
   },
 });
