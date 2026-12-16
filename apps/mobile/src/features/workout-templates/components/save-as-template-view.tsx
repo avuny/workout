@@ -1,13 +1,8 @@
 import { Pressable, Text, View } from 'react-native';
 import type { SaveWorkoutAsTemplateErrorCode } from '../lib/save-as-template';
+import type { WorkoutTemplateSaveAsTemplateCopy } from '@avuny/workout-contracts';
 
-export interface WorkoutTemplateSaveAsTemplateCopy {
-  title: string;
-  body: string;
-  save: string;
-  dismiss: string;
-  errors: Record<SaveWorkoutAsTemplateErrorCode, string>;
-}
+export type { WorkoutTemplateSaveAsTemplateCopy };
 
 export interface WorkoutTemplateSaveAsTemplateViewProps {
   copy: WorkoutTemplateSaveAsTemplateCopy;

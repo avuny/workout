@@ -7,15 +7,14 @@ import { describe, expect, it } from 'vitest';
  * user web may come later and it must not re-type the strings (#65 / #83,
  * Khaled's decision 2026-12-16).
  *
- * `workouts` moved once its blocker cleared: the copy is typed against
- * `Record<WorkoutRepositoryErrorCode, string>`, and that union reached contracts
- * before the move, so the copy shapes went with it (`workout/locales/copy.ts`).
- * `workout-templates` is the last one and is a straight copy move like history's.
- * This list only shrinks. Move a module, delete its line, and lower the count in
- * the same commit, so the boundary cannot drift back.
+ * Every module has moved, so the allowlist is empty and the count is zero:
+ * `workouts` went once its error-code union reached contracts, and
+ * `workout-templates` was the last, with its copy shapes alongside it. An
+ * allowlist of zero is the point of this test now: any new locale directory in
+ * the app fails it, and there is no line left to grow.
  */
-const ALLOWLIST = ['features/workout-templates/locales'];
-const ALLOWLIST_SIZE = 1;
+const ALLOWLIST: string[] = [];
+const ALLOWLIST_SIZE = 0;
 
 const SRC = join(process.cwd(), 'src');
 

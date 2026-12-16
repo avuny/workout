@@ -10,6 +10,8 @@ import { historyAr } from './history/locales/ar';
 import { historyEn } from './history/locales/en';
 import { workoutsAr } from './workout/locales/ar';
 import { workoutsEn } from './workout/locales/en';
+import { workoutTemplatesAr } from './workout-template/locales/ar';
+import { workoutTemplatesEn } from './workout-template/locales/en';
 
 /**
  * Every module's copy ships in two languages, and the pair must carry the same
@@ -30,6 +32,7 @@ describe('module copy parity', () => {
     ['profile linked providers', linkedProvidersEn, linkedProvidersAr],
     ['history', historyEn, historyAr],
     ['workouts', workoutsEn, workoutsAr],
+    ['workout templates', workoutTemplatesEn, workoutTemplatesAr],
   ])('%s carries identical keys in en and ar', (_name, en, ar) => {
     expect(keys(ar).sort()).toEqual(keys(en).sort());
   });
@@ -42,5 +45,8 @@ describe('module copy parity', () => {
     expect(profileSignOutAr.title).not.toBe(authEn.title);
     expect(workoutsAr.workout.title).not.toBe(workoutsEn.workout.title);
     expect(workoutsAr.errors.saveError).not.toBe(workoutsEn.errors.saveError);
+    expect(workoutTemplatesAr.list.myTemplates).not.toBe(
+      workoutTemplatesEn.list.myTemplates,
+    );
   });
 });

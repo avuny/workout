@@ -16,8 +16,9 @@ import type {
 
 export const DEFAULT_REST_SECONDS = 120;
 
-export type TargetField =
-  'weightKg' | 'reps' | 'durationSeconds' | 'distanceMeters';
+import type { TargetField } from '@avuny/workout-contracts';
+
+export type { TargetField };
 
 /** Which target fields each exercise type uses (agent-020's set matrix). */
 export const TARGET_FIELDS: Record<ExerciseType, readonly TargetField[]> = {

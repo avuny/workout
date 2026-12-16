@@ -12,8 +12,7 @@ import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
 import { resolveWorkoutTemplateOwner } from '../lib/owner';
 import type { WorkoutTemplateRepository } from '../lib/repository';
 import { startWorkoutFromTemplate, type StartWorkoutPort } from '../lib/start';
-import { workoutTemplatesAr } from '../locales/ar';
-import { workoutTemplatesEn } from '../locales/en';
+import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
 
 export interface WorkoutTemplatesScreenProps {
   repository?: WorkoutTemplateRepository;

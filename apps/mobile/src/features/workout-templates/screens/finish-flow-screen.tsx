@@ -20,8 +20,7 @@ import {
   type SaveWorkoutAsTemplateErrorCode,
 } from '../lib/save-as-template';
 import { resolveUpdateWorkoutTemplatePrompt } from '../lib/update-prompt';
-import { workoutTemplatesAr } from '../locales/ar';
-import { workoutTemplatesEn } from '../locales/en';
+import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
 
 function newLocalId(): string {
   const c = globalThis.crypto as Crypto | undefined;

@@ -1,7 +1,9 @@
-import type { WorkoutTemplateEditorCopy } from '../components/template-editor-view';
-import type { WorkoutTemplateSaveAsTemplateCopy } from '../components/save-as-template-view';
-import type { WorkoutTemplateListCopy } from '../components/template-list-view';
-import type { WorkoutTemplateUpdatePromptCopy } from '../components/update-template-prompt-view';
+import type {
+  WorkoutTemplateEditorCopy,
+  WorkoutTemplateListCopy,
+  WorkoutTemplateSaveAsTemplateCopy,
+  WorkoutTemplateUpdatePromptCopy,
+} from './copy';
 
 /** Arabic strings; identical keys to `en.ts` (en/ar parity). */
 export const workoutTemplatesAr: {

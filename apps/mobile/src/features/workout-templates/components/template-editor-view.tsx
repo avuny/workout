@@ -2,29 +2,9 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import type { WorkoutTemplateEditorErrorCode } from '../lib/editor';
 import { TARGET_FIELDS, type TargetField } from '../lib/template';
 import type { ExerciseType, WorkoutTemplateDraft } from '../types';
+import type { WorkoutTemplateEditorCopy } from '@avuny/workout-contracts';
 
-export interface WorkoutTemplateEditorCopy {
-  titleLabel: string;
-  notesLabel: string;
-  save: string;
-  cancel: string;
-  addExercise: string;
-  addSet: string;
-  removeSet: string;
-  removeExercise: string;
-  moveUp: string;
-  moveDown: string;
-  restSeconds: (seconds: number) => string;
-  targetSets: (count: number) => string;
-  targetField: Record<TargetField, string>;
-  emptyExercises: string;
-  discardTitle: string;
-  discardBody: string;
-  keepEditing: string;
-  discard: string;
-  saveError: string;
-  errors: Record<WorkoutTemplateEditorErrorCode, string>;
-}
+export type { WorkoutTemplateEditorCopy };
 
 export interface WorkoutTemplateEditorViewProps {
   copy: WorkoutTemplateEditorCopy;
