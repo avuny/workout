@@ -17,7 +17,8 @@ on:
       api_base_url:
         description: 'API base URL baked into the APK (one line to point at another backend)'
         required: false
-        default: 'https://hono-worker-api.khaledeveloper.workers.dev/api'
+        # The workout API. Note: no /api suffix, unlike the books host.
+        default: 'https://workout-server.khaledeveloper.workers.dev'
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -35,7 +36,7 @@ jobs:
     # records it. One input, so pointing the build at another backend is one
     # line rather than a code change.
     env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://hono-worker-api.khaledeveloper.workers.dev/api' }}
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
