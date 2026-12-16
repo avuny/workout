@@ -4,3 +4,11 @@
  */
 export { OnboardingStepScreen, type OnboardingStep } from './onboarding-step-screen';
 export { OnboardingCarousel, SlideCarousel, type OnboardingCarouselProps } from './slide-carousel';
+export {
+  expoOnboardingStore,
+  isOnboardingDue,
+  markOnboardingSeen,
+  resetOnboarding,
+  type OnboardingStore,
+} from './onboarding-flag';
+export { decideSwipe, makeSwipeHandlers, type SwipeDirection } from './swipe';

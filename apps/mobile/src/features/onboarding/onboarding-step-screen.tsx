@@ -1,9 +1,11 @@
-import { Pressable, View } from 'react-native';
+import { useMemo } from 'react';
+import { PanResponder, Pressable, View } from 'react-native';
 
 import { useTopInsetPadding } from '../../ui/screen-inset';
 import { Text } from '../../ui/text';
 import { PrimaryButton } from '../../ui/kit';
 import { radius } from '../../ui/tokens';
+import { makeSwipeHandlers } from './swipe';
 
 /**
  * The three onboarding screens of spec 7.2-4, as one component.
@@ -33,6 +35,7 @@ export function OnboardingStepScreen({
   body,
   ctaLabel,
   onNext,
+  onBack,
   onSkip,
 }: {
   step: OnboardingStep;
@@ -40,11 +43,20 @@ export function OnboardingStepScreen({
   body: string;
   ctaLabel: string;
   onNext: () => void;
+  onBack: () => void;
   onSkip: () => void;
 }): React.JSX.Element {
   const topPadding = useTopInsetPadding();
+  // F1: the slide moves on the button and on a horizontal swipe, forwards and
+  // back. PanResponder is react-native's own, so no gesture dependency is added
+  // for three fixed screens; the decision lives in `decideSwipe` and is tested
+  // there rather than through a simulated device gesture.
+  const swipe = useMemo(
+    () => PanResponder.create(makeSwipeHandlers({ onNext, onBack })).panHandlers,
+    [onNext, onBack],
+  );
   return (
-    <View className="flex-1 gap-6 bg-background p-6" style={topPadding}>
+    <View className="flex-1 gap-6 bg-background p-6" style={topPadding} {...swipe}>
       <View
         accessibilityLabel={`${title} illustration`}
         className="w-full border border-border bg-illustration"
@@ -52,8 +64,8 @@ export function OnboardingStepScreen({
         testID={`onboarding-illustration-${step}`}
       />
       <View className="gap-3">
-        <Text className="text-[28px] font-extrabold text-foreground">{title}</Text>
-        <Text className="text-[15px] text-muted-foreground">{body}</Text>
+        <Text className="text-center text-[28px] font-extrabold text-foreground">{title}</Text>
+        <Text className="text-center text-[15px] text-muted-foreground">{body}</Text>
       </View>
       <View className="flex-row items-center justify-center gap-2" testID="onboarding-dots">
         {STEPS.map((dot) => (
