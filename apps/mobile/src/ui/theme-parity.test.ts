@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { stripComments } from './scan-source';
 import { darkPalette, darkTheme, lightPalette, lightTheme } from './tokens';
 
 /**
@@ -79,14 +80,17 @@ describe('theme parity', () => {
       .map((file) => file.slice(packageRoot.length + 1))
       .filter((file) => file !== 'src/ui/tokens.ts')
       .filter((file) => !RAW_COLOUR_ALLOWLIST.includes(file))
-      .filter((file) => COLOUR.test(readFileSync(join(packageRoot, file), 'utf8')));
+      // Comments are not code. A comment that cites an issue as a hash number
+      // is not a colour literal, and a gate that says it is teaches people to
+      // reword comments instead of trusting the gate (#126, twice in one day).
+      .filter((file) => COLOUR.test(stripComments(readFileSync(join(packageRoot, file), 'utf8'))));
     expect(offenders, 'move the colour into src/ui/tokens.ts').toEqual([]);
   });
 
   it('no palette colour classes in components, only semantic roles', () => {
     const offenders = [...sourceFiles(srcRoot), ...sourceFiles(join(packageRoot, 'app'))]
       .map((file) => file.slice(packageRoot.length + 1))
-      .filter((file) => PALETTE_CLASS.test(readFileSync(join(packageRoot, file), 'utf8')));
+      .filter((file) => PALETTE_CLASS.test(stripComments(readFileSync(join(packageRoot, file), 'utf8'))));
     expect(offenders, 'use a semantic role: text-foreground, bg-primary, text-primary-foreground').toEqual([]);
   });
 
@@ -95,7 +99,7 @@ describe('theme parity', () => {
     const offenders = sourceFiles(join(appsRoot, 'platform-admin', 'src'))
       .map((file) => file.slice(appsRoot.length + 1))
       .filter((file) => !ADMIN_RAW_COLOUR_ALLOWLIST.includes(file))
-      .filter((file) => COLOUR.test(readFileSync(join(appsRoot, file), 'utf8')));
+      .filter((file) => COLOUR.test(stripComments(readFileSync(join(appsRoot, file), 'utf8'))));
     expect(offenders, 'move the colour into the admin theme file').toEqual([]);
     expect(ADMIN_RAW_COLOUR_ALLOWLIST).toHaveLength(ADMIN_RAW_COLOUR_ALLOWLIST_SIZE);
     for (const file of ADMIN_RAW_COLOUR_ALLOWLIST) {
