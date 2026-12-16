@@ -95,6 +95,22 @@ while IFS='|' read -r id deep_link <&3; do
     echo "  resumed: ${resumed:-<none reported>}" >&2
     exit 1
   fi
+  # Foreground is not rendering. A debug APK with no bundle shows the React
+  # Native "Unable to load script" screen and a blank route, and both still put
+  # the app in front, so the UI tree is checked for the failure text the app
+  # would never show on a working screen.
+  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  ui_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+  if [ "${#ui_tree}" -lt 200 ]; then
+    echo "capture $id: no UI tree from the device, cannot prove the screen rendered" >&2
+    exit 1
+  fi
+  for marker in 'Unable to load script' 'Metro' 'RedBox' 'ReactNativeJS'; do
+    if printf '%s' "$ui_tree" | grep -q "$marker"; then
+      echo "capture $id: the screen shows '$marker' instead of the app" >&2
+      exit 1
+    fi
+  done
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 done 3< /tmp/screens.txt
 

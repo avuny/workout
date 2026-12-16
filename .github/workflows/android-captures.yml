@@ -35,13 +35,17 @@ jobs:
       - name: Expo prebuild (android)
         working-directory: apps/mobile
         run: npx expo prebuild --platform android --no-install
-      - name: Assemble debug APK
+      # Release, not debug: a debug APK expects Metro and renders "Unable to load
+      # script" instead of the app, which is what the first run after the install
+      # fix showed. The release build embeds the JS bundle, so the emulator can
+      # run the app on its own.
+      - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: workout-debug-apk
-          path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          name: workout-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
   capture:
@@ -56,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: workout-debug-apk
+          name: workout-apk
           path: apk
       - name: Enable KVM
         run: |

@@ -23,6 +23,7 @@ type StubOptions = {
   foreground?: string;
   startError?: boolean;
   installFails?: boolean;
+  uiTree?: string;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -30,6 +31,9 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   const marker = join(dir, 'installed.marker');
   const foreground =
     options.foreground ?? 'com.avuny.workout/.MainActivity';
+  const goodTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout"><node index="0" text="Sign in" class="android.widget.TextView" /><node index="1" text="Email or username" class="android.widget.EditText" /><node index="2" text="Password" class="android.widget.EditText" /><node index="3" text="Use without an account" class="android.widget.TextView" /></node></hierarchy>`;
+  const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
+  const uiXml = options.uiTree === 'redbox' ? redboxTree : goodTree;
   writeFileSync(
     path,
     `#!/usr/bin/env bash
@@ -37,6 +41,8 @@ case "$*" in
   *install*) ${options.installFails ? 'echo "Failure [INSTALL_FAILED_INVALID_APK]" >&2; exit 1' : `touch '${marker}'; echo Success`} ;;
   *"am start"*) ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
   *dumpsys*) echo "    mResumedActivity: ActivityRecord{t12 u0 ${foreground} t12}" ;;
+  *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
+  *"cat /sdcard/window.xml"*) printf '%s' "${uiXml}" ;;
   *getprop*) echo 1 ;;
   *screencap*) printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero ;;
   # Every other call eats stdin, the way a real adb shell does.
@@ -126,5 +132,13 @@ describe('the capture script captures every screen it lists', () => {
   it('fails when the install fails', () => {
     const { exec } = run('en', 'light', { installFails: true });
     expect(exec).toThrow(/adb install failed/);
+  });
+
+  it('fails when the screen shows the React Native bundle error instead of the app', () => {
+    // A debug APK with no bundle renders "Unable to load script" and still puts
+    // the app in front, so the foreground check alone passed it. This is the
+    // second half of the same lesson as the launcher captures.
+    const { exec } = run('en', 'light', { uiTree: 'redbox' });
+    expect(exec).toThrow(/shows '(Metro|Unable to load script)'/);
   });
 });
