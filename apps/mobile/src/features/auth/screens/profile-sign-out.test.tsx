@@ -48,6 +48,10 @@ vi.mock('react-native', () => ({
   // The auth screens now import their styles from ./auth-styles (#43), so the
   // mock has to carry StyleSheet or the whole route fails to load.
   StyleSheet: { create: (styles: unknown) => styles },
+  // The auth feature index also re-exports the react-native-reusables Log In
+  // spike, whose components resolve their class lists through Platform.select
+  // at module scope. Without this the whole feature fails to import here.
+  Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.native ?? options.default },
 }));
 
 vi.mock('../lib/session', () => ({

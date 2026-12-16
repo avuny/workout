@@ -5,6 +5,7 @@
  * Routes in app/ stay thin re-exports; import the feature from here.
  */
 export { default as SignInScreen } from './screens/sign-in-screen';
+export { default as SignInRnrScreen } from './screens/sign-in-rnr-screen';
 export { default as SignUpScreen } from './screens/sign-up-screen';
 export { default as VerifyEmailScreen } from './screens/verify-email-screen';
 export { default as ForgotPasswordScreen } from './screens/forgot-password-screen';

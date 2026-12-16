@@ -15,6 +15,11 @@
       "requiresAuth": false
     },
     {
+      "id": "sign-in-rnr",
+      "deepLink": "workout://sign-in-rnr",
+      "requiresAuth": false
+    },
+    {
       "id": "sign-up",
       "deepLink": "workout://sign-up",
       "requiresAuth": false
