@@ -50,10 +50,15 @@ vi.mock('react-native', () => {
       <span aria-label={accessibilityLabel} data-testid="brand-mark-image" />
     ),
     Text: box('span'),
-    TextInput: ({ style, accessibilityLabel, ...rest }: AnyProps) => (
+    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, ...rest }: AnyProps) => (
       <input
         aria-label={accessibilityLabel as string}
         data-style={JSON.stringify(style)}
+        onChange={(event) =>
+          (onChangeText as ((text: string) => void) | undefined)?.(event.target.value)
+        }
+        onFocus={onFocus as never}
+        onBlur={onBlur as never}
         {...(rest as object)}
       />
     ),
@@ -122,6 +127,24 @@ describe('design kit', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('keeps a disabled destructive button unpressable', () => {
+    const onPress = vi.fn();
+    render(<DestructiveButton title="Sign Out" onPress={onPress} disabled testID="d" />);
+    const button = screen.getByTestId('d');
+    expect(button.dataset.state).toContain('"disabled":true');
+    fireEvent.click(button);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('keeps a loading destructive button unpressable', () => {
+    const onPress = vi.fn();
+    render(<DestructiveButton title="Sign Out" onPress={onPress} loading testID="d" />);
+    const button = screen.getByTestId('d');
+    expect(button.dataset.state).toContain('"busy":true');
+    fireEvent.click(button);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
   it('shows a spinner and a busy state while loading', () => {
     render(<PrimaryButton title="Signing in…" onPress={() => {}} loading testID="p" />);
     expect(screen.getByTestId('spinner')).toBeDefined();
@@ -160,6 +183,32 @@ describe('design kit', () => {
   it('renders one OTP box per digit', () => {
     render(<OtpField value="730528" onChange={() => {}} />);
     expect(screen.getAllByLabelText(/Digit \d of 6/)).toHaveLength(6);
+  });
+
+  it('spreads a pasted code across the boxes instead of truncating it', () => {
+    const onChange = vi.fn();
+    const onComplete = vi.fn();
+    render(<OtpField value="" onChange={onChange} onComplete={onComplete} />);
+    fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '482915' } });
+    expect(onChange).toHaveBeenCalledWith('482915');
+    expect(onComplete).toHaveBeenCalledWith('482915');
+  });
+
+  it('does not call onComplete until every box is filled', () => {
+    const onComplete = vi.fn();
+    render(<OtpField value="48291" onChange={() => {}} onComplete={onComplete} />);
+    fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '48291' } });
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('rings only the focused box and leaves the rest hairline', () => {
+    render(<OtpField value="48" onChange={() => {}} />);
+    fireEvent.focus(screen.getByLabelText('Digit 3 of 6'));
+    const border = (label: string) =>
+      JSON.parse(screen.getByLabelText(label).dataset.style as string).borderWidth as number;
+    expect(border('Digit 3 of 6')).toBe(1.5);
+    expect(border('Digit 4 of 6')).toBe(1);
+    expect(border('Digit 1 of 6')).toBe(1);
   });
 
   it('toggles the checkbox through its row', () => {

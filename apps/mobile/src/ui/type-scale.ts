@@ -32,6 +32,7 @@ export type TypeRole =
   | 'chip'
   | 'tab'
   | 'statValue'
+  | 'otpDigit'
   | 'statLabel'
   | 'link';
 
@@ -53,6 +54,10 @@ export const typeScale: Record<
   chip: { size: 13, weight: weights.semibold, lineHeight: 16, tracking: 0 },
   tab: { size: 11, weight: weights.semibold, lineHeight: 14, tracking: 0.1 },
   statValue: { size: 20, weight: weights.extrabold, lineHeight: 24, tracking: -0.2 },
+  // The OTP digit is the one role the spec gives outside the table (§6, OTP
+  // field: "digit at 24/700 centered"); its line height is the only value the
+  // spec does not name, so it is 30 to sit centred in the 56pt box.
+  otpDigit: { size: 24, weight: weights.bold, lineHeight: 30, tracking: 0 },
   statLabel: { size: 13, weight: weights.regular, lineHeight: 18, tracking: 0 },
   link: { size: 15, weight: weights.semibold, lineHeight: 22, tracking: 0 },
 };

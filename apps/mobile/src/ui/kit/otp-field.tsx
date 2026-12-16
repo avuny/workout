@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
 import { Text } from '../text';
@@ -9,10 +9,15 @@ import { typeStyle } from '../type-scale';
  * Six-box OTP field (spec §6): 48x56 boxes, radius 12, `--muted` fill, the
  * focused box carrying a 1.5pt `--primary` border, the digit at 24/700.
  *
- * One hidden-ish input per box rather than one field of six characters: the
- * spec draws boxes, a screen reader needs one labelled control, and per-box
- * inputs give backspace and paste somewhere to land. `onComplete` fires once
- * when the last box is filled, which is what a screen wants for auto-submit.
+ * One input per box rather than one field of six characters: the spec draws
+ * boxes, a screen reader needs one labelled control per box, and per-box
+ * inputs give backspace and paste somewhere to land.
+ *
+ * Paste is the normal path on this screen, not an edge case: a code arrives in
+ * a message and the whole thing is pasted at once, so an input that keeps only
+ * its first digit loses the code. `maxLength` is therefore the field length
+ * rather than 1, and a multi-digit change is spread rightwards from the box
+ * that received it. `onComplete` fires once, when the last empty box fills.
  */
 export function OtpField({
   value,
@@ -29,17 +34,35 @@ export function OtpField({
 }) {
   const theme = useTheme();
   const refs = useRef<Array<TextInput | null>>([]);
+  const [focused, setFocused] = useState<number | null>(null);
   const digits = Array.from({ length }, (_, i) => value[i] ?? '');
 
-  function setDigit(index: number, digit: string) {
-    const next = digits.slice();
-    next[index] = digit.replace(/\D/g, '').slice(-1);
+  function commit(next: string[]) {
     const joined = next.join('');
     onChange(joined);
-    if (digit && index < length - 1) refs.current[index + 1]?.focus();
-    if (joined.length === length && !joined.includes(' ') && digits.every((_, i) => next[i])) {
-      onComplete?.(joined);
+    if (next.every((digit) => digit !== '')) onComplete?.(joined);
+  }
+
+  function handleInput(index: number, text: string) {
+    const typed = text.replace(/\D/g, '');
+    const next = digits.slice();
+    if (typed.length === 0) {
+      next[index] = '';
+      commit(next);
+      return;
     }
+    if (typed.length === 1) {
+      next[index] = typed;
+      commit(next);
+      if (index < length - 1) refs.current[index + 1]?.focus();
+      return;
+    }
+    const spread = typed.slice(0, length - index).split('');
+    spread.forEach((digit, offset) => {
+      next[index + offset] = digit;
+    });
+    commit(next);
+    refs.current[Math.min(index + spread.length, length - 1)]?.focus();
   }
 
   return (
@@ -52,9 +75,11 @@ export function OtpField({
             }}
             accessibilityLabel={`Digit ${index + 1} of ${length}`}
             keyboardType="number-pad"
-            maxLength={1}
+            maxLength={length}
             value={digit}
-            onChangeText={(text) => setDigit(index, text)}
+            onFocus={() => setFocused(index)}
+            onBlur={() => setFocused((current) => (current === index ? null : current))}
+            onChangeText={(text) => handleInput(index, text)}
             onKeyPress={(event) => {
               if (event.nativeEvent.key === 'Backspace' && !digit && index > 0) {
                 refs.current[index - 1]?.focus();
@@ -65,11 +90,11 @@ export function OtpField({
               height: 56,
               borderRadius: theme.radius.md,
               backgroundColor: theme.color.muted,
-              borderWidth: digit ? theme.border.hairline : 1.5,
-              borderColor: digit ? theme.color.border : theme.color.primary,
+              borderWidth: focused === index ? 1.5 : theme.border.hairline,
+              borderColor: focused === index ? theme.color.primary : theme.color.border,
               textAlign: 'center',
               color: theme.color.foreground,
-              ...typeStyle('statValue'),
+              ...typeStyle('otpDigit'),
             }}
           />
         </Pressable>
