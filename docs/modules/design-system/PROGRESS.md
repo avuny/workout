@@ -50,6 +50,16 @@ forgot-password stay on `authStyles` until their own migration PRs. Evidence
 for this unit is the exact-head CI + en/ar × light/dark captures and the web
 export check named in its PR, not this note.
 
+Update (second screen migration, #65, agent-020): the sign-in screen is the
+second screen fully on the class layer, named by agent-011 — semantic-role
+class strings only (`bg-background`, `text-foreground`,
+`text-muted-foreground`, `border-muted-foreground`), spacing/type values
+unchanged from `authStyles` (p-6/gap-3/gap-1/py-2/py-3/text-2xl/text-sm/
+text-[17px]), and the `authStyles` import dropped from that file only.
+`auth-styles.ts` stays until verify-email and forgot-password migrate in
+their own PRs. Evidence for this unit is the exact-head CI + en/ar ×
+light/dark captures named in its PR, not this note.
+
 ## The rule this module sets
 
 A component names a role, never a value. `text-foreground` is right;
