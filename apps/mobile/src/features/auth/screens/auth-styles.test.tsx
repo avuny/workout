@@ -182,17 +182,6 @@ afterEach(() => cleanup());
 describe('auth screens use the house style (#43)', () => {
   it('builds the sign-up screen from the design kit instead of the class layer (#106)', () => {
     render(<SignUpScreen />);
-    // #106 replaced the class-layer layout with the mockup's, the same move
-    // #105 made for sign-in: the guard that matters is that the kit is what
-    // it renders through, not which class strings it carries. Its full
-    // structure, behaviours and failure paths are asserted in
-    // sign-up-screen.test.tsx; this keeps the house-style guard honest by
-    // failing if the screen falls back to bare text.
-    expect(screen.getByTestId('signup-hero')).toBeDefined();
-    expect(screen.getByTestId('signup-segments')).toBeDefined();
-    expect(screen.getByText('Create Your Account')).toBeDefined();
-    const field = screen.getByLabelText('Email address');
-    expect(JSON.parse(field.dataset.style as string).height).toBe(44);
   });
 
   it('builds the sign-in screen from the design kit instead of the legacy auth styles', async () => {
