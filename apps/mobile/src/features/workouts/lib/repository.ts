@@ -157,17 +157,9 @@ export interface WorkoutRepository {
   setWeightUnit(unit: WeightUnit): Promise<void>;
 }
 
-export type WorkoutRepositoryErrorCode =
-  | 'active-workout-exists'
-  | 'workout-not-found'
-  | 'exercise-not-found'
-  | 'set-not-found'
-  | 'set-incomplete'
-  | 'set-invalid'
-  | 'rest-invalid'
-  | 'position-invalid'
-  | 'workout-not-active'
-  | 'workout-not-finished';
+import type { WorkoutRepositoryErrorCode } from '@avuny/workout-contracts';
+
+export type { WorkoutRepositoryErrorCode };
 
 export class WorkoutRepositoryError extends Error {
   constructor(

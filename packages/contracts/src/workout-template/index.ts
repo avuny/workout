@@ -47,3 +47,5 @@ export const workoutTemplateSetSchema = syncColumnsSchema.extend({
   distanceMeters: z.number().nonnegative().nullable(),
 });
 export type WorkoutTemplateSet = z.infer<typeof workoutTemplateSetSchema>;
+
+export * from './errors';

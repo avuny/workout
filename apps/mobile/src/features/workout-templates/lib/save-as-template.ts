@@ -14,12 +14,9 @@ import {
  * example-started workout never edits the example (R4). Local DB
  * only, no network.
  */
-export type SaveWorkoutAsTemplateErrorCode =
-  | 'workout-not-finished'
-  | 'workout-deleted'
-  | 'owner-mismatch'
-  | 'exercises-required'
-  | 'template-limit';
+import type { SaveWorkoutAsTemplateErrorCode } from '@avuny/workout-contracts';
+
+export type { SaveWorkoutAsTemplateErrorCode };
 
 export type SaveWorkoutAsTemplateResult =
   | { ok: true; template: WorkoutTemplate }
