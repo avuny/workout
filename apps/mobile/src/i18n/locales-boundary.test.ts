@@ -7,10 +7,12 @@ import { describe, expect, it } from 'vitest';
  * user web may come later and it must not re-type the strings (#65 / #83,
  * Khaled's decision 2026-12-16).
  *
- * Two modules have not moved yet: its copy depends on the repository error-code union, which
- * has to move into contracts before the copy can follow. This list only
- * shrinks. Move a module, delete its line, and lower the count in the same
- * commit, so the boundary cannot drift back.
+ * Two modules have not moved yet, for two different reasons: `workout-templates`
+ * is a straight copy move like history's, while `workouts` needs its repository
+ * error-code union in contracts first, because its copy is typed against
+ * `Record<WorkoutRepositoryErrorCode, string>` and that union lives in the app.
+ * This list only shrinks. Move a module, delete its line, and lower the count in
+ * the same commit, so the boundary cannot drift back.
  */
 const ALLOWLIST = [
   'features/workout-templates/locales',
