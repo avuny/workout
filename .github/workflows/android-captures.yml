@@ -169,8 +169,8 @@ jobs:
           set -euo pipefail
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count"
-          if [ "$count" -lt 4 ]; then
-            echo "the leg produced $count captures, expected 4: the upload would carry nothing" >&2
+          if [ "$count" -lt 8 ]; then
+            echo "the leg produced $count captures, expected 8: the upload would carry nothing" >&2
             ls -la captures || true
             exit 1
           fi
