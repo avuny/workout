@@ -3,6 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { LocaleProvider } from '../src/i18n';
+import { ThemeProvider } from '../src/ui/theme';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { claimPendingGuestData } from '../src/features/auth/api/claim';
 import { refreshEntitlementsOnLaunch } from '../src/entitlements';
@@ -44,9 +45,17 @@ export default function RootLayout() {
     });
     return () => { cancelled = true; sub.remove(); };
   }, [router]);
+  // ThemeProvider is mounted here, not just in tests: every component that
+  // reads `useTheme()` gets the context default (light) unless a provider
+  // resolves the device scheme above it, which is why the dark captures came
+  // back pixel-identical to the light ones. Mounting it also keeps the uniwind
+  // class layer in step, because the provider is the single owner of the
+  // resolved scheme.
   return (
-    <LocaleProvider>
-      <Stack screenOptions={{ headerShown: false }} />
-    </LocaleProvider>
+    <ThemeProvider>
+      <LocaleProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </LocaleProvider>
+    </ThemeProvider>
   );
 }

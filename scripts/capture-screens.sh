@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Captures every pre-auth screen in each locale and scheme on a booted emulator.
 #
-#   scripts/capture-screens.sh <locale> <scheme>
+#   scripts/capture-screens.sh <locale> <scheme> [mode]
+#
+# `mode` is `set` (default) or `small`. The `small` mode runs on a deliberately
+# small device and adds one assertion the tall device cannot make: that a screen
+# whose content is taller than the viewport can be scrolled to its last action
+# rather than clipping it. A screen that hides an action on a small phone with
+# no way to reach it is a defect even when the mockup device shows it.
 #
 # This lives in a file rather than inline in the workflow because the inline
 # version could not work: the runner executes the `script:` input line by line,
@@ -11,8 +17,9 @@
 # split that way, and it is reviewable and runnable by hand.
 set -euo pipefail
 
-LOCALE="${1:?usage: capture-screens.sh <locale> <scheme>}"
-SCHEME="${2:?usage: capture-screens.sh <locale> <scheme>}"
+LOCALE="${1:?usage: capture-screens.sh <locale> <scheme> [mode]}"
+SCHEME="${2:?usage: capture-screens.sh <locale> <scheme> [mode]}"
+MODE="${3:-set}"
 OUT_DIR="${OUT_DIR:-captures}"
 # Settle time after a deep link, in seconds. The test harness sets 0.
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
@@ -87,6 +94,11 @@ while IFS='|' read -r id deep_link <&3; do
     exit 1
   fi
   sleep "$SETTLE"
+  # Which scheme did the app resolve? Read it from the app's own log line rather
+  # than inferring it from the pixels, so a light/dark pair that looks identical
+  # tells us immediately whether the app or the emulator is at fault.
+  resolved_scheme="$(adb logcat -d -s ReactNativeJS:I 2>/dev/null | grep -o 'theme-resolved:[a-z]*' | tail -1 || true)"
+  echo "capture $id: app reports ${resolved_scheme:-<no theme-resolved line>} (leg $SCHEME)"
   # A deep link that resolves is not proof the app is on screen; the resumed
   # activity is. This is the assertion that would have failed on the launcher.
   resumed="$(adb shell dumpsys activity activities < /dev/null 2>&1 | grep -m1 -E 'mResumedActivity|topResumedActivity' || true)"
@@ -120,6 +132,35 @@ echo "captured $actual of $expected screens for ${LOCALE}/${SCHEME}"
 if [ "$actual" -lt "$expected" ]; then
   echo "capture incomplete: $actual of $expected. Refusing to upload a partial set." >&2
   exit 1
+fi
+
+# Small-device proof (issue 112): the Log In sheet is taller than a 320x640
+# phone. Scroll to the bottom and require the guest action to be reachable, so a
+# layout that clips it fails here instead of shipping.
+if [ "$MODE" = "small" ]; then
+  echo "small-device proof: $(adb shell wm size | tr -d '\r')"
+  adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
+  sleep "$SETTLE"
+  found=0
+  tree=""
+  for attempt in 1 2 3; do
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    if printf '%s' "$tree" | grep -q 'Continue Without an Account'; then
+      found=1
+      echo "small-device proof: guest action reachable after $((attempt - 1)) swipe(s)"
+      adb exec-out screencap -p < /dev/null > "$OUT_DIR/sign-in-${LOCALE}-${SCHEME}-scrolled.png"
+      break
+    fi
+    echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
+    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+    sleep 2
+  done
+  if [ "$found" -ne 1 ]; then
+    echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
+    printf '%s' "${tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+    exit 1
+  fi
 fi
 
 ls -l "$OUT_DIR"

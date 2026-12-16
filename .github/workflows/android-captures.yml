@@ -13,6 +13,11 @@ name: Android captures (en/ar, light/dark)
 # after the gate is on `main`.
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'API base URL baked into the APK (one line to point at another backend)'
+        required: false
+        default: 'https://hono-worker-api.khaledeveloper.workers.dev/api'
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -24,6 +29,13 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
+    # back to http://localhost:8787, which is what shipped on 15 December as
+    # "Could not reach the server" in a test APK - the config file's own comment
+    # records it. One input, so pointing the build at another backend is one
+    # line rather than a code change.
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://hono-worker-api.khaledeveloper.workers.dev/api' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,6 +54,33 @@ jobs:
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
+      # The guard that would have caught the localhost APK twice over. It reads
+      # the built bundle inside the APK rather than the build log, because the
+      # failure mode is a value that is absent from the bundle, not an error.
+      - name: Assert the bundle carries the API base URL, not localhost
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          rm -rf /tmp/bundle && mkdir -p /tmp/bundle
+          BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
+          if [ -z "$BUNDLE" ]; then
+            echo "no assets/index.android.bundle in $APK: the JS bundle is not embedded" >&2
+            exit 1
+          fi
+          unzip -o -q "$APK" "$BUNDLE" -d /tmp/bundle
+          if grep -a -q 'localhost:8787' "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle still points at http://localhost:8787 - EXPO_PUBLIC_API_URL was not inlined" >&2
+            exit 1
+          fi
+          host="${EXPO_PUBLIC_API_URL#https://}"
+          host="${host%%/*}"
+          if ! grep -a -q "$host" "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle does not contain the configured host $host" >&2
+            exit 1
+          fi
+          echo "bundle carries $host and no localhost fallback"
+
       - uses: actions/upload-artifact@v4
         with:
           name: workout-apk
@@ -72,17 +111,61 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          # A tall phone, because the mockups are drawn at 610x1280 and the
+          # default profile here was 320x640: the Log In sheet needs ~542px of
+          # content in ~472px of space at that height, and tightening every gap
+          # to 8 still left it 14px over. Design fidelity needs the device the
+          # design was drawn for; the small-device proof is a separate leg.
+          profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
+
+  # The small-device proof. The matrix above runs on a tall phone, because the
+  # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
+  # the Log In sheet at all (472px of space for ~542px of content). A tall device
+  # alone would hide the other half of the problem, so this leg runs the same
+  # script on a deliberately small phone and requires the guest action to be
+  # reachable by scrolling rather than clipped.
+  capture-small:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: workout-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture small device (en, light)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: Nexus S
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/capture-screens.sh en light small
+      # Deliberately not named captures-*: the gate collects every artifact
+      # matching that pattern into one directory, and a small-device screenshot
+      # called sign-in-en-light.png would overwrite the tall one it is meant to
+      # be compared against. The assertion for this leg is the job's own exit
+      # code, and the images are uploaded for a human to look at.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: small-device-en-light
           path: captures/*.png
           if-no-files-found: error
 
   gate:
-    needs: capture
+    needs: [capture, capture-small]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

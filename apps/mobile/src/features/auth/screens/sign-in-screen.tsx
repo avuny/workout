@@ -1,7 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { OnboardingCarousel } from '../../onboarding/slide-carousel';
+import { Pressable, View } from 'react-native';
+
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
+import {
+  AvatarChip,
+  Checkbox,
+  GhostButton,
+  HeroBand,
+  PrimaryButton,
+  Segmented,
+  TextField,
+} from '../../../ui/kit';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { expoGuestStore, startGuestSession } from '../lib/guest';
 import { signInWithEmail } from '../api/sign-in';
@@ -14,25 +26,31 @@ import {
   type SavedAccount,
 } from '../lib/saved-accounts';
 
+type Mode = 'login' | 'signup';
+
 /**
- * Second screen on the uniwind class layer (#65 screen migration, named by
- * agent-011 on #65): every style below is a class string naming a semantic
- * role (`bg-background`, `text-foreground`, `text-muted-foreground`,
- * `border-muted-foreground`), never a palette class or a raw colour, and
- * the spacing/type values are the exact ones `authStyles` carried
- * (p-6 = spacing.xl, gap-3 = spacing.md, gap-1 = spacing.xs, py-2 =
- * spacing.sm, py-3 = spacing.md, text-2xl = type.heading, text-sm =
- * type.body, text-[17px] = type.title), so this is a layer migration, not
- * a redesign. `auth-styles.ts` stays until forgot-password and
- * verify-email migrate in their own PRs — one screen per PR, never half.
- * Unlike the static light-palette `authStyles`, the class layer follows
- * the resolved light/dark variant, so this screen now paints the
- * background/foreground roles in dark instead of inheriting defaults.
+ * Log In (U2, mockup image-e265246a.jpg): the dark hero band carrying the
+ * lockup, "Welcome Back" and its subtitle, then a sheet with the Log In / Sign
+ * Up segments, the saved-account chips, the two labelled fields, the remember
+ * row with its Forgot Password link, the primary action, the provider pair and
+ * the guest action.
+ *
+ * Two behaviours worth knowing when reading this:
+ * - "Remember me" renders unchecked, as the mockup draws it, and the session
+ *   persists either way. That is today's behaviour held in place; issue 104
+ *   holds the question of what the box should do.
+ * - Google and Apple are drawn and reachable, but no provider flow exists yet
+ *   (issues 4 and 5). Pressing one says so on the screen rather than doing
+ *   nothing,
+ *   because a dead button reads as a bug and a hidden one contradicts the
+ *   mockup.
  */
 export default function SignInScreen() {
   const router = useRouter();
+  const theme = useTheme();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<SavedAccount[]>([]);
@@ -40,9 +58,13 @@ export default function SignInScreen() {
   useEffect(() => {
     let live = true;
     listSavedAccounts()
-      .then((rows) => { if (live) setSaved(rows); })
+      .then((rows) => {
+        if (live) setSaved(rows);
+      })
       .catch(() => undefined);
-    return () => { live = false; };
+    return () => {
+      live = false;
+    };
   }, []);
 
   async function removeSaved(userId: string) {
@@ -51,9 +73,14 @@ export default function SignInScreen() {
   }
 
   async function onSubmit() {
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     const result = await signInWithEmail(identifier, password);
-    if (!result.ok) { setBusy(false); setError(result.message); return; }
+    if (!result.ok) {
+      setBusy(false);
+      setError(result.message);
+      return;
+    }
     await persistSession(result.data, await expoSecureTokenStore());
     // Remember the identity so the next sign-in is one tap; no credential is kept.
     await rememberAccount({
@@ -66,52 +93,98 @@ export default function SignInScreen() {
     router.replace('/(tabs)/workout');
   }
 
+  function onProvider(name: string) {
+    setError(`${name} sign-in is not available yet. Use your email and password for now.`);
+  }
+
   return (
-    <View className="flex-1 gap-3 bg-background p-6">
-      <OnboardingCarousel />
-      <Text className="text-2xl font-bold text-foreground">Sign in</Text>
+    <HeroBand title="Welcome Back" subtitle="Continue your journey. Get stronger every day." testID="login-hero">
+      <Segmented<Mode>
+        options={[
+          { value: 'login', label: 'Log In' },
+          { value: 'signup', label: 'Sign Up' },
+        ]}
+        value="login"
+        onChange={(next) => {
+          if (next === 'signup') router.push('/sign-up');
+        }}
+        testID="login-segments"
+      />
+
       {saved.length > 0 ? (
-        <View className="gap-1">
-          <Text className="text-sm text-muted-foreground">Saved accounts</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           {saved.map((account) => (
-            <View key={account.userId}>
-              <Pressable accessibilityRole="button" onPress={() => setIdentifier(prefillIdentifier(account))}>
-                <Text className="text-[17px] font-semibold text-foreground">{accountLabel(account)}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${accountLabel(account)}`}
-                onPress={() => { void removeSaved(account.userId); }}
-              >
-                <Text className="text-sm text-muted-foreground">Remove</Text>
-              </Pressable>
-            </View>
+            <AvatarChip
+              key={account.userId}
+              label={accountLabel(account)}
+              onSelect={() => setIdentifier(prefillIdentifier(account))}
+              onRemove={() => {
+                void removeSaved(account.userId);
+              }}
+            />
           ))}
         </View>
       ) : null}
-      <TextInput accessibilityLabel="Email or username" autoCapitalize="none" onChangeText={setIdentifier} placeholder="Email or username" className="border-b border-muted-foreground py-2 text-sm text-foreground" value={identifier} />
-      <TextInput accessibilityLabel="Password" onChangeText={setPassword} placeholder="Password" secureTextEntry className="border-b border-muted-foreground py-2 text-sm text-foreground" value={password} />
-      {error ? <Text accessibilityRole="alert" className="text-sm font-semibold text-foreground">{error}</Text> : null}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onSubmit} className="items-center py-3">
-        <Text className="text-[17px] font-semibold text-foreground">{busy ? 'Signing in…' : 'Sign in'}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/forgot-password')} className="items-center py-2">
-        <Text className="text-sm text-muted-foreground">Forgot password</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={() => router.push('/sign-up')} className="items-center py-2">
-        <Text className="text-sm text-muted-foreground">Create account</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
+
+      <TextField
+        label="Email or Username"
+        value={identifier}
+        onChangeText={setIdentifier}
+        autoCapitalize="none"
+        autoCorrect={false}
+        testID="login-identifier"
+      />
+      <TextField
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        testID="login-password"
+      />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Checkbox checked={remember} onChange={setRemember} label="Remember me" testID="login-remember" />
+        <Pressable accessibilityRole="link" onPress={() => router.push('/forgot-password')}>
+          <Text style={{ ...typeStyle('link'), color: theme.color.foreground }}>Forgot Password?</Text>
+        </Pressable>
+      </View>
+
+      {error ? (
+        <Text accessibilityRole="alert" style={{ ...typeStyle('meta'), color: theme.color.destructive }}>
+          {error}
+        </Text>
+      ) : null}
+
+      <PrimaryButton
+        title={busy ? 'Signing in…' : 'Sign In'}
+        onPress={onSubmit}
+        loading={busy}
+        testID="login-submit"
+      />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+        <View style={{ flex: 1, height: theme.border.hairline, backgroundColor: theme.color.border }} />
+        <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>Or continue with</Text>
+        <View style={{ flex: 1, height: theme.border.hairline, backgroundColor: theme.color.border }} />
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <GhostButton title="Google" onPress={() => onProvider('Google')} testID="login-google" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <GhostButton title="Apple" onPress={() => onProvider('Apple')} testID="login-apple" />
+        </View>
+      </View>
+
+      <GhostButton
+        title="Continue Without an Account"
         onPress={async () => {
           await startGuestSession(await expoGuestStore());
           router.replace('/(tabs)/workout');
         }}
-        className="items-center py-2"
-      >
-        <Text className="text-sm text-muted-foreground">Use without an account</Text>
-      </Pressable>
-      <Text className="text-sm text-muted-foreground">Without an account everything stays on this device, on the free limits. If you sign up later, your work moves into the account.</Text>
-    </View>
+        testID="login-guest"
+      />
+    </HeroBand>
   );
 }
