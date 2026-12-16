@@ -6,7 +6,7 @@ import {
 } from '@avuny/workout-contracts';
 import { asc, eq, sql } from 'drizzle-orm';
 import type { Db } from './client';
-import { entitlementOverrides, entitlementsConfig, plans } from './schema/plans';
+import { entitlementOverrides, entitlementsConfig, plans } from './schema/plans/plans';
 
 /**
  * Plans/overrides persistence port (Slice 7, #15 slice 6). One store
