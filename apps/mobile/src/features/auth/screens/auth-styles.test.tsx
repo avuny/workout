@@ -34,6 +34,11 @@ vi.mock('react-native', () => {
     return style as Record<string, unknown>;
   };
   return {
+    ScrollView: ({ children, contentContainerStyle, testID }: { children?: unknown; contentContainerStyle?: unknown; testID?: string }) => (
+      <div data-testid={testID} data-style={JSON.stringify(contentContainerStyle)}>
+        {children as never}
+      </div>
+    ),
     View: ({
       style,
       className,
