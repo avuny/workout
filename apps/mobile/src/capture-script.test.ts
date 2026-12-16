@@ -55,7 +55,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // nothing, which is the failure the script's own guard has to catch.
   const recordTyping = options.uiTree === 'ignores-typing'
     ? ':'
-    : `for last in "$@"; do :; done; printf '%s' "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
+    : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
   writeFileSync(
     path,
     `#!/usr/bin/env bash
@@ -104,6 +104,7 @@ function run(
     OUT_DIR: out,
     CAPTURE_SETTLE_SECONDS: '0',
     CAPTURE_FILL_SETTLE_SECONDS: '0',
+    CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
   };
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
@@ -151,7 +152,11 @@ describe('the capture script captures every screen it lists', () => {
     const expectedTyped = manifest.screens
       .filter((s) => s.fill !== undefined)
       .flatMap((s) => s.fill!.map((step) => step.text));
-    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean)).toEqual(expectedTyped);
+    // One line per character now, because the script types a character at a
+    // time: the stream, in order, is what has to match the manifest.
+    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toBe(
+      expectedTyped.join(''),
+    );
     const first = manifest.screens.find((s) => s.fill !== undefined)!;
     const empty = readFileSync(join(out, `${first.id}-en-light.png`));
     const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));

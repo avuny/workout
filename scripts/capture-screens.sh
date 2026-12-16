@@ -27,6 +27,13 @@ SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
 # real device needs both: the keyboard animation moves the field, and a dump
 # taken mid-animation reads the old tree. The test harness sets 0.
 FILL_SETTLE="${CAPTURE_FILL_SETTLE_SECONDS:-2}"
+# Pause between typed characters, in seconds. One `input text` with six digits
+# outran the app's per-box advance on a loaded emulator and dropped one, which is
+# how the small and Arabic-light legs failed on 2026-12-17 with five of six boxes
+# filled and a different digit missing each time. Typing character by character
+# with a pause is the same keystroke stream a person produces. The test harness
+# sets 0.
+FILL_KEY_SETTLE="${CAPTURE_FILL_KEY_SETTLE_SECONDS:-0.35}"
 # The app under capture. Until this script installed the APK, the emulator never
 # had it, every deep link resolved to nothing, and screencap photographed the
 # launcher sixteen times while the gate went green on sixteen correct filenames
@@ -229,7 +236,16 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       read -r x1 y1 x2 y2 <<< "$bounds"
       adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
       sleep "$FILL_SETTLE"
-      adb shell input text "$field_text" < /dev/null > /dev/null
+      # Character by character, so a slow emulator cannot drop one of six
+      # digits. `cut` rather than word splitting, because the value can hold
+      # characters a shell would treat as syntax.
+      typed_rest="$field_text"
+      while [ -n "$typed_rest" ]; do
+        typed_char="$(printf '%s' "$typed_rest" | cut -c1)"
+        typed_rest="$(printf '%s' "$typed_rest" | cut -c2-)"
+        adb shell input text "$typed_char" < /dev/null > /dev/null
+        sleep "$FILL_KEY_SETTLE"
+      done
       typed_total="$typed_total$field_text"
       sleep "$FILL_SETTLE"
     done <<< "$(printf '%s' "$fill_spec" | tr ';' '\n' | grep . || true)"
