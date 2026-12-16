@@ -13,9 +13,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * screen migration): its guard now pins the semantic-role class strings
  * carrying the same spacing/type values `authStyles` had (p-6 = spacing.xl,
  * gap-3 = spacing.md, text-2xl = type.heading), and that no inline style
- * sneaks back in. Sign-in is the second screen on the layer and
- * forgot-password the third (#65, named by agent-011), guarded the same way. It proves the classes are applied, not
- * how they look on a device; the captures at the exact head are the visual
+ * sneaks back in. Sign-in is the second screen on the layer (#65, named by
+ * agent-011), guarded the same way. Forgot Password (#107, U4) is the first
+ * screen rebuilt on the design kit: its guard pins the kit geometry the
+ * mockup names (title 26/800, 44pt field, 48pt pill primary, muted 15/600
+ * link) instead of class strings. It proves the values are applied, not how
+ * they look on a device; the captures at the exact head are the visual
  * evidence.
  */
 const h = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
@@ -149,7 +152,11 @@ vi.mock('../lib/saved-accounts', () => ({
 vi.mock('../../onboarding/slide-carousel', () => ({ OnboardingCarousel: () => null }));
 vi.mock('../lib/guest', () => ({ expoGuestStore: vi.fn(), startGuestSession: vi.fn() }));
 vi.mock('../api/sign-in', () => ({ signInWithEmail: vi.fn() }));
-vi.mock('../api/forgot-password', () => ({ requestPasswordReset: vi.fn(), resetPasswordWithCode: vi.fn() }));
+vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: 'en' }) }));
+vi.mock('../api/forgot-password', () => ({
+  requestPasswordReset: vi.fn(),
+  resetPasswordWithCode: vi.fn(),
+}));
 
 const { default: SignUpScreen } = await import('../../../../app/(auth)/sign-up');
 const { default: SignInScreen } = await import('../../../../app/(auth)/sign-in');
@@ -200,52 +207,40 @@ describe('auth screens use the house style (#43)', () => {
     expect(JSON.parse(field.dataset.style as string).height).toBe(44);
   });
 
-  it('lays the forgot-password screen out on the class layer with the shared spacing and heading size', async () => {
+  it('builds the forgot-password screen from the design kit to the mockup geometry (#107)', () => {
     render(<ForgotPasswordScreen />);
-    const heading = await screen.findByText('Forgot password');
-    expect(heading.className).toContain('text-2xl');
-    expect(heading.className).toContain('font-bold');
-    expect(heading.className).toContain('text-foreground');
-    expect(heading.getAttribute('style')).toBeNull();
+    const container = screen.getByTestId('forgot-screen');
+    const containerStyle = JSON.parse(container.dataset.style as string);
+    expect(containerStyle.flex).toBe(1);
+    expect(containerStyle.paddingHorizontal).toBe(24);
+    expect(containerStyle.gap).toBe(16);
 
-    const container = heading.parentElement as HTMLElement;
-    expect(container.className).toContain('flex-1');
-    expect(container.className).toContain('bg-background');
-    expect(container.className).toContain('p-6');
-    expect(container.className).toContain('gap-3');
-    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
+    // Top inset (#117) plus the mockup's xxl design spacing: the mocked
+    // inset is 24, so 24 + 32. Without the inset the back arrow sits under
+    // the status bar in the captures.
+    expect(containerStyle.paddingTop).toBe(56);
+    const title = screen.getByText('Forgot Your Password?');
+    const titleStyle = JSON.parse(title.dataset.style as string);
+    expect(titleStyle.fontSize).toBe(26);
+    expect(titleStyle.fontWeight).toBe('800');
 
-    const body = screen.getByText(/Enter your email or username/);
-    expect(body.className).toContain('text-sm');
-    expect(body.className).toContain('text-muted-foreground');
-    expect(body.getAttribute('style')).toBeNull();
+    const body = screen.getByText(/we will send a 6-digit reset code/);
+    expect(JSON.parse(body.dataset.style as string).fontSize).toBe(15);
 
-    const input = screen.getByPlaceholderText('Email or username');
-    expect(input.className).toContain('border-b');
-    expect(input.className).toContain('border-muted-foreground');
-    expect(input.className).toContain('py-2');
-    expect(input.className).toContain('text-sm');
-    expect(input.className).toContain('text-foreground');
-    expect(input.getAttribute('style')).toBeNull();
+    const field = screen.getByLabelText('Email or Username');
+    const fieldStyle = JSON.parse(field.dataset.style as string);
+    expect(fieldStyle.height).toBe(44);
+    expect(fieldStyle.borderRadius).toBe(12);
 
-    const buttonLabel = screen.getByText('Send reset code');
-    expect(buttonLabel.className).toContain('text-[17px]');
-    expect(buttonLabel.className).toContain('font-semibold');
-    expect(buttonLabel.className).toContain('text-foreground');
-    expect(buttonLabel.getAttribute('style')).toBeNull();
-    const button = buttonLabel.parentElement as HTMLElement;
-    expect(button.className).toContain('items-center');
-    expect(button.className).toContain('py-3');
-    expect(button.getAttribute('style')).toBeNull();
+    const submit = screen.getByTestId('forgot-submit');
+    const submitStyle = JSON.parse(submit.dataset.style as string);
+    expect(submitStyle.height).toBe(48);
+    expect(submitStyle.borderRadius).toBe(999);
 
-    const linkLabel = screen.getByText('Back to sign in');
-    expect(linkLabel.className).toContain('text-sm');
-    expect(linkLabel.className).toContain('text-muted-foreground');
-    expect(linkLabel.getAttribute('style')).toBeNull();
-    const link = linkLabel.parentElement as HTMLElement;
-    expect(link.className).toContain('items-center');
-    expect(link.className).toContain('py-2');
-    expect(link.getAttribute('style')).toBeNull();
+    const link = screen.getByText('Back to Sign In');
+    const linkStyle = JSON.parse(link.dataset.style as string);
+    expect(linkStyle.fontSize).toBe(15);
+    expect(linkStyle.fontWeight).toBe('600');
   });
 
   it('lays the verify-email screen out on the class layer, so it follows the scheme', async () => {

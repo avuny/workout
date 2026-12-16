@@ -1,47 +1,63 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { requestPasswordReset, resetPasswordWithCode } from '../api/forgot-password';
+import { Pressable, View } from 'react-native';
+
+import { useLocale } from '../../../i18n';
+import { OtpField, PrimaryButton, TextField } from '../../../ui/kit';
 import { useTopInsetPadding } from '../../../ui/screen-inset';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
+import { requestPasswordReset, resetPasswordWithCode } from '../api/forgot-password';
 
 /**
- * Forgot password (#45): identifier -> OTP code + new password, wired to the
- * existing server reset (which signs out other sessions). The server answers
- * the first step generically, so this screen always advances to the code
- * step and never says whether the account exists; when no challenge was
- * issued the code step simply cannot succeed and says so generically.
+ * Forgot Password (U4, mockup image-57abc74b.jpg): no hero band, no segmented
+ * control, no social buttons — a back arrow, the left-aligned title, the
+ * subtitle promising a 6-digit reset code, one labelled field, the filled
+ * primary action and a centred "Back to Sign In" link. Submitting shows the
+ * second state on this same route (six OTP boxes, new + confirm password,
+ * "Reset Password", "Request Another Code"); splitting it into two routes is
+ * issue 103, parked, and is not pre-built here.
  *
- * Third screen on the uniwind class layer (#65 screen migration, named by
- * agent-011 on #65): every style below is a class string naming a semantic
- * role (`bg-background`, `text-foreground`, `text-muted-foreground`,
- * `border-muted-foreground`), never a palette class or a raw colour, and
- * the spacing/type values are the exact ones `authStyles` carried
- * (p-6 = spacing.xl, gap-3 = spacing.md, py-2 = spacing.sm, py-3 =
- * spacing.md, text-2xl = type.heading, text-sm = type.body,
- * text-[17px] = type.title), so this is a layer migration, not a
- * redesign. `auth-styles.ts` stays until verify-email migrates in its
- * own PR — one screen per PR, never half. Unlike the static
- * light-palette `authStyles`, the class layer follows the resolved
- * light/dark variant, so this screen now paints the
- * background/foreground roles in dark instead of inheriting defaults.
+ * The server answers the first step generically, so this screen always
+ * advances to the code state and never says whether the account exists: an
+ * unknown identifier and a refused resend both come back with no challenge,
+ * and the notice stays generic. What the error copy does distinguish is a
+ * request that failed (network, rate limit) from that generic answer, so a
+ * connection problem is never shown as a bad address.
  */
 export default function ForgotPasswordScreen() {
   const router = useRouter();
+  const theme = useTheme();
+  const { locale } = useLocale();
   const [identifier, setIdentifier] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
   const topPadding = useTopInsetPadding();
 
-  async function onRequest() {
-    setBusy(true); setError(null);
-    const result = await requestPasswordReset(identifier);
+  function backToSignIn() {
+    router.replace('/sign-in');
+  }
+
+  async function requestCode(): Promise<boolean> {
+    if (identifier.trim().length === 0) {
+      setError('Enter your email or username.');
+      return false;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await requestPasswordReset(identifier.trim());
     setBusy(false);
-    if (!result.ok) { setError(result.message); return; }
+    if (!result.ok) {
+      setError(result.message);
+      return false;
+    }
     setChallengeId(result.data.otp?.challengeId ?? null);
     setNotice(
       result.data.verificationEmailSent
@@ -50,50 +66,186 @@ export default function ForgotPasswordScreen() {
           ? 'Email delivery is not configured yet, so no code was sent. If you have a code, enter it below.'
           : 'If an account matches that email or username, a code is on its way.',
     );
-    setRequested(true);
+    return true;
+  }
+
+  async function onRequest() {
+    if (await requestCode()) setRequested(true);
+  }
+
+  async function onRequestAnother() {
+    if (await requestCode()) setCode('');
   }
 
   async function onReset() {
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
     if (!challengeId) {
       setError('That code did not work. Request a new code and try again.');
       return;
     }
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     const result = await resetPasswordWithCode(challengeId, code, password);
     setBusy(false);
-    if (!result.ok) { setError(result.message); return; }
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
     router.replace('/sign-in');
   }
 
   return (
-    <View className="flex-1 gap-3 bg-background p-6" style={topPadding}>
-      <Text className="text-2xl font-bold text-foreground">Forgot password</Text>
+    <View
+      testID="forgot-screen"
+      style={{
+        flex: 1,
+        backgroundColor: theme.color.background,
+        paddingHorizontal: theme.spacing.xl,
+        // Design spacing (xxl) below the device inset, so the back arrow
+        // clears the status bar (issue 117) without losing the mockup's top gap.
+        paddingTop: topPadding.paddingTop + theme.spacing.sm,
+        paddingBottom: theme.spacing.xl,
+        gap: theme.spacing.lg,
+      }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back to Sign In"
+        testID="forgot-back"
+        onPress={backToSignIn}
+        style={{
+          alignSelf: 'flex-start',
+          width: 44,
+          height: 44,
+          justifyContent: 'center',
+        }}
+      >
+        {/* A glyph, as the kit's AvatarChip draws its dismiss cross: importing
+            the icon font here would pull it into every suite that imports the
+            auth index. The arrow flips with direction (spec section 9). */}
+        <Text
+          testID="forgot-back-glyph"
+          style={{ fontSize: 24, lineHeight: 28, color: theme.color.foreground }}
+        >
+          {locale === 'ar' ? '→' : '←'}
+        </Text>
+      </Pressable>
+
       {!requested ? (
         <>
-          <Text className="text-sm text-muted-foreground">Enter your email or username and we will send a 6-digit code to reset your password.</Text>
-          <TextInput accessibilityLabel="Email or username" autoCapitalize="none" onChangeText={setIdentifier} placeholder="Email or username" className="border-b border-muted-foreground py-2 text-sm text-foreground" value={identifier} />
-          {error ? <Text accessibilityRole="alert" className="text-sm font-semibold text-foreground">{error}</Text> : null}
-          <Pressable accessibilityRole="button" disabled={busy || identifier.trim().length === 0} onPress={onRequest} className="items-center py-3">
-            <Text className="text-[17px] font-semibold text-foreground">{busy ? 'Sending…' : 'Send reset code'}</Text>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>
+              Forgot Your Password?
+            </Text>
+            <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+              Enter your email or username and we will send a 6-digit reset code.
+            </Text>
+          </View>
+
+          <TextField
+            label="Email or Username"
+            value={identifier}
+            onChangeText={setIdentifier}
+            autoCapitalize="none"
+            autoCorrect={false}
+            testID="forgot-identifier"
+          />
+
+          {error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{ ...typeStyle('meta'), color: theme.color.destructive }}
+            >
+              {error}
+            </Text>
+          ) : null}
+
+          <PrimaryButton
+            title="Send Reset Code"
+            onPress={onRequest}
+            disabled={identifier.trim().length === 0}
+            loading={busy}
+            testID="forgot-submit"
+          />
+
+          <Pressable
+            accessibilityRole="link"
+            onPress={backToSignIn}
+            style={{ alignSelf: 'center', paddingVertical: theme.spacing.sm }}
+          >
+            <Text style={{ ...typeStyle('link'), color: theme.color.mutedForeground }}>
+              Back to Sign In
+            </Text>
           </Pressable>
         </>
       ) : (
         <>
-          {notice ? <Text className="text-sm text-muted-foreground">{notice}</Text> : null}
-          <TextInput accessibilityLabel="Reset code" keyboardType="number-pad" maxLength={6} onChangeText={setCode} placeholder="6-digit code" className="border-b border-muted-foreground py-2 text-sm text-foreground" value={code} />
-          <TextInput accessibilityLabel="New password" onChangeText={setPassword} placeholder="New password" secureTextEntry className="border-b border-muted-foreground py-2 text-sm text-foreground" value={password} />
-          {error ? <Text accessibilityRole="alert" className="text-sm font-semibold text-foreground">{error}</Text> : null}
-          <Pressable accessibilityRole="button" disabled={busy || code.trim().length !== 6 || password.length < 8} onPress={onReset} className="items-center py-3">
-            <Text className="text-[17px] font-semibold text-foreground">{busy ? 'Resetting…' : 'Reset password'}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => { setRequested(false); setError(null); }} className="items-center py-2">
-            <Text className="text-sm text-muted-foreground">Request a new code</Text>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>
+              Reset Password
+            </Text>
+            <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+              Enter the 6-digit code and choose a new password.
+            </Text>
+            {notice ? (
+              <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+                {notice}
+              </Text>
+            ) : null}
+          </View>
+
+          <OtpField value={code} onChange={setCode} testID="forgot-code" />
+
+          <TextField
+            label="New Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            helper="Minimum 8 characters"
+            helperState={password.length >= 8 ? 'passed' : 'idle'}
+            testID="forgot-password"
+          />
+          <TextField
+            label="Confirm New Password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+            testID="forgot-confirm-password"
+          />
+
+          {error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{ ...typeStyle('meta'), color: theme.color.destructive }}
+            >
+              {error}
+            </Text>
+          ) : null}
+
+          <PrimaryButton
+            title="Reset Password"
+            onPress={onReset}
+            disabled={code.length !== 6 || password.length < 8 || confirmPassword.length === 0}
+            loading={busy}
+            testID="forgot-reset"
+          />
+
+          <Pressable
+            accessibilityRole="link"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
+            onPress={onRequestAnother}
+            style={{ alignSelf: 'center', paddingVertical: theme.spacing.sm }}
+          >
+            <Text style={{ ...typeStyle('link'), color: theme.color.mutedForeground }}>
+              Request Another Code
+            </Text>
           </Pressable>
         </>
       )}
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/sign-in')} className="items-center py-2">
-        <Text className="text-sm text-muted-foreground">Back to sign in</Text>
-      </Pressable>
     </View>
   );
 }
