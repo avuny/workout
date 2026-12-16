@@ -43,7 +43,11 @@ function chunk(type: string, data: Buffer): Buffer {
  * over the gate's 1KB floor, differs between two colours by a wide margin, and
  * still hashes uniquely per file.
  */
-function png([r, g, b]: [number, number, number], top?: [number, number, number]): Buffer {
+function png(
+  [r, g, b]: [number, number, number],
+  top?: [number, number, number],
+  band?: { from: number; to: number; color: [number, number, number] },
+): Buffer {
   const width = 32;
   const height = 32;
   const ihdr = Buffer.alloc(13);
@@ -64,7 +68,9 @@ function png([r, g, b]: [number, number, number], top?: [number, number, number]
       const at = rowStart + 1 + x * 3;
       // `top` paints the band the gate ignores (the status bar), so a fixture
       // can differ in bytes while being identical where the gate looks.
-      const [cr, cg, cb] = top && y < 3 ? top : [r, g, b];
+      // `band` paints a block inside the area the gate looks at, so a fixture
+      // can move some pixels without changing the surface underneath.
+      const [cr, cg, cb] = top && y < 3 ? top : band && y >= band.from && y < band.to ? band.color : [r, g, b];
       rows[at] = Math.max(0, Math.min(255, cr + next() - 3));
       rows[at + 1] = Math.max(0, Math.min(255, cg + next() - 3));
       rows[at + 2] = Math.max(0, Math.min(255, cb + next() - 3));
@@ -161,5 +167,23 @@ describe('the capture gate checks content, not just filenames', () => {
     const { ok, out } = gate(dir);
     expect(ok).toBe(false);
     expect(out).toContain('MISSING 1 capture');
+  });
+
+  it('fails when the dark capture keeps the light surface and only a label moves', () => {
+    // The Verify Your Email case at 456c5e5: the screen stayed on the static
+    // light palette, so the dark leg was the same light surface with one
+    // placeholder flipped to near-white. That is a real difference (6.4 by the
+    // difference floor, so it passed) and it is not a dark screen, which is what
+    // the darkness floor exists to catch.
+    const { ok, out } = gate(
+      dirWith((s, l, c) =>
+        c === 'dark'
+          ? png(shade(s, l, 'light'), undefined, { from: 3, to: 12, color: [255, 255, 255] })
+          : png(shade(s, l, c)),
+      ),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('SCHEME NOT APPLIED');
+    expect(out).toContain('the dark capture is not darker');
   });
 });
