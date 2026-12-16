@@ -161,9 +161,26 @@ jobs:
             done
             echo "capture failed twice for ${{ matrix.locale }}/${{ matrix.scheme }}: the leg produced no usable images" >&2
             exit 1
+      # The leg asserted its own images on disk before this runs, so a job that
+      # reaches here has four captures rather than an empty directory.
+      - name: Assert the leg produced its images
+        run: |
+          set -euo pipefail
+          count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
+          echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count"
+          if [ "$count" -lt 4 ]; then
+            echo "the leg produced $count captures, expected 4: the upload would carry nothing" >&2
+            ls -la captures || true
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
+          # The path was missing here, which is why four legs produced images,
+          # threw them away, and failed at the upload with "Input required and
+          # not supplied: path" instead of naming the real cause.
+          path: captures/*.png
+          if-no-files-found: error
 
   # The small-device proof. The matrix above runs on a tall phone, because the
   # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
@@ -211,6 +228,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: small-device-en-light
+          path: captures/*.png
+          if-no-files-found: error
           path: captures/*.png
           if-no-files-found: error
 
