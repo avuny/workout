@@ -97,17 +97,24 @@ export default function SignInRnrScreen() {
         showsVerticalScrollIndicator={false}
         testID="login-scroll"
       >
+          {/* shadow-none on both segments: the button base carries shadow-sm, and a
+              drop shadow inside a segmented track is the visual language the
+              screen was being rebuilt to get away from. The track and the card
+              fill already define the control, so nothing is lost by flattening
+              it. The provider pair and the guest action keep theirs for now -
+              they carry borders, so their shadow is decoration rather than the
+              only thing making them visible. */}
           <View className="bg-muted flex-row rounded-md p-1" testID="login-segments">
             <Button
               variant="secondary"
-              className="bg-card h-9 flex-1"
+              className="bg-card h-9 flex-1 shadow-none"
               onPress={() => undefined}
               testID="login-segment-login">
               <Text className="text-foreground text-sm font-semibold">Log In</Text>
             </Button>
             <Button
               variant="ghost"
-              className="h-9 flex-1"
+              className="h-9 flex-1 shadow-none"
               onPress={() => router.push('/sign-up')}
               testID="login-segment-signup">
               <Text className="text-muted-foreground text-sm font-medium">Sign Up</Text>
