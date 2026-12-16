@@ -167,10 +167,6 @@ export default function SignUpScreen() {
           onChangeText={setPassword}
           placeholder="Create a password"
           leadingIcon={<Ionicons name="lock-closed-outline" size={20} color={iconColour} />}
-          passwordToggle={{
-            showIcon: <Ionicons name="eye-outline" size={20} color={iconColour} />,
-            hideIcon: <Ionicons name="eye-off-outline" size={20} color={iconColour} />,
-          }}
           helper="Minimum 8 characters"
           helperState={ruleState}
           secureTextEntry
