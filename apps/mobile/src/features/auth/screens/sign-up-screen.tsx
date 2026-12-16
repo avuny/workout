@@ -96,6 +96,7 @@ export default function SignUpScreen() {
       pathname: '/verify-email',
       params: {
         challengeId: result.data.otp.challengeId,
+        email: result.data.user.email,
         emailSent: result.data.verificationEmailSent ? '1' : '0',
         resendAvailableAt: result.data.otp.resendAvailableAt,
       },

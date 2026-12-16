@@ -333,6 +333,7 @@ describe('sign-up screen (#106)', () => {
         pathname: '/verify-email',
         params: {
           challengeId: 'c1',
+          email: 'alex@avuny.fit',
           emailSent: '1',
           resendAvailableAt: '2026-12-16T20:00:00.000Z',
         },

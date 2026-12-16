@@ -79,8 +79,8 @@ export function TextField({
             height: 44,
             borderRadius: theme.radius.md,
             paddingHorizontal: 16,
-            paddingLeft: leadingIcon ? 44 : 16,
-            paddingRight: passwordToggle ? 44 : 16,
+            paddingStart: leadingIcon ? 44 : 16,
+            paddingEnd: passwordToggle ? 44 : 16,
             backgroundColor: theme.color.card,
             borderWidth: error ? 1.5 : theme.border.hairline,
             borderColor: error ? theme.color.destructive : focused ? theme.color.ring : theme.color.inputBorder,
@@ -91,7 +91,7 @@ export function TextField({
         {leadingIcon ? (
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', left: 14, alignItems: 'center', justifyContent: 'center' }}
+            style={{ position: 'absolute', start: 14, alignItems: 'center', justifyContent: 'center' }}
           >
             {leadingIcon}
           </View>
@@ -105,7 +105,7 @@ export function TextField({
             testID={testID ? `${testID}-reveal` : undefined}
             style={{
               position: 'absolute',
-              right: 6,
+              end: 6,
               width: 36,
               height: 36,
               alignItems: 'center',
@@ -120,8 +120,7 @@ export function TextField({
         <Text style={{ ...typeStyle('meta'), color: theme.color.destructive }}>{error}</Text>
       ) : helper ? (
         <Text style={{ ...typeStyle('meta'), color: helperColour }}>
-          {helperState === 'passed' ? '✓ ' : ''}
-          {helper}
+          {helperState === 'passed' ? `✓ ${helper}` : helper}
         </Text>
       ) : null}
     </View>

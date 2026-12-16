@@ -198,7 +198,7 @@ describe('auth screens use the house style (#43)', () => {
       expect(fieldStyle.borderRadius).toBe(12);
       // §11.1: the leading icon is inside the field, so the text starts
       // clear of it.
-      expect(fieldStyle.paddingLeft).toBe(44);
+      expect(fieldStyle.paddingStart).toBe(44);
     }
     expect(screen.getByTestId('icon-mail-outline')).toBeDefined();
     expect(screen.getByTestId('icon-logo-google')).toBeDefined();
