@@ -1,5 +1,4 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
-import type { WorkoutTemplateEditorErrorCode } from '../lib/editor';
 import { TARGET_FIELDS, type TargetField } from '../lib/template';
 import type { ExerciseType, WorkoutTemplateDraft } from '../types';
 import type { WorkoutTemplateEditorCopy } from '@avuny/workout-contracts';
