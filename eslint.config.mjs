@@ -39,6 +39,9 @@ export default tseslint.config(
     'apps/mobile/src/api/**',
     'apps/mobile/src/features/*/api/**',
     'apps/mobile/src/features/*/*-api.ts',
+    // The sync module's api entry, same rule: only sync-api.ts
+    // imports the generated client (#16 transport swap).
+    'apps/mobile/src/sync/*-api.ts',
     ...BOUNDARY_ALLOWLIST,
   ],
   rules: {

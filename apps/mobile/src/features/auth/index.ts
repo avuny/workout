@@ -13,6 +13,7 @@ export {
   expoSecureTokenStore,
   loadLocalSession,
   persistSession,
+  refreshSessionToken,
   revalidateLocalSession,
   signOut,
   validateRemoteSession,

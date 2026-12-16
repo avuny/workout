@@ -35,6 +35,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+- Mobile sync transport (#16 transport swap): the app now runs one
+  background sync pass on launch/foreground through the generated
+  API client — push of the durable outbox, pull since the stored
+  cursor — gated on the `sync` entitlement feature (guests and
+  unentitled accounts send nothing, local data stays the source of
+  truth, UI never waits on it). Server persistence is still
+  in-memory-first pending the Neon/Worker owner steps, so live
+  sync is not claimed yet.
 - Server sync push/pull endpoint (#16 server slice): authenticated
   `POST /sync/push` and `POST /sync/pull` gated server-side on the
   `sync` entitlement feature, with idempotency-key dedupe,
