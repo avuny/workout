@@ -1,21 +1,28 @@
 import type { AuditAction, AuditEntry } from '@avuny/workout-contracts';
+import { InMemoryAuditRepository, type AuditRepository } from '@avuny/workout-db';
 import type { MutationRecord } from '../../route-builder';
 
 /**
- * In-memory audit trail for admin mutations (#27).
+ * Audit trail for admin mutations (#27, durability gap 7).
  *
- * Bounded on purpose: the platform server keeps no database yet (the admin
- * store is in-memory until Postgres is provisioned), so an unbounded log would
- * be a slow memory leak. `total` keeps counting past the cap so the endpoint
- * can say how much has been dropped, and the oldest entries fall off first.
+ * Entries persist behind the shared `AuditRepository` port
+ * (packages/db, migration `0009`): platform-server binds Postgres when
+ * `DATABASE_URL` is set and the in-memory store otherwise, the same
+ * call plans/overrides already make. The log itself holds no entries;
+ * `limit` is the read window, not a storage cap, and `total` counts
+ * everything recorded so the panel can name the older history beyond
+ * the window.
  *
- * Only successful mutations are recorded, by the route builder after the
- * handler returns a non-error status. A refused write changed nothing, and the
- * request log already carries the 401/403.
+ * Only successful mutations are recorded, by the route builder after
+ * the handler returns a non-error status. A refused write changed
+ * nothing, and the request log already carries the 401/403. The write
+ * still lands beside the mutation, not inside its transaction — that
+ * half of gap 7 needs each mutating store to carry the audit insert
+ * in its own batch and stays open.
  */
 export interface AuditLog {
-  record(record: MutationRecord, at?: Date): AuditEntry;
-  list(): { entries: AuditEntry[]; total: number; limit: number };
+  record(record: MutationRecord, at?: Date): Promise<AuditEntry>;
+  list(): Promise<{ entries: AuditEntry[]; total: number; limit: number }>;
 }
 
 const DEFAULT_LIMIT = 200;
@@ -34,16 +41,21 @@ export function resourceFromPath(path: string): string {
 }
 
 export function createAuditLog(
-  options: { limit?: number; now?: () => Date; newId?: () => string } = {},
+  options: {
+    limit?: number;
+    now?: () => Date;
+    newId?: () => string;
+    /** Dev/test default is in-memory; the composition root binds Postgres. */
+    repository?: AuditRepository;
+  } = {},
 ): AuditLog {
   const limit = Math.max(1, Math.floor(options.limit ?? DEFAULT_LIMIT));
   const now = options.now ?? (() => new Date());
   const newId = options.newId ?? (() => crypto.randomUUID());
-  const entries: AuditEntry[] = [];
-  let total = 0;
+  const repository = options.repository ?? new InMemoryAuditRepository();
 
   return {
-    record(record, at = now()) {
+    async record(record, at = now()) {
       const entry: AuditEntry = {
         id: newId(),
         at: at.toISOString(),
@@ -54,13 +66,12 @@ export function createAuditLog(
         resource: resourceFromPath(record.path),
         resourceId: record.resourceId,
       };
-      total += 1;
-      entries.unshift(entry);
-      if (entries.length > limit) entries.length = limit;
+      await repository.append(entry);
       return entry;
     },
-    list() {
-      return { entries: [...entries], total, limit };
+    async list() {
+      const { entries, total } = await repository.list(limit);
+      return { entries, total, limit };
     },
   };
 }

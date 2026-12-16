@@ -11,6 +11,7 @@ import {
   createSlideService,
 } from '@avuny/workout-slides';
 import type { AdminAuditResponse, Permission } from '@avuny/workout-contracts';
+import { InMemoryAuditRepository } from '@avuny/workout-db';
 import { createApp } from '../../index';
 import type { Deps } from '../../deps';
 import { InMemoryAdminAuthRepository } from '../admin-auth/repository';
@@ -105,8 +106,8 @@ describe('admin audit trail (#27)', () => {
       body: JSON.stringify(NEW_EXERCISE),
     });
     expect(res.status).toBe(403);
-    expect(audit.list().total).toBe(0);
-    expect(audit.list().entries).toHaveLength(0);
+    expect((await audit.list()).total).toBe(0);
+    expect((await audit.list()).entries).toHaveLength(0);
   });
 
   it('names the record an update and a delete touched', async () => {
@@ -135,7 +136,7 @@ describe('admin audit trail (#27)', () => {
 
   it('a failing audit write never fails a mutation that already committed', async () => {
     const audit = createAuditLog();
-    const throwing = { ...audit, record: () => { throw new Error('audit store unavailable'); } };
+    const throwing = { ...audit, record: async () => { throw new Error('audit store unavailable'); } };
     const d = deps(throwing);
     await d.adminAuth.seed(SEED);
     const session = await d.adminAuth.signIn(SEED);
@@ -160,15 +161,15 @@ describe('admin audit trail (#27)', () => {
 
   it('floors a fractional cap instead of throwing on the first record', async () => {
     const audit = createAuditLog({ limit: 1.5 });
-    expect(audit.list().limit).toBe(1);
-    expect(() =>
+    expect((await audit.list()).limit).toBe(1);
+    await expect(
       audit.record({
         principal: { userId: crypto.randomUUID(), permissions: [] },
         method: 'post',
         path: '/admin/catalog/exercises',
         resourceId: null,
       }),
-    ).not.toThrow();
+    ).resolves.toMatchObject({ resource: 'catalog' });
   });
 
   it('records nothing when the handler refuses the payload', async () => {
@@ -181,10 +182,10 @@ describe('admin audit trail (#27)', () => {
       body: JSON.stringify({ name: '', equipment: 'barbell' }),
     });
     expect(res.status).toBe(400);
-    expect(audit.list().total).toBe(0);
+    expect((await audit.list()).total).toBe(0);
   });
 
-  it('keeps the newest entries first and drops the oldest past the cap', async () => {
+  it('keeps the newest entries first and windows the read at the limit', async () => {
     const audit = createAuditLog({ limit: 2 });
     const { app, token } = await signedIn(audit);
     expect((await createExercise(app, token, 'audit-1')).status).toBe(201);
@@ -198,6 +199,20 @@ describe('admin audit trail (#27)', () => {
     expect(body.entries).toHaveLength(2);
     expect(body.entries[0]?.at >= body.entries[1]!.at).toBe(true);
     expect(body.entries[0]?.id).not.toBe(body.entries[1]?.id);
+  });
+
+  it('survives a store reopen: a fresh log over the same store reads the trail (#27 gap 7)', async () => {
+    const repository = new InMemoryAuditRepository();
+    const { app, token } = await signedIn(createAuditLog({ repository }));
+    expect((await createExercise(app, token, 'audit-durable')).status).toBe(201);
+
+    // A restart is a new log with no entries of its own; only the
+    // store carries the trail. The Postgres binding makes that real
+    // across processes, this pins the shape it relies on.
+    const reopened = createAuditLog({ repository });
+    const { entries, total } = await reopened.list();
+    expect(total).toBe(1);
+    expect(entries[0]).toMatchObject({ action: 'create', resource: 'catalog' });
   });
 
   it('requires audit:read to read the trail', async () => {

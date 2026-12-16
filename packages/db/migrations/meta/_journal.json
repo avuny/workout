@@ -64,6 +64,13 @@
       "when": 1797371382000,
       "tag": "0008_sync_records",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797388298803,
+      "tag": "0009_admin_audit_entries",
+      "breakpoints": true
     }
   ]
 }

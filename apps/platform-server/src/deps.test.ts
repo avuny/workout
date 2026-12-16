@@ -30,7 +30,7 @@ describe('admin seed configuration', () => {
     ).toBeTruthy();
   });
 
-  it('binds plans/overrides to Postgres when DATABASE_URL is set (#15 slice 6)', async () => {
+  it('binds plans/overrides/audit to Postgres when DATABASE_URL is set (#15 slice 6, #27 gap 7)', async () => {
     // Seeded in-memory store: the seed plans answer with no database.
     const memory = await createDeps({ APP_ENV: 'development' });
     expect((await memory.plans.listAdmin()).plans.map((plan) => plan.slug)).toEqual([
@@ -45,6 +45,9 @@ describe('admin seed configuration', () => {
     });
     await expect(postgres.plans.listAdmin()).rejects.toThrow();
     await expect(postgres.overrides.listAdmin()).rejects.toThrow();
+    // The audit trail binds the same way (#27 gap 7): no seed answers.
+    await expect(postgres.audit.list()).rejects.toThrow();
+    expect((await memory.audit.list()).total).toBe(0);
   });
 
   it('refuses to start outside an explicit development/test environment', async () => {

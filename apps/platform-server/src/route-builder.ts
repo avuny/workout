@@ -61,7 +61,7 @@ export interface RegisterRoutesOptions {
    * the route pattern. The audit trail (#27) is built on this, so a new admin
    * write route records itself without opting in.
    */
-  onMutation?: (record: MutationRecord) => void;
+  onMutation?: (record: MutationRecord) => void | Promise<void>;
 }
 
 export const registerRoutes = (
@@ -98,7 +98,7 @@ export const registerRoutes = (
         route.method !== 'get' &&
         response.status < 400
       ) {
-        options.onMutation({
+        await options.onMutation({
           principal,
           method: route.method,
           path: route.path,

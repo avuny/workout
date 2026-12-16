@@ -20,7 +20,7 @@ function when(iso: string): string {
 export function AuditScreen({ api }: { api: AuditAdminApi }): React.JSX.Element {
   const { data, loading, error, forbidden, refresh } = useAudit(api);
   const entries = data?.entries ?? [];
-  const dropped = data ? Math.max(0, data.total - entries.length) : 0;
+  const older = data ? Math.max(0, data.total - entries.length) : 0;
 
   return (
     <section style={{ margin: 12 }}>
@@ -42,8 +42,8 @@ export function AuditScreen({ api }: { api: AuditAdminApi }): React.JSX.Element 
         <>
           <p>
             Showing the newest {entries.length} of {data?.total ?? entries.length} recorded
-            {dropped > 0
-              ? `. ${dropped} older ${dropped === 1 ? 'entry has' : 'entries have'} dropped off (the server keeps the newest ${data?.limit}).`
+            {older > 0
+              ? `. ${older} older ${older === 1 ? 'entry is' : 'entries are'} recorded beyond this window (the newest ${data?.limit} are shown).`
               : '.'}
           </p>
           <table style={{ borderCollapse: 'collapse', width: '100%' }}>

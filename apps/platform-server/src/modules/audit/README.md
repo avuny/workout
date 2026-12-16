@@ -1,7 +1,8 @@
 # audit
 
-Admin audit trail (#27). `log.ts` is the bounded in-memory store, `routes.ts`
-the read-only endpoint (`GET /admin/audit`, permission `audit:read`).
+Admin audit trail (#27). `log.ts` shapes entries over the shared
+`AuditRepository` port (`packages/db`, migration `0009`), `routes.ts` is the
+read-only endpoint (`GET /admin/audit`, permission `audit:read`).
 
 Writing happens in `src/route-builder.ts`: after any permissioned
 `POST`/`PATCH`/`DELETE` returns a non-error status, the builder hands the
@@ -19,12 +20,17 @@ says only that some catalog row was deleted, which is not an audit trail.
 Failure mode: if the trail cannot be written, the mutation still stands and the
 error is logged with a fixed message. Failing the response instead would tell
 the client a committed change failed, and the client would retry and duplicate
-it. That choice matters most when the trail moves to Postgres.
+it. The write lands beside the mutation, not inside its transaction — that
+half of gap 7 needs each mutating store to carry the audit insert in its own
+batch and stays open.
 Not recorded: request bodies (they can carry slide copy or exercise text, and
 an audit trail is not a data copy), refused requests (nothing changed; the
 401/403 is in the request log), and reads.
 
-Bounds: the newest `limit` entries (default 200) are kept and `total` keeps
-counting, because the admin store has no database yet. When Postgres is bound
-for the admin server, this moves with it and the cap becomes a query window
-rather than a memory guard.
+Persistence (#27 gap 7): the composition root binds Postgres when
+`DATABASE_URL` is set, so the trail survives restarts and spans instances;
+without it the in-memory store serves dev/test and loses entries on restart.
+The port is append-only — no update or delete path exists. `limit` (default
+200) is the read window, newest first by insertion order; `total` counts
+everything recorded, so the panel names the older history beyond the window
+instead of implying it was dropped.

@@ -9,8 +9,8 @@ import { AuditScreen } from './audit-screen';
 
 /**
  * #27 audit panel. Drives the real screen against a fake adapter: entries render
- * newest-first with the record each one touched, the cap line appears when the
- * server has dropped older entries, a 403 is named as a missing permission
+ * newest-first with the record each one touched, the window line appears when
+ * older entries sit beyond it, a 403 is named as a missing permission
  * rather than as a fault, and an empty trail says so.
  */
 afterEach(cleanup);
@@ -61,11 +61,11 @@ describe('audit panel (#27)', () => {
     expect(screen.getByText(/Showing the newest 2 of 2 recorded/)).toBeTruthy();
   });
 
-  it('says how many older entries the server has dropped', async () => {
+  it('says how many older entries sit beyond the window', async () => {
     const api = fakeApi({ entries: [entry({ id: 'e2' }), entry({ id: 'e1' })], total: 5, limit: 2 });
     render(<AuditScreen api={api} />);
-    expect(await screen.findByText(/3 older entries have dropped off/)).toBeTruthy();
-    expect(screen.getByText(/keeps the newest 2/)).toBeTruthy();
+    expect(await screen.findByText(/3 older entries are recorded beyond this window/)).toBeTruthy();
+    expect(screen.getByText(/newest 2 are shown/)).toBeTruthy();
   });
 
   it('names a 403 as a missing permission, not a fault', async () => {

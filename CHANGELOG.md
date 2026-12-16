@@ -9,6 +9,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- The admin audit trail now persists in the database when one is
+  configured, so it survives restarts instead of resetting; the panel
+  shows the newest entries and names how much older history exists
+  beyond that window.
 - Catalog API route (`GET /catalog/exercises`) now runs on Hono OpenAPI
   (`OpenAPIHono`/`createRoute`) with the shared contract schema as the
   route schema, so its OpenAPI path is derived from the route instead

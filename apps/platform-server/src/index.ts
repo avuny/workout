@@ -60,9 +60,9 @@ export function createApp(
   // Every permissioned write below records itself in the audit trail (#27):
   // the builder calls onMutation only after a successful handler, so a refused
   // write leaves no entry and a new write route cannot forget to add one.
-  const onMutation = (record: Parameters<NonNullable<RegisterRoutesOptions['onMutation']>>[0]) => {
+  const onMutation = async (record: Parameters<NonNullable<RegisterRoutesOptions['onMutation']>>[0]) => {
     try {
-      deps.audit.record(record);
+      await deps.audit.record(record);
     } catch (error) {
       // The mutation is already committed; failing the response now would make
       // the client retry a change that landed. Audit loss is logged, not hidden.
