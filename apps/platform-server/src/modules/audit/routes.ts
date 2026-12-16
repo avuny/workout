@@ -11,7 +11,7 @@ export function adminAuditRoutes(log: AuditLog): RouteDef[] {
       method: 'get',
       path: '/admin/audit',
       permission: 'audit:read',
-      handler: (c) => c.json(log.list()),
+      handler: async (c) => c.json(await log.list()),
     },
   ];
 }

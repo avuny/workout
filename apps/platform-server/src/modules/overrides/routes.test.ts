@@ -139,7 +139,7 @@ describe('admin overrides API through the real admin boundary (#15 slice 4)', ()
     expect(listed.version).toBe(OVERRIDE_SEED_VERSION + 1);
     expect(listed.overrides.map((override) => override.id)).toEqual([grant.id]);
 
-    const entries = audit.list().entries;
+    const entries = (await audit.list()).entries;
     expect(entries.map((entry) => `${entry.resource}.${entry.action}`)).toEqual([
       'overrides.create',
     ]);
@@ -195,7 +195,7 @@ describe('admin overrides API through the real admin boundary (#15 slice 4)', ()
     expect(refused.status).toBe(409);
 
     // Only the plan deactivation was audited; refused grants record nothing.
-    expect(audit.list().entries.map((entry) => entry.resource)).toEqual(['plans']);
+    expect((await audit.list()).entries.map((entry) => entry.resource)).toEqual(['plans']);
   });
 
   it('edits, then revokes: revoked stops applying, cannot be edited, re-revoke is a no-op', async () => {
@@ -316,6 +316,6 @@ describe('admin overrides API through the real admin boundary (#15 slice 4)', ()
       { method: 'DELETE', headers: auth(token) },
     );
     expect(missing.status).toBe(404);
-    expect(audit.list().entries).toHaveLength(2);
+    expect((await audit.list()).entries).toHaveLength(2);
   });
 });

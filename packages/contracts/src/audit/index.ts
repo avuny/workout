@@ -30,9 +30,9 @@ export const auditEntrySchema = z.object({
 });
 
 export const adminAuditResponseSchema = z.object({
-  /** Newest first, capped at `limit`. */
+  /** Newest first, windowed at `limit`; older entries remain recorded. */
   entries: z.array(auditEntrySchema),
-  /** Everything recorded since boot, including entries dropped from the cap. */
+  /** Everything recorded, including entries older than the read window. */
   total: z.number().int().nonnegative(),
   limit: z.number().int().positive(),
 });

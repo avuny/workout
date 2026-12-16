@@ -129,7 +129,7 @@ describe('admin plans API through the real admin boundary (#27)', () => {
     expect(listed.plans).toHaveLength(3);
 
     // The write side records itself: create + patch, nothing for the 409.
-    const entries = audit.list().entries;
+    const entries = (await audit.list()).entries;
     expect(entries.map((entry) => `${entry.resource}.${entry.action}`)).toEqual(['plans.update', 'plans.create']);
     expect(entries[1]!.resourceId).toBe(team.id);
   });
@@ -201,6 +201,6 @@ describe('admin plans API through the real admin boundary (#27)', () => {
     });
     expect(missing.status).toBe(404);
 
-    expect(audit.list().entries).toEqual([]);
+    expect((await audit.list()).entries).toEqual([]);
   });
 });

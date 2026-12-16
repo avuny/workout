@@ -13,8 +13,11 @@ import {
 } from '@avuny/workout-slides';
 import {
   createDb,
+  DrizzleAuditRepository,
   DrizzlePlansRepository,
+  InMemoryAuditRepository,
   InMemoryPlansRepository,
+  type AuditRepository,
   type PlansRepository,
 } from '@avuny/workout-db';
 import {
@@ -32,7 +35,7 @@ export interface Deps {
   catalog: CatalogService;
   adminAuth: AdminAuthService;
   adminAuthRepository: AdminAuthRepository;
-  /** Audit trail for admin mutations (#27); bounded, in-memory until Postgres. */
+  /** Audit trail for admin mutations (#27 gap 7); Postgres when DATABASE_URL is set. */
   audit: AuditLog;
   /** Plan definitions (#27 plans/limits); Postgres when DATABASE_URL is set. */
   plans: PlanService;
@@ -74,11 +77,11 @@ function processEnv(): ServerEnv {
  * in-memory slide repository and the local image adapter are dev/test only.
  * Outside an explicit development/test environment this throws rather than
  * quietly serving admin accounts from per-isolate memory. Plans/overrides
- * are the exception that now binds for real: with `DATABASE_URL` set they
- * read/write the shared Postgres store (migration `0005`) apps/server
- * resolves entitlements from; without it they use the seeded in-memory
- * store. Production still waits for the admin/slide repositories and a
- * storage provider, bound here only.
+ * and the audit trail are the exceptions that now bind for real: with
+ * `DATABASE_URL` set they read/write the shared Postgres store
+ * (migrations `0005`/`0009`); without it they use in-memory stores.
+ * Production still waits for the admin/slide repositories and a storage
+ * provider, bound here only.
  */
 export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> => {
   // Worker bindings win; the process environment fills anything they do not
@@ -122,13 +125,19 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
 
   // One shared plans/overrides store for both services, so a plan edit
   // and an override grant bump the same config version clients cache on.
-  const plansRepository: PlansRepository = env.DATABASE_URL
-    ? new DrizzlePlansRepository(createDb(env.DATABASE_URL))
+  // The audit trail binds to the same database when one is configured
+  // (#27 gap 7), so it survives restarts and spans instances.
+  const db = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
+  const plansRepository: PlansRepository = db
+    ? new DrizzlePlansRepository(db)
     : new InMemoryPlansRepository();
+  const auditRepository: AuditRepository = db
+    ? new DrizzleAuditRepository(db)
+    : new InMemoryAuditRepository();
   if (env.DATABASE_URL) {
     console.info(
-      '[platform-server] plans/overrides bound to Postgres (DATABASE_URL set); ' +
-        'admin auth, slides and audit remain in-memory dev/test stores',
+      '[platform-server] plans/overrides/audit bound to Postgres (DATABASE_URL set); ' +
+        'admin auth and slides remain in-memory dev/test stores',
     );
   }
   const plans = createPlanService({ repository: plansRepository });
@@ -147,7 +156,7 @@ export const createDeps = async (env: ServerEnv = processEnv()): Promise<Deps> =
     }),
     adminAuth,
     adminAuthRepository,
-    audit: createAuditLog(),
+    audit: createAuditLog({ repository: auditRepository }),
     plans,
     overrides: createOverrideService({ plans, repository: plansRepository }),
   };

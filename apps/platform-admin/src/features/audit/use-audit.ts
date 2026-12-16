@@ -19,8 +19,8 @@ function messageOf(error: unknown): string {
 
 /**
  * Audit panel state, kept out of the screen. The endpoint returns the newest
- * `limit` entries and `total` recorded since boot, so the screen can say how
- * many have dropped off rather than implying it is showing everything.
+ * `limit` entries and `total` recorded, so the screen can say how much older
+ * history sits beyond the window rather than implying it shows everything.
  */
 export function useAudit(api: AuditAdminApi): AuditController {
   const [data, setData] = useState<AdminAuditResponse | null>(null);

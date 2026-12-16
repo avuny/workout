@@ -7,5 +7,7 @@ export * from './schema/plans/plans';
 export * from './schema/sync/sync';
 export * from './schema/sync/claimed-entities';
 export * from './schema/admin/admin-users';
+export * from './schema/admin/audit';
 export * from './plans-repository';
+export * from './audit-repository';
 export * from './client';
