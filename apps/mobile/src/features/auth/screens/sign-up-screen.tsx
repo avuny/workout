@@ -140,7 +140,6 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }}
           placeholder="you@example.com"
-          leadingIcon={<Ionicons name="mail-outline" size={20} color={iconColour} />}
           error={fieldErrors.email ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -155,7 +154,6 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, username: undefined }));
           }}
           placeholder="Choose a username"
-          leadingIcon={<Ionicons name="person-outline" size={20} color={iconColour} />}
           error={fieldErrors.username ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -166,7 +164,6 @@ export default function SignUpScreen() {
           value={password}
           onChangeText={setPassword}
           placeholder="Create a password"
-          leadingIcon={<Ionicons name="lock-closed-outline" size={20} color={iconColour} />}
           helper="Minimum 8 characters"
           helperState={ruleState}
           secureTextEntry
@@ -196,7 +193,6 @@ export default function SignUpScreen() {
           <View style={{ flex: 1 }}>
             <GhostButton
               title="Google"
-              leadingIcon={<Ionicons name="logo-google" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Google')}
               testID="signup-google"
             />
@@ -204,7 +200,6 @@ export default function SignUpScreen() {
           <View style={{ flex: 1 }}>
             <GhostButton
               title="Apple"
-              leadingIcon={<Ionicons name="logo-apple" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Apple')}
               testID="signup-apple"
             />
