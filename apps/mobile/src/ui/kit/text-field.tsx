@@ -76,7 +76,7 @@ export function TextField({
           }}
           placeholderTextColor={theme.color.subtleForeground}
           style={{
-            height: 44,
+            height: 45, // GUARD INVERSION THROWAWAY (#106): pinned 44 broken on purpose, do not merge
             borderRadius: theme.radius.md,
             paddingHorizontal: 16,
             paddingStart: leadingIcon ? 44 : 16,
