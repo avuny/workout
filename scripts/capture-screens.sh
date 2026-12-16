@@ -16,6 +16,20 @@ SCHEME="${2:?usage: capture-screens.sh <locale> <scheme>}"
 OUT_DIR="${OUT_DIR:-captures}"
 # Settle time after a deep link, in seconds. The test harness sets 0.
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# The app under capture. Until this script installed the APK, the emulator never
+# had it, every deep link resolved to nothing, and screencap photographed the
+# launcher sixteen times while the gate went green on sixteen correct filenames
+# (#74). The install is the first thing that happens now, and the foreground
+# package is asserted after every launch.
+PACKAGE="${CAPTURE_PACKAGE:-com.avuny.workout}"
+APK="${APK_PATH:-}"
+if [ -z "$APK" ]; then
+  APK="$(ls apk/*.apk captures-apk/*.apk 2>/dev/null | head -1 || true)"
+fi
+if [ -z "$APK" ] || [ ! -f "$APK" ]; then
+  echo "no APK to install: set APK_PATH or put one in apk/*.apk" >&2
+  exit 1
+fi
 
 # Direction comes from the device, not the app: set the locale, let zygote
 # restart it, then wait for the device to settle.
@@ -48,11 +62,55 @@ fi
 # Read the screen list on fd 3, not stdin: `adb shell` forwards its stdin to the
 # device, so a loop reading the list from stdin loses every line after the first
 # command and captures exactly one screen per cell without failing.
+echo "installing $APK"
+if ! install_out="$(adb install -r "$APK" 2>&1)"; then
+  echo "adb install failed:" >&2
+  echo "$install_out" >&2
+  exit 1
+fi
+echo "$install_out"
+
 while IFS='|' read -r id deep_link <&3; do
   [ -z "$id" ] && continue
   echo "capturing $id from $deep_link"
-  adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" < /dev/null > /dev/null
+  # The launch result is printed, not discarded: an intent that resolves to
+  # nothing is the failure this whole script has to make loud. stdin stays
+  # redirected because `adb shell` would otherwise eat the screen list.
+  if ! start_out="$(adb shell am start -W -a android.intent.action.VIEW -d "$deep_link" < /dev/null 2>&1)"; then
+    echo "am start failed for $id ($deep_link):" >&2
+    echo "$start_out" >&2
+    exit 1
+  fi
+  echo "$start_out"
+  if printf '%s' "$start_out" | grep -qi '^Error'; then
+    echo "am start reported an error for $id ($deep_link)" >&2
+    exit 1
+  fi
   sleep "$SETTLE"
+  # A deep link that resolves is not proof the app is on screen; the resumed
+  # activity is. This is the assertion that would have failed on the launcher.
+  resumed="$(adb shell dumpsys activity activities < /dev/null 2>&1 | grep -m1 -E 'mResumedActivity|topResumedActivity' || true)"
+  if ! printf '%s' "$resumed" | grep -q "$PACKAGE"; then
+    echo "capture $id: foreground activity is not $PACKAGE" >&2
+    echo "  resumed: ${resumed:-<none reported>}" >&2
+    exit 1
+  fi
+  # Foreground is not rendering. A debug APK with no bundle shows the React
+  # Native "Unable to load script" screen and a blank route, and both still put
+  # the app in front, so the UI tree is checked for the failure text the app
+  # would never show on a working screen.
+  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  ui_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+  if [ "${#ui_tree}" -lt 200 ]; then
+    echo "capture $id: no UI tree from the device, cannot prove the screen rendered" >&2
+    exit 1
+  fi
+  for marker in 'Unable to load script' 'Metro' 'RedBox' 'ReactNativeJS'; do
+    if printf '%s' "$ui_tree" | grep -q "$marker"; then
+      echo "capture $id: the screen shows '$marker' instead of the app" >&2
+      exit 1
+    fi
+  done
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 done 3< /tmp/screens.txt
 

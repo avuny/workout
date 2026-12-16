@@ -9,7 +9,14 @@
  * silent: it reads the manifest, lists what is absent, and exits non-zero.
  * `--allow-auth` skips screens marked `requiresAuth`, for the increment where
  * the job can only reach the pre-auth screens.
+ *
+ * Presence is not the same as evidence. A run where the app never launched
+ * produced sixteen files of the emulator's launcher, each with a correct name,
+ * and this gate passed them (#74). So the files are also hashed: two captures
+ * that are byte-identical, or a set whose distinct images number fewer than the
+ * screens asked for, is a failed gate rather than a green one.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,4 +84,39 @@ if (missing.length) {
   for (const m of missing) console.error(`  ${m.file}  ${m.problem}  (screen ${m.screen}, ${m.locale}, ${m.scheme})`);
   process.exit(1);
 }
-console.log('\nall expected captures present');
+/**
+ * Content check, in two parts because they fail differently. Identical files
+ * mean one image wearing several names, which is what the launcher produced.
+ * Fewer distinct images than screens catches the same thing when the duplicates
+ * are spread across locales or schemes rather than sitting side by side.
+ */
+const hashes = new Map();
+for (const w of wanted) {
+  const path = join(dir, w.file);
+  if (!existsSync(path)) continue;
+  const hash = createHash('sha256').update(readFileSync(path)).digest('hex');
+  hashes.set(w.file, hash);
+}
+const byHash = new Map();
+for (const [file, hash] of hashes) {
+  byHash.set(hash, [...(byHash.get(hash) ?? []), file]);
+}
+const duplicateGroups = [...byHash.values()].filter((files) => files.length > 1);
+const screensAsked = new Set(wanted.map((w) => w.screen)).size;
+const distinctImages = byHash.size;
+
+let contentFailed = false;
+if (duplicateGroups.length) {
+  contentFailed = true;
+  console.error(`\nDUPLICATE captures: ${duplicateGroups.length} image(s) reused across files`);
+  for (const files of duplicateGroups) console.error(`  ${files.join(' = ')}`);
+}
+if (distinctImages < screensAsked) {
+  contentFailed = true;
+  console.error(
+    `\nDISTINCT IMAGES ${distinctImages} < SCREENS ${screensAsked}: the set cannot be one capture per screen`,
+  );
+}
+console.log(`distinct images: ${distinctImages} of ${screensAsked} screens`);
+if (contentFailed) process.exit(1);
+console.log('\nall expected captures present, one distinct image per screen');
