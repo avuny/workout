@@ -61,16 +61,9 @@ export function normalizeWorkoutTemplateDraft(
   };
 }
 
-export type WorkoutTemplateValidationErrorCode =
-  | 'title-required'
-  | 'exercises-required'
-  | 'rest-invalid'
-  | 'unknown-exercise'
-  | 'weight-invalid'
-  | 'reps-invalid'
-  | 'duration-invalid'
-  | 'distance-invalid'
-  | 'target-field-not-used';
+import type { WorkoutTemplateValidationErrorCode } from '@avuny/workout-contracts';
+
+export type { WorkoutTemplateValidationErrorCode };
 
 export interface WorkoutTemplateValidationError {
   path: string;

@@ -9,7 +9,6 @@ import {
   draftToWorkoutTemplate,
   isWorkoutTemplateDraftDirty,
   validateWorkoutTemplateDraft,
-  type WorkoutTemplateValidationErrorCode,
 } from './template';
 
 /**
@@ -20,12 +19,9 @@ import {
  * the reason instead of failing on save. Local DB only, no network.
  */
 /** Error codes only; the screen maps them to localised copy (en/ar). */
-export type WorkoutTemplateEditorErrorCode =
-  | WorkoutTemplateValidationErrorCode
-  | 'example-read-only'
-  | 'template-limit'
-  | 'owner-mismatch'
-  | 'template-deleted';
+import type { WorkoutTemplateEditorErrorCode } from '@avuny/workout-contracts';
+
+export type { WorkoutTemplateEditorErrorCode };
 
 export type SaveWorkoutTemplateDraftResult =
   | { ok: true; template: WorkoutTemplate }

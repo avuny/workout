@@ -66,3 +66,5 @@ export type SetMeasurements = Pick<
   WorkoutSet,
   'weightKg' | 'reps' | 'durationSeconds' | 'distanceMeters'
 >;
+
+export * from './errors';
