@@ -208,7 +208,10 @@ export default function ForgotPasswordScreen() {
             value={password}
             onChangeText={setPassword}
             secureTextEntry
-            reveal
+            passwordToggle={{
+              showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
+              hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
+            }}
             placeholder="At least 8 characters"
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
             helper="Minimum 8 characters"
@@ -220,7 +223,10 @@ export default function ForgotPasswordScreen() {
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
-            reveal
+            passwordToggle={{
+              showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
+              hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
+            }}
             placeholder="Repeat the new password"
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
             testID="forgot-confirm-password"

@@ -1,22 +1,30 @@
 /**
- * Test stub for `@expo/vector-icons`, aliased in `vitest.config.ts` the same way
- * `uniwind` is: the real package pulls a font loader that does not parse under
- * vitest, and every screen that draws a leading icon would fail to import
- * without this. The stub renders the icon name as text so a test can assert
- * that an icon is present and which one, which is the only thing a render test
- * can honestly say about an icon.
+ * Vitest stand-in for @expo/vector-icons (#106). Rendering the real icon
+ * font component throws under jsdom (it reaches for the native font
+ * module), and a per-file vi.mock of the package did not reach it through
+ * the screen import — the same shape as uniwind, so tests alias the
+ * package here (vitest.config.ts). Glyph presence is capture evidence at
+ * the exact head, not a jsdom assertion.
  */
-import { Text } from 'react-native';
-
-type IconProps = { name?: string; size?: number; color?: string; testID?: string };
-
-function makeIcon(set: string) {
-  return function Icon({ name, testID }: IconProps) {
-    return <Text testID={testID ?? `icon-${set}-${name ?? 'unknown'}`}>{name ?? ''}</Text>;
-  };
+export default function VectorIconStub(): null {
+  return null;
 }
 
-export const Feather = makeIcon('feather');
-export const FontAwesome = makeIcon('fontawesome');
-export const Ionicons = makeIcon('ionicons');
-export default { Feather, FontAwesome, Ionicons };
+/**
+ * Named exports for the sets the screens import by name (`{ Feather }` from
+ * the package root). They render nothing for the same reason the default does:
+ * the real component reaches for the native font module, and a glyph is not
+ * something a jsdom assertion can honestly claim - captures at an exact head
+ * are where a glyph is checked.
+ */
+export function Feather(): null {
+  return null;
+}
+
+export function FontAwesome(): null {
+  return null;
+}
+
+export function Ionicons(): null {
+  return null;
+}
