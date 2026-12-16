@@ -1,7 +1,7 @@
 import type { Feature, LimitOverrides, Limits } from '@avuny/workout-contracts';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { syncColumns } from './sync-columns';
+import { syncColumns } from '../helpers/sync-columns';
 
 /**
  * Plans / per-user overrides / shared config version (Slice 7, #15;

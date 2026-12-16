@@ -1,5 +1,5 @@
 import { boolean, index, integer, pgTable, text } from 'drizzle-orm/pg-core';
-import { syncColumns } from './sync-columns';
+import { syncColumns } from '../helpers/sync-columns';
 
 /**
  * Onboarding slides (Slice 2, #10). Admin-authored content, deactivated rather

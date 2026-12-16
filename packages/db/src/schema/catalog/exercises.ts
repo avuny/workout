@@ -1,5 +1,5 @@
 import { boolean, integer, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { syncColumns } from './sync-columns';
+import { syncColumns } from '../helpers/sync-columns';
 export const exercises = pgTable('exercises', {
   ...syncColumns,
   name: text('name').notNull(), equipment: text('equipment').notNull(),
