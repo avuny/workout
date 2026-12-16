@@ -141,7 +141,36 @@ function meanAbsDifference(a, b) {
   return count ? total / count : null;
 }
 
+/**
+ * Mean perceived luminance of a capture, over the same area the difference is
+ * measured on. This is the number that says which way round the scheme went: a
+ * dark capture has to be darker than its light twin, not merely different.
+ */
+function meanLuminance(image) {
+  const top = Math.floor(image.height * 0.1);
+  let total = 0;
+  let count = 0;
+  for (let y = top; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const at = (y * image.width + x) * image.channels;
+      total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
+      count++;
+    }
+  }
+  return count ? total / count : null;
+}
+
+/**
+ * The difference floor and the darkness floor answer different questions, and a
+ * screen can pass the first while failing the second. Verify Your Email did
+ * exactly that at 456c5e5: it stayed on the static light palette, so its dark
+ * capture was the same light surface with one placeholder flipped to near-white
+ * - a mean absolute difference of 6.4, over this floor and visibly wrong. A dark
+ * capture has to be darker than its light one by enough to mean the surface
+ * changed, not just one label.
+ */
 const SCHEME_MAD_FLOOR = 2;
+const SCHEME_LUMINANCE_DROP = 40;
 
 if (listScreens) {
   for (const screen of manifest.screens) {
@@ -225,11 +254,12 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     const darkFile = `${screen}-${locale}-dark.png`;
     if (!manifest.schemes.includes('light') || !manifest.schemes.includes('dark')) continue;
     let mad = null;
+    let light = null;
+    let dark = null;
     try {
-      mad = meanAbsDifference(
-        decodePng(readFileSync(join(dir, lightFile))),
-        decodePng(readFileSync(join(dir, darkFile))),
-      );
+      light = decodePng(readFileSync(join(dir, lightFile)));
+      dark = decodePng(readFileSync(join(dir, darkFile)));
+      mad = meanAbsDifference(light, dark);
     } catch (error) {
       schemeFailed.push(`${screen} ${locale}: could not compare (${error.message})`);
       continue;
@@ -242,6 +272,15 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       schemeFailed.push(
         `${screen} ${locale}: light and dark are the same pixels (mean abs difference ${mad.toFixed(2)} < ${SCHEME_MAD_FLOOR}) - the screen ignores the device scheme`,
       );
+      continue;
+    }
+    const lightLuminance = meanLuminance(light);
+    const darkLuminance = meanLuminance(dark);
+    if (lightLuminance !== null && darkLuminance !== null
+      && lightLuminance - darkLuminance < SCHEME_LUMINANCE_DROP) {
+      schemeFailed.push(
+        `${screen} ${locale}: the dark capture is not darker (luminance ${darkLuminance.toFixed(1)} against ${lightLuminance.toFixed(1)} in light, a drop of ${(lightLuminance - darkLuminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the surface ignores the device scheme even though the text moved`,
+      );
     }
   }
 }
@@ -250,6 +289,6 @@ if (schemeFailed.length) {
   for (const line of schemeFailed) console.error(`  ${line}`);
   process.exit(1);
 }
-console.log('scheme: every light/dark pair differs below the status bar');
+console.log('scheme: every light/dark pair differs below the status bar, and every dark capture is darker');
 
 console.log('\nall expected captures present, one distinct image per screen');
