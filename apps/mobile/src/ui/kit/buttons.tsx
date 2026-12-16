@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Text } from '../text';
@@ -11,9 +10,6 @@ type Common = {
   disabled?: boolean;
   loading?: boolean;
   testID?: string;
-  /** §11: where a brand is named, its mark is drawn. A slot, so the kit
-   *  imports no icon font and buttons without one render as before. */
-  leadingIcon?: ReactNode;
 };
 
 /**
@@ -27,16 +23,16 @@ type Common = {
  * `accessibilityState` says so, which is what makes the state assertable in a
  * render test instead of only visible on a device.
  */
-function Label({ title, loading, tone, leadingIcon }: { title: string; loading?: boolean; tone: string; leadingIcon?: ReactNode }) {
+function Label({ title, loading, tone }: { title: string; loading?: boolean; tone: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-      {loading ? <ActivityIndicator size="small" color={tone} /> : (leadingIcon ?? null)}
+      {loading ? <ActivityIndicator size="small" color={tone} /> : null}
       <Text style={{ ...typeStyle('button'), color: tone }}>{title}</Text>
     </View>
   );
 }
 
-export function PrimaryButton({ title, onPress, disabled = false, loading = false, testID, leadingIcon }: Common) {
+export function PrimaryButton({ title, onPress, disabled = false, loading = false, testID }: Common) {
   const theme = useTheme();
   const inert = disabled || loading;
   return (
@@ -64,13 +60,12 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
         title={title}
         loading={loading}
         tone={inert ? theme.color.subtleForeground : theme.color.primaryForeground}
-        leadingIcon={leadingIcon}
       />
     </Pressable>
   );
 }
 
-export function GhostButton({ title, onPress, disabled = false, loading = false, testID, leadingIcon }: Common) {
+export function GhostButton({ title, onPress, disabled = false, loading = false, testID }: Common) {
   const theme = useTheme();
   const inert = disabled || loading;
   return (
@@ -90,12 +85,12 @@ export function GhostButton({ title, onPress, disabled = false, loading = false,
         opacity: inert ? 0.6 : 1,
       })}
     >
-      <Label title={title} loading={loading} tone={theme.color.foreground} leadingIcon={leadingIcon} />
+      <Label title={title} loading={loading} tone={theme.color.foreground} />
     </Pressable>
   );
 }
 
-export function OutlineButton({ title, onPress, disabled = false, loading = false, testID, leadingIcon }: Common) {
+export function OutlineButton({ title, onPress, disabled = false, loading = false, testID }: Common) {
   const theme = useTheme();
   const inert = disabled || loading;
   return (
@@ -117,12 +112,12 @@ export function OutlineButton({ title, onPress, disabled = false, loading = fals
         opacity: inert ? 0.6 : 1,
       })}
     >
-      <Label title={title} loading={loading} tone={theme.color.primaryText} leadingIcon={leadingIcon} />
+      <Label title={title} loading={loading} tone={theme.color.primaryText} />
     </Pressable>
   );
 }
 
-export function DestructiveButton({ title, onPress, disabled = false, loading = false, testID, leadingIcon }: Common) {
+export function DestructiveButton({ title, onPress, disabled = false, loading = false, testID }: Common) {
   const theme = useTheme();
   const inert = disabled || loading;
   return (
@@ -144,7 +139,7 @@ export function DestructiveButton({ title, onPress, disabled = false, loading = 
         opacity: pressed || inert ? 0.8 : 1,
       })}
     >
-      <Label title={title} loading={loading} tone={theme.color.destructive} leadingIcon={leadingIcon} />
+      <Label title={title} loading={loading} tone={theme.color.destructive} />
     </Pressable>
   );
 }
