@@ -68,3 +68,4 @@ export type SetMeasurements = Pick<
 >;
 
 export * from './errors';
+export * from './locales';

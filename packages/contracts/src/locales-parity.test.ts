@@ -8,6 +8,8 @@ import { linkedProvidersAr } from './profile/locales/ar';
 import { linkedProvidersEn } from './profile/locales/en';
 import { historyAr } from './history/locales/ar';
 import { historyEn } from './history/locales/en';
+import { workoutsAr } from './workout/locales/ar';
+import { workoutsEn } from './workout/locales/en';
 
 /**
  * Every module's copy ships in two languages, and the pair must carry the same
@@ -27,6 +29,7 @@ describe('module copy parity', () => {
     ['entitlements upgrade prompt', upgradePromptEn, upgradePromptAr],
     ['profile linked providers', linkedProvidersEn, linkedProvidersAr],
     ['history', historyEn, historyAr],
+    ['workouts', workoutsEn, workoutsAr],
   ])('%s carries identical keys in en and ar', (_name, en, ar) => {
     expect(keys(ar).sort()).toEqual(keys(en).sort());
   });
@@ -37,5 +40,7 @@ describe('module copy parity', () => {
     expect(historyAr.list.title).not.toBe(historyEn.list.title);
     expect(linkedProvidersAr.title).not.toBe(linkedProvidersEn.title);
     expect(profileSignOutAr.title).not.toBe(authEn.title);
+    expect(workoutsAr.workout.title).not.toBe(workoutsEn.workout.title);
+    expect(workoutsAr.errors.saveError).not.toBe(workoutsEn.errors.saveError);
   });
 });

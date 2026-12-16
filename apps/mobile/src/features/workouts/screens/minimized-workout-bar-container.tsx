@@ -4,8 +4,7 @@ import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { WorkoutRepository } from '../lib/repository';
 import type { Workout } from '../types';
-import { workoutsAr } from '../locales/ar';
-import { workoutsEn } from '../locales/en';
+import { workoutsAr, workoutsEn } from '@avuny/workout-contracts';
 
 /**
  * Minimized bar container mounted by the tabs layout: reads the

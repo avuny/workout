@@ -13,8 +13,7 @@ import { parseWeightInput } from '../lib/units';
 import { canAddExercise } from '../lib/workout-logic';
 import { useEffectiveEntitlements } from '../../../entitlements';
 import { workoutErrorMessage } from '../lib/error-copy';
-import { workoutsAr } from '../locales/ar';
-import { workoutsEn } from '../locales/en';
+import { workoutsAr, workoutsEn } from '@avuny/workout-contracts';
 import type {
   Entitlements,
   Exercise,

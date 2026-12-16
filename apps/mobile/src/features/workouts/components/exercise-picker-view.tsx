@@ -7,15 +7,9 @@ import {
   View,
 } from 'react-native';
 import type { Exercise } from '../types';
+import type { ExercisePickerCopy } from '@avuny/workout-contracts';
 
-export interface ExercisePickerCopy {
-  title: string;
-  searchPlaceholder: string;
-  loading: string;
-  empty: string;
-  custom: string;
-  close: string;
-}
+export type { ExercisePickerCopy };
 
 export interface ExercisePickerViewProps {
   copy: ExercisePickerCopy;

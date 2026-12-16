@@ -16,33 +16,9 @@ import type {
   WorkoutDetail,
   WorkoutSet,
 } from '../types';
+import type { WorkoutCopy } from '@avuny/workout-contracts';
 
-export interface WorkoutCopy {
-  title: string;
-  loading: string;
-  empty: string;
-  start: string;
-  addExercise: string;
-  addSet: string;
-  remove: string;
-  moveUp: string;
-  moveDown: string;
-  complete: string;
-  completed: string;
-  finish: string;
-  discard: string;
-  discardConfirm: string;
-  discardYes: string;
-  discardNo: string;
-  rest: string;
-  skipRest: string;
-  previous: string;
-  weightKg: string;
-  weightLb: string;
-  reps: string;
-  durationSeconds: string;
-  distanceMeters: string;
-}
+export type { WorkoutCopy };
 
 export interface WorkoutViewProps {
   copy: WorkoutCopy;
