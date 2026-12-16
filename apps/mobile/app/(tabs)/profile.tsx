@@ -10,6 +10,7 @@ import {
   type LocalSession,
 } from '../../src/features/auth';
 import { useLocale } from '../../src/i18n';
+import { expoOnboardingStore, resetOnboarding } from '../../src/features/onboarding';
 import {
   LinkedProvidersSection,
   linkedProvidersAr,
@@ -73,6 +74,20 @@ export default function ProfileScreen() {
         </Pressable>
       ) : null}
       {session ? <LinkedProvidersSection copy={providersCopy} token={token} /> : null}
+      {/* The other half of F2 (issue 109): onboarding is shown once, and this is how
+          it is reachable again afterwards. The label is English in both locales
+          because the app has no translated copy yet - recorded on the U6 pull request. */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => {
+          void (async () => {
+            await resetOnboarding(await expoOnboardingStore());
+            router.push('/onboarding/train');
+          })();
+        }}
+      >
+        <Text>Show onboarding again</Text>
+      </Pressable>
       <Text>{copy.hint}</Text>
       {confirmingSignOut ? (
         <View>
