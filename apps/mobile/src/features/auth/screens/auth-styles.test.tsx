@@ -25,15 +25,94 @@ vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }), useLocalSearchParams: () => ({}) }));
-vi.mock('react-native', () => ({
-  View: 'div',
-  Text: 'span',
-  TextInput: 'input',
-  Pressable: ({ onPress, className, style, children }: { onPress?: () => void; className?: string; style?: never; children?: unknown }) => (
-    <button className={className} onClick={onPress} style={style}>{children as never}</button>
-  ),
-  StyleSheet: { create: (styles: unknown) => styles },
-}));
+vi.mock('react-native', () => {
+  // Flattened, because the app's Text/View merge className-derived style with
+  // the style prop into an array and react-dom cannot set an array as style.
+  const flatten = (style: unknown): Record<string, unknown> | undefined => {
+    if (!style) return undefined;
+    if (Array.isArray(style)) return Object.assign({}, ...style.map(flatten));
+    return style as Record<string, unknown>;
+  };
+  return {
+    View: ({
+      style,
+      className,
+      children,
+      testID,
+      ...rest
+    }: {
+      style?: unknown;
+      className?: string;
+      children?: unknown;
+      testID?: string;
+    }) => (
+      <div className={className} data-testid={testID} data-style={JSON.stringify(flatten(style))} {...(rest as object)}>
+        {children as never}
+      </div>
+    ),
+    Text: ({
+      style,
+      className,
+      children,
+      accessibilityRole,
+      ...rest
+    }: {
+      style?: unknown;
+      className?: string;
+      children?: unknown;
+      accessibilityRole?: string;
+    }) => (
+      <span className={className} role={accessibilityRole} data-style={JSON.stringify(flatten(style))} {...(rest as object)}>
+        {children as never}
+      </span>
+    ),
+    Image: ({ accessibilityLabel }: { accessibilityLabel?: string }) => <span aria-label={accessibilityLabel} />,
+    ActivityIndicator: () => <span data-testid="spinner" />,
+    TextInput: ({ style, className, accessibilityLabel, onChangeText, ...rest }: {
+      style?: unknown;
+      className?: string;
+      accessibilityLabel?: string;
+      onChangeText?: (text: string) => void;
+    }) => (
+      <input
+        className={className}
+        aria-label={accessibilityLabel}
+        data-style={JSON.stringify(flatten(style))}
+        onChange={(event) => onChangeText?.(event.target.value)}
+        {...(rest as object)}
+      />
+    ),
+    Pressable: ({
+      onPress,
+      className,
+      style,
+      children,
+      testID,
+      ...rest
+    }: {
+      onPress?: () => void;
+      className?: string;
+      style?: unknown;
+      children?: unknown;
+      testID?: string;
+    }) => (
+      <button
+        className={className}
+        data-testid={testID}
+        onClick={onPress}
+        data-style={JSON.stringify(
+          typeof style === 'function'
+            ? (style as (s: { pressed: boolean }) => unknown)({ pressed: false })
+            : flatten(style),
+        )}
+        {...(rest as object)}
+      >
+        {children as never}
+      </button>
+    ),
+    StyleSheet: { create: (styles: unknown) => styles },
+  };
+});
 vi.mock('../lib/session', () => ({
   expoSecureTokenStore: async () => ({ get: async () => 'token-1' }),
   loadLocalSession: async () => null,
@@ -87,53 +166,18 @@ describe('auth screens use the house style (#43)', () => {
     }
   });
 
-  it('lays the sign-in screen out on the class layer with the shared spacing and heading size', async () => {
+  it('builds the sign-in screen from the design kit instead of the legacy auth styles', async () => {
     render(<SignInScreen />);
-    const [heading, buttonLabel] = await screen.findAllByText('Sign in');
-    expect(heading.className).toContain('text-2xl');
-    expect(heading.className).toContain('font-bold');
-    expect(heading.className).toContain('text-foreground');
-    expect(heading.getAttribute('style')).toBeNull();
-
-    const container = heading.parentElement as HTMLElement;
-    expect(container.className).toContain('flex-1');
-    expect(container.className).toContain('bg-background');
-    expect(container.className).toContain('p-6');
-    expect(container.className).toContain('gap-3');
-    expect(container.getAttribute('style')).toBeNull();
-
-    for (const placeholder of ['Email or username', 'Password']) {
-      const input = screen.getByPlaceholderText(placeholder);
-      expect(input.className).toContain('border-b');
-      expect(input.className).toContain('border-muted-foreground');
-      expect(input.className).toContain('py-2');
-      expect(input.className).toContain('text-sm');
-      expect(input.className).toContain('text-foreground');
-      expect(input.getAttribute('style')).toBeNull();
-    }
-
-    expect(buttonLabel.className).toContain('text-[17px]');
-    expect(buttonLabel.className).toContain('font-semibold');
-    expect(buttonLabel.className).toContain('text-foreground');
-    const button = buttonLabel.parentElement as HTMLElement;
-    expect(button.className).toContain('items-center');
-    expect(button.className).toContain('py-3');
-    expect(button.getAttribute('style')).toBeNull();
-
-    for (const label of ['Forgot password', 'Create account', 'Use without an account']) {
-      const linkLabel = screen.getByText(label);
-      expect(linkLabel.className).toContain('text-sm');
-      expect(linkLabel.className).toContain('text-muted-foreground');
-      expect(linkLabel.getAttribute('style')).toBeNull();
-      const link = linkLabel.parentElement as HTMLElement;
-      expect(link.className).toContain('items-center');
-      expect(link.className).toContain('py-2');
-      expect(link.getAttribute('style')).toBeNull();
-    }
-
-    const body = screen.getByText(/Without an account everything stays/);
-    expect(body.className).toContain('text-sm');
-    expect(body.className).toContain('text-muted-foreground');
-    expect(body.getAttribute('style')).toBeNull();
+    // #105 replaced the class-layer layout with the mockup's: the screen now
+    // composes the kit, so the guard that matters is that the kit is what it
+    // renders through, not which class strings it carries. Its full structure,
+    // its behaviours and its failure paths are asserted in
+    // sign-in-screen.test.tsx; this keeps the house-style guard honest by
+    // failing if the screen falls back to bare text.
+    expect(await screen.findByTestId('login-hero')).toBeDefined();
+    expect(screen.getByTestId('login-segments')).toBeDefined();
+    expect(screen.getByText('Welcome Back')).toBeDefined();
+    const field = screen.getByLabelText('Email or Username');
+    expect(JSON.parse(field.dataset.style as string).height).toBe(44);
   });
 });
