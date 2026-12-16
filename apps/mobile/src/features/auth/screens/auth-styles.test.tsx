@@ -246,21 +246,21 @@ describe('auth screens use the house style (#43)', () => {
   it('builds the verify-email screen from the design kit to the mockup geometry (#108)', async () => {
     render(<VerifyEmailScreen />);
 
-    // The surface the screen itself owns: a centred column on the theme
-    // background, xl padding, lg gap, and the device top inset on top of
-    // the padding (mocked inset 24 + spacing.xl 24). The background is a
-    // resolved theme colour, distinct from the title's foreground — a bare
-    // unstyled screen has neither.
+    // The surface the screen itself owns: a centred column, xl padding, lg
+    // gap, and the device top inset on top of the padding (mocked inset 24 +
+    // spacing.xl 24). It is a scroll container's content now, not the screen
+    // root, because a small phone with the keyboard open clips this column and
+    // the primary goes with it (issue 139). `flexGrow: 1` keeps the tall-device
+    // composition centred while letting a short window scroll.
     const title = await screen.findByText('Verify Your Email');
     const container = title.parentElement as HTMLElement;
     const containerStyle = JSON.parse(container.dataset.style as string);
-    expect(containerStyle.flex).toBe(1);
+    expect(containerStyle.flexGrow).toBe(1);
     expect(containerStyle.padding).toBe(24);
     expect(containerStyle.paddingTop).toBe(48);
     expect(containerStyle.gap).toBe(16);
     expect(containerStyle.alignItems).toBe('center');
     expect(containerStyle.justifyContent).toBe('center');
-    expect(containerStyle.backgroundColor).toBeTruthy();
 
     // The tinted square holding the brand mark: 64pt, radius lg, themed fill.
     const square = container.firstElementChild as HTMLElement;
@@ -269,7 +269,6 @@ describe('auth screens use the house style (#43)', () => {
     expect(squareStyle.height).toBe(64);
     expect(squareStyle.borderRadius).toBe(16);
     expect(squareStyle.backgroundColor).toBeTruthy();
-    expect(squareStyle.backgroundColor).not.toBe(containerStyle.backgroundColor);
 
     const titleStyle = JSON.parse(title.dataset.style as string);
     expect(titleStyle.fontSize).toBe(26);

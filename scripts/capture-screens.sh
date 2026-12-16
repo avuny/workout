@@ -246,6 +246,13 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       exit 1
     fi
     echo "capture $id: filled state saved (the typed text is in the field nodes)"
+    # The keyboard outlives the screen: the next deep link lands with the IME
+    # still up, and on a small device the next screen's first field is under it,
+    # so the tap that should focus the field hits the keyboard instead. That is
+    # how the small leg failed on 2026-12-16. ESC closes the IME without
+    # navigating, which BACK would do.
+    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    sleep "$FILL_SETTLE"
   fi
 done 3< /tmp/screens.txt
 

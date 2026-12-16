@@ -32,7 +32,7 @@ vi.mock('react-native', async () => {
   const React = await import('react');
   type AnyProps = Record<string, unknown> & { style?: unknown; children?: unknown };
   const box = (tag: 'div' | 'span') =>
-    ({ style, children, ...rest }: AnyProps) => {
+    ({ style, contentContainerStyle, children, ...rest }: AnyProps & { contentContainerStyle?: unknown }) => {
       const Tag = tag;
       const { accessibilityRole, accessibilityLabel, testID, ...domRest } = rest as Record<
         string,
@@ -41,6 +41,7 @@ vi.mock('react-native', async () => {
       return (
         <Tag
           data-style={JSON.stringify(style)}
+          data-content-style={JSON.stringify(contentContainerStyle)}
           data-testid={testID as string}
           data-role={accessibilityRole as string}
           aria-label={accessibilityLabel as string}
@@ -53,6 +54,10 @@ vi.mock('react-native', async () => {
   return {
     View: box('div'),
     Text: box('span'),
+    // The screen scrolls so a small phone can still see the boxes and the
+    // primary with the keyboard open (issue 139). The mock renders it as a
+    // plain container: what matters in jsdom is that the children are there.
+    ScrollView: box('div'),
     Image: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (
       <span aria-label={accessibilityLabel} data-testid="brand-mark-image" />
     ),
@@ -182,6 +187,26 @@ describe('verify-email screen (#108)', () => {
     expect((screen.getByTestId('verify-submit') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId('verify-continue') as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId('verify-resend') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('scrolls, so the boxes and the primary survive a keyboard that eats the screen (issue 139)', () => {
+    // The failure this pins: on a 320x640 device the code boxes and the
+    // primary sat under the on-screen keyboard, and the capture leg proved it
+    // by failing to focus the field. A centred non-scrolling column cannot
+    // recover from that - it clips instead. The screen must scroll, and a tap
+    // on Verify while the keyboard is up must land on the button rather than
+    // only dismissing the keyboard, which is what keyboardShouldPersistTaps
+    // buys.
+    setParams();
+    render(<VerifyEmailScreen />);
+    const scroll = screen.getByTestId('verify-scroll');
+    expect(scroll.getAttribute('keyboardShouldPersistTaps')).toBe('handled');
+    // The container grows to fill a tall screen (so the composition is
+    // unchanged there) and is centred while it does.
+    expect(JSON.parse(scroll.getAttribute('data-style') ?? '{}').flex).toBe(1);
+    const container = JSON.parse(scroll.getAttribute('data-content-style') ?? '{}');
+    expect(container.flexGrow).toBe(1);
+    expect(container.justifyContent).toBe('center');
   });
 
   it('says honestly when no code was sent', () => {
