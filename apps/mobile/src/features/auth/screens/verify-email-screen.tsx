@@ -1,89 +1,220 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Pressable, View } from 'react-native';
 
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
+import { BrandMark, GhostButton, OtpField, PrimaryButton } from '../../../ui/kit';
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
 
 /**
- * Email OTP entry (books verify-otp pattern: countdown-gated resend).
- * Verification never blocks local use: "Continue to app" always available.
+ * Verify Your Email (U5, issue 108, mockup brief on the issue): the centred
+ * tinted square holding the kit `BrandMark` (the mockup's blank square is
+ * the designer's placeholder for it, not a blank to reproduce), the display
+ * title, the subtitle naming the address the code went to, the kit
+ * `OtpField`, a filled primary Verify, the muted resend countdown, and a
+ * full-width ghost Continue to App.
  *
- * Fourth screen on the uniwind class layer (#65 screen migration): every style
- * below is a class string naming a semantic role (`bg-background`,
- * `text-foreground`, `text-muted-foreground`, `border-muted-foreground`), and
- * the spacing/type values are the exact ones `authStyles` carried
- * (p-6 = spacing.xl, gap-3 = spacing.md, py-2 = spacing.sm, py-3 =
- * spacing.md, text-2xl = type.heading, text-sm = type.body,
- * text-[17px] = type.title), so this is a layer migration, not a redesign.
+ * Colour path: kit composition only — every colour through `useTheme()`,
+ * every size through `typeStyle()` or the kit's own geometry. No palette
+ * class, no raw colour, no class layer inside this screen.
  *
- * It was the last screen on the static light palette, and the captures showed
- * what that cost: in the dark leg the surface stayed light and only the
- * placeholder text flipped to near-white, so it read as blank. The class layer
- * follows the resolved variant, which is the fix.
+ * Two behaviours worth knowing when reading this:
+ * - The resend countdown is derived from the server's `resendAvailableAt`
+ *   instant, never from a decrementing counter, so backgrounding the app
+ *   cannot stretch or lose it: the tick recomputes from the clock, and
+ *   returning to the foreground recomputes immediately.
+ * - "Continue to App" is present but disabled until verification has
+ *   succeeded, per the brief. That is a deliberate change from the old
+ *   screen, where continuing was always available; the session itself is
+ *   still issued at registration, so this gates the button, not local data.
+ *
+ * The address is live state: sign-up passes it as the `email` param when it
+ * routes here. Until that lands (U3 owns the sign-up screen), the subtitle
+ * names "your email" rather than inventing an address.
  */
 export default function VerifyEmailScreen() {
   const router = useRouter();
-  const params = useLocalSearchParams<{ challengeId?: string; emailSent?: string; resendAvailableAt?: string }>();
+  const theme = useTheme();
+  const topPadding = useTopInsetPadding();
+  const params = useLocalSearchParams<{
+    challengeId?: string;
+    email?: string;
+    emailSent?: string;
+    resendAvailableAt?: string;
+  }>();
   const [challengeId, setChallengeId] = useState(params.challengeId ?? '');
   const [emailSent, setEmailSent] = useState(params.emailSent === '1');
   const [resendAt, setResendAt] = useState(params.resendAvailableAt ?? '');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const topPadding = useTopInsetPadding();
 
-  useEffect(() => {
-    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((new Date(resendAt).getTime() - Date.now()) / 1000)));
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
+  const tick = useCallback(() => {
+    const target = new Date(resendAt).getTime();
+    setSecondsLeft(
+      Number.isNaN(target) ? 0 : Math.max(0, Math.ceil((target - Date.now()) / 1000)),
+    );
   }, [resendAt]);
 
+  useEffect(() => {
+    tick();
+    const id = setInterval(tick, 1000);
+    // A backgrounded app's interval is throttled or paused; the countdown
+    // survives because it is recomputed from the stored instant on return,
+    // not resumed from wherever the counter stopped.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') tick();
+    });
+    return () => {
+      clearInterval(id);
+      subscription.remove();
+    };
+  }, [tick]);
+
   async function onVerify() {
-    setBusy(true); setError(null);
+    setBusy(true);
+    setError(null);
     const tokens = await expoSecureTokenStore();
     const token = await tokens.get();
-    if (!token) { setBusy(false); router.replace('/sign-in'); return; }
+    if (!token) {
+      setBusy(false);
+      router.replace('/sign-in');
+      return;
+    }
     const result = await verifyEmailOtp(token, challengeId, code.trim());
     setBusy(false);
-    if (!result.ok) { setError(result.message); return; }
-    router.replace('/(tabs)/workout');
+    if (!result.ok) {
+      // Wrong or expired: the typed digits stay put so one digit can be
+      // corrected instead of retyping the whole code.
+      setError(result.message);
+      return;
+    }
+    setVerified(true);
   }
 
   async function onResend() {
-    setBusy(true); setError(null);
+    if (secondsLeft > 0) return;
+    setBusy(true);
+    setError(null);
     const tokens = await expoSecureTokenStore();
     const token = await tokens.get();
-    if (!token) { setBusy(false); router.replace('/sign-in'); return; }
+    if (!token) {
+      setBusy(false);
+      router.replace('/sign-in');
+      return;
+    }
     const result = await resendEmailOtp(token);
     setBusy(false);
-    if (!result.ok) { setError(result.message); return; }
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
     setChallengeId(result.data.otp.challengeId);
     setEmailSent(result.data.verificationEmailSent);
     setResendAt(result.data.otp.resendAvailableAt);
   }
 
+  const countdown = `${String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:${String(
+    secondsLeft % 60,
+  ).padStart(2, '0')}`;
+  const resendDisabled = busy || secondsLeft > 0;
+
   return (
-    <View className="flex-1 gap-3 bg-background p-6" style={topPadding}>
-      <Text className="text-2xl font-bold text-foreground">Verify your email</Text>
-      {emailSent
-        ? <Text className="text-sm text-muted-foreground">We sent a 6-digit code to your email.</Text>
-        : <Text className="text-sm text-muted-foreground">Email delivery is not configured yet, so no code was sent. You can verify later from Profile.</Text>}
-      <TextInput accessibilityLabel="Verification code" className="border-b border-muted-foreground py-2 text-sm text-foreground"
-        keyboardType="number-pad" maxLength={6} onChangeText={setCode} placeholder="6-digit code" value={code} />
-      {error ? <Text accessibilityRole="alert" className="text-sm font-semibold text-foreground">{error}</Text> : null}
-      <Pressable accessibilityRole="button" className="items-center py-3" disabled={busy || code.trim().length !== 6} onPress={onVerify}>
-        <Text className="text-[17px] font-semibold text-foreground">{busy ? 'Verifying…' : 'Verify'}</Text>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.color.background,
+        padding: theme.spacing.xl,
+        paddingTop: topPadding.paddingTop,
+        gap: theme.spacing.lg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: theme.radius.lg,
+          backgroundColor: theme.color.primaryTint,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <BrandMark size={40} />
+      </View>
+
+      <Text
+        style={{ ...typeStyle('title'), color: theme.color.foreground, textAlign: 'center' }}
+      >
+        Verify Your Email
+      </Text>
+
+      <Text
+        style={{ ...typeStyle('body'), color: theme.color.mutedForeground, textAlign: 'center' }}
+      >
+        {emailSent
+          ? `We sent a 6-digit verification code to ${params.email ?? 'your email'}`
+          : 'Email delivery is not configured yet, so no code was sent. You can verify later from Profile.'}
+      </Text>
+
+      <OtpField value={code} onChange={setCode} testID="verify-otp" />
+
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typeStyle('meta'), color: theme.color.destructive, textAlign: 'center' }}
+        >
+          {error}
+        </Text>
+      ) : null}
+
+      {verified ? (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typeStyle('meta'), color: theme.color.success, textAlign: 'center' }}
+        >
+          Email verified.
+        </Text>
+      ) : null}
+
+      <View style={{ alignSelf: 'stretch' }}>
+        <PrimaryButton
+          title={busy ? 'Verifying…' : 'Verify'}
+          onPress={onVerify}
+          disabled={busy || verified || code.trim().length !== 6}
+          loading={busy}
+          testID="verify-submit"
+        />
+      </View>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: resendDisabled }}
+        disabled={resendDisabled}
+        onPress={onResend}
+        testID="verify-resend"
+        style={{ paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md }}
+      >
+        <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>
+          {secondsLeft > 0 ? `Resend Code (${countdown})` : 'Resend Code'}
+        </Text>
       </Pressable>
-      <Pressable accessibilityRole="button" className="items-center py-2" disabled={busy || secondsLeft > 0} onPress={onResend}>
-        <Text className="text-sm text-muted-foreground">{secondsLeft > 0 ? `Resend code in ${secondsLeft}s` : 'Resend code'}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" className="items-center py-2" onPress={() => router.replace('/(tabs)/workout')}>
-        <Text className="text-sm text-muted-foreground">Continue to app</Text>
-      </Pressable>
+
+      <View style={{ alignSelf: 'stretch' }}>
+        <GhostButton
+          title="Continue to App"
+          onPress={() => router.replace('/(tabs)/workout')}
+          disabled={!verified}
+          testID="verify-continue"
+        />
+      </View>
     </View>
   );
 }
