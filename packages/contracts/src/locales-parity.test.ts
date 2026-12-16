@@ -6,6 +6,8 @@ import { upgradePromptAr } from './entitlements/locales/ar';
 import { upgradePromptEn } from './entitlements/locales/en';
 import { linkedProvidersAr } from './profile/locales/ar';
 import { linkedProvidersEn } from './profile/locales/en';
+import { historyAr } from './history/locales/ar';
+import { historyEn } from './history/locales/en';
 
 /**
  * Every module's copy ships in two languages, and the pair must carry the same
@@ -24,7 +26,16 @@ describe('module copy parity', () => {
     ['auth profile sign-out', authEn, profileSignOutAr],
     ['entitlements upgrade prompt', upgradePromptEn, upgradePromptAr],
     ['profile linked providers', linkedProvidersEn, linkedProvidersAr],
+    ['history', historyEn, historyAr],
   ])('%s carries identical keys in en and ar', (_name, en, ar) => {
     expect(keys(ar).sort()).toEqual(keys(en).sort());
+  });
+
+  it('the Arabic copy is actually Arabic, not a copy of the English', () => {
+    // The key-parity check passes when both files are English, which is the
+    // failure a translation stub leaves behind.
+    expect(historyAr.list.title).not.toBe(historyEn.list.title);
+    expect(linkedProvidersAr.title).not.toBe(linkedProvidersEn.title);
+    expect(profileSignOutAr.title).not.toBe(authEn.title);
   });
 });

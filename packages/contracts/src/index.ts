@@ -12,3 +12,5 @@ export * from './admin-plans';
 export * from './admin-overrides';
 export * from './sync';
 export * from './profile';
+
+export * from './history';

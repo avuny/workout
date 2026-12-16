@@ -1,5 +1,5 @@
-import type { HistoryDetailCopy } from '../components/history-detail-view';
-import type { HistoryListCopy } from '../components/history-list-view';
+import type { HistoryDetailCopy } from './copy';
+import type { HistoryListCopy } from './copy';
 
 /** Arabic strings; identical keys to `en.ts` (en/ar parity). */
 export const historyAr: {
