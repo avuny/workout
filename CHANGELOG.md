@@ -9,6 +9,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- Sign Up screen rebuilt to the mockup from the design kit: hero band
+  with "Create Your Account", Log In / Sign Up segments, labelled
+  fields with icons, placeholders and a password reveal, a live
+  "Minimum 8 characters" rule, one filled Create Account action, and
+  Google/Apple with their brand marks. Duplicate email or username
+  errors now land on the field that owns them.
 - Verify Your Email screen rebuilt to the mockup from the design kit:
   brand mark in the tinted square, six-box code field, filled Verify
   and ghost Continue to App (disabled until verification succeeds),

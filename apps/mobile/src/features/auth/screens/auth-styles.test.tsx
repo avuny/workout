@@ -9,12 +9,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 /**
  * #43: the auth screens had no styles at all. These assertions are the guard
  * that they keep the house style, so a refactor cannot quietly drop it back
- * to bare text. Sign-up is the first screen on the uniwind class layer (#65
- * screen migration): its guard now pins the semantic-role class strings
- * carrying the same spacing/type values `authStyles` had (p-6 = spacing.xl,
- * gap-3 = spacing.md, text-2xl = type.heading), and that no inline style
- * sneaks back in. Sign-in is the second screen on the layer (#65, named by
- * agent-011), guarded the same way. Forgot Password (#107, U4) is the first
+ * to bare text. Sign-up was the first screen on the uniwind class layer
+ * (#65 screen migration) and is now rebuilt on the design kit (#106, U3):
+ * its guard pins the kit geometry the mockup names (44pt fields with the
+ * §11 leading icon inside, 48pt pill primary, demoted provider pair)
+ * instead of class strings. Sign-in followed the same path (#65, then
+ * #105). Forgot Password (#107, U4) is the first
  * screen rebuilt on the design kit: its guard pins the kit geometry the
  * mockup names (title 26/800, 44pt field, 48pt pill primary, muted 15/600
  * link) instead of class strings. Verify Your Email (#108, U5) is the second
@@ -33,6 +33,9 @@ vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeM
 vi.mock('../../db/client', () => ({ getLocalDb: async () => ({}) }));
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
+vi.mock('@expo/vector-icons/Ionicons', () => ({
+  default: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
+}));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }), useLocalSearchParams: () => ({}) }));
 // The screens take their top inset from the device; the guard pins that the
 // inset is applied, so the mock returns a fixed one (24 + spacing.xl = 48).
@@ -177,29 +180,43 @@ const { default: VerifyEmailScreen } = await import('../../../../app/(auth)/veri
 afterEach(() => cleanup());
 
 describe('auth screens use the house style (#43)', () => {
-  it('lays the sign-up screen out on the class layer with the shared spacing and heading size', async () => {
+  it('builds the sign-up screen from the design kit to the mockup geometry (#106)', () => {
     render(<SignUpScreen />);
-    const heading = await screen.findByText('Create account');
-    expect(heading.className).toContain('text-2xl');
-    expect(heading.className).toContain('font-bold');
-    expect(heading.className).toContain('text-foreground');
-    expect(heading.getAttribute('style')).toBeNull();
+    // #106 replaced the class-layer layout with the mockup's, the same move
+    // #105/#107/#108 made: the guard pins the kit structure and geometry
+    // instead of class strings the kit cannot emit. Full behaviour is in
+    // sign-up-screen.test.tsx.
+    expect(screen.getByTestId('signup-hero')).toBeDefined();
+    expect(screen.getByTestId('signup-segments')).toBeDefined();
+    expect(screen.getByText('Create Your Account')).toBeDefined();
+    expect(screen.getByText('Start building your stronger self.')).toBeDefined();
 
-    const container = heading.parentElement as HTMLElement;
-    expect(container.className).toContain('flex-1');
-    expect(container.className).toContain('bg-background');
-    expect(container.className).toContain('p-6');
-    expect(container.className).toContain('gap-3');
-    // The one inline style allowed on these screens: the device's top inset,
-    // because the fixed p-6 cannot know it and the title sat under the clock.
-    expect(JSON.parse(container.dataset.style as string)).toEqual({ paddingTop: 48 });
+    for (const label of ['Email address', 'Username', 'Password']) {
+      const field = screen.getByLabelText(label);
+      const fieldStyle = JSON.parse(field.dataset.style as string);
+      expect(fieldStyle.height).toBe(44);
+      expect(fieldStyle.borderRadius).toBe(12);
+      // §11.1: the leading icon is inside the field, so the text starts
+      // clear of it.
+      expect(fieldStyle.paddingLeft).toBe(44);
+    }
+    expect(screen.getByTestId('icon-mail-outline')).toBeDefined();
+    expect(screen.getByTestId('icon-logo-google')).toBeDefined();
+    expect(screen.getByTestId('icon-logo-apple')).toBeDefined();
 
-    for (const placeholder of ['Email', 'Username', 'Password (at least 8 characters)']) {
-      const input = screen.getByPlaceholderText(placeholder);
-      expect(input.className).toContain('border-b');
-      expect(input.className).toContain('border-muted-foreground');
-      expect(input.className).toContain('text-foreground');
-      expect(input.getAttribute('style')).toBeNull();
+    const submit = screen.getByTestId('signup-submit');
+    const submitStyle = JSON.parse(submit.dataset.style as string);
+    expect(submitStyle.height).toBe(48);
+    expect(submitStyle.borderRadius).toBe(999);
+    expect(submitStyle.backgroundColor).toBeTruthy();
+
+    // The provider pair is demoted below the one primary: ghost surfaces,
+    // a different fill from the filled primary (§11.2).
+    for (const testId of ['signup-google', 'signup-apple']) {
+      const providerStyle = JSON.parse(screen.getByTestId(testId).dataset.style as string);
+      expect(providerStyle.height).toBe(48);
+      expect(providerStyle.backgroundColor).toBeTruthy();
+      expect(providerStyle.backgroundColor).not.toBe(submitStyle.backgroundColor);
     }
   });
 
