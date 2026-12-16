@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -101,12 +102,12 @@ describe('the capture script captures every screen it lists', () => {
   it('produces one file per pre-auth screen, not one per cell', () => {
     const { exec, out } = run('en', 'light');
     exec();
-    expect(readdirSync(out).sort()).toEqual([
-      'forgot-password-en-light.png',
-      'sign-in-en-light.png',
-      'sign-up-en-light.png',
-      'verify-email-en-light.png',
-    ]);
+    // Derived from the manifest, so adding a screen cannot leave this asserting
+    // yesterday's set. One file per pre-auth screen, in this locale and scheme.
+    const preAuth: string[] = JSON.parse(
+      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+    ).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth).map((s: { id: string }) => s.id);
+    expect(readdirSync(out).sort()).toEqual(preAuth.map((id) => `${id}-en-light.png`).sort());
   });
 
   it('refuses to run without an APK instead of photographing the launcher', () => {

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
@@ -90,11 +90,18 @@ const DARK: [number, number, number] = [18, 20, 22];
 /** Distinct per screen/locale, and light and dark differ as they must. */
 function shade(screen: string, locale: string, scheme: string): [number, number, number] {
   const base = scheme === 'dark' ? DARK : LIGHT;
-  const offset = (SCREENS.indexOf(screen) * 2 + LOCALES.indexOf(locale)) % 8;
+  // A modulus larger than screens x locales, or two screens collide and the
+  // duplicate check fires on the fixture instead of on the thing under test.
+  const offset = (SCREENS.indexOf(screen) * 2 + LOCALES.indexOf(locale)) % 40;
   return [base[0] - offset, base[1] - offset, base[2] - offset];
 }
 
-const SCREENS = ['sign-in', 'sign-up', 'forgot-password', 'verify-email'];
+// Read from the manifest, not typed here: a screen added to the manifest is a
+// screen this gate must expect, and a hardcoded list silently stopped testing
+// the new ones the moment onboarding joined (#109).
+const SCREENS: string[] = JSON.parse(
+  readFileSync(join(REPO, 'apps/mobile/captures/manifest.json'), 'utf8'),
+).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth).map((s: { id: string }) => s.id);
 const LOCALES = ['en', 'ar'];
 const SCHEMES = ['light', 'dark'];
 
@@ -127,7 +134,7 @@ function gate(dir: string): { ok: boolean; out: string } {
 describe('the capture gate checks content, not just filenames', () => {
   it('passes sixteen distinct images', () => {
     const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c))));
-    expect(out).toContain('distinct images: 16 of 4 screens');
+    expect(out).toContain(`distinct images: ${SCREENS.length * 4} of ${SCREENS.length} screens`);
     expect(out).toContain('scheme: every light/dark pair differs');
     expect(ok).toBe(true);
   });
@@ -143,7 +150,7 @@ describe('the capture gate checks content, not just filenames', () => {
     // Duplicates spread across locales so no two files sit side by side.
     const { ok, out } = gate(dirWith((s) => png(s === 'sign-in' ? DARK : LIGHT)));
     expect(ok).toBe(false);
-    expect(out).toMatch(/DISTINCT IMAGES \d+ < SCREENS 4|DUPLICATE captures/);
+    expect(out).toMatch(new RegExp(`DISTINCT IMAGES \\d+ < SCREENS ${SCREENS.length}|DUPLICATE captures`));
   });
 
   it('fails when a screen renders the same pixels in both schemes', () => {

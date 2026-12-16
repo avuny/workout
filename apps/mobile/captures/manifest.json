@@ -30,6 +30,21 @@
       "requiresAuth": false
     },
     {
+      "id": "onboarding-train",
+      "deepLink": "workout://onboarding/train",
+      "requiresAuth": false
+    },
+    {
+      "id": "onboarding-track",
+      "deepLink": "workout://onboarding/track",
+      "requiresAuth": false
+    },
+    {
+      "id": "onboarding-progress",
+      "deepLink": "workout://onboarding/progress",
+      "requiresAuth": false
+    },
+    {
       "id": "workout",
       "deepLink": "workout://workout",
       "requiresAuth": true
