@@ -13,6 +13,11 @@ name: Android captures (en/ar, light/dark)
 # after the gate is on `main`.
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'API base URL baked into the APK (one line to point at another backend)'
+        required: false
+        default: 'https://hono-worker-api.khaledeveloper.workers.dev/api'
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -24,6 +29,13 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
+    # back to http://localhost:8787, which is what shipped on 15 December as
+    # "Could not reach the server" in a test APK - the config file's own comment
+    # records it. One input, so pointing the build at another backend is one
+    # line rather than a code change.
+    env:
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://hono-worker-api.khaledeveloper.workers.dev/api' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -42,6 +54,33 @@ jobs:
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
+      # The guard that would have caught the localhost APK twice over. It reads
+      # the built bundle inside the APK rather than the build log, because the
+      # failure mode is a value that is absent from the bundle, not an error.
+      - name: Assert the bundle carries the API base URL, not localhost
+        working-directory: apps/mobile/android
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          rm -rf /tmp/bundle && mkdir -p /tmp/bundle
+          BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
+          if [ -z "$BUNDLE" ]; then
+            echo "no assets/index.android.bundle in $APK: the JS bundle is not embedded" >&2
+            exit 1
+          fi
+          unzip -o -q "$APK" "$BUNDLE" -d /tmp/bundle
+          if grep -a -q 'localhost:8787' "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle still points at http://localhost:8787 - EXPO_PUBLIC_API_URL was not inlined" >&2
+            exit 1
+          fi
+          host="${EXPO_PUBLIC_API_URL#https://}"
+          host="${host%%/*}"
+          if ! grep -a -q "$host" "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle does not contain the configured host $host" >&2
+            exit 1
+          fi
+          echo "bundle carries $host and no localhost fallback"
+
       - uses: actions/upload-artifact@v4
         with:
           name: workout-apk
