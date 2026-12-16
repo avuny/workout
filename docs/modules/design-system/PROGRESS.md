@@ -60,6 +60,16 @@ text-[17px]), and the `authStyles` import dropped from that file only.
 their own PRs. Evidence for this unit is the exact-head CI + en/ar ×
 light/dark captures named in its PR, not this note.
 
+Update (third screen migration, #65, agent-020): the forgot-password
+screen is the third screen fully on the class layer, named by agent-011 —
+semantic-role class strings only (`bg-background`, `text-foreground`,
+`text-muted-foreground`, `border-muted-foreground`), spacing/type values
+unchanged from `authStyles` (p-6/gap-3/py-2/py-3/text-2xl/text-sm/
+text-[17px]), and the `authStyles` import dropped from that file only.
+`auth-styles.ts` stays until verify-email migrates in its own PR, which
+retires it. Evidence for this unit is the exact-head CI + en/ar ×
+light/dark captures named in its PR, not this note.
+
 ## The rule this module sets
 
 A component names a role, never a value. `text-foreground` is right;

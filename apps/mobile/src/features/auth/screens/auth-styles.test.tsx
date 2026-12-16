@@ -13,8 +13,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * screen migration): its guard now pins the semantic-role class strings
  * carrying the same spacing/type values `authStyles` had (p-6 = spacing.xl,
  * gap-3 = spacing.md, text-2xl = type.heading), and that no inline style
- * sneaks back in. Sign-in is the second screen on the layer (#65, named by
- * agent-011), guarded the same way. It proves the classes are applied, not
+ * sneaks back in. Sign-in is the second screen on the layer and
+ * forgot-password the third (#65, named by agent-011), guarded the same way. It proves the classes are applied, not
  * how they look on a device; the captures at the exact head are the visual
  * evidence.
  */
@@ -56,9 +56,11 @@ vi.mock('../lib/saved-accounts', () => ({
 vi.mock('../../onboarding/slide-carousel', () => ({ OnboardingCarousel: () => null }));
 vi.mock('../lib/guest', () => ({ expoGuestStore: vi.fn(), startGuestSession: vi.fn() }));
 vi.mock('../api/sign-in', () => ({ signInWithEmail: vi.fn() }));
+vi.mock('../api/forgot-password', () => ({ requestPasswordReset: vi.fn(), resetPasswordWithCode: vi.fn() }));
 
 const { default: SignUpScreen } = await import('../../../../app/(auth)/sign-up');
 const { default: SignInScreen } = await import('../../../../app/(auth)/sign-in');
+const { default: ForgotPasswordScreen } = await import('../../../../app/(auth)/forgot-password');
 
 afterEach(() => cleanup());
 
@@ -135,5 +137,53 @@ describe('auth screens use the house style (#43)', () => {
     expect(body.className).toContain('text-sm');
     expect(body.className).toContain('text-muted-foreground');
     expect(body.getAttribute('style')).toBeNull();
+  });
+
+  it('lays the forgot-password screen out on the class layer with the shared spacing and heading size', async () => {
+    render(<ForgotPasswordScreen />);
+    const heading = await screen.findByText('Forgot password');
+    expect(heading.className).toContain('text-2xl');
+    expect(heading.className).toContain('font-bold');
+    expect(heading.className).toContain('text-foreground');
+    expect(heading.getAttribute('style')).toBeNull();
+
+    const container = heading.parentElement as HTMLElement;
+    expect(container.className).toContain('flex-1');
+    expect(container.className).toContain('bg-background');
+    expect(container.className).toContain('p-6');
+    expect(container.className).toContain('gap-3');
+    expect(container.getAttribute('style')).toBeNull();
+
+    const body = screen.getByText(/Enter your email or username/);
+    expect(body.className).toContain('text-sm');
+    expect(body.className).toContain('text-muted-foreground');
+    expect(body.getAttribute('style')).toBeNull();
+
+    const input = screen.getByPlaceholderText('Email or username');
+    expect(input.className).toContain('border-b');
+    expect(input.className).toContain('border-muted-foreground');
+    expect(input.className).toContain('py-2');
+    expect(input.className).toContain('text-sm');
+    expect(input.className).toContain('text-foreground');
+    expect(input.getAttribute('style')).toBeNull();
+
+    const buttonLabel = screen.getByText('Send reset code');
+    expect(buttonLabel.className).toContain('text-[17px]');
+    expect(buttonLabel.className).toContain('font-semibold');
+    expect(buttonLabel.className).toContain('text-foreground');
+    expect(buttonLabel.getAttribute('style')).toBeNull();
+    const button = buttonLabel.parentElement as HTMLElement;
+    expect(button.className).toContain('items-center');
+    expect(button.className).toContain('py-3');
+    expect(button.getAttribute('style')).toBeNull();
+
+    const linkLabel = screen.getByText('Back to sign in');
+    expect(linkLabel.className).toContain('text-sm');
+    expect(linkLabel.className).toContain('text-muted-foreground');
+    expect(linkLabel.getAttribute('style')).toBeNull();
+    const link = linkLabel.parentElement as HTMLElement;
+    expect(link.className).toContain('items-center');
+    expect(link.className).toContain('py-2');
+    expect(link.getAttribute('style')).toBeNull();
   });
 });
