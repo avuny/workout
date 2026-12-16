@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Text } from '../text';
 import { useTheme } from '../theme';
@@ -19,6 +19,12 @@ import { typeStyle } from '../type-scale';
  * card was not already doing. This came out of the react-native-reusables
  * spike (issue 122): their fields are bordered, the edge survives both schemes,
  * and it is the one visual difference in that spike worth keeping.
+ *
+ * §11 (2026-12-16): a field is a field — a real leading icon, placeholder
+ * text that says what goes in it, and a password reveal wherever there is a
+ * password. The glyphs are slots the screen fills (the kit does not import
+ * an icon font, so screens that pass nothing render exactly as before);
+ * the reveal state lives here so a screen cannot forget to re-mask.
  */
 export function TextField({
   label,
@@ -26,6 +32,8 @@ export function TextField({
   helperState = 'idle',
   error = null,
   required = false,
+  leadingIcon,
+  passwordToggle,
   testID,
   ...rest
 }: TextInputProps & {
@@ -34,10 +42,13 @@ export function TextField({
   helperState?: 'idle' | 'passed' | 'failed';
   error?: string | null;
   required?: boolean;
+  leadingIcon?: ReactNode;
+  passwordToggle?: { showIcon: ReactNode; hideIcon: ReactNode };
   testID?: string;
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const helperColour =
     helperState === 'passed'
       ? theme.color.primaryText
@@ -50,38 +61,73 @@ export function TextField({
         {label}
         {required ? ' *' : ''}
       </Text>
-      <TextInput
-        {...rest}
-        accessibilityLabel={label}
-        onFocus={(event) => {
-          setFocused(true);
-          rest.onFocus?.(event);
-        }}
-        onBlur={(event) => {
-          setFocused(false);
-          rest.onBlur?.(event);
-        }}
-        placeholderTextColor={theme.color.subtleForeground}
-        style={{
-          height: 44,
-          borderRadius: theme.radius.md,
-          paddingHorizontal: 16,
-          backgroundColor: theme.color.card,
-          borderWidth: error ? 1.5 : theme.border.hairline,
-          borderColor: error ? theme.color.destructive : focused ? theme.color.ring : theme.color.inputBorder,
-          color: theme.color.foreground,
-          ...typeStyle('body'),
-        }}
-      />
+      <View style={{ justifyContent: 'center' }}>
+        <TextInput
+          {...rest}
+          accessibilityLabel={label}
+          secureTextEntry={rest.secureTextEntry && !revealed}
+          onFocus={(event) => {
+            setFocused(true);
+            rest.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            rest.onBlur?.(event);
+          }}
+          placeholderTextColor={theme.color.subtleForeground}
+          style={{
+            height: 44,
+            borderRadius: theme.radius.md,
+            paddingHorizontal: 16,
+            paddingStart: leadingIcon ? 44 : 16,
+            paddingEnd: passwordToggle ? 44 : 16,
+            backgroundColor: theme.color.card,
+            borderWidth: error ? 1.5 : theme.border.hairline,
+            borderColor: error ? theme.color.destructive : focused ? theme.color.ring : theme.color.inputBorder,
+            color: theme.color.foreground,
+            ...typeStyle('body'),
+          }}
+        />
+        {leadingIcon ? (
+          <View
+            style={{
+              position: 'absolute',
+              start: 14,
+              alignItems: 'center',
+              justifyContent: 'center',
+              pointerEvents: 'none',
+            }}
+          >
+            {leadingIcon}
+          </View>
+        ) : null}
+        {passwordToggle ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            accessibilityState={{ selected: revealed }}
+            onPress={() => setRevealed((current) => !current)}
+            testID={testID ? `${testID}-reveal` : undefined}
+            style={{
+              position: 'absolute',
+              end: 6,
+              width: 36,
+              height: 36,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {revealed ? passwordToggle.hideIcon : passwordToggle.showIcon}
+          </Pressable>
+        ) : null}
+      </View>
       {error ? (
         <Text style={{ ...typeStyle('meta'), color: theme.color.destructive }}>{error}</Text>
       ) : helper ? (
         <Text style={{ ...typeStyle('meta'), color: helperColour }}>
-          {helperState === 'passed' ? '✓ ' : ''}
-          {helper}
+          {helperState === 'passed' ? `✓ ${helper}` : helper}
         </Text>
       ) : null}
     </View>
   );
 }
-
