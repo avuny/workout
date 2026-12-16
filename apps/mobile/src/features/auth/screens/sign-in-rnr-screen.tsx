@@ -204,8 +204,14 @@ export default function SignInRnrScreen() {
             </Button>
           </View>
 
+          {/* outline, like the provider pair above it. This was `ghost`, which
+              has no border by design: in light the shadow-sm on the button base
+              read as a soft edge and in dark it vanished, so the control looked
+              outlined in one scheme and borderless in the other (issue 126). The
+              shadow was doing work the border should do, and a shadow is the
+              one thing that does not survive both schemes. */}
           <Button
-            variant="ghost"
+            variant="outline"
             onPress={async () => {
               await startGuestSession(await expoGuestStore());
               router.replace('/(tabs)/workout');
