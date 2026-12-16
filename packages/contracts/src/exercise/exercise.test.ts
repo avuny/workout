@@ -5,7 +5,7 @@ import {
   equipmentSchema,
   exerciseCatalogDeltaSchema,
   updateCatalogExerciseRequestSchema,
-} from './exercise';
+} from '.';
 
 const catalogRow = {
   id: '01900000-0000-4000-8000-000000000001',

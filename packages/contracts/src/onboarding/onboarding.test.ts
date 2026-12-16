@@ -8,7 +8,7 @@ import {
   publicSlidesResponseSchema,
   reorderSlidesRequestSchema,
   updateSlideRequestSchema,
-} from './onboarding';
+} from '.';
 
 const image = {
   imageUrl: 'https://cdn.example.com/slides/welcome.webp',

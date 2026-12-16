@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { limitsSchema, planSchema } from './entitlements';
+import { limitsSchema, planSchema } from '../entitlements';
 
 /**
  * Admin plan management (#27 plans/limits slice, on the #15 slice-1 shapes).

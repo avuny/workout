@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { uuidSchema } from './common';
-import { entitlementOverrideSchema, limitOverridesSchema } from './entitlements';
+import { uuidSchema } from '../common';
+import { entitlementOverrideSchema, limitOverridesSchema } from '../entitlements';
 
 /**
  * Admin per-user entitlement overrides (#15 slice 4, on the slice-1 shapes).

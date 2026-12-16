@@ -3,7 +3,7 @@ import {
   syncPullResponseSchema,
   syncPushRequestSchema,
   syncPushResponseSchema,
-} from './sync';
+} from '.';
 
 const change = {
   table: 'workouts',

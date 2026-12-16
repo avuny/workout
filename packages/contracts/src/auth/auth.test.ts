@@ -5,7 +5,7 @@ import {
   linkedIdentitiesResponseSchema,
   registerRequestSchema,
   unlinkIdentityRequestSchema,
-} from './auth';
+} from '.';
 
 describe('registerRequestSchema', () => {
   it('accepts a valid email and 8+ character password, normalising email', () => {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { permissionCatalog } from './common';
+import { permissionCatalog } from '../common';
 
 /**
  * Platform admin auth boundary (Slice 2, #10). Deliberately separate from the

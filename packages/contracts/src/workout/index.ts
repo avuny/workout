@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { syncColumnsSchema } from './common';
+import { syncColumnsSchema } from '../common';
 
 /**
  * Workout contract (Slice 5, #13): the exact shape posted and

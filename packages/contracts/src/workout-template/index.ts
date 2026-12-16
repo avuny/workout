@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { syncColumnsSchema } from './common';
+import { syncColumnsSchema } from '../common';
 
 /**
  * Workout template contract (Slice 6, #14; Khaled's model change
