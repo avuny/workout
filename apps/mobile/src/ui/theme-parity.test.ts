@@ -118,15 +118,30 @@ describe('theme parity', () => {
     expect(readers, 'read the scheme through useTheme(), not the device').toEqual([]);
   });
 
-  it.skipIf(!existsSync(join(packageRoot, 'global.css')))(
-    'global.css declares the same colour names as the token module, in both themes',
-  () => {
+  it('global.css declares the same colour names and values as the token module, in both themes', () => {
+    // The uniwind unit (#65) landed global.css, so this check is no longer
+    // skipped: the class layer and the JS token layer must agree on every
+    // role, name and value, in the light and the dark @variant alike.
     const css = readFileSync(join(packageRoot, 'global.css'), 'utf8');
-    const names = [...css.matchAll(/--color-([a-z0-9-]+)\s*:/g)].map((m) => m[1]);
-    const expected = Object.keys(lightPalette).map((name) =>
-      name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
-    );
-    expect([...new Set(names)].sort()).toEqual(expected.sort());
+    const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    const normalise = (value: string) => value.toLowerCase().replace(/\s+/g, '');
+    for (const [variant, palette] of [
+      ['light', lightPalette],
+      ['dark', darkPalette],
+    ] as const) {
+      const block = css.match(new RegExp(`@variant ${variant} \\{([^}]*)\\}`))?.[1];
+      expect(block, `@variant ${variant} block in global.css`).toBeDefined();
+      const declared = Object.fromEntries(
+        [...(block ?? '').matchAll(/--color-([a-z0-9-]+)\s*:\s*([^;]+);/g)].map((m) => [
+          m[1],
+          normalise(m[2]),
+        ]),
+      );
+      const expected = Object.fromEntries(
+        Object.entries(palette).map(([name, value]) => [kebab(name), normalise(value)]),
+      );
+      expect(declared, `@variant ${variant} vs ${variant}Palette`).toEqual(expected);
+    }
   });
 });
 

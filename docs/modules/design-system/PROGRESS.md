@@ -28,13 +28,18 @@ before any UI work in #65.
   (SVG strokes, gradients, ActivityIndicator, native chrome). **Runtime target:
   `apps/mobile/src/ui/tokens.ts`** in the uniwind stage.
 
-These two sit here rather than at their runtime paths for one reason: landing
-`global.css` now would turn on the theme-parity check in
-`apps/mobile/src/ui/theme-parity.test.ts` against a palette vocabulary the app
-does not have yet, and dropping `tokens.ts` in would remove exports the current
-components use (`weight`, `lineHeight`, `border`, `lightTheme`/`darkTheme`,
-`color`). They land together, with the palette rename and the consumer updates,
-in the uniwind stage. Until then this directory is the reviewable copy.
+Update (uniwind unit, #65, agent-020): the palette rename landed first
+(PR #86), so the runtime files have now landed too. `apps/mobile/global.css`
+carries the same roles and values as `theme.css` in the `@variant light` /
+`@variant dark` shape uniwind resolves, each role declared directly as
+`--color-<role>`; `apps/mobile/src/ui/tokens.ts` already matched the spec
+palettes value for value. The theme-parity check is no longer skipped and now
+pins name **and value** agreement between `global.css` and the token module in
+both variants. `ThemeProvider` remains the one scheme owner and drives
+`Uniwind.setTheme(resolved)`; `Skeleton` is the first primitive on the class
+layer (`bg-muted rounded-sm`, same values as before). This directory stays the
+reviewable spec copy; the runtime files are the code copy, and the parity test
+fails when they drift.
 
 ## The rule this module sets
 
