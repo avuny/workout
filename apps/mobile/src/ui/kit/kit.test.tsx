@@ -107,7 +107,7 @@ describe('design kit', () => {
     );
     const primary = screen.getByTestId('primary');
     expect(primary.dataset.style).toContain('"height":48');
-    expect(primary.dataset.style).toContain('"borderRadius":16');
+    expect(primary.dataset.style).toContain('"borderRadius":999');
     expect(screen.getByTestId('ghost').dataset.style).toContain('"height":48');
     expect(screen.getByTestId('outline').dataset.style).toContain('"height":40');
     expect(screen.getByTestId('destructive').dataset.style).toContain('"height":48');

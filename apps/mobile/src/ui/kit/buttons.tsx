@@ -14,8 +14,10 @@ type Common = {
 
 /**
  * The four buttons of spec §6, one component each so a screen cannot invent a
- * fifth. Primary and ghost are 48pt tall with radius 16; outline is a pill;
- * destructive is the tinted surface with red text, never a solid red fill.
+ * fifth. Primary and ghost are 48pt tall; outline is 40pt. All four are pills,
+ * which is how Khaled's mockups draw them — spec §6 says radius 16 for the
+ * primary and the mockup wins, noted on #65. Destructive is the tinted surface
+ * with red text, never a solid red fill.
  *
  * Every one carries the same three states — pressed, disabled, loading — and
  * `accessibilityState` says so, which is what makes the state assertable in a
@@ -42,7 +44,7 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
       testID={testID}
       style={({ pressed }) => ({
         height: 48,
-        borderRadius: theme.radius.lg,
+        borderRadius: theme.radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: theme.spacing.lg,
@@ -75,7 +77,7 @@ export function GhostButton({ title, onPress, disabled = false, loading = false,
       testID={testID}
       style={({ pressed }) => ({
         height: 48,
-        borderRadius: theme.radius.lg,
+        borderRadius: theme.radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: theme.spacing.lg,
@@ -127,7 +129,7 @@ export function DestructiveButton({ title, onPress, disabled = false, loading = 
       testID={testID}
       style={({ pressed }) => ({
         height: 48,
-        borderRadius: theme.radius.lg,
+        borderRadius: theme.radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         paddingHorizontal: theme.spacing.lg,

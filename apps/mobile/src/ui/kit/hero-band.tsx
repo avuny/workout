@@ -58,16 +58,18 @@ export function HeroBand({
             backgroundColor: theme.color.heroGlow,
           }}
         />
-        <View style={{ paddingHorizontal: 20, paddingBottom: 44, gap: 8 }}>
+        <View style={{ paddingHorizontal: 20, paddingBottom: 44, gap: 8, alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <BrandMark size={28} />
             <Text style={{ ...typeStyle('section'), color: theme.color.heroForeground }}>
               Avuny Workout
             </Text>
           </View>
-          <Text style={{ ...typeStyle('display'), color: theme.color.heroForeground }}>{title}</Text>
+          <Text style={{ ...typeStyle('display'), color: theme.color.heroForeground, textAlign: 'center' }}>
+            {title}
+          </Text>
           {subtitle ? (
-            <Text style={{ ...typeStyle('body'), color: theme.color.heroMutedForeground }}>
+            <Text style={{ ...typeStyle('body'), color: theme.color.heroMutedForeground, textAlign: 'center' }}>
               {subtitle}
             </Text>
           ) : null}
