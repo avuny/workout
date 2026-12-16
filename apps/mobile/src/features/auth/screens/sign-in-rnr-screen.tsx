@@ -6,7 +6,7 @@ import { Button } from '../../../ui/rnr/button';
 import { Input } from '../../../ui/rnr/input';
 import { Label } from '../../../ui/rnr/label';
 import { Text } from '../../../ui/rnr/text';
-import { Checkbox } from '../../../ui/kit';
+import { Checkbox, HeroBand } from '../../../ui/kit';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { expoGuestStore, startGuestSession } from '../lib/guest';
 import { signInWithEmail } from '../api/sign-in';
@@ -88,22 +88,15 @@ export default function SignInRnrScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background" testID="login-rnr-root">
-      <View className="bg-hero justify-end px-6 pb-16 pt-14" testID="login-rnr-hero">
-        <Text className="text-hero-foreground text-4xl font-extrabold tracking-tight">
-          Welcome Back
-        </Text>
-        <Text className="text-hero-muted-foreground mt-2 text-base">
-          Continue your journey. Get stronger every day.
-        </Text>
-      </View>
-
-      <View className="-mt-8 flex-1 rounded-t-3xl bg-card px-5 pt-6" testID="login-rnr-sheet">
-        <ScrollView
-          contentContainerStyle={{ gap: 20, paddingBottom: 32 }}
-          showsVerticalScrollIndicator={false}
-          testID="login-scroll"
-        >
+    <HeroBand
+      title="Welcome Back"
+      subtitle="Continue your journey. Get stronger every day."
+      testID="login-hero">
+      <ScrollView
+        contentContainerStyle={{ gap: 20, paddingBottom: 32 }}
+        showsVerticalScrollIndicator={false}
+        testID="login-scroll"
+      >
           <View className="bg-muted flex-row rounded-md p-1" testID="login-segments">
             <Button
               variant="secondary"
@@ -147,7 +140,6 @@ export default function SignInRnrScreen() {
               onChangeText={setIdentifier}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="you@example.com"
               testID="login-identifier"
             />
           </View>
@@ -160,7 +152,6 @@ export default function SignInRnrScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
-              placeholder="••••••••"
               testID="login-password"
             />
           </View>
@@ -172,9 +163,12 @@ export default function SignInRnrScreen() {
               label="Remember me"
               testID="login-remember"
             />
-            <Button variant="link" onPress={() => router.push('/forgot-password')}>
-              <Text className="text-primary text-sm font-medium">Forgot Password?</Text>
-            </Button>
+            <Text
+              className="text-primary text-sm font-medium"
+              onPress={() => router.push('/forgot-password')}
+              accessibilityRole="link">
+              Forgot Password?
+            </Text>
           </View>
 
           {error ? (
@@ -219,8 +213,7 @@ export default function SignInRnrScreen() {
             testID="login-guest">
             <Text>Continue Without an Account</Text>
           </Button>
-        </ScrollView>
-      </View>
-    </View>
+      </ScrollView>
+    </HeroBand>
   );
 }

@@ -41,13 +41,17 @@ vi.mock('react-native', () => {
       className,
       accessibilityRole,
       testID,
+      onPress,
     }: {
       children?: unknown;
       className?: string;
       accessibilityRole?: string;
       testID?: string;
+      onPress?: () => void;
     }) => (
-      <span className={className} role={accessibilityRole} data-testid={testID}>
+      // onPress is here because "Forgot Password?" is a text link, as the
+      // mockup draws it, not a button.
+      <span className={className} role={accessibilityRole} data-testid={testID} onClick={onPress}>
         {children as never}
       </span>
     ),
@@ -94,6 +98,9 @@ vi.mock('react-native', () => {
         {children as never}
       </button>
     ),
+    // The band is HeroBand, unchanged from the current screen, and it renders
+    // the brand mark as an Image.
+    Image: ({ accessibilityLabel }: { accessibilityLabel?: string }) => <span aria-label={accessibilityLabel} />,
     StyleSheet: { create: (styles: unknown) => styles },
   };
 });
