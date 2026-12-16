@@ -34,6 +34,11 @@ vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsy
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }) }));
 vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: h.locale }) }));
 
+// The screens now take their top inset from the device, and this package is
+// native-only: without the mock the suite cannot even collect the screen.
+vi.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock('react-native', () => ({
   View: 'div',
   Text: 'span',

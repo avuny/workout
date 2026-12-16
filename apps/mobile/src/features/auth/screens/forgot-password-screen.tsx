@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { requestPasswordReset, resetPasswordWithCode } from '../api/forgot-password';
+import { useTopInsetPadding } from '../../../ui/screen-inset';
 
 /**
  * Forgot password (#45): identifier -> OTP code + new password, wired to the
@@ -34,6 +35,7 @@ export default function ForgotPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [requested, setRequested] = useState(false);
+  const topPadding = useTopInsetPadding();
 
   async function onRequest() {
     setBusy(true); setError(null);
@@ -64,7 +66,7 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <View className="flex-1 gap-3 bg-background p-6">
+    <View className="flex-1 gap-3 bg-background p-6" style={topPadding}>
       <Text className="text-2xl font-bold text-foreground">Forgot password</Text>
       {!requested ? (
         <>

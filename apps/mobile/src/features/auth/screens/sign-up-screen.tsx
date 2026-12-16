@@ -6,6 +6,7 @@ import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
 import { loadGuestOwnedRows, ownClaimedRows } from '../lib/guest-rows';
 import { rememberAccount } from '../lib/saved-accounts';
+import { useTopInsetPadding } from '../../../ui/screen-inset';
 
 /**
  * Sign-up lands on protected tabs (session issued at registration, unverified
@@ -30,6 +31,7 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const topPadding = useTopInsetPadding();
 
   async function onSubmit() {
     setBusy(true);
@@ -63,7 +65,7 @@ export default function SignUpScreen() {
   }
 
   return (
-    <View className="flex-1 gap-3 bg-background p-6">
+    <View className="flex-1 gap-3 bg-background p-6" style={topPadding}>
       <Text className="text-2xl font-bold text-foreground">Create account</Text>
       <TextInput accessibilityLabel="Email" autoCapitalize="none" keyboardType="email-address"
         className="border-b border-muted-foreground py-2 text-sm text-foreground"
