@@ -30,13 +30,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
-    # back to http://localhost:8787, which is what shipped on 15 December as
-    # "Could not reach the server" in a test APK - the config file's own comment
-    # records it. One input, so pointing the build at another backend is one
-    # line rather than a code change.
-    env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,14 +67,24 @@ jobs:
           EOF
           tail -20 app/build.gradle
 
+      # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
+      # back to http://localhost:8787, which is what shipped on 15 December as
+      # "Could not reach the server" in a test APK - the config file's own comment
+      # records it. One input, so pointing the build at another backend is one
+      # line rather than a code change. It lives on the steps rather than the job
+      # because the inputs context is not available at job level.
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: ./gradlew assembleRelease --no-daemon
       # The guard that would have caught the localhost APK twice over. It reads
       # the built bundle inside the APK rather than the build log, because the
       # failure mode is a value that is absent from the bundle, not an error.
       - name: Assert the bundle carries the API base URL, not localhost
         working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: |
           set -euo pipefail
           APK="$(ls app/build/outputs/apk/release/*arm64-v8a*.apk 2>/dev/null | head -1)"
