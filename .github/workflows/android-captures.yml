@@ -52,6 +52,27 @@ jobs:
       # script" instead of the app, which is what the first run after the install
       # fix showed. The release build embeds the JS bundle, so the emulator can
       # run the app on its own.
+      # One APK per ABI plus the universal one. The universal build is ~70MB,
+      # which is too big to hand anyone directly; the arm64 split is the one a
+      # current phone needs and lands around 25-30MB.
+      - name: Split the APK by ABI
+        working-directory: apps/mobile/android
+        run: |
+          cat >> app/build.gradle <<'EOF'
+
+          android {
+              splits {
+                  abi {
+                      enable true
+                      reset()
+                      include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+                      universalApk true
+                  }
+              }
+          }
+          EOF
+          tail -20 app/build.gradle
+
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
@@ -62,7 +83,8 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           set -euo pipefail
-          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          APK="$(ls app/build/outputs/apk/release/*arm64-v8a*.apk 2>/dev/null | head -1)"
+          [ -n "$APK" ] || APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           rm -rf /tmp/bundle && mkdir -p /tmp/bundle
           BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
           if [ -z "$BUNDLE" ]; then
@@ -84,8 +106,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: workout-apk-arm64
+          path: apps/mobile/android/app/build/outputs/apk/release/*arm64-v8a*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
           name: workout-apk
-          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*universal*.apk
           if-no-files-found: error
 
   capture:
@@ -120,7 +147,20 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          # One bounded retry, because the emulator handover is occasionally
+          # early. The script itself now waits for a booted device and fails with
+          # a boot message rather than half-running, so a retry here is the second
+          # chance and not a cover for a broken leg.
+          script: |
+            for attempt in 1 2; do
+              if bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"; then
+                exit 0
+              fi
+              echo "capture attempt $attempt failed for ${{ matrix.locale }}/${{ matrix.scheme }}; retrying once"
+              sleep 20
+            done
+            echo "capture failed twice for ${{ matrix.locale }}/${{ matrix.scheme }}: the leg produced no usable images" >&2
+            exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
@@ -153,7 +193,16 @@ jobs:
           profile: Nexus S
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-screens.sh en light small
+          script: |
+            for attempt in 1 2; do
+              if bash scripts/capture-screens.sh en light small; then
+                exit 0
+              fi
+              echo "small-device attempt $attempt failed; retrying once"
+              sleep 20
+            done
+            echo "small-device leg failed twice" >&2
+            exit 1
       # Deliberately not named captures-*: the gate collects every artifact
       # matching that pattern into one directory, and a small-device screenshot
       # called sign-in-en-light.png would overwrite the tall one it is meant to

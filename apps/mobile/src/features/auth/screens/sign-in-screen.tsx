@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
@@ -99,6 +99,15 @@ export default function SignInScreen() {
 
   return (
     <HeroBand title="Welcome Back" subtitle="Continue your journey. Get stronger every day." testID="login-hero">
+      {/* The sheet scrolls. Without this the content simply overflows on a short
+          phone and the last action is unreachable - the small-device capture leg
+          found exactly that: on a 320x533 device "Continue Without an Account"
+          could not be scrolled to at all. */}
+      <ScrollView
+        contentContainerStyle={{ gap: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
+        showsVerticalScrollIndicator={false}
+        testID="login-scroll"
+      >
       <Segmented<Mode>
         options={[
           { value: 'login', label: 'Log In' },
@@ -185,6 +194,7 @@ export default function SignInScreen() {
         }}
         testID="login-guest"
       />
+      </ScrollView>
     </HeroBand>
   );
 }

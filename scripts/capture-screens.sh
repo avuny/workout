@@ -38,6 +38,31 @@ if [ -z "$APK" ] || [ ! -f "$APK" ]; then
   exit 1
 fi
 
+# Wait for the device before touching it. The emulator runner hands over as soon
+# as it believes the device is up, and four legs died here with "Unable to
+# connect to adb daemon on port: 5037" and then half-ran: the capture step
+# errored, the artifact had nothing in it, and the run failed at upload rather
+# than at the real cause. A leg now either gets a booted device or fails here
+# with a message that names the boot, never in the middle of a capture.
+adb start-server > /dev/null 2>&1 || true
+if ! timeout 180 adb wait-for-device; then
+  echo "capture: adb never saw a device (adb wait-for-device timed out after 180s)" >&2
+  exit 1
+fi
+booted=0
+for _ in $(seq 1 90); do
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+    booted=1
+    break
+  fi
+  sleep 2
+done
+if [ "$booted" -ne 1 ]; then
+  echo "capture: sys.boot_completed never became 1 within 180s" >&2
+  exit 1
+fi
+echo "capture: device booted, $(adb shell wm size 2>/dev/null | tr -d '\r')"
+
 # Direction comes from the device, not the app: set the locale, let zygote
 # restart it, then wait for the device to settle.
 if [ "$LOCALE" = "ar" ]; then
