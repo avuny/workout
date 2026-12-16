@@ -155,16 +155,13 @@ jobs:
           # early. The script itself now waits for a booted device and fails with
           # a boot message rather than half-running, so a retry here is the second
           # chance and not a cover for a broken leg.
-          script: |
-            for attempt in 1 2; do
-              if bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"; then
-                exit 0
-              fi
-              echo "capture attempt $attempt failed for ${{ matrix.locale }}/${{ matrix.scheme }}; retrying once"
-              sleep 20
-            done
-            echo "capture failed twice for ${{ matrix.locale }}/${{ matrix.scheme }}: the leg produced no usable images" >&2
-            exit 1
+          # One line, on purpose: the action runs this input line by line through
+          # `sh -c`, so a multi-line for loop arrives as its first line alone and
+          # dies with "Syntax error: end of file unexpected (expecting done)"
+          # before the capture script is ever called. That is what failed all
+          # five legs on run 49775085941 while the emulator booted fine in 28s.
+          # The retry itself lives in the script the line calls.
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       # The leg asserted its own images on disk before this runs, so a job that
       # reaches here has four captures rather than an empty directory.
       - name: Assert the leg produced its images
@@ -214,16 +211,7 @@ jobs:
           profile: Nexus S
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            for attempt in 1 2; do
-              if bash scripts/capture-screens.sh en light small; then
-                exit 0
-              fi
-              echo "small-device attempt $attempt failed; retrying once"
-              sleep 20
-            done
-            echo "small-device leg failed twice" >&2
-            exit 1
+          script: bash scripts/capture-with-retry.sh en light small
       # Deliberately not named captures-*: the gate collects every artifact
       # matching that pattern into one directory, and a small-device screenshot
       # called sign-in-en-light.png would overwrite the tall one it is meant to
