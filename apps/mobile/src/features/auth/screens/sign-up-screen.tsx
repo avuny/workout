@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -57,6 +58,7 @@ export default function SignUpScreen() {
   // is typed, passed (green tick) once met, failed the moment it drops back
   // under eight.
   const ruleState = password.length === 0 ? 'idle' : password.length >= 8 ? 'passed' : 'failed';
+  const iconColour = theme.color.mutedForeground;
 
   async function onSubmit() {
     setBusy(true);
@@ -138,6 +140,7 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }}
           placeholder="you@example.com"
+          leadingIcon={<Ionicons name="mail-outline" size={20} color={iconColour} />}
           error={fieldErrors.email ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -152,6 +155,7 @@ export default function SignUpScreen() {
             setFieldErrors((current) => ({ ...current, username: undefined }));
           }}
           placeholder="Choose a username"
+          leadingIcon={<Ionicons name="person-outline" size={20} color={iconColour} />}
           error={fieldErrors.username ?? null}
           autoCapitalize="none"
           autoCorrect={false}
@@ -162,6 +166,11 @@ export default function SignUpScreen() {
           value={password}
           onChangeText={setPassword}
           placeholder="Create a password"
+          leadingIcon={<Ionicons name="lock-closed-outline" size={20} color={iconColour} />}
+          passwordToggle={{
+            showIcon: <Ionicons name="eye-outline" size={20} color={iconColour} />,
+            hideIcon: <Ionicons name="eye-off-outline" size={20} color={iconColour} />,
+          }}
           helper="Minimum 8 characters"
           helperState={ruleState}
           secureTextEntry
@@ -191,6 +200,7 @@ export default function SignUpScreen() {
           <View style={{ flex: 1 }}>
             <GhostButton
               title="Google"
+              leadingIcon={<Ionicons name="logo-google" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Google')}
               testID="signup-google"
             />
@@ -198,6 +208,7 @@ export default function SignUpScreen() {
           <View style={{ flex: 1 }}>
             <GhostButton
               title="Apple"
+              leadingIcon={<Ionicons name="logo-apple" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Apple')}
               testID="signup-apple"
             />
