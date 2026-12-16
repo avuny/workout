@@ -793,3 +793,44 @@ DERIVED from the layout and must be checked against an Arabic capture once built
 7. The contrast fixes make accent text darker than his screenshots (`#53800E` in light) and add a
    rest edge to every input. Both are deliberate; he should confirm the first, since it is the one
    place the look changes on purpose. Section 2b lists every such difference.
+
+---
+
+## 11. The bar every screen is held to
+
+Source: Khaled, 16 Dec 2026, on the Log In comparison - *"This should be how UI implemented."* That
+sentence is a standard, not a note about one screen. Every screen in this app is held to the five
+things below, and the reference is the Log In reference among the 28 screenshots he sent on 16 Dec
+2026 at 01:01-01:03 EET.
+
+**1. A field is a field.** Real leading icons, placeholder text that says what goes in it, and a
+password reveal wherever there is a password. An empty bordered rectangle with a label above it is
+not a finished field.
+
+**2. One clear primary action per screen.** Secondary and tertiary actions are text or outlined -
+never a second and third filled button competing with the primary. If two things look equally
+important, one of them is wrong.
+
+**3. Depth is subtle, and it is never a hard drop shadow.** Elevation on an active segment, gentle
+depth under the primary action. A soft shadow inside a segmented track, a hard cast shadow, or a
+flat fill standing in where an edge belongs are all the dated look the rebuild is meant to leave
+behind.
+
+**4. A brand is a brand mark.** Where a brand is named - Google, Apple, anything with a logo - the
+logo is drawn. Coloured text is not a logo.
+
+**5. Hierarchy is weight and size doing work.** Labels are not bold everywhere. Every element is not
+the same size. If everything is emphasised, nothing is.
+
+### What this means for review
+
+**A green capture job does not mean a screen meets this standard.** The gate proves the captures
+exist, that the files differ, and that the dark leg is darker. It proves nothing about whether the
+screen looks like the reference. So:
+
+- The author of a UI change states the differences from the reference in the PR body, as a list,
+  before asking for review: what matches, what does not, and why each thing that does not is
+  deliberate.
+- The reviewer checks that list against the images and against the five points above, rather than
+  forming an independent opinion from the images alone.
+- "It matches the mockup" is not a sentence anyone writes without a list behind it.
