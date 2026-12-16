@@ -105,9 +105,38 @@ field_bounds() {
   edit_texts "$1" | sed -n "$(( $2 + 1 ))p" \
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
 }
-# How many fields carry text: how a fill is proven to have landed.
-filled_fields() {
-  edit_texts "$1" | grep -c 'text="[^"]' || true
+# Did the typing reach the fields? Every character of the typed text has to
+# appear in a field node's own text. Two things about this are deliberate.
+#
+# It reads field nodes only, never the whole tree: a hint or a label elsewhere on
+# the screen can contain the characters of a typed value, and a guard that
+# accepted those would pass an empty form.
+#
+# It checks characters rather than the whole string because the two shapes here
+# differ: one field holds the whole value, and six code boxes hold one digit
+# each. A whole-string comparison would fail the code screen and a count of
+# non-empty fields cannot answer at all - a field whose hint the dump reports as
+# its text is already "carrying text" while empty, which is what failed every leg
+# on 2026-12-16 with 1 -> 1.
+typed_landed() {
+  tree="$1"
+  text="$2"
+  [ -z "$text" ] && return 1
+  # The field values, concatenated: one field holding the whole value and six
+  # boxes holding one digit each both land in this string.
+  fields="$(edit_texts "$tree" | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' | tr -d '\n')"
+  while [ -n "$text" ]; do
+    char="$(printf '%s' "$text" | cut -c1)"
+    text="$(printf '%s' "$text" | cut -c2-)"
+    case "$char" in
+      ' ') continue ;;
+    esac
+    case "$fields" in
+      *"$char"*) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
 }
 
 node scripts/check-captures.mjs "$OUT_DIR" --allow-auth --list-screens > /tmp/screens.txt
@@ -184,7 +213,7 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
   # The text is typed and never submitted. These images show what a screen looks
   # like in a state; none of them is evidence that a form works end to end.
   if [ -n "$fill_spec" ]; then
-    filled_before="$(filled_fields "$ui_tree")"
+    typed_total=""
     while IFS= read -r step; do
       [ -z "$step" ] && continue
       field_index="${step%%::*}"
@@ -201,13 +230,14 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
       sleep "$FILL_SETTLE"
       adb shell input text "$field_text" < /dev/null > /dev/null
+      typed_total="$typed_total$field_text"
       sleep "$FILL_SETTLE"
     done <<< "$(printf '%s' "$fill_spec" | tr ';' '\n' | grep . || true)"
     adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
     filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
-    filled_after="$(filled_fields "$filled_tree")"
-    if [ "$filled_after" -le "$filled_before" ]; then
-      echo "capture $id: the fill did not land (fields carrying text went $filled_before -> $filled_after); refusing to name an empty form a filled state" >&2
+    if ! typed_landed "$filled_tree" "$typed_total"; then
+      echo "capture $id: the fill did not land - '$typed_total' is not in the field nodes the dump shows; refusing to name an empty form a filled state" >&2
+      edit_texts "$filled_tree" | grep -o 'text="[^"]*"' >&2 || true
       exit 1
     fi
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
@@ -215,7 +245,7 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       echo "capture $id: the filled capture is byte-identical to the empty one" >&2
       exit 1
     fi
-    echo "capture $id: filled state saved ($filled_before -> $filled_after fields carrying text)"
+    echo "capture $id: filled state saved (the typed text is in the field nodes)"
   fi
 done 3< /tmp/screens.txt
 
