@@ -17,7 +17,8 @@ on:
       api_base_url:
         description: 'API base URL baked into the APK (one line to point at another backend)'
         required: false
-        default: 'https://hono-worker-api.khaledeveloper.workers.dev/api'
+        # The workout API. Note: no /api suffix, unlike the books host.
+        default: 'https://workout-server.khaledeveloper.workers.dev'
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -29,13 +30,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
-    # back to http://localhost:8787, which is what shipped on 15 December as
-    # "Could not reach the server" in a test APK - the config file's own comment
-    # records it. One input, so pointing the build at another backend is one
-    # line rather than a code change.
-    env:
-      EXPO_PUBLIC_API_URL: ${{ inputs.api_base_url || vars.WORKOUT_API_URL || 'https://hono-worker-api.khaledeveloper.workers.dev/api' }}
+
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -51,17 +46,49 @@ jobs:
       # script" instead of the app, which is what the first run after the install
       # fix showed. The release build embeds the JS bundle, so the emulator can
       # run the app on its own.
+      # One APK per ABI plus the universal one. The universal build is ~70MB,
+      # which is too big to hand anyone directly; the arm64 split is the one a
+      # current phone needs and lands around 25-30MB.
+      - name: Split the APK by ABI
+        working-directory: apps/mobile/android
+        run: |
+          cat >> app/build.gradle <<'EOF'
+
+          android {
+              splits {
+                  abi {
+                      enable true
+                      reset()
+                      include 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
+                      universalApk true
+                  }
+              }
+          }
+          EOF
+          tail -20 app/build.gradle
+
+      # The base URL the app inlines at bundle time. Without it API_BASE_URL falls
+      # back to http://localhost:8787, which is what shipped on 15 December as
+      # "Could not reach the server" in a test APK - the config file's own comment
+      # records it. One input, so pointing the build at another backend is one
+      # line rather than a code change. It lives on the steps rather than the job
+      # because the inputs context is not available at job level.
       - name: Assemble release APK (JS bundle embedded)
         working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: ./gradlew assembleRelease --no-daemon
       # The guard that would have caught the localhost APK twice over. It reads
       # the built bundle inside the APK rather than the build log, because the
       # failure mode is a value that is absent from the bundle, not an error.
       - name: Assert the bundle carries the API base URL, not localhost
         working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
         run: |
           set -euo pipefail
-          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          APK="$(ls app/build/outputs/apk/release/*arm64-v8a*.apk 2>/dev/null | head -1)"
+          [ -n "$APK" ] || APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
           rm -rf /tmp/bundle && mkdir -p /tmp/bundle
           BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
           if [ -z "$BUNDLE" ]; then
@@ -83,8 +110,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: workout-apk-arm64
+          path: apps/mobile/android/app/build/outputs/apk/release/*arm64-v8a*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
           name: workout-apk
-          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*universal*.apk
           if-no-files-found: error
 
   capture:
@@ -119,10 +151,37 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-screens.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          # One bounded retry, because the emulator handover is occasionally
+          # early. The script itself now waits for a booted device and fails with
+          # a boot message rather than half-running, so a retry here is the second
+          # chance and not a cover for a broken leg.
+          # One line, on purpose: the action runs this input line by line through
+          # `sh -c`, so a multi-line for loop arrives as its first line alone and
+          # dies with "Syntax error: end of file unexpected (expecting done)"
+          # before the capture script is ever called. That is what failed all
+          # five legs on run 49775085941 while the emulator booted fine in 28s.
+          # The retry itself lives in the script the line calls.
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+      # The leg asserted its own images on disk before this runs, so a job that
+      # reaches here has four captures rather than an empty directory.
+      - name: Assert the leg produced its images
+        run: |
+          set -euo pipefail
+          count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
+          echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count"
+          if [ "$count" -lt 4 ]; then
+            echo "the leg produced $count captures, expected 4: the upload would carry nothing" >&2
+            ls -la captures || true
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
+          # The path was missing here, which is why four legs produced images,
+          # threw them away, and failed at the upload with "Input required and
+          # not supplied: path" instead of naming the real cause.
+          path: captures/*.png
+          if-no-files-found: error
 
   # The small-device proof. The matrix above runs on a tall phone, because the
   # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
@@ -152,7 +211,7 @@ jobs:
           profile: Nexus S
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-screens.sh en light small
+          script: bash scripts/capture-with-retry.sh en light small
       # Deliberately not named captures-*: the gate collects every artifact
       # matching that pattern into one directory, and a small-device screenshot
       # called sign-in-en-light.png would overwrite the tall one it is meant to

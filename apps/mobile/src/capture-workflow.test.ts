@@ -24,6 +24,11 @@ const WORKFLOW = readFileSync(
 
 const SCRIPT_PATH = join(__dirname, '../../../scripts/capture-screens.sh');
 const SCRIPT = readFileSync(SCRIPT_PATH, 'utf8');
+// The bounded retry that used to sit in the workflow as a multi-line loop. It
+// cannot live there: the emulator action runs `script:` line by line, so the
+// loop arrived as its first line alone and every leg died on a shell syntax
+// error. It lives in a script file now, and the guard follows it there.
+const RETRY_SCRIPT = readFileSync(join(__dirname, '../../../scripts/capture-with-retry.sh'), 'utf8');
 
 /**
  * The capture side moved into a script because the runner executes `script:`
@@ -49,7 +54,17 @@ describe('the capture workflow can actually be run', () => {
   });
 
   it('runs the capture script rather than an inline multi-line script', () => {
-    expect(WORKFLOW).toContain('bash scripts/capture-screens.sh');
+    // One line calling a repo script, because the action executes `script:`
+    // line by line. No `script: |` block may come back: that shape is what
+    // failed five legs in 80 seconds each on run 49775085941.
+    // A pattern, not a filename: the guard is against an inline script, and
+    // pinning one name means the next rename fails the suite for no reason.
+    expect(WORKFLOW).toMatch(/script: bash scripts\/capture-[a-z-]+\.sh/);
+    expect(WORKFLOW).not.toMatch(/script: \|/);
+    // The retry loop belongs inside the script, where a shell sees the whole
+    // thing, and it must still be the capture script it retries.
+    expect(RETRY_SCRIPT).toMatch(/bash scripts\/capture-screens\.sh/);
+    expect(RETRY_SCRIPT).toContain('for attempt in 1 2; do');
   });
 
   it('captures and checks the same screen set', () => {
