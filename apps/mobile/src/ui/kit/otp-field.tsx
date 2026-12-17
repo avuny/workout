@@ -84,10 +84,17 @@ export function OtpField({
 
             What it follows is the input's bounds. The input used to be the size
             of the box, which is why the highlight covered the fill and the
-            border together; it is one point square and invisible now, and the
-            wrapper - which the platform does not decorate - carries the fill
-            and the border. The highlight still draws; it draws on a pixel
-            nobody can see. Do not size this input back up to the box.
+            border together; it is one point square now, and the wrapper - which
+            the platform does not decorate - carries the fill and the border.
+            The highlight still draws; it draws on a pixel nobody can see. Do
+            not size this input back up to the box.
+
+            Two things follow from a one-point input, and both are load-bearing.
+            It cannot show the digit, so the box paints the digit itself. And it
+            must stay in the accessibility tree, so it is not hidden with
+            opacity: a view at zero alpha drops out of the tree, which takes the
+            field away from a screen reader and from the capture harness that
+            types into it - both measured, not assumed.
           */}
           <View
             style={{
@@ -101,6 +108,15 @@ export function OtpField({
               justifyContent: 'center',
             }}
           >
+            {/* The digit is the box's, because the input is one point wide. */}
+            <Text
+              testID={`otp-digit-${index + 1}`}
+              accessible={false}
+              importantForAccessibility="no"
+              style={{ color: theme.color.foreground, ...typeStyle('otpDigit') }}
+            >
+              {digit}
+            </Text>
             <TextInput
               ref={(node) => {
                 refs.current[index] = node;
@@ -131,11 +147,8 @@ export function OtpField({
               style={{
                 width: 1,
                 height: 1,
-                opacity: 0,
                 backgroundColor: 'transparent',
                 textAlign: 'center',
-                color: theme.color.foreground,
-                ...typeStyle('otpDigit'),
               }}
             />
           </View>

@@ -206,11 +206,10 @@ describe('design kit', () => {
     // The fill is the wrapper's, and the input contributes no background.
     expect(boxStyle.backgroundColor).toBeTruthy();
     expect(inputStyle.backgroundColor).toBe('transparent');
-    // The native view is one point square and invisible, so whatever the
-    // platform draws on it lands on a pixel nobody can see.
+    // The native view is one point square, so whatever the platform draws on
+    // it lands on a pixel nobody can see.
     expect(inputStyle.width).toBe(1);
     expect(inputStyle.height).toBe(1);
-    expect(inputStyle.opacity).toBe(0);
     // The native drawable is off as well: a style cannot remove it.
     expect(input.getAttribute('underlineColorAndroid')).toBe('transparent');
     // And the field is out of Android's autofill, whose highlight is drawn over
@@ -223,6 +222,22 @@ describe('design kit', () => {
     // And the geometry the mockup draws has not moved.
     expect(boxStyle.width).toBe(48);
     expect(boxStyle.height).toBe(56);
+  });
+
+  it('paints the digit in the box, because the input is one point wide (140)', () => {
+    // A one-point input cannot show a digit, and hiding it with opacity would
+    // drop it out of the accessibility tree - which takes the field away from a
+    // screen reader and from the capture harness that types into it. So the box
+    // paints the digit and the input stays visible to the tree at one point.
+    render(<OtpField value="4" onChange={() => {}} />);
+    const digit = screen.getByTestId('otp-digit-1');
+    expect(digit.textContent).toBe('4');
+    expect(digit.dataset.style).toContain('"fontSize":24');
+    const inputStyle = JSON.parse(
+      (screen.getByLabelText('Digit 1 of 6') as HTMLElement).dataset.style as string,
+    );
+    expect(inputStyle.width).toBe(1);
+    expect(inputStyle.opacity).toBeUndefined();
   });
 
   it('focuses a box from a press anywhere in it, not only on the one-point input (140)', () => {

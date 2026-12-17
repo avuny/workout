@@ -301,11 +301,15 @@ describe('auth screens use the house style (#43)', () => {
       expect(boxStyle.width).toBe(48);
       expect(boxStyle.height).toBe(56);
       expect(boxStyle.borderRadius).toBe(12);
-      expect(inputStyle.fontSize).toBe(24);
-      expect(inputStyle.fontWeight).toBe('700');
+      // The digit is painted by the box, not by the one-point input (issue 140).
+      const digitStyle = JSON.parse(
+        ((input.parentElement as HTMLElement).firstElementChild as HTMLElement).dataset.style as string,
+      );
+      expect(digitStyle.fontSize).toBe(24);
+      expect(digitStyle.fontWeight).toBe('700');
       expect(boxStyle.backgroundColor).toBeTruthy();
       expect(boxStyle.borderColor).toBeTruthy();
-      expect(inputStyle.color).toBe(titleStyle.color);
+      expect(digitStyle.color).toBe(titleStyle.color);
       expect(inputStyle.backgroundColor).toBe('transparent');
     }
 
