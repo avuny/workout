@@ -20,7 +20,8 @@ export function KitIcon({
     | 'eye-outline'
     | 'eye-off-outline'
     | 'logo-google'
-    | 'logo-apple';
+    | 'logo-apple'
+    | 'logo-facebook';
   size?: number;
   color: string;
 }) {

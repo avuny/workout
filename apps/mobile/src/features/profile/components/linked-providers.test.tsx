@@ -8,8 +8,11 @@ import { linkedProvidersEn } from '@avuny/workout-contracts';
 import { LinkedProvidersSection, type LinkedProvidersApi } from './linked-providers';
 
 vi.mock('react-native', () => ({
-  View: 'div',
-  Text: 'span',
+  // Host elements that drop style: the kit buttons carry RN style objects
+  // (transform arrays) that react-dom cannot set.
+  View: ({ children }: { children?: unknown }) => <div>{children as never}</div>,
+  Text: ({ children }: { children?: unknown }) => <span>{children as never}</span>,
+  ActivityIndicator: () => <span />,
   Pressable: ({ onPress, disabled, children }: {
     onPress?: () => void; disabled?: boolean; children?: unknown;
   }) => (
