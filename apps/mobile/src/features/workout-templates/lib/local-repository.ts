@@ -1,4 +1,5 @@
 import { getLocalSqlite } from '../../../db/client';
+import { getLocalExerciseRepository } from '../../exercises/lib/local-repository';
 import type { WorkoutTemplateRepository } from './repository';
 import { createSqliteWorkoutTemplateRepository } from './sqlite-repository';
 
@@ -14,7 +15,7 @@ let cached: Promise<WorkoutTemplateRepository> | null = null;
 export function getLocalWorkoutTemplateRepository(): Promise<WorkoutTemplateRepository> {
   cached ??= (async () => {
     const sqlite = await getLocalSqlite();
-    return createSqliteWorkoutTemplateRepository({
+    const repository = createSqliteWorkoutTemplateRepository({
       execAsync: (sql) => sqlite.execAsync(sql),
       runAsync: (sql, params) => sqlite.runAsync(sql, [...params] as never[]),
       getAllAsync: (sql, params) =>
@@ -23,6 +24,12 @@ export function getLocalWorkoutTemplateRepository(): Promise<WorkoutTemplateRepo
         sqlite.getFirstAsync(sql, [...params] as never[]),
       withTransactionAsync: (task) => sqlite.withTransactionAsync(task),
     });
+    // The shipped examples reference catalog exercises by id, so the catalog
+    // seed lands first: `workout_template_exercises.exercise_id` is a foreign
+    // key into `exercises` (#158).
+    await getLocalExerciseRepository();
+    await repository.ensureExamplesSeeded(new Date().toISOString());
+    return repository;
   })();
   return cached;
 }

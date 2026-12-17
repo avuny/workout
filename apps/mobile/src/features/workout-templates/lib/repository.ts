@@ -85,6 +85,14 @@ export interface WorkoutTemplateRepository {
     deletedAt: string,
   ): Promise<void>;
   count(ownerUserId: string | null): Promise<number>;
+  /**
+   * Inserts the shipped example templates (#158) if they are not already
+   * there, and returns how many templates it inserted. Idempotent: the rows
+   * carry deterministic ids and an existing id is left untouched, so a second
+   * launch writes nothing and never overwrites an edit. Optional because the
+   * in-memory repository tests hand-build their own rows.
+   */
+  ensureExamplesSeeded?(now: string): Promise<number>;
 }
 
 export function createInMemoryWorkoutTemplateRepository(
