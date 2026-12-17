@@ -1,6 +1,11 @@
 import type { IdentityProvider, LinkedIdentitiesResponse } from '@avuny/workout-contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { OutlineButton } from '../../../ui/kit';
+import { KitIcon } from '../../../ui/kit/icon';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
 import {
   fetchLinkedIdentities,
   unlinkProviderIdentity,
@@ -37,6 +42,7 @@ export function LinkedProvidersSection({
   token: string | null;
   api?: LinkedProvidersApi;
 }) {
+  const theme = useTheme();
   const [data, setData] = useState<LinkedIdentitiesResponse | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [confirming, setConfirming] = useState<IdentityProvider | null>(null);
@@ -78,74 +84,138 @@ export function LinkedProvidersSection({
 
   if (!token) return null;
 
+  const card = {
+    backgroundColor: theme.color.card,
+    borderColor: theme.color.border,
+    borderWidth: theme.border.hairline,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+  } as const;
+  const row = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    minHeight: 52,
+  } as const;
+  const brandIcon = (provider: IdentityProvider) => (
+    <KitIcon
+      name={provider === 'google' ? 'logo-google' : provider === 'apple' ? 'logo-apple' : 'logo-facebook'}
+      size={22}
+      color={theme.color.foreground}
+    />
+  );
+
   return (
-    <View>
-      <Text>{copy.title}</Text>
-      {data === null && !loadFailed ? <Text>{copy.loading}</Text> : null}
+    <View testID="linked-providers" style={card}>
+      <Text style={{ ...typeStyle('section'), color: theme.color.foreground }}>{copy.title}</Text>
+      {data === null && !loadFailed ? (
+        <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>{copy.loading}</Text>
+      ) : null}
       {loadFailed ? (
-        <View>
-          <Text>{copy.loadError}</Text>
-          <Pressable accessibilityRole="button" onPress={() => void load()}>
-            <Text>{copy.retry}</Text>
-          </Pressable>
+        <View style={{ gap: theme.spacing.md }}>
+          <Text style={{ ...typeStyle('body'), color: theme.color.destructive }}>{copy.loadError}</Text>
+          <OutlineButton title={copy.retry} onPress={() => void load()} />
         </View>
       ) : null}
       {data ? (
-        <View>
-          {data.hasPassword ? <Text>{copy.passwordMethod}</Text> : null}
+        <View style={{ gap: theme.spacing.sm }}>
+          {data.hasPassword ? (
+            <View style={row}>
+              <KitIcon name="lock-closed-outline" size={22} color={theme.color.mutedForeground} />
+              <Text style={{ ...typeStyle('body'), color: theme.color.foreground, flex: 1 }}>
+                {copy.passwordMethod}
+              </Text>
+            </View>
+          ) : null}
           {PROVIDERS.map((provider) => {
             const linked = data.identities.find((i) => i.provider === provider);
             const isLastMethod = linked !== undefined && data.signInMethodCount <= 1;
             return (
-              <View key={provider}>
-                <Text>{copy.providers[provider]}</Text>
-                {linked ? (
-                  <Text>{`${copy.linkedAs} ${linked.email}`}</Text>
-                ) : (
-                  <Text>{copy.notLinked}</Text>
-                )}
-                {linked && isLastMethod ? <Text>{copy.lastMethodHint}</Text> : null}
-                {linked && !isLastMethod && confirming !== provider ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => { setConfirming(provider); setError(null); }}
-                  >
-                    <Text>{copy.unlink}</Text>
-                  </Pressable>
-                ) : null}
-                {!linked ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => setLinkNotice(true)}
-                  >
-                    <Text>{copy.link}</Text>
-                  </Pressable>
+              <View key={provider} style={{ gap: theme.spacing.sm }}>
+                <View style={row}>
+                  {brandIcon(provider)}
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={{ ...typeStyle('label'), color: theme.color.foreground }}>
+                      {copy.providers[provider]}
+                    </Text>
+                    <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>
+                      {linked ? `${copy.linkedAs} ${linked.email}` : copy.notLinked}
+                    </Text>
+                  </View>
+                  {linked && !isLastMethod && confirming !== provider ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => { setConfirming(provider); setError(null); }}
+                      style={{ paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md }}
+                    >
+                      <Text style={{ ...typeStyle('link'), color: theme.color.destructive }}>{copy.unlink}</Text>
+                    </Pressable>
+                  ) : null}
+                  {!linked ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setLinkNotice(true)}
+                      style={{ paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md }}
+                    >
+                      <Text style={{ ...typeStyle('link'), color: theme.color.primaryText }}>{copy.link}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                {linked && isLastMethod ? (
+                  <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>
+                    {copy.lastMethodHint}
+                  </Text>
                 ) : null}
                 {confirming === provider ? (
-                  <View>
-                    <Text>{copy.unlinkConfirmTitle}</Text>
-                    <Text>{copy.unlinkConfirmBody}</Text>
-                    {error ? <Text>{error}</Text> : null}
+                  <View style={{ gap: theme.spacing.md, paddingVertical: theme.spacing.sm }}>
+                    <Text style={{ ...typeStyle('section'), color: theme.color.foreground }}>
+                      {copy.unlinkConfirmTitle}
+                    </Text>
+                    <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+                      {copy.unlinkConfirmBody}
+                    </Text>
+                    {error ? (
+                      <Text accessibilityRole="alert" style={{ ...typeStyle('meta'), color: theme.color.destructive }}>
+                        {error}
+                      </Text>
+                    ) : null}
+                    {/* Section 11 point 2: Sign out below is the screen's
+                        only filled/tinted control, so the confirm-yes is
+                        demoted to a destructive text link even in this
+                        confirmation state; Cancel keeps the outline. */}
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityState={{ disabled: busy, busy }}
                       disabled={busy}
                       onPress={() => void onConfirmUnlink(provider)}
+                      testID="unlink-confirm-yes"
+                      style={({ pressed }) => ({
+                        minHeight: 44,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: pressed || busy ? 0.6 : 1,
+                      })}
                     >
-                      <Text>{busy ? copy.unlinking : copy.unlinkConfirmYes}</Text>
+                      <Text style={{ ...typeStyle('link'), color: theme.color.destructive }}>
+                        {busy ? copy.unlinking : copy.unlinkConfirmYes}
+                      </Text>
                     </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
+                    <OutlineButton
+                      title={copy.unlinkConfirmNo}
                       disabled={busy}
                       onPress={() => { setConfirming(null); setError(null); }}
-                    >
-                      <Text>{copy.unlinkConfirmNo}</Text>
-                    </Pressable>
+                    />
                   </View>
                 ) : null}
               </View>
             );
           })}
-          {linkNotice ? <Text>{copy.linkUnavailable}</Text> : null}
+          {linkNotice ? (
+            <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>
+              {copy.linkUnavailable}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
