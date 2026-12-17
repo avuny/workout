@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { Text } from '../text';
 import { useTheme } from '../theme';
@@ -68,23 +68,16 @@ export function OtpField({
   return (
     <View accessibilityRole="none" testID={testID} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
       {digits.map((digit, index) => (
-        // The wrapper must not be a focus target of its own (issue 140).
-        // Measured on the empty Verify captures: box one, the box the
-        // platform focuses on arrival, painted a square-cornered translucent
-        // grey rectangle over its fill and border together (#DFE0DB light,
-        // #3E4139 dark), overhanging the rounded corners. Moving the fill to
-        // this wrapper, making the input transparent, excluding autofill and
-        // shrinking the input to one point all moved no pixel, so the
-        // rectangle tracks this ancestor, not the input: it is the
-        // platform's focus highlight drawn on the pressable's bounds. The
-        // input is the only focus target, and the wrapper clips to the
-        // box radius so nothing square can paint over the corners.
-        <Pressable
-          key={index}
-          focusable={false}
-          onPress={() => refs.current[index]?.focus()}
-          style={{ borderRadius: theme.radius.md, overflow: 'hidden' }}
-        >
+        // No pressable ancestor (issue 140). Measured on the empty Verify
+        // captures: box one, the box the platform focuses on arrival, paints
+        // a translucent grey rectangle over fill and border together
+        // (#DFE0DB light, #3E4139 dark). Ruled out with measurements at each
+        // head: wrapper fill, transparent input/underline, autofill
+        // exclusion, a one-point input, and a non-focusable pressable
+        // wrapper (48d7c841: centre unchanged, grey merely clipped to the
+        // radius). The input fills the box, so tap-to-focus is the input's
+        // own and no pressable is needed; this plain wrapper only clips.
+        <View key={index} style={{ borderRadius: theme.radius.md, overflow: 'hidden' }}>
           <TextInput
             ref={(node) => {
               refs.current[index] = node;
@@ -120,7 +113,7 @@ export function OtpField({
               ...typeStyle('otpDigit'),
             }}
           />
-        </Pressable>
+        </View>
       ))}
       <Text style={{ display: 'none' }}>{value}</Text>
     </View>

@@ -200,17 +200,15 @@ describe('design kit', () => {
     }
   });
 
-  it('keeps the OTP box wrapper out of focus so no platform highlight paints (140)', () => {
-    // The grey rectangle on the empty first box tracked the pressable
-    // ancestor, not the input: wrapper fill, transparent input, autofill
-    // exclusion and a one-point input all moved no pixel. The input is the
-    // only focus target and the wrapper clips to the box radius.
+  it('gives OTP boxes no pressable ancestor to paint a highlight (140)', () => {
+    // The grey rectangle on the empty first box survived wrapper fill,
+    // transparent input, autofill exclusion, a one-point input and a
+    // non-focusable pressable. The input fills the box, so there is no
+    // pressable at all; the plain wrapper only clips to the radius.
     const { container } = render(<OtpField value="" onChange={() => {}} />);
-    const wrappers = container.querySelectorAll('button');
-    expect(wrappers).toHaveLength(6);
-    for (const wrapper of wrappers) {
-      expect(wrapper.getAttribute('data-focusable')).toBe('false');
-      expect(wrapper.dataset.style).toContain('"overflow":"hidden"');
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+    for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
+      expect((input.parentElement as HTMLElement).dataset.style).toContain('"overflow":"hidden"');
     }
   });
 
