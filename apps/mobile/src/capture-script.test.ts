@@ -25,6 +25,9 @@ type StubOptions = {
   startError?: boolean;
   installFails?: boolean;
   uiTree?: string;
+  // The small device: the guest action is below the fold and absent from
+  // the UI tree until a swipe brings it on screen.
+  guestBelowFold?: boolean;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -55,6 +58,9 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   const tapLog = join(dir, 'tap.log');
   const tabsXmlPath = join(dir, 'tabs.xml');
   writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
+  const scrolledMarker = join(dir, 'scrolled.marker');
+  const belowFoldXmlPath = join(dir, 'below-fold.xml');
+  writeFileSync(belowFoldXmlPath, tree('').replace(/<node index="3"[^>]*\/>/, ''));
   const filledXmlPath = join(dir, 'filled.xml');
   const emptyXmlPath = join(dir, 'empty.xml');
   writeFileSync(emptyXmlPath, uiXml);
@@ -74,7 +80,9 @@ case "$*" in
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     typed="$(cat '${typedFile}' 2>/dev/null || true)"
-    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; elif [ -f '${guestMarker}' ]; then cat '${tabsXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; elif [ -f '${guestMarker}' ]; then cat '${tabsXmlPath}'; elif ${options.guestBelowFold ? `[ ! -f '${scrolledMarker}' ]` : 'false'}; then cat '${belowFoldXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+  *"wm size"*) echo "Physical size: 320x640" ;;
+  *"input swipe"*) touch '${scrolledMarker}' ;;
   *"input text "*) ${recordTyping} ;;
   *"input tap"*) echo "$*" >> '${tapLog}'; case "$*" in *"320 630"*) touch '${guestMarker}' ;; esac ;;
   *getprop*) echo 1 ;;
@@ -103,7 +111,7 @@ function run(
   locale: string,
   scheme: string,
   options: StubOptions = {},
-  { withApk = true } = {},
+  { withApk = true, mode }: { withApk?: boolean; mode?: string } = {},
 ) {
   const { bin, out, apk } = workspace();
   const marker = stubAdb(bin, options);
@@ -131,7 +139,7 @@ function run(
   const typed = join(bin, 'typed.log');
   const taps = join(bin, 'tap.log');
   const exec = () =>
-    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme], {
+    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])], {
       cwd: REPO,
       env,
       stdio: 'pipe',
@@ -219,6 +227,19 @@ describe('the capture script captures every screen it lists', () => {
   it('fails when the install fails', () => {
     const { exec } = run('en', 'light', { installFails: true });
     expect(exec).toThrow(/adb install failed/);
+  });
+
+  it('small mode scrolls the below-fold guest action on screen before tapping it', () => {
+    // At eacf8bc2 all four capture-small legs failed while the tall legs
+    // went green (agent-026, PR #163 comment 7818041446): below the fold
+    // the guest action is absent from the tree, grep exits 1, and under
+    // `set -euo pipefail` that killed the seed silently before its swipe
+    // loop. No-match must be a value, and the script must scroll until the
+    // action is on screen, for the seed and the small-device proof both.
+    const { exec, out, taps } = run('en', 'light', { guestBelowFold: true }, { mode: 'small' });
+    exec();
+    expect(readdirSync(out)).toContain('sign-in-en-light-scrolled.png');
+    expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
   });
 
   it('fails when the screen shows the React Native bundle error instead of the app', () => {

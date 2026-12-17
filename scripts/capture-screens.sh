@@ -131,7 +131,11 @@ edit_texts() {
 # than accessibility label: Arabic translates the label, the tree order does not.
 field_bounds() {
   edit_texts "$1" | sed -n "$(( $2 + 1 ))p" \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' || true
+  # No match is a value (empty), not an exit: under `set -euo pipefail` a
+  # grep no-match here killed all four capture-small legs silently at
+  # eacf8bc2, before the swipe loop that exists for exactly that case
+  # (agent-026 diagnosis, PR #163 comment 7818041446).
 }
 # Did the typing reach the fields? Every character of the typed text has to
 # appear in a field node's own text. Two things about this are deliberate.
@@ -194,12 +198,39 @@ echo "$install_out"
 # otherwise; the label is the screen's own hardcoded copy today, and the
 # testID search is what keeps this working when it is translated. On a small
 # device the action sits below the fold, so scroll for it the way the
-# small-device proof below does.
+# small-device proof does.
 guest_bounds() {
   printf '%s' "$1" | tr '<' '\n' \
     | grep -E 'resource-id="login-guest"|text="Continue Without an Account"' \
     | head -1 \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' || true
+  # No match is a value (empty), not an exit: under `set -euo pipefail` a
+  # grep no-match here killed all four capture-small legs silently at
+  # eacf8bc2, before the swipe loop that exists for exactly that case
+  # (agent-026 diagnosis, PR #163 comment 7818041446).
+}
+# The UI tree carries scroll-content nodes that are below the fold, with
+# bounds past the bottom of the screen. Presence in the tree is therefore
+# not reachability: on the small device the guest action is in the first
+# dump at an off-screen y, and tapping its centre taps outside the screen
+# and seeds nothing - which is how all four capture-small legs failed at
+# eacf8bc2 while the tall legs, where the action is on screen, went green.
+# Only bounds whose centre is inside the display count as reachable; the
+# caller scrolls and re-dumps until they are. When the display size cannot
+# be read, fall back to presence, the tall-device behaviour.
+guest_bounds_on_screen() {
+  bounds="$(guest_bounds "$1")"
+  [ -z "$bounds" ] && return 0
+  height="$(adb shell wm size < /dev/null 2>/dev/null | tr -d '\r' \
+    | sed -n 's/.*size: [0-9]*x\([0-9]*\).*/\1/p' | head -1)"
+  case "$height" in
+    ''|*[!0-9]*) printf '%s' "$bounds"; return 0 ;;
+  esac
+  read -r _gx1 gy1 _gx2 gy2 <<< "$bounds"
+  centre=$(( (gy1 + gy2) / 2 ))
+  if [ "$centre" -ge 0 ] && [ "$centre" -lt "$height" ]; then
+    printf '%s' "$bounds"
+  fi
 }
 seed_guest_session() {
   echo "seeding a local guest session for the signed-in screens"
@@ -213,7 +244,7 @@ seed_guest_session() {
   for attempt in 1 2 3 4; do
     adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
     seed_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
-    bounds="$(guest_bounds "$seed_tree")"
+    bounds="$(guest_bounds_on_screen "$seed_tree")"
     [ -n "$bounds" ] && break
     echo "guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
@@ -238,6 +269,39 @@ seed_guest_session() {
   fi
   echo "guest session seeded; the tabs are reachable"
 }
+# Small-device proof (issue 112): the Log In sheet is taller than a 320x640
+# phone. Scroll to the bottom and require the guest action to be reachable, so a
+# layout that clips it fails here instead of shipping. It runs before the
+# capture loop, while the device is still signed out: after the guest seed
+# (#155) sign-in is no longer the signed-out screen this proof is about.
+if [ "$MODE" = "small" ]; then
+  echo "small-device proof: $(adb shell wm size | tr -d '\r')"
+  adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
+  settle "$SETTLE"
+  found=0
+  tree=""
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    # On-screen bounds, not text presence: the tree lists the guest action
+    # below the fold too, so a text grep passes a screen that clips it.
+    if [ -n "$(guest_bounds_on_screen "$tree")" ]; then
+      found=1
+      echo "small-device proof: guest action reachable after $((attempt - 1)) swipe(s)"
+      adb exec-out screencap -p < /dev/null > "$OUT_DIR/sign-in-${LOCALE}-${SCHEME}-scrolled.png"
+      break
+    fi
+    echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
+    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+    settle "$SWIPE_SETTLE"
+  done
+  if [ "$found" -ne 1 ]; then
+    echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
+    printf '%s' "${tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+    exit 1
+  fi
+fi
+
 guest_seeded=0
 
 while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
@@ -372,35 +436,6 @@ fi
 if [ "$actual_filled" -lt "$expected_filled" ]; then
   echo "capture incomplete: $actual_filled of $expected_filled filled states. Refusing to upload a partial set." >&2
   exit 1
-fi
-
-# Small-device proof (issue 112): the Log In sheet is taller than a 320x640
-# phone. Scroll to the bottom and require the guest action to be reachable, so a
-# layout that clips it fails here instead of shipping.
-if [ "$MODE" = "small" ]; then
-  echo "small-device proof: $(adb shell wm size | tr -d '\r')"
-  adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
-  settle "$SETTLE"
-  found=0
-  tree=""
-  for attempt in 1 2 3; do
-    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
-    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
-    if printf '%s' "$tree" | grep -q 'Continue Without an Account'; then
-      found=1
-      echo "small-device proof: guest action reachable after $((attempt - 1)) swipe(s)"
-      adb exec-out screencap -p < /dev/null > "$OUT_DIR/sign-in-${LOCALE}-${SCHEME}-scrolled.png"
-      break
-    fi
-    echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
-    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    settle "$SWIPE_SETTLE"
-  done
-  if [ "$found" -ne 1 ]; then
-    echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
-    printf '%s' "${tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
-    exit 1
-  fi
 fi
 
 ls -l "$OUT_DIR"
