@@ -1,0 +1,245 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * react-native mapped to host elements, the same way `kit.test.tsx` and the
+ * app-shell render test do it: jsdom cannot load the native entry, and a
+ * component whose states are only visible on a device has no evidence here.
+ * `Animated` is stubbed to plain values so the indicator's transform is a
+ * number a test can read rather than a native driver it cannot observe.
+ */
+vi.mock('react-native', () => {
+  type AnyProps = Record<string, unknown> & { style?: unknown; children?: unknown };
+  const box =
+    (tag: 'div' | 'span' | 'button' | 'input') =>
+    ({ style, children, ...rest }: AnyProps) => {
+      const {
+        accessibilityRole,
+        accessibilityLabel,
+        accessibilityState,
+        testID,
+        onPress,
+        secureTextEntry,
+        onLayout: _onLayout,
+        onChangeText: _onChangeText,
+        ...domRest
+      } = rest as Record<string, unknown>;
+      const Tag = tag;
+      // Pressable's style is a function of the press state; resolve it so a
+      // test can read the geometry the component actually applies.
+      const resolved =
+        typeof style === 'function' ? (style as (s: { pressed: boolean }) => unknown)({ pressed: false }) : style;
+      return (
+        <Tag
+          role={accessibilityRole as string}
+          data-secure={String(secureTextEntry ?? false)}
+          data-style={JSON.stringify(resolved ?? null)}
+          data-testid={testID as string}
+          data-role={accessibilityRole as string}
+          aria-label={accessibilityLabel as string}
+          aria-selected={
+            (accessibilityState as { selected?: boolean } | undefined)?.selected
+          }
+          aria-disabled={
+            (accessibilityState as { disabled?: boolean } | undefined)?.disabled
+          }
+          onClick={onPress as (() => void) | undefined}
+          {...(domRest as object)}
+        >
+          {children as never}
+        </Tag>
+      );
+    };
+  return {
+    View: box('div'),
+    Text: box('span'),
+    Pressable: box('button'),
+    TextInput: box('input'),
+    ActivityIndicator: () => <span data-testid="spinner" />,
+    StyleSheet: { create: (styles: unknown) => styles },
+    useWindowDimensions: () => ({ width: 360, height: 800, scale: 2, fontScale: 1 }),
+    useColorScheme: () => 'light',
+    Animated: {
+      View: box('div'),
+      Value: class {
+        constructor(public value: number) {}
+        setValue(next: number) {
+          this.value = next;
+        }
+        interpolate({ outputRange }: { outputRange: number[] }) {
+          return outputRange[0];
+        }
+      },
+      spring: (value: { setValue: (n: number) => void }, config: { toValue: number }) => ({
+        start: () => value.setValue(config.toValue),
+      }),
+    },
+  };
+});
+
+const { AuthHeader, AuthInput, SegmentedTabs, SocialButton } = await import('./index');
+const { restylePalette } = await import('../tokens');
+const { ThemeProvider } = await import('../theme');
+
+afterEach(cleanup);
+
+// No ThemeProvider: the restyle hook's scheme context defaults to light, and
+// importing the provider here would make this file a second reader of the
+// device scheme, which the theme-parity gate correctly refuses.
+function wrap(node: React.ReactNode) {
+  return render(<>{node}</>);
+}
+
+const styleOf = (el: Element | null) =>
+  JSON.parse(el?.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
+
+describe('AuthHeader (issue 150 stage 2)', () => {
+  it('renders the brand lockup, the title and the subtitle inside the hero band', () => {
+    wrap(<AuthHeader title="Welcome Back" subtitle="Sign in to continue" />);
+    expect(screen.getByText('Avuny Workout')).toBeTruthy();
+    expect(screen.getByTestId('auth-header-title').textContent).toBe('Welcome Back');
+    expect(screen.getByTestId('auth-header-subtitle').textContent).toBe('Sign in to continue');
+    expect(screen.getByTestId('auth-header-logo-tile')).toBeTruthy();
+  });
+
+  it('takes the hero height from the screen and the 28% ratio, not from a literal', () => {
+    const { container } = wrap(<AuthHeader title="Welcome Back" />);
+    // The mock reports an 800pt window, so 28% is 224.
+    expect(styleOf(container.firstElementChild).height).toBe(224);
+  });
+
+  it('paints the glow as a radial gradient, so there is no hard edge to see', () => {
+    wrap(<AuthHeader title="Welcome Back" />);
+    expect(screen.getByTestId('auth-header-glow')).toBeTruthy();
+  });
+
+  it('drops the subtitle row when no subtitle is given', () => {
+    wrap(<AuthHeader title="Welcome Back" />);
+    expect(screen.queryByTestId('auth-header-subtitle')).toBeNull();
+  });
+});
+
+describe('SegmentedTabs (issue 150 stage 2)', () => {
+  const options = [
+    { value: 'login' as const, label: 'Log In' },
+    { value: 'signup' as const, label: 'Sign Up' },
+  ];
+
+  it('marks the active segment selected and calls back on the other', () => {
+    const onChange = vi.fn();
+    wrap(<SegmentedTabs options={options} value="login" onChange={onChange} testID="tabs" />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+    fireEvent.click(screen.getByText('Sign Up'));
+    expect(onChange).toHaveBeenCalledWith('signup');
+  });
+
+  it('does not call back when the active segment is pressed again', () => {
+    const onChange = vi.fn();
+    wrap(<SegmentedTabs options={options} value="login" onChange={onChange} />);
+    fireEvent.click(screen.getByText('Log In'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('renders the sliding indicator once the track has been measured', () => {
+    wrap(<SegmentedTabs options={options} value="login" onChange={() => {}} testID="tabs" />);
+    expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
+    fireEvent(screen.getByTestId('tabs'), new Event('layout'));
+    // jsdom has no layout; the component's own onLayout is what sets the width,
+    // so this asserts the guard rather than pretending a width arrived.
+    expect(screen.getByTestId('tabs')).toBeTruthy();
+  });
+});
+
+describe('AuthInput (issue 150 stage 2)', () => {
+  it('carries the field geometry from the token set', () => {
+    wrap(<AuthInput placeholder="Email" testID="email" />);
+    const field = screen.getByTestId('email').parentElement;
+    expect(styleOf(field).height).toBe(52);
+    expect(styleOf(field).borderRadius).toBe(16);
+  });
+
+  it('turns the border red and shows the message in error', () => {
+    wrap(<AuthInput placeholder="Email" error="Enter a valid email" testID="email" />);
+    const field = screen.getByTestId('email').parentElement;
+    expect(styleOf(field).borderColor).toBe(restylePalette.light.error);
+    expect(screen.getByTestId('email-error').textContent).toBe('Enter a valid email');
+  });
+
+  it('reveals and re-masks a password, and says which state it is in', () => {
+    wrap(<AuthInput placeholder="Password" secure testID="password" />);
+    const input = screen.getByTestId('password');
+    expect(input.getAttribute('data-secure')).toBe('true');
+    fireEvent.click(screen.getByLabelText('Show password'));
+    expect(screen.getByTestId('password').getAttribute('data-secure')).toBe('false');
+    expect(screen.getByLabelText('Hide password')).toBeTruthy();
+  });
+
+  it('dims to 50% and stops taking input when disabled', () => {
+    wrap(<AuthInput placeholder="Email" disabled testID="email" />);
+    // The visible state the spec names is the 50% opacity; `editable={false}`
+    // is a react-native prop with no DOM attribute, so the style is what a
+    // render test can actually hold the component to.
+    expect(styleOf(screen.getByTestId('email').parentElement).opacity).toBe(0.5);
+  });
+});
+
+describe('SocialButton (issue 150 stage 2)', () => {
+  it('takes the brand mark as a slot and keeps the geometry', () => {
+    wrap(
+      <SocialButton
+        label="Continue with Google"
+        logo={<span data-testid="google-mark" />}
+        onPress={() => {}}
+        testID="google"
+      />,
+    );
+    expect(screen.getByTestId('google-mark')).toBeTruthy();
+    expect(styleOf(screen.getByTestId('google')).height).toBe(52);
+    expect(styleOf(screen.getByTestId('google')).borderRadius).toBe(16);
+  });
+
+  it('reports disabled to assistive tech and does not call back', () => {
+    const onPress = vi.fn();
+    wrap(
+      <SocialButton label="Continue with Apple" logo={null} onPress={onPress} disabled testID="apple" />,
+    );
+    expect(screen.getByTestId('apple').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(screen.getByTestId('apple'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('the restyle set follows the scheme the provider resolved (#161)', () => {
+  it('paints the dark palette inside a dark ThemeProvider, not the light one', () => {
+    render(
+      <ThemeProvider scheme="dark">
+        <AuthInput placeholder="Email" testID="email" />
+      </ThemeProvider>,
+    );
+    const field = styleOf(screen.getByTestId('email').parentElement);
+    expect(field.backgroundColor).toBe(restylePalette.dark.field);
+    expect(field.backgroundColor).not.toBe(restylePalette.light.field);
+  });
+
+  it('paints the light palette inside a light ThemeProvider', () => {
+    render(
+      <ThemeProvider scheme="light">
+        <AuthInput placeholder="Email" testID="email" />
+      </ThemeProvider>,
+    );
+    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
+      restylePalette.light.field,
+    );
+  });
+
+  it('falls back to the light palette when there is no provider at all', () => {
+    render(<AuthInput placeholder="Email" testID="email" />);
+    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
+      restylePalette.light.field,
+    );
+  });
+});

@@ -10,6 +10,13 @@ import { darkTheme, lightTheme, type Theme } from './tokens';
  * touching the device setting.
  */
 const ThemeContext = createContext<Theme>(lightTheme);
+/**
+ * The resolved scheme, for the restyle components (issue 150). They read the
+ * restyle token set, which is keyed by scheme rather than by role, so they need
+ * the same answer this provider already computed instead of asking the
+ * platform a second time and being able to disagree with it.
+ */
+const SchemeContext = createContext<'light' | 'dark'>('light');
 
 export function ThemeProvider({
   children,
@@ -33,9 +40,18 @@ export function ThemeProvider({
     () => (resolved === 'dark' ? darkTheme : lightTheme),
     [resolved],
   );
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <SchemeContext.Provider value={resolved}>
+      <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    </SchemeContext.Provider>
+  );
 }
 
 export function useTheme(): Theme {
   return useContext(ThemeContext);
+}
+
+/** `light` or `dark`, as the nearest ThemeProvider resolved it. */
+export function useResolvedScheme(): 'light' | 'dark' {
+  return useContext(SchemeContext);
 }

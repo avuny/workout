@@ -18,6 +18,12 @@ export default defineConfig({
       '@expo/vector-icons': fileURLToPath(
         new URL('./src/test/vector-icons-stub.tsx', import.meta.url),
       ),
+      // `react-native-svg` ships sources vitest cannot parse and jsdom cannot
+      // draw; the restyle hero's radial glow is asserted through a stub that
+      // keeps its props (#150 stage 2).
+      'react-native-svg': fileURLToPath(
+        new URL('./src/test/react-native-svg-stub.tsx', import.meta.url),
+      ),
     },
   },
 });

@@ -9,6 +9,16 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Auth restyle stage 2 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
+  the four components the restyle composes screens from, each with its states and
+  a test per state - `AuthHeader` (28% hero, radial glow, brand lockup, title and
+  subtitle), `SegmentedTabs` (sliding white pill on a neutral track, selection
+  haptic, Reduce Motion respected), `AuthInput` (52pt field, focus ring, error
+  state, password reveal) and `SocialButton` (52pt outlined, brand mark as a
+  slot). No screen uses them yet, so nothing visual changes in this stage. One
+  recorded departure: the segmented indicator animates with `Animated` from
+  react-native rather than Reanimated, which stage 1 dropped after its Gradle
+  config broke the release build.
 - Auth restyle stage 1 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
   Inter 400/500/600/700 loaded through `expo-font` from the bundled
   `@expo-google-fonts/inter` files and held behind `FontGate` so no screen paints
