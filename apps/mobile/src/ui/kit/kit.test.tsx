@@ -185,6 +185,18 @@ describe('design kit', () => {
     expect(screen.getAllByLabelText(/Digit \d of 6/)).toHaveLength(6);
   });
 
+  it('keeps Android autofill off a one-time code (140)', () => {
+    // Six digits that expire in ten minutes are not something to remember or to
+    // fill from a profile, and the platform's suggestion bar sits over the
+    // keyboard on this screen. Both mechanisms are named because on Android
+    // they are separate ones.
+    render(<OtpField value="" onChange={() => {}} />);
+    for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
+      expect(input.getAttribute('importantForAutofill')).toBe('no');
+      expect(input.getAttribute('autoComplete')).toBe('off');
+    }
+  });
+
   it('spreads a pasted code across the boxes instead of truncating it', () => {
     const onChange = vi.fn();
     const onComplete = vi.fn();
