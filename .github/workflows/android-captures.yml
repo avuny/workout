@@ -26,6 +26,16 @@ on:
       - 'apps/mobile/**'
       - '.github/workflows/android-captures.yml'
 
+# One run per PR, newest wins. A capture run costs one Gradle release build
+# (about 8.5 minutes) plus four emulator legs, and a branch's earlier heads
+# stop mattering the moment the next one is pushed: on 17 Dec, 7 of 20 runs
+# were superseded within 15-25 minutes of starting. Cancelling those gives
+# roughly a third of the runner time back and loses no evidence, because the
+# head a review cites is the head that finished. Same shape as `ci.yml`.
+concurrency:
+  group: captures-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
