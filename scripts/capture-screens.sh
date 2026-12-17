@@ -37,6 +37,13 @@ FILL_SETTLE="${CAPTURE_FILL_SETTLE_SECONDS:-2}"
 # with a pause is the same keystroke stream a person produces. The test harness
 # sets 0.
 FILL_KEY_SETTLE="${CAPTURE_FILL_KEY_SETTLE_SECONDS:-0.35}"
+# The remaining fixed pauses, named so the stubbed-adb unit harness can zero
+# every one of them (coordinator ruling 7810853410: no larger test timeout).
+# Defaults are exactly the pauses this script always took on a device: 3s for
+# the ui-mode switch to land, 5s after a locale reboot, 2s after a swipe.
+UI_SETTLE="${CAPTURE_UI_SETTLE_SECONDS:-3}"
+LOCALE_SETTLE="${CAPTURE_LOCALE_SETTLE_SECONDS:-5}"
+SWIPE_SETTLE="${CAPTURE_SWIPE_SETTLE_SECONDS:-2}"
 # The app under capture. Until this script installed the APK, the emulator never
 # had it, every deep link resolved to nothing, and screencap photographed the
 # launcher sixteen times while the gate went green on sixteen correct filenames
@@ -86,9 +93,9 @@ if [ "$LOCALE" = "ar" ]; then
   adb wait-for-device
   for _ in $(seq 1 60); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-    sleep 2
+    sleep "$SWIPE_SETTLE"
   done
-  sleep 5
+  sleep "$LOCALE_SETTLE"
 fi
 
 if [ "$SCHEME" = "dark" ]; then
@@ -96,7 +103,7 @@ if [ "$SCHEME" = "dark" ]; then
 else
   adb shell cmd uimode night no
 fi
-sleep 3
+sleep "$UI_SETTLE"
 
 mkdir -p "$OUT_DIR"
 
@@ -199,7 +206,7 @@ seed_guest_session() {
     [ -n "$bounds" ] && break
     echo "guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep 2
+    sleep "$SWIPE_SETTLE"
   done
   if [ -z "$bounds" ]; then
     echo "capture: no guest action in the sign-in UI tree, so no session was seeded and the signed-in screens would photograph sign-in" >&2
@@ -376,7 +383,7 @@ if [ "$MODE" = "small" ]; then
     fi
     echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep 2
+    sleep "$SWIPE_SETTLE"
   done
   if [ "$found" -ne 1 ]; then
     echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
@@ -386,3 +393,4 @@ if [ "$MODE" = "small" ]; then
 fi
 
 ls -l "$OUT_DIR"
+

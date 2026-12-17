@@ -114,6 +114,17 @@ function run(
     CAPTURE_SETTLE_SECONDS: '0',
     CAPTURE_FILL_SETTLE_SECONDS: '0',
     CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
+    // Every pause the script takes is zeroed, including the ui-mode,
+    // locale-reboot and swipe settles that used to be fixed sleeps. This is
+    // coordinator ruling 7810853410, option 2: the spawn is stubbed (the adb
+    // above is a fake on PATH, no device is ever touched) and the assertions
+    // are on what the script does with it. The timeouts at 33a998dc were the
+    // un-zeroable fixed 3s ui-mode sleep plus process spawns under load, not
+    // a device; the fix is removing wall-clock from the harness, never a
+    // larger timeout, a retry or a skip.
+    CAPTURE_UI_SETTLE_SECONDS: '0',
+    CAPTURE_LOCALE_SETTLE_SECONDS: '0',
+    CAPTURE_SWIPE_SETTLE_SECONDS: '0',
   };
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;

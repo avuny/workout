@@ -85,8 +85,12 @@ describe('the capture workflow can actually be run', () => {
     for (const line of [...gateInvocations, listingInvocations[0]]) {
       expect(line).not.toContain('--allow-auth');
     }
-    expect(gateInvocations[0]).toBe('run: node scripts/check-captures.mjs captures');
-    expect(gateInvocations[1]).toBe('run: node scripts/check-captures.mjs captures-small');
+    // Assert the invocation and its argument, not the literal line
+    // (coordinator ruling 7809950713): pinning the exact string, down to a
+    // trailing space, broke on a correct edit and taught editing the test
+    // to match the code. What matters is which directory each gate checks.
+    expect(gateInvocations[0]).toMatch(/check-captures\.mjs\s+captures(\s|$)/);
+    expect(gateInvocations[1]).toMatch(/check-captures\.mjs\s+captures-small(\s|$)/);
   });
 
   it('captures the small device in every locale and scheme (#136)', () => {
