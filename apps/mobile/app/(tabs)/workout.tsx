@@ -8,7 +8,7 @@ import {
   WorkoutTemplatesScreen,
 } from '../../src/features/workout-templates';
 import { WorkoutScreen, type WorkoutDetail } from '../../src/features/workouts';
-import { tabTitles, useLocale } from '../../src/i18n';
+import { useLocale, useTranslation } from '../../src/i18n';
 
 /**
  * Workout tab route (thin). Two segments (issue 153): the workout, and the history
@@ -23,6 +23,10 @@ import { tabTitles, useLocale } from '../../src/i18n';
  * section so it shows it; finish mounts the save-as-template / update-template
  * prompt (R2/R4). Both containers read the local DB only.
  *
+ * Copy comes from the string catalogue (#131), not from a local map: `tabs.*`
+ * are the same keys the bar reads, so a tab title and its segment label cannot
+ * drift apart.
+ *
  * History segment: the same HistoryScreen the History route renders. The route
  * file stays, so a deep link still resolves; nothing navigates to it any more.
  * The scroll view belongs to the workout segment rather than the screen, so
@@ -34,10 +38,10 @@ export default function Screen() {
   const [workoutRefresh, setWorkoutRefresh] = useState(0);
   const [templatesRefresh, setTemplatesRefresh] = useState(0);
   const [finished, setFinished] = useState<WorkoutDetail | null>(null);
-  const titles = tabTitles[locale];
+  const t = useTranslation();
   return (
     <WorkoutHistorySwitch
-      labels={{ workout: titles.workout, history: titles.history }}
+      labels={{ workout: t('tabs.workout'), history: t('tabs.history') }}
       workout={
         <ScrollView style={{ flex: 1 }}>
           <WorkoutScreen

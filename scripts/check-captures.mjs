@@ -24,6 +24,10 @@ import { fileURLToPath } from 'node:url';
 
 const dir = resolve(process.argv[2] ?? 'captures');
 const allowAuth = process.argv.includes('--allow-auth');
+// `--require-guest` expects the screens reached through the guest path even
+// though they are `requiresAuth` (#153). The tall legs produce them, the small
+// legs do not, so the two gate calls differ on purpose rather than by accident.
+const requireGuest = process.argv.includes('--require-guest');
 const listScreens = process.argv.includes('--list-screens');
 // Resolved from this script, not the caller's cwd: the workflow and the README
 // both run from the repo root, and a gate that silently reads nothing is worse
@@ -203,7 +207,7 @@ if (listScreens) {
 
 const wanted = [];
 for (const screen of manifest.screens) {
-  if (allowAuth && screen.requiresAuth) continue;
+  if (allowAuth && screen.requiresAuth && !(requireGuest && screen.guest)) continue;
   for (const locale of manifest.locales) {
     for (const scheme of manifest.schemes) {
       wanted.push({ file: `${screen.id}-${locale}-${scheme}.png`, screen: screen.id, locale, scheme });
@@ -227,7 +231,9 @@ for (const screen of manifest.screens) {
 const missing = wanted
   .map((w) => ({ ...w, problem: captureProblem(join(dir, w.file)) }))
   .filter((w) => w.problem !== null);
-const skipped = manifest.screens.filter((s) => allowAuth && s.requiresAuth).map((s) => s.id);
+const skipped = manifest.screens
+  .filter((s) => allowAuth && s.requiresAuth && !(requireGuest && s.guest))
+  .map((s) => s.id);
 
 console.log(`captures dir: ${dir}`);
 console.log(`expected: ${wanted.length} (${manifest.locales.join('/')} x ${manifest.schemes.join('/')})`);

@@ -207,7 +207,11 @@ jobs:
           # before the capture script is ever called. That is what failed all
           # five legs on run 49775085941 while the emulator booted fine in 28s.
           # The retry itself lives in the script the line calls.
-          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          # Two scripts on one line, because the action runs this input line by
+          # line through `sh -c`. The second one takes the guest path to the
+          # screens behind the session guard (#153): the tab bar and its
+          # segments, which the ordinary set cannot reach without a credential.
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       # The leg asserted its own images on disk before this runs, so a job that
       # reaches here has four captures rather than an empty directory.
       - name: Assert the leg produced its images
@@ -216,8 +220,8 @@ jobs:
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
-          if [ "$count" -lt 8 ]; then
-            echo "the leg produced $count screen captures, expected 8: the upload would carry nothing" >&2
+          if [ "$count" -lt 10 ]; then
+            echo "the leg produced $count screen captures, expected 10 (eight pre-auth plus the two guest-path frames): the upload would carry a partial set" >&2
             ls -la captures || true
             exit 1
           fi
@@ -320,7 +324,7 @@ jobs:
           find captures-raw -name '*.png' -exec cp {} captures/ \;
           ls captures | sort | head -40
       - name: Fail when a screen produced no capture
-        run: node scripts/check-captures.mjs captures --allow-auth
+        run: node scripts/check-captures.mjs captures --allow-auth --require-guest
       - uses: actions/upload-artifact@v4
         with:
           name: captures-all

@@ -30,3 +30,16 @@ To add a screen, add it to the manifest with its deep link; both device sets
 and the gate follow the manifest. To use the captures on a PR, dispatch the
 workflow on that head, download `captures-all` (and `captures-small-all` for
 the small device), and cite the artifacts in the PR's evidence.
+
+## Screens behind the session guard (#153, #155)
+
+`requiresAuth: true` entries are listed but not produced by the ordinary loop.
+The two marked `guest: true` are the exception: `scripts/capture-signed-in.sh`
+takes the guest path from the sign-in screen - a real state the app offers with
+no account - then deep links to the Workout tab and photographs the bar with
+each segment active. No credential and no production account is involved.
+
+The tall legs produce those frames and the gate requires them there
+(`--allow-auth --require-guest`); the small legs do not, so their gate call
+stays `--allow-auth` alone. Everything else marked `requiresAuth` still needs a
+seeded session, which is the next increment.
