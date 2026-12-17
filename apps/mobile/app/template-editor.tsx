@@ -5,8 +5,6 @@ import { loadLocalSession } from '../src/features/auth';
 import {
   getLocalWorkoutTemplateRepository,
   resolveWorkoutTemplateOwner,
-  workoutTemplatesAr,
-  workoutTemplatesEn,
   WorkoutTemplateEditorScreen,
   type ExerciseType,
   type WorkoutTemplate,
@@ -16,6 +14,8 @@ import {
   type Exercise,
 } from '../src/features/workouts';
 import { useLocale } from '../src/i18n';
+import { templatesCopy } from '../src/i18n/screen-copy';
+import { createTranslator } from '../src/i18n/translate';
 
 /**
  * Template editor route (thin, spec R1): loads the template being
@@ -28,7 +28,7 @@ export default function Screen() {
   const { locale } = useLocale();
   const router = useRouter();
   const params = useLocalSearchParams<{ templateId?: string }>();
-  const copy = locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn;
+  const copy = templatesCopy(createTranslator(locale));
   const [ready, setReady] = useState<{
     existing?: WorkoutTemplate;
     exercises: Exercise[];

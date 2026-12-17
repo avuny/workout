@@ -18,8 +18,15 @@ vi.mock('react-native', () => ({
   Pressable: 'button',
   StyleSheet: { create: (styles: unknown) => styles },
   // react-native's Image takes { uri }, so probe the prop rather than the DOM src.
-  Image: (props: { source?: { uri?: string }; accessibilityLabel?: string }) => (
-    <span data-testid="exercise-image" data-uri={props.source?.uri ?? ''} data-label={props.accessibilityLabel ?? ''} />
+  Image: (props: {
+    source?: { uri?: string };
+    accessibilityLabel?: string;
+  }) => (
+    <span
+      data-testid="exercise-image"
+      data-uri={props.source?.uri ?? ''}
+      data-label={props.accessibilityLabel ?? ''}
+    />
   ),
 }));
 
@@ -33,6 +40,7 @@ const COPY = {
   type: 'Type',
   noImage: 'No image saved on this device yet',
   custom: 'custom',
+  enumLabels: {},
 };
 
 const EXERCISE = {
@@ -54,7 +62,12 @@ const EXERCISE = {
 describe('exercise detail view offline (#11)', () => {
   it('shows the placeholder and no image when nothing is cached locally', () => {
     render(
-      <ExerciseDetailView copy={COPY} exercise={EXERCISE} imageUri={null} onBack={() => undefined} />,
+      <ExerciseDetailView
+        copy={COPY}
+        exercise={EXERCISE}
+        imageUri={null}
+        onBack={() => undefined}
+      />,
     );
     expect(screen.getByText(COPY.noImage)).toBeTruthy();
     expect(screen.queryByTestId('exercise-image')).toBeNull();
@@ -69,7 +82,9 @@ describe('exercise detail view offline (#11)', () => {
         onBack={() => undefined}
       />,
     );
-    expect(screen.getByTestId('exercise-image').getAttribute('data-uri')).toBe('file:///cache/exercises/bench.png');
+    expect(screen.getByTestId('exercise-image').getAttribute('data-uri')).toBe(
+      'file:///cache/exercises/bench.png',
+    );
     expect(screen.queryByText(COPY.noImage)).toBeNull();
   });
 

@@ -28,10 +28,28 @@ const h = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeModule: () => null }));
-vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
-vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
-vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }) }));
+vi.mock('expo', () => ({
+  requireNativeModule: () => ({}),
+  requireOptionalNativeModule: () => null,
+}));
+vi.mock('expo-sqlite', () => ({
+  openDatabaseSync: () => ({
+    execSync() {},
+    prepareSync: () => ({
+      executeSync() {},
+      allSync: () => [],
+      getSync: () => null,
+    }),
+  }),
+}));
+vi.mock('expo-secure-store', () => ({
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ replace: h.replace, push: h.push }),
+}));
 vi.mock('../../../i18n', async () => {
   const { createTranslator } = await import('../../../i18n/translate');
   return {
@@ -48,12 +66,28 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('react-native', () => ({
   // Host elements that drop style: the kit buttons carry RN style objects
   // (transform arrays) that react-dom cannot set, as auth-styles.test notes.
-  View: ({ children }: { children?: unknown }) => <div>{children as never}</div>,
-  Text: ({ children }: { children?: unknown }) => <span>{children as never}</span>,
-  ScrollView: ({ children }: { children?: unknown }) => <div>{children as never}</div>,
+  View: ({ children }: { children?: unknown }) => (
+    <div>{children as never}</div>
+  ),
+  Text: ({ children }: { children?: unknown }) => (
+    <span>{children as never}</span>
+  ),
+  ScrollView: ({ children }: { children?: unknown }) => (
+    <div>{children as never}</div>
+  ),
   ActivityIndicator: () => <span />,
-  Pressable: ({ onPress, disabled, children }: { onPress?: () => void; disabled?: boolean; children?: unknown }) => (
-    <button disabled={disabled} onClick={onPress}>{children as never}</button>
+  Pressable: ({
+    onPress,
+    disabled,
+    children,
+  }: {
+    onPress?: () => void;
+    disabled?: boolean;
+    children?: unknown;
+  }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {children as never}
+    </button>
   ),
   // The auth screens now import their styles from ./auth-styles (#43), so the
   // mock has to carry StyleSheet or the whole route fails to load.
@@ -61,7 +95,11 @@ vi.mock('react-native', () => ({
   // The auth feature index also re-exports the react-native-reusables Log In
   // spike, whose components resolve their class lists through Platform.select
   // at module scope. Without this the whole feature fails to import here.
-  Platform: { OS: 'ios', select: (options: Record<string, unknown>) => options.ios ?? options.native ?? options.default },
+  Platform: {
+    OS: 'ios',
+    select: (options: Record<string, unknown>) =>
+      options.ios ?? options.native ?? options.default,
+  },
 }));
 
 vi.mock('../lib/session', () => ({
@@ -82,20 +120,28 @@ vi.mock('../../profile', () => ({
   linkedProvidersEn: {},
 }));
 
-const { default: ProfileScreen } = await import('../../../../app/(tabs)/profile');
+const { default: ProfileScreen } =
+  await import('../../../../app/(tabs)/profile');
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); h.locale = 'en'; h.signOut.mockResolvedValue({ serverRevoked: true }); });
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  h.locale = 'en';
+  h.signOut.mockResolvedValue({ serverRevoked: true });
+});
 
 describe('Profile sign-out (#2 Slice 1)', () => {
   it('shows who is signed in and says local data stays on the device', async () => {
     render(<ProfileScreen />);
     expect(await screen.findByText('@khaled · a@b.co')).toBeTruthy();
-    expect(screen.getByText('Signing out keeps your local data on this device.')).toBeTruthy();
+    expect(
+      screen.getByText('Signing out keeps your local data on this device.'),
+    ).toBeTruthy();
   });
 
   it('explains the local-data effect before confirming, and signs out only on confirm (#8 criterion 8)', async () => {
     render(<ProfileScreen />);
-    fireEvent.click((await screen.findByText('Sign out')));
+    fireEvent.click(await screen.findByText('Sign out'));
     // Confirmation step: explanation shown, nothing signed out yet.
     expect(await screen.findByText('Sign out?')).toBeTruthy();
     expect(screen.getByText(/stay saved on this device/)).toBeTruthy();
@@ -109,8 +155,8 @@ describe('Profile sign-out (#2 Slice 1)', () => {
 
   it('cancel keeps the session and closes the confirmation', async () => {
     render(<ProfileScreen />);
-    fireEvent.click((await screen.findByText('Sign out')));
-    fireEvent.click((await screen.findByText('Stay signed in')));
+    fireEvent.click(await screen.findByText('Sign out'));
+    fireEvent.click(await screen.findByText('Stay signed in'));
     expect(screen.queryByText('Sign out?')).toBeNull();
     expect(h.signOut).not.toHaveBeenCalled();
     expect(h.replace).not.toHaveBeenCalled();
@@ -119,8 +165,8 @@ describe('Profile sign-out (#2 Slice 1)', () => {
   it('shows the error and stays open when sign-out fails, then retries', async () => {
     h.signOut.mockRejectedValueOnce(new Error('secure store unavailable'));
     render(<ProfileScreen />);
-    fireEvent.click((await screen.findByText('Sign out')));
-    fireEvent.click((await screen.findByText('Sign out')));
+    fireEvent.click(await screen.findByText('Sign out'));
+    fireEvent.click(await screen.findByText('Sign out'));
     expect(await screen.findByText(/Sign-out did not finish/)).toBeTruthy();
     expect(screen.getByText('Sign out?')).toBeTruthy();
     expect(h.replace).not.toHaveBeenCalled();
@@ -130,9 +176,14 @@ describe('Profile sign-out (#2 Slice 1)', () => {
 
   it('drops a double-tap while sign-out is in flight', async () => {
     let release: (value: { serverRevoked: boolean }) => void = () => undefined;
-    h.signOut.mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    h.signOut.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
     render(<ProfileScreen />);
-    fireEvent.click((await screen.findByText('Sign out')));
+    fireEvent.click(await screen.findByText('Sign out'));
     const confirm = await screen.findByText('Sign out');
     fireEvent.click(confirm);
     fireEvent.click(confirm);
@@ -141,11 +192,26 @@ describe('Profile sign-out (#2 Slice 1)', () => {
     await vi.waitFor(() => expect(h.replace).toHaveBeenCalledWith('/sign-in'));
   });
 
+  it('renders the English fallback on screen for the untranslated onboarding label in ar', async () => {
+    // Coordinator note on #131 (comment 7818870252): fallbackKeys
+    // membership proves the catalogue's bookkeeping, not what an
+    // Arabic user sees. This asserts the rendered output: the
+    // untranslated label reads in English on the Arabic screen,
+    // beside shipped Arabic copy, rather than being blank or a key.
+    h.locale = 'ar';
+    render(<ProfileScreen />);
+    expect(await screen.findByText('Show onboarding again')).toBeTruthy();
+    expect(screen.getByText('تسجيل الخروج')).toBeTruthy();
+    expect(screen.queryByText('profile.showOnboardingAgain')).toBeNull();
+  });
+
   it('shows the confirmation in Arabic when the locale is ar', async () => {
     h.locale = 'ar';
     render(<ProfileScreen />);
-    fireEvent.click((await screen.findByText('تسجيل الخروج')));
-    expect(await screen.findByText('لن يُحذف أي شيء.', { exact: false })).toBeTruthy();
+    fireEvent.click(await screen.findByText('تسجيل الخروج'));
+    expect(
+      await screen.findByText('لن يُحذف أي شيء.', { exact: false }),
+    ).toBeTruthy();
     expect(h.signOut).not.toHaveBeenCalled();
   });
 });

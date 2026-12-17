@@ -13,7 +13,8 @@ import { parseWeightInput } from '../lib/units';
 import { canAddExercise } from '../lib/workout-logic';
 import { useEffectiveEntitlements } from '../../../entitlements';
 import { workoutErrorMessage } from '../lib/error-copy';
-import { workoutsAr, workoutsEn } from '@avuny/workout-contracts';
+import { workoutCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 import type {
   Entitlements,
   Exercise,
@@ -56,7 +57,10 @@ export default function WorkoutScreen({
   locale?: 'en' | 'ar';
   onFinished?: (detail: WorkoutDetail) => void;
 }) {
-  const copy = locale === 'ar' ? workoutsAr : workoutsEn;
+  // Copy resolves through the string catalogue (#131), not a contracts
+  // locale object picked by locale; Arabic entries are the shipped
+  // contracts strings carried across unchanged.
+  const copy = workoutCopy(createTranslator(locale ?? 'en'));
   const entitlements = useEffectiveEntitlements(
     injectedOwnerUserId,
     suppliedEntitlements,

@@ -27,6 +27,8 @@ export interface CustomExerciseFormCopy {
   type: string;
   save: string;
   cancel: string;
+  /** Catalogue labels for equipment/muscle/type enum values (#131). */
+  enumLabels: Record<string, string>;
 }
 
 /**
@@ -76,7 +78,7 @@ export function CustomExerciseFormView({
                 onPress={() => onPress(option)}
               >
                 <Text style={selected(option) ? styles.selected : undefined}>
-                  {enumLabel(option)}
+                  {copy.enumLabels[option] ?? enumLabel(option)}
                 </Text>
               </Pressable>
             ))}

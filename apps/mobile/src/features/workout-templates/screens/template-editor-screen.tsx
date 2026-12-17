@@ -8,10 +8,10 @@ import {
 } from '../../../entitlements';
 import {
   ExercisePickerView,
-  workoutsAr,
-  workoutsEn,
   type Exercise as PickerExercise,
 } from '../../workouts';
+import { templatesCopy, workoutCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 import {
   cancelWorkoutTemplateEditor,
   saveWorkoutTemplateDraft,
@@ -25,7 +25,6 @@ import {
   workoutTemplateToDraft,
   type TargetField,
 } from '../lib/template';
-import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
 import type {
   ExerciseType,
   WorkoutTemplate,
@@ -70,8 +69,8 @@ function newLocalId(): string {
 export default function WorkoutTemplateEditorScreen(
   props: WorkoutTemplateEditorScreenProps,
 ) {
-  const copy = (props.locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn)
-    .editor;
+  const t = createTranslator(props.locale ?? 'en');
+  const copy = templatesCopy(t).editor;
   const [original] = useState<WorkoutTemplateDraft>(
     () =>
       props.initialDraft ??
@@ -140,7 +139,7 @@ export default function WorkoutTemplateEditorScreen(
   if (pickerOpen) {
     return (
       <ExercisePickerView
-        copy={(props.locale === 'ar' ? workoutsAr : workoutsEn).picker}
+        copy={workoutCopy(t).picker}
         error={null}
         exercises={props.pickerExercises ?? []}
         loading={false}

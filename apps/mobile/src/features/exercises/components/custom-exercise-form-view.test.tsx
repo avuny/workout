@@ -44,6 +44,7 @@ const copy = {
   type: 'Type',
   save: 'Save',
   cancel: 'Cancel',
+  enumLabels: {},
 };
 
 describe('CustomExerciseFormView (#12)', () => {

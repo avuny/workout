@@ -27,6 +27,8 @@ export interface ExerciseListCopy {
   empty: string;
   custom: string;
   create: string;
+  /** Catalogue labels for equipment/muscle/type enum values (#131). */
+  enumLabels: Record<string, string>;
 }
 
 export interface ExerciseListViewProps {
@@ -110,7 +112,7 @@ export function ExerciseListView(props: ExerciseListViewProps) {
               <Text
                 style={props.equipment === option ? styles.selected : undefined}
               >
-                {enumLabel(option)}
+                {copy.enumLabels[option] ?? enumLabel(option)}
               </Text>
             </Pressable>
           ))}
@@ -136,7 +138,7 @@ export function ExerciseListView(props: ExerciseListViewProps) {
               <Text
                 style={props.muscle === option ? styles.selected : undefined}
               >
-                {enumLabel(option)}
+                {copy.enumLabels[option] ?? enumLabel(option)}
               </Text>
             </Pressable>
           ))}
@@ -163,8 +165,12 @@ export function ExerciseListView(props: ExerciseListViewProps) {
               {item.isCustom ? ` (${copy.custom})` : ''}
             </Text>
             <Text>
-              {enumLabel(item.equipment)} · {enumLabel(item.primaryMuscle)} ·{' '}
-              {enumLabel(item.exerciseType)}
+              {copy.enumLabels[item.equipment] ?? enumLabel(item.equipment)} ·{' '}
+              {copy.enumLabels[item.primaryMuscle] ??
+                enumLabel(item.primaryMuscle)}{' '}
+              ·{' '}
+              {copy.enumLabels[item.exerciseType] ??
+                enumLabel(item.exerciseType)}
             </Text>
           </Pressable>
         )}
