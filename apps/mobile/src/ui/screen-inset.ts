@@ -16,3 +16,17 @@ export function useTopInsetPadding(): { paddingTop: number } {
   const insets = useSafeAreaInsets();
   return { paddingTop: insets.top + spacing.xl };
 }
+
+/**
+ * The bottom padding a full-bleed screen needs so its last control clears
+ * the system navigation bar.
+ *
+ * The mirror of the top inset above, for screens whose actions anchor to
+ * the bottom: the fixed `p-6` cannot know the nav-bar inset, and the
+ * onboarding captures showed the bottom-anchored Skip link clipped by the
+ * navigation bar - correct spacing, no inset.
+ */
+export function useBottomInsetPadding(): { paddingBottom: number } {
+  const insets = useSafeAreaInsets();
+  return { paddingBottom: insets.bottom + spacing.xl };
+}

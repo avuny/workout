@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  * screen offers "Get Started" and no "Next".
  */
 vi.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }),
 }));
 vi.mock('react-native', () => {
   const flatten = (style: unknown): Record<string, unknown> | undefined => {
@@ -110,7 +110,9 @@ describe('the onboarding screens (issue 109)', () => {
   });
 
   it('holds the section 11 hierarchy and a reachable Skip (issue 109 audit)', () => {
-    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
+    const { container } = render(
+      <OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />,
+    );
     // Title reads the onboardingTitle role (28/800, line height 34), not a
     // raw size typed in the screen.
     const title = screen.getByText('Train Your Way');
@@ -122,6 +124,11 @@ describe('the onboarding screens (issue 109)', () => {
     const skip = screen.getByTestId('onboarding-skip-1');
     const skipStyle = JSON.parse(skip.dataset.style as string);
     expect(skipStyle.minHeight).toBe(44);
+    // Bottom-anchored actions clear the navigation bar: the root pads the
+    // safe-area bottom inset (48 in the mock) plus the screen spacing (24),
+    // so Skip is not clipped under the nav bar as the captures showed.
+    const rootStyle = JSON.parse((container.firstElementChild as HTMLElement).dataset.style as string);
+    expect(rootStyle.paddingBottom).toBe(72);
   });
 
   it('renders the illustration panel with no artwork in it', () => {

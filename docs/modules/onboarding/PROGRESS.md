@@ -84,7 +84,8 @@ not in the repo, so the card renders the empty `--illustration` panel by
 design and that criterion stays blocked on Khaled's assets. Section 11
 audit by agent-020 (2026-12-17): one primary with Skip demoted, subtle
 kit depth, hierarchy present but typed as raw sizes — fixed to type
-roles with a 44pt Skip target and bottom-anchored actions in the same
+roles with a 44pt Skip target, bottom-anchored actions and
+bottom-inset padding so Skip clears the navigation bar, in the same
 PR that records this row; exact-head captures en/ar light/dark are that
 PR's CI evidence.
 

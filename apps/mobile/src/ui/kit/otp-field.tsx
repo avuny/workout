@@ -77,6 +77,13 @@ export function OtpField({
             keyboardType="number-pad"
             maxLength={length}
             value={digit}
+            // A one-time code is not something to remember or to fill from a
+            // stored profile: the digits expire in ten minutes and the field is
+            // the whole of what the screen asks for. Android offers to do both
+            // by default, and its suggestion bar sits over the keyboard on this
+            // screen, so the field is taken out of autofill (issue 140).
+            importantForAutofill="no"
+            autoComplete="off"
             onFocus={() => setFocused(index)}
             onBlur={() => setFocused((current) => (current === index ? null : current))}
             onChangeText={(text) => handleInput(index, text)}

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import {
   expoSecureTokenStore,
   loadLocalSession,
@@ -11,6 +11,11 @@ import {
 } from '../../src/features/auth';
 import { useLocale } from '../../src/i18n';
 import { expoOnboardingStore, resetOnboarding } from '../../src/features/onboarding';
+import { DestructiveButton, OutlineButton } from '../../src/ui/kit';
+import { KitIcon } from '../../src/ui/kit/icon';
+import { Text } from '../../src/ui/text';
+import { useTheme } from '../../src/ui/theme';
+import { typeStyle } from '../../src/ui/type-scale';
 import {
   LinkedProvidersSection,
   linkedProvidersAr,
@@ -26,6 +31,7 @@ import {
  */
 export default function ProfileScreen() {
   const router = useRouter();
+  const theme = useTheme();
   const { locale } = useLocale();
   const copy = locale === 'ar' ? profileSignOutAr : profileSignOutEn;
   const providersCopy = locale === 'ar' ? linkedProvidersAr : linkedProvidersEn;
@@ -64,14 +70,54 @@ export default function ProfileScreen() {
     }
   }
 
+  const card = {
+    backgroundColor: theme.color.card,
+    borderColor: theme.color.border,
+    borderWidth: theme.border.hairline,
+    borderRadius: theme.radius.lg,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.md,
+  } as const;
+
   return (
-    <View>
-      <Text>{copy.title}</Text>
-      {session ? <Text>{session.username ? `@${session.username} · ` : ''}{session.email}</Text> : null}
-      {session && !session.emailVerified ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/verify-email')}>
-          <Text>{copy.verifyEmail}</Text>
-        </Pressable>
+    <ScrollView
+      testID="profile-screen"
+      style={{ flex: 1, backgroundColor: theme.color.background }}
+      contentContainerStyle={{
+        paddingHorizontal: theme.spacing.xl,
+        paddingTop: theme.spacing.xl,
+        paddingBottom: theme.spacing.xxl,
+        gap: theme.spacing.lg,
+      }}
+    >
+      <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>{copy.title}</Text>
+      {session ? (
+        <View testID="profile-identity" style={card}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: theme.color.primaryTint,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <KitIcon name="person-outline" size={22} color={theme.color.primaryText} />
+            </View>
+            <Text style={{ ...typeStyle('rowTitle'), color: theme.color.foreground, flex: 1 }}>
+              {session.username ? `@${session.username} · ` : ''}{session.email}
+            </Text>
+          </View>
+          {!session.emailVerified ? (
+            <OutlineButton
+              title={copy.verifyEmail}
+              onPress={() => router.push('/verify-email')}
+              leadingIcon={<KitIcon name="mail-outline" size={18} color={theme.color.primaryText} />}
+            />
+          ) : null}
+        </View>
       ) : null}
       {session ? <LinkedProvidersSection copy={providersCopy} token={token} /> : null}
       {/* The other half of F2 (issue 109): onboarding is shown once, and this is how
@@ -85,39 +131,59 @@ export default function ProfileScreen() {
             router.push('/onboarding/train');
           })();
         }}
+        style={({ pressed }) => ({
+          ...card,
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: 52,
+          opacity: pressed ? 0.8 : 1,
+        })}
       >
-        <Text>Show onboarding again</Text>
+        <Text style={{ ...typeStyle('link'), color: theme.color.foreground, flex: 1 }}>
+          Show onboarding again
+        </Text>
+        <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+          {locale === 'ar' ? '‹' : '›'}
+        </Text>
       </Pressable>
-      <Text>{copy.hint}</Text>
+      <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>{copy.hint}</Text>
       {confirmingSignOut ? (
-        <View>
-          <Text>{copy.confirmTitle}</Text>
-          <Text>{copy.confirmBody}</Text>
-          <Text>{copy.confirmSavedAccount}</Text>
-          {error ? <Text>{error}</Text> : null}
-          <Pressable
-            accessibilityRole="button"
+        <View testID="profile-sign-out-confirm" style={card}>
+          <Text style={{ ...typeStyle('section'), color: theme.color.foreground }}>
+            {copy.confirmTitle}
+          </Text>
+          <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+            {copy.confirmBody}
+          </Text>
+          <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
+            {copy.confirmSavedAccount}
+          </Text>
+          {error ? (
+            <Text accessibilityRole="alert" style={{ ...typeStyle('meta'), color: theme.color.destructive }}>
+              {error}
+            </Text>
+          ) : null}
+          {/* One filled action on the screen, and it is the destructive one:
+              confirming is the primary act of this state, staying is demoted
+              to outline (spec section 11, point 2). */}
+          <DestructiveButton
+            title={signingOut ? copy.signingOut : copy.confirmYes}
             disabled={signingOut}
+            loading={signingOut}
             onPress={() => void onConfirmSignOut()}
-          >
-            <Text>{signingOut ? copy.signingOut : copy.confirmYes}</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
+          />
+          <OutlineButton
+            title={copy.confirmNo}
             disabled={signingOut}
             onPress={() => { setConfirmingSignOut(false); setError(null); }}
-          >
-            <Text>{copy.confirmNo}</Text>
-          </Pressable>
+          />
         </View>
       ) : (
-        <Pressable
-          accessibilityRole="button"
+        <DestructiveButton
+          title={copy.signOut}
           onPress={() => { setConfirmingSignOut(true); setError(null); }}
-        >
-          <Text>{copy.signOut}</Text>
-        </Pressable>
+        />
       )}
-    </View>
+    </ScrollView>
   );
 }

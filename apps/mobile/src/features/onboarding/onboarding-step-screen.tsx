@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
 
-import { useTopInsetPadding } from '../../ui/screen-inset';
+import { useBottomInsetPadding, useTopInsetPadding } from '../../ui/screen-inset';
 import { Text } from '../../ui/text';
 import { PrimaryButton } from '../../ui/kit';
 import { radius } from '../../ui/tokens';
@@ -48,6 +48,7 @@ export function OnboardingStepScreen({
   onSkip: () => void;
 }): React.JSX.Element {
   const topPadding = useTopInsetPadding();
+  const bottomPadding = useBottomInsetPadding();
   // F1: the slide moves on the button and on a horizontal swipe, forwards and
   // back. PanResponder is react-native's own, so no gesture dependency is added
   // for three fixed screens; the decision lives in `decideSwipe` and is tested
@@ -57,7 +58,14 @@ export function OnboardingStepScreen({
     [onNext, onBack],
   );
   return (
-    <View className="flex-1 gap-6 bg-background p-6" style={topPadding} {...swipe}>
+    <View
+      className="flex-1 gap-6 bg-background p-6"
+      // Bottom inset as well as top: the actions anchor to the bottom, so
+      // without it Skip sits under the system navigation bar (agent-024
+      // capture review at 21467a25).
+      style={{ ...topPadding, ...bottomPadding }}
+      {...swipe}
+    >
       <View
         accessibilityLabel={`${title} illustration`}
         className="w-full border border-border bg-illustration"
