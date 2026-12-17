@@ -84,4 +84,17 @@ describe('string catalogue (#131)', () => {
       expect(fallingBack, key).toContain(key);
     }
   });
+
+  it('carries the shipped Arabic Profile copy, with only the onboarding label falling back', () => {
+    expect(translate('ar', 'profile.signOut')).toBe('تسجيل الخروج');
+    expect(translate('ar', 'profile.providers.title')).toBe('وسائل تسجيل الدخول');
+    const fallingBack = fallbackKeys('ar');
+    for (const key of Object.keys(en).filter((k) => k.startsWith('profile.'))) {
+      if (key === 'profile.showOnboardingAgain') {
+        expect(fallingBack, key).toContain(key);
+      } else {
+        expect(fallingBack, key).not.toContain(key);
+      }
+    }
+  });
 });

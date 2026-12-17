@@ -3,8 +3,9 @@ import type { MessageEntry } from './catalogue';
 /**
  * English catalogue (#131), source of the key space.
  *
- * Onboarding, tab and auth strings are extracted and wired (#156,
- * then auth adoption). Log In strings are the ones named in #131;
+ * Onboarding, tab, auth and Profile strings are extracted and wired
+ * (#156, then auth and Profile adoption). Log In strings are the ones
+ * named in #131;
  * that screen is Codex's and is not edited here, so its keys wait
  * for its owner.
  */
@@ -116,6 +117,44 @@ export const en = {
     'Email delivery is not configured yet, so no code was sent. You can verify later from Profile.',
   'auth.verify.verified': 'Email verified.',
   'auth.verify.resendCountdown': 'Resend Code ({countdown})',
+
+  'profile.title': 'Profile',
+  'profile.verifyEmail': 'Verify email',
+  'profile.hint': 'Signing out keeps your local data on this device.',
+  'profile.signOut': 'Sign out',
+  'profile.confirmTitle': 'Sign out?',
+  'profile.confirmBody':
+    'Signing out ends this session on this device. Your workouts, templates and exercises stay saved on this device — sign back in with the same account to see them again. Nothing is deleted.',
+  'profile.confirmSavedAccount':
+    'Your email or username may stay listed on the sign-in screen for quicker sign-in; you can remove it there.',
+  'profile.confirmYes': 'Sign out',
+  'profile.confirmNo': 'Stay signed in',
+  'profile.signingOut': 'Signing out…',
+  'profile.signOutError': 'Sign-out did not finish. You are still signed in — try again.',
+  'profile.showOnboardingAgain': 'Show onboarding again',
+
+  'profile.providers.title': 'Sign-in methods',
+  'profile.providers.passwordMethod': 'Email and password',
+  'profile.providers.linkedAs': 'Linked as',
+  'profile.providers.notLinked': 'Not linked',
+  'profile.providers.link': 'Link',
+  'profile.providers.unlink': 'Unlink',
+  'profile.providers.unlinkConfirmTitle': 'Unlink this provider?',
+  'profile.providers.unlinkConfirmBody':
+    'You will no longer be able to sign in with this provider. Your account and local data stay as they are.',
+  'profile.providers.unlinkConfirmYes': 'Unlink',
+  'profile.providers.unlinkConfirmNo': 'Keep linked',
+  'profile.providers.unlinking': 'Unlinking…',
+  'profile.providers.lastMethodHint':
+    'This is your last remaining sign-in method, so it cannot be unlinked.',
+  'profile.providers.linkUnavailable':
+    'Provider sign-in is not available yet, so linking cannot start from the app today.',
+  'profile.providers.loading': 'Loading sign-in methods…',
+  'profile.providers.loadError': 'Could not load your sign-in methods.',
+  'profile.providers.retry': 'Retry',
+  'profile.providers.google': 'Google',
+  'profile.providers.facebook': 'Facebook',
+  'profile.providers.apple': 'Apple',
 } as const satisfies Record<string, MessageEntry>;
 
 /** The typed key space: a missing key is a compile error at the call site. */
