@@ -32,20 +32,44 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   const marker = join(dir, 'installed.marker');
   const foreground =
     options.foreground ?? 'com.avuny.workout/.MainActivity';
-  const goodTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout"><node index="0" text="Sign in" class="android.widget.TextView" /><node index="1" text="Email or username" class="android.widget.EditText" /><node index="2" text="Password" class="android.widget.EditText" /><node index="3" text="Use without an account" class="android.widget.TextView" /></node></hierarchy>`;
+  // Fields carry bounds because the capture script taps them by geometry, and
+  // they carry no text until something is typed: an empty form is what the
+  // screen looks like before the fill, and a stub whose fields were already
+  // "filled" could not tell a landed fill from a missing one.
+  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" text="Use without an account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
-  const uiXml = options.uiTree === 'redbox' ? redboxTree : goodTree;
+  const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
+  // What `input text` typed, so the next dump can show it and so the test can
+  // read it back. A file rather than a variable because the stub is a separate
+  // process per adb call.
+  const typedFile = join(dir, 'typed.txt');
+  // Append-only record of everything typed, because the per-screen file is
+  // cleared on each launch the way a fresh screen clears its fields, and the
+  // assertion needs the whole run rather than the last screen's state.
+  const typedLog = join(dir, 'typed.log');
+  const filledXmlPath = join(dir, 'filled.xml');
+  const emptyXmlPath = join(dir, 'empty.xml');
+  writeFileSync(emptyXmlPath, uiXml);
+  writeFileSync(filledXmlPath, tree('@TYPED@'));
+  // `ignores-typing` models the device that takes the keystrokes and shows
+  // nothing, which is the failure the script's own guard has to catch.
+  const recordTyping = options.uiTree === 'ignores-typing'
+    ? ':'
+    : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
   writeFileSync(
     path,
     `#!/usr/bin/env bash
 case "$*" in
   *install*) ${options.installFails ? 'echo "Failure [INSTALL_FAILED_INVALID_APK]" >&2; exit 1' : `touch '${marker}'; echo Success`} ;;
-  *"am start"*) ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
+  *"am start"*) rm -f '${typedFile}'; ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
   *dumpsys*) echo "    mResumedActivity: ActivityRecord{t12 u0 ${foreground} t12}" ;;
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
-  *"cat /sdcard/window.xml"*) printf '%s' "${uiXml}" ;;
+  *"cat /sdcard/window.xml"*)
+    typed="$(cat '${typedFile}' 2>/dev/null || true)"
+    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+  *"input text "*) ${recordTyping} ;;
   *getprop*) echo 1 ;;
-  *screencap*) printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero ;;
+  *screencap*) { printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero; cat '${typedFile}' 2>/dev/null || true; } ;;
   # Every other call eats stdin, the way a real adb shell does.
   *) cat > /dev/null 2>&1 || true ;;
 esac
@@ -79,9 +103,12 @@ function run(
     PATH: `${bin}:${process.env.PATH}`,
     OUT_DIR: out,
     CAPTURE_SETTLE_SECONDS: '0',
+    CAPTURE_FILL_SETTLE_SECONDS: '0',
+    CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
   };
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
+  const typed = join(bin, 'typed.log');
   const exec = () =>
     execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme], {
       cwd: REPO,
@@ -89,7 +116,7 @@ function run(
       stdio: 'pipe',
       encoding: 'utf8',
     });
-  return { exec, out, marker };
+  return { exec, out, marker, typed };
 }
 
 describe('the capture script captures every screen it lists', () => {
@@ -104,10 +131,44 @@ describe('the capture script captures every screen it lists', () => {
     exec();
     // Derived from the manifest, so adding a screen cannot leave this asserting
     // yesterday's set. One file per pre-auth screen, in this locale and scheme.
-    const preAuth: string[] = JSON.parse(
+    const preAuth: { id: string; fill?: unknown }[] = JSON.parse(
       readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    ).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth).map((s: { id: string }) => s.id);
-    expect(readdirSync(out).sort()).toEqual(preAuth.map((id) => `${id}-en-light.png`).sort());
+    ).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth);
+    const expected = preAuth.flatMap((s) => (s.fill === undefined
+      ? [`${s.id}-en-light.png`]
+      : [`${s.id}-en-light.png`, `${s.id}-filled-en-light.png`]));
+    expect(readdirSync(out).sort()).toEqual(expected.sort());
+  });
+
+  it('types into the field and saves the filled state beside the empty one', () => {
+    const { exec, out, typed } = run('en', 'light');
+    exec();
+    // The manifest's own text, not a value retyped here: this asserts the
+    // harness types what the manifest says, into the field the manifest names.
+    const manifest: { screens: { id: string; fill?: { text: string }[] }[] } = JSON.parse(
+      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+    );
+    // Every fill in the manifest, in the order the script walks the screens.
+    const expectedTyped = manifest.screens
+      .filter((s) => s.fill !== undefined)
+      .flatMap((s) => s.fill!.map((step) => step.text));
+    // One line per character now, because the script types a character at a
+    // time: the stream, in order, is what has to match the manifest.
+    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toBe(
+      expectedTyped.join(''),
+    );
+    const first = manifest.screens.find((s) => s.fill !== undefined)!;
+    const empty = readFileSync(join(out, `${first.id}-en-light.png`));
+    const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));
+    expect(filled.equals(empty)).toBe(false);
+  });
+
+  it('refuses to save a filled capture when the typing did not land', () => {
+    // The stub keeps its field empty no matter what is typed, which is the
+    // silent failure this guard exists for: the image would carry a name that
+    // claims a live state and show an empty form.
+    const { exec } = run('en', 'light', { uiTree: 'ignores-typing' });
+    expect(exec).toThrow(/the fill did not land/);
   });
 
   it('refuses to run without an APK instead of photographing the launcher', () => {

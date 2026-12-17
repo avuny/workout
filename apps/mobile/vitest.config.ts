@@ -13,6 +13,11 @@ export default defineConfig({
       '@expo/vector-icons/Ionicons': fileURLToPath(
         new URL('./src/test/vector-icons-stub.tsx', import.meta.url),
       ),
+      // The screens import the package root (`{ Feather }`), which resolves to
+      // the same font component and throws the same way under jsdom.
+      '@expo/vector-icons': fileURLToPath(
+        new URL('./src/test/vector-icons-stub.tsx', import.meta.url),
+      ),
     },
   },
 });

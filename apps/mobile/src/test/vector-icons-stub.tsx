@@ -9,3 +9,22 @@
 export default function VectorIconStub(): null {
   return null;
 }
+
+/**
+ * Named exports for the sets the screens import by name (`{ Feather }` from
+ * the package root). They render nothing for the same reason the default does:
+ * the real component reaches for the native font module, and a glyph is not
+ * something a jsdom assertion can honestly claim - captures at an exact head
+ * are where a glyph is checked.
+ */
+export function Feather(): null {
+  return null;
+}
+
+export function FontAwesome(): null {
+  return null;
+}
+
+export function Ionicons(): null {
+  return null;
+}

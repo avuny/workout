@@ -201,10 +201,19 @@ jobs:
       - name: Assert the leg produced its images
         run: |
           set -euo pipefail
-          count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
-          echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count"
+          count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
+          filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
+          echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
           if [ "$count" -lt 8 ]; then
-            echo "the leg produced $count captures, expected 8: the upload would carry nothing" >&2
+            echo "the leg produced $count screen captures, expected 8: the upload would carry nothing" >&2
+            ls -la captures || true
+            exit 1
+          fi
+          # The filled states are counted apart from the screens: they are extra
+          # images, and folding them into the screen count would let a leg that
+          # lost a screen still clear the floor.
+          if [ "$filled" -lt 2 ]; then
+            echo "the leg produced $filled filled states, expected 2 (forgot-password and verify-email)" >&2
             ls -la captures || true
             exit 1
           fi

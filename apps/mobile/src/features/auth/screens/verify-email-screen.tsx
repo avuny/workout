@@ -1,11 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
 import { typeStyle } from '../../../ui/type-scale';
-import { BrandMark, GhostButton, OtpField, PrimaryButton } from '../../../ui/kit';
+import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../ui/kit';
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
@@ -126,16 +126,27 @@ export default function VerifyEmailScreen() {
   const resendDisabled = busy || secondsLeft > 0;
 
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.color.background,
+    <ScrollView
+      // A small phone with the keyboard open leaves about 390pt of height, and
+      // this screen's content is taller than that: the code boxes and the
+      // primary end up under the keyboard, which is the state a user is in
+      // exactly when they need to press Verify (issue 139). Scrolling is the
+      // fix that keeps the tall-device composition untouched - flexGrow with
+      // centred content looks identical when there is room, and becomes a
+      // scrollable column when there is not.
+      style={{ flex: 1, backgroundColor: theme.color.background }}
+      contentContainerStyle={{
+        flexGrow: 1,
         padding: theme.spacing.xl,
         paddingTop: topPadding.paddingTop,
         gap: theme.spacing.lg,
         alignItems: 'center',
         justifyContent: 'center',
       }}
+      // Without this the first tap on Verify only dismisses the keyboard, so
+      // the button is reachable but not pressable while typing.
+      keyboardShouldPersistTaps="handled"
+      testID="verify-scroll"
     >
       <View
         style={{
@@ -208,13 +219,18 @@ export default function VerifyEmailScreen() {
       </Pressable>
 
       <View style={{ alignSelf: 'stretch' }}>
-        <GhostButton
+        {/* Outlined, not a second filled button: the standard's point 2 says a
+            secondary action is text or outlined so it does not compete with the
+            primary. Outlined rather than text because once the code is verified
+            this is the way forward, and it should still read as a control. */}
+        <OutlineButton
           title="Continue to App"
           onPress={() => router.replace('/(tabs)/workout')}
           disabled={!verified}
+          height={48}
           testID="verify-continue"
         />
       </View>
-    </View>
+    </ScrollView>
   );
 }

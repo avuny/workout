@@ -87,27 +87,39 @@ function png(
 const LIGHT: [number, number, number] = [250, 250, 248];
 const DARK: [number, number, number] = [18, 20, 22];
 
-/** Distinct per screen/locale, and light and dark differ as they must. */
-function shade(screen: string, locale: string, scheme: string): [number, number, number] {
+/** Distinct per capture, and light and dark differ as they must. */
+function shade(name: string, locale: string, scheme: string): [number, number, number] {
+  // The offset is added in dark and subtracted in light, so every fixture stays
+  // inside the channel range: a shade that clamps to 0,0,0 compresses to a
+  // uniform image under a kilobyte and the gate fails the fixture for being too
+  // small instead of testing the rule it was built for.
+  const offset = (CAPTURE_NAMES.indexOf(name) * 2 + LOCALES.indexOf(locale)) % 40;
   const base = scheme === 'dark' ? DARK : LIGHT;
-  // A modulus larger than screens x locales, or two screens collide and the
-  // duplicate check fires on the fixture instead of on the thing under test.
-  const offset = (SCREENS.indexOf(screen) * 2 + LOCALES.indexOf(locale)) % 40;
-  return [base[0] - offset, base[1] - offset, base[2] - offset];
+  const sign = scheme === 'dark' ? 1 : -1;
+  return [base[0] + sign * offset, base[1] + sign * offset, base[2] + sign * offset];
 }
 
 // Read from the manifest, not typed here: a screen added to the manifest is a
 // screen this gate must expect, and a hardcoded list silently stopped testing
 // the new ones the moment onboarding joined (#109).
-const SCREENS: string[] = JSON.parse(
-  readFileSync(join(REPO, 'apps/mobile/captures/manifest.json'), 'utf8'),
-).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth).map((s: { id: string }) => s.id);
+const MANIFEST = JSON.parse(readFileSync(join(REPO, 'apps/mobile/captures/manifest.json'), 'utf8'));
+const SCREENS: string[] = MANIFEST.screens
+  .filter((s: { requiresAuth?: boolean }) => !s.requiresAuth)
+  .map((s: { id: string }) => s.id);
+// A screen whose entry carries `fill` owes a second capture per locale and
+// scheme: the same screen in its live state. The gate holds it to the same
+// content rules, and the fixture has to produce it or every case here would
+// pass against an incomplete set for the wrong reason.
+const FILLED: string[] = MANIFEST.screens
+  .filter((s: { requiresAuth?: boolean; fill?: unknown }) => !s.requiresAuth && s.fill !== undefined)
+  .map((s: { id: string }) => s.id);
+const CAPTURE_NAMES = SCREENS.flatMap((id) => (FILLED.includes(id) ? [id, `${id}-filled`] : [id]));
 const LOCALES = ['en', 'ar'];
 const SCHEMES = ['light', 'dark'];
 
 function dirWith(builder: (screen: string, locale: string, scheme: string) => Buffer): string {
   const dir = mkdtempSync(join(tmpdir(), 'gate-'));
-  for (const screen of SCREENS) {
+  for (const screen of CAPTURE_NAMES) {
     for (const locale of LOCALES) {
       for (const scheme of SCHEMES) {
         writeFileSync(join(dir, `${screen}-${locale}-${scheme}.png`), builder(screen, locale, scheme));
@@ -132,9 +144,11 @@ function gate(dir: string): { ok: boolean; out: string } {
 }
 
 describe('the capture gate checks content, not just filenames', () => {
-  it('passes sixteen distinct images', () => {
+  it('passes a distinct image per capture', () => {
     const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c))));
-    expect(out).toContain(`distinct images: ${SCREENS.length * 4} of ${SCREENS.length} screens`);
+    // The denominator is the number of distinct captures the gate now expects,
+    // which is the screens plus the filled states the manifest asks for.
+    expect(out).toContain(`distinct images: ${CAPTURE_NAMES.length * 4} of ${CAPTURE_NAMES.length} screens`);
     expect(out).toContain('scheme: every light/dark pair differs');
     expect(ok).toBe(true);
   });
@@ -174,6 +188,29 @@ describe('the capture gate checks content, not just filenames', () => {
     const { ok, out } = gate(dir);
     expect(ok).toBe(false);
     expect(out).toContain('MISSING 1 capture');
+  });
+
+  it('fails when a filled capture is missing', () => {
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    rmSync(join(dir, `${FILLED[0]}-filled-en-light.png`));
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('MISSING 1 capture');
+    expect(out).toContain(`${FILLED[0]}-filled-en-light.png`);
+  });
+
+  it('fails when the filled capture is the empty screen under a filled name', () => {
+    // The fill that never landed, which is what the harness must not save: the
+    // same form twice, the second one carrying a name that claims it was typed
+    // into. Byte-identical files are the duplicate rule's business.
+    const dir = dirWith((s, l, c) =>
+      s.endsWith('-filled')
+        ? png(shade(s.slice(0, -'-filled'.length), l, c))
+        : png(shade(s, l, c)),
+    );
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('DUPLICATE captures');
   });
 
   it('fails when the dark capture keeps the light surface and only a label moves', () => {
