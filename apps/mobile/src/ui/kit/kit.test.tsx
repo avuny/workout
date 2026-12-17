@@ -201,6 +201,10 @@ describe('design kit', () => {
     expect(inputStyle.backgroundColor).toBe('transparent');
     // The native drawable is off as well: a style cannot remove it.
     expect(input.getAttribute('underlineColorAndroid')).toBe('transparent');
+    // And the field is out of Android's autofill, whose highlight is drawn over
+    // the box and is what the grey turned out to be.
+    expect(input.getAttribute('importantForAutofill')).toBe('no');
+    expect(input.getAttribute('autoComplete')).toBe('off');
     // The focused box is still the green ring, on the box.
     expect(boxStyle.borderWidth).toBe(1.5);
     expect(boxStyle.borderColor).toBeTruthy();

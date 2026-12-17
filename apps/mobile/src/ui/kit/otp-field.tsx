@@ -103,6 +103,15 @@ export function OtpField({
               // was painting the grey. Stated here as well as in the style
               // because the two are separate mechanisms on Android.
               underlineColorAndroid="transparent"
+              // And keep Android's autofill away from a one-time code. The grey
+              // on the focused box survived the fill moving to the wrapper -
+              // measured at `#DFE0DB` after the change, the same value as
+              // before it - and the same system draws the "Suggest contact
+              // names" bar seen above the keyboard in the small-device frame.
+              // An autofill highlight is drawn over the field, so no fill of
+              // ours can be under it; the field has to be out of autofill.
+              importantForAutofill="no"
+              autoComplete="off"
               onFocus={() => setFocused(index)}
               onBlur={() => setFocused((current) => (current === index ? null : current))}
               onChangeText={(text) => handleInput(index, text)}
