@@ -21,7 +21,9 @@ export function KitIcon({
     | 'eye-off-outline'
     | 'logo-google'
     | 'logo-apple'
-    | 'logo-facebook';
+    | 'logo-facebook'
+    | 'alert-circle-outline'
+    | 'checkmark-circle-outline';
   size?: number;
   color: string;
 }) {

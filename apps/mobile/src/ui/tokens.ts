@@ -199,6 +199,13 @@ export const restylePalette = {
     accentTo: '#84CC16', // lime-500, the CTA gradient end
     link: '#365314', // lime-900, the olive text link
     error: '#EF4444', // red-500
+    // Roles the hero and the pill need so no component carries a literal:
+    // white type on the hero is the sheet colour by definition, the logo tile
+    // is a 6% white fill inside a 12% white border, and a shadow is black.
+    onHero: '#FFFFFF',
+    heroTileFill: 'rgba(255,255,255,0.06)',
+    heroTileBorder: 'rgba(255,255,255,0.12)',
+    shadow: '#000000',
   },
   dark: {
     hero: '#111411',
@@ -212,6 +219,10 @@ export const restylePalette = {
     accentTo: '#84CC16',
     link: '#BEF264', // lime-300, derived: lime-900 is invisible on a dark sheet
     error: '#F87171', // red-400, derived: red-500 sits under 4.5:1 on neutral-900
+    onHero: '#FFFFFF',
+    heroTileFill: 'rgba(255,255,255,0.06)',
+    heroTileBorder: 'rgba(255,255,255,0.12)',
+    shadow: '#000000',
   },
 } as const;
 
