@@ -16,8 +16,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   and control sizes) as a second named set. Nothing visual changes in this stage:
   no component reads the new tokens yet, and the existing tokens are untouched.
   Dependencies added: `expo-font`, `@expo-google-fonts/inter`,
-  `react-native-reanimated` (+ `react-native-worklets`), `react-native-svg`,
-  `expo-haptics`, `expo-linear-gradient`, `lucide-react-native`.
+  `react-native-svg`, `expo-haptics`, `expo-linear-gradient`,
+  `lucide-react-native`. (`react-native-reanimated` and `react-native-worklets`
+  were added and then dropped from this stage; they are absent from
+  `package.json` at this head, and stage 2 decides their shape on its own
+  terms.)
 
 ### Changed
 - Sign Up screen rebuilt to the mockup from the design kit: hero band
