@@ -6,7 +6,7 @@
 | Last updated  | 2026-12-17                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
-| Current phase | Spec landed, runtime files staged            |
+| Current phase | Restyle stage 1 (tokens + Inter) in review    |
 
 ## What this module is
 
@@ -17,6 +17,13 @@ and the RTL flip list. It is a spec, not a build, and it is the file to read
 before any UI work in #65.
 
 ## Landed here
+
+- Restyle stage 1 (issue 150): `apps/mobile/src/ui/fonts.ts` loads the four Inter
+  weights from the bundled package files and `FontGate` holds the first render
+  until they register; `tokens.ts` gains `restylePalette` / `restyleRadius` /
+  `restyleSpacing` / `restyleType` / `restyleSize` as a second named set, with
+  nothing reading them yet. Stage 1 is deliberately invisible: every existing
+  token keeps its value and the screens render as they did.
 
 - `auth-restyle.md` + `captures/auth-restyle-reference-576x1280.jpg` - Khaled's
   auth restyle spec and the reference image it was issued with, 17 Dec 2026.

@@ -173,3 +173,75 @@ export const color = {
 } as const;
 
 export const themes = { light: lightTheme, dark: darkTheme } as const;
+
+/**
+ * Auth restyle tokens (issue 150, spec at
+ * `docs/modules/design-system/auth-restyle.md`, reference image beside it).
+ *
+ * These are a second, named set rather than edits to the roles above, and that
+ * is deliberate: stage 1 of the restyle changes nothing visual, so every value
+ * the screens paint today has to stay exactly where it is. A component opts
+ * into this set when its own stage lands, and until then nothing reads it.
+ *
+ * Where the spec gives a range, the value here is the one the reference image
+ * measures at both target widths, and the comment says so.
+ */
+export const restylePalette = {
+  light: {
+    hero: '#111411', // near-black, the spec's hero
+    sheet: '#FFFFFF',
+    field: '#FAFAFA', // neutral-50
+    fieldBorder: '#E5E5E5', // neutral-200
+    text: '#0A0A0A', // neutral-950
+    muted: '#737373', // neutral-500
+    mutedStrong: '#525252', // neutral-600
+    accentFrom: '#A3E635', // lime-400, the CTA gradient start
+    accentTo: '#84CC16', // lime-500, the CTA gradient end
+    link: '#365314', // lime-900, the olive text link
+    error: '#EF4444', // red-500
+  },
+  dark: {
+    hero: '#111411',
+    sheet: '#171717', // neutral-900
+    field: '#262626', // neutral-800
+    fieldBorder: '#404040', // neutral-700, derived: neutral-200's step in dark
+    text: '#FAFAFA', // neutral-50
+    muted: '#A3A3A3', // neutral-400, derived: 500 on a dark sheet reads under 4.5:1
+    mutedStrong: '#D4D4D4', // neutral-300, derived
+    accentFrom: '#A3E635', // accent unchanged in dark, per the spec
+    accentTo: '#84CC16',
+    link: '#BEF264', // lime-300, derived: lime-900 is invisible on a dark sheet
+    error: '#F87171', // red-400, derived: red-500 sits under 4.5:1 on neutral-900
+  },
+} as const;
+
+export const restyleRadius = {
+  sheet: 32, // the sheet's top corners
+  control: 16, // inputs, buttons, social buttons
+  logo: 14, // the logo tile
+  pill: 999, // the segmented track and its active pill
+} as const;
+
+/** One 4/8 spacing scale, plus the two gaps the spec names in points. */
+export const restyleSpacing = { unit: 4, gap: 8, field: 20, screen: 24 } as const;
+
+export const restyleType = {
+  // The spec allows 32-36 for the title; the reference measures 34 at both
+  // 360 and 412dp, so 34 is the value and the range is not a licence to drift.
+  title: { fontSize: 34, lineHeight: 38, fontWeight: '700', letterSpacing: -0.5 },
+  subtitle: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
+  label: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
+  input: { fontSize: 16, lineHeight: 20, fontWeight: '400' },
+  button: { fontSize: 16, lineHeight: 20, fontWeight: '600' },
+  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+} as const;
+
+/** Geometry the spec fixes: control heights and the two icon sizes. */
+export const restyleSize = {
+  input: 52,
+  button: 54,
+  social: 52,
+  leadingIcon: 20,
+  touchTarget: 48,
+  heroRatio: 0.28,
+} as const;
