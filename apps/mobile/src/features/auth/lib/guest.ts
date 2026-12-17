@@ -63,6 +63,26 @@ export function entryRoute(hasSession: boolean, hasGuest: boolean): '/(tabs)/wor
 }
 
 /**
+ * Where the app opens, onboarding included (issue 171).
+ *
+ * Onboarding is a first-run experience, so it only wins when there is nobody
+ * signed in and no guest: someone who already chose to use the app - with an
+ * account or with "Continue Without an Account" - has completed that choice,
+ * and sending them back through it on every cold start puts their data behind
+ * a screen they have to dismiss each time. The flag still gates a genuinely
+ * first run, which is the case it was built for.
+ */
+export function entryDestination(input: {
+  hasSession: boolean;
+  hasGuest: boolean;
+  onboardingDue: boolean;
+}): '/(tabs)/workout' | '/sign-in' | '/onboarding/train' {
+  const identified = input.hasSession || input.hasGuest;
+  if (input.onboardingDue && !identified) return '/onboarding/train';
+  return entryRoute(input.hasSession, input.hasGuest);
+}
+
+/**
  * The claim payload for rows a guest created locally. Only rows the guest owns
  * are claimed: catalog rows come from the server and are not theirs. Rows carry
  * their own type (exercises, workouts, ...), and a repeated (type, id) is sent
