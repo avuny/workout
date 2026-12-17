@@ -70,14 +70,24 @@ export function OtpField({
       {digits.map((digit, index) => (
         <Pressable key={index} onPress={() => refs.current[index]?.focus()}>
           {/*
-            The box is this wrapper, not the input. An Android TextInput keeps
-            its own native background drawable, and on the focused box that
-            drawable painted a grey rectangle over our fill: `#DFE0DB` where the
-            token is `#F1F2ED`, on the one field every user's eye lands on when
-            the screen opens (issue 140). A fill on the input cannot win that
-            argument, because the platform draws on top of it. So the input is
-            transparent, the wrapper carries the fill and the border, and the
-            focused state means the green border and nothing else.
+            The box is this wrapper, not the input. On Android something the
+            platform draws lands on the input's own bounds and paints a grey
+            rectangle over our fill: `#DFE0DB` where the token is `#F1F2ED`, on
+            the one field every user's eye lands on when the screen opens (issue
+            140). Two attempts to out-paint it failed and are on the record: a
+            transparent input with the fill moved here measured the same grey,
+            and so did taking the field out of autofill. The rectangle is
+            square-cornered at the input's exact bounds with a darker edge, and
+            it is translucent - the fill darkened 7.5% in light and lightened
+            12% in dark - so it is a platform highlight drawn over the view, not
+            a colour of ours, and no fill underneath can win.
+
+            What it follows is the input's bounds. The input used to be the size
+            of the box, which is why the highlight covered the fill and the
+            border together; it is one point square and invisible now, and the
+            wrapper - which the platform does not decorate - carries the fill
+            and the border. The highlight still draws; it draws on a pixel
+            nobody can see. Do not size this input back up to the box.
           */}
           <View
             style={{
@@ -103,13 +113,11 @@ export function OtpField({
               // was painting the grey. Stated here as well as in the style
               // because the two are separate mechanisms on Android.
               underlineColorAndroid="transparent"
-              // And keep Android's autofill away from a one-time code. The grey
-              // on the focused box survived the fill moving to the wrapper -
-              // measured at `#DFE0DB` after the change, the same value as
-              // before it - and the same system draws the "Suggest contact
-              // names" bar seen above the keyboard in the small-device frame.
-              // An autofill highlight is drawn over the field, so no fill of
-              // ours can be under it; the field has to be out of autofill.
+              // And keep Android's autofill away from a one-time code on its own
+              // terms: nothing should offer to remember six digits that expire
+              // in ten minutes. It did not move the grey - measured at
+              // `#DFE0DB` after the change, the same value as before it - so it
+              // is not the mechanism, but it belongs on this field anyway.
               importantForAutofill="no"
               autoComplete="off"
               onFocus={() => setFocused(index)}
@@ -121,8 +129,9 @@ export function OtpField({
                 }
               }}
               style={{
-                width: 48,
-                height: 56,
+                width: 1,
+                height: 1,
+                opacity: 0,
                 backgroundColor: 'transparent',
                 textAlign: 'center',
                 color: theme.color.foreground,

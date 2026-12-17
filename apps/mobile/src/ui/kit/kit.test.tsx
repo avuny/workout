@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { forwardRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -50,17 +51,23 @@ vi.mock('react-native', () => {
       <span aria-label={accessibilityLabel} data-testid="brand-mark-image" />
     ),
     Text: box('span'),
-    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, ...rest }: AnyProps) => (
-      <input
-        aria-label={accessibilityLabel as string}
-        data-style={JSON.stringify(style)}
-        onChange={(event) =>
-          (onChangeText as ((text: string) => void) | undefined)?.(event.target.value)
-        }
-        onFocus={onFocus as never}
-        onBlur={onBlur as never}
-        {...(rest as object)}
-      />
+    // forwardRef so a box's ref reaches a real node: the component focuses the
+    // input of the box that was pressed, and moves focus back on a backspace
+    // into an empty box, and both are asserted through document.activeElement.
+    TextInput: forwardRef<HTMLInputElement, AnyProps>(
+      ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, ...rest }, ref) => (
+        <input
+          ref={ref}
+          aria-label={accessibilityLabel as string}
+          data-style={JSON.stringify(style)}
+          onChange={(event) =>
+            (onChangeText as ((text: string) => void) | undefined)?.(event.target.value)
+          }
+          onFocus={onFocus as never}
+          onBlur={onBlur as never}
+          {...(rest as object)}
+        />
+      ),
     ),
     StyleSheet: { create: (styles: unknown) => styles },
     ActivityIndicator: () => <span data-testid="spinner" />,
@@ -199,6 +206,11 @@ describe('design kit', () => {
     // The fill is the wrapper's, and the input contributes no background.
     expect(boxStyle.backgroundColor).toBeTruthy();
     expect(inputStyle.backgroundColor).toBe('transparent');
+    // The native view is one point square and invisible, so whatever the
+    // platform draws on it lands on a pixel nobody can see.
+    expect(inputStyle.width).toBe(1);
+    expect(inputStyle.height).toBe(1);
+    expect(inputStyle.opacity).toBe(0);
     // The native drawable is off as well: a style cannot remove it.
     expect(input.getAttribute('underlineColorAndroid')).toBe('transparent');
     // And the field is out of Android's autofill, whose highlight is drawn over
@@ -211,6 +223,16 @@ describe('design kit', () => {
     // And the geometry the mockup draws has not moved.
     expect(boxStyle.width).toBe(48);
     expect(boxStyle.height).toBe(56);
+  });
+
+  it('focuses a box from a press anywhere in it, not only on the one-point input (140)', () => {
+    // The input is 1x1 so the platform's highlight has nowhere visible to land.
+    // That only works if the box is still tappable across its whole 48x56, so
+    // the press has to reach the input through the box.
+    render(<OtpField value="" onChange={() => {}} />);
+    const second = screen.getByLabelText('Digit 2 of 6');
+    fireEvent.click(second.closest('button') as HTMLElement);
+    expect(document.activeElement).toBe(second);
   });
 
   it('spreads a pasted code across the boxes instead of truncating it', () => {
