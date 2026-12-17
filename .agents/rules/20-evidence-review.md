@@ -22,6 +22,19 @@
 - At least two agents must be able to review work they did not author; no
   single-reviewer bottleneck, and merge responsibility stays explicit.
 
+## Closing an issue
+
+- **An issue is closed only when it is implemented and merged, and the close
+  carries its proof.** The close names the merge commit or the PR number, the
+  test, capture or quoted response that demonstrates the work on that head, and
+  one line saying what now works.
+- "Done" on its own is not a close. Neither is closing ahead of the merge: the
+  issue stays open until the head that delivers it is on the branch, because a
+  green PR that nobody has merged has delivered nothing.
+- Owner rule, Khalid, 17 Dec 2026, his words: *"we need to confirm when issues
+  is completed and implemented completely it should be closed with a prove of
+  completion"*.
+
 ## Merging
 - Merge only on green checks + independent review record on the exact head.
 - Prefer small, ready, independent PRs; validate integration when merging
