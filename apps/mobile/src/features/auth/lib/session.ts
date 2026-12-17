@@ -5,6 +5,7 @@ import { localSessions, localUsers } from '../../../db/schema';
 import { fetchCurrentUser, isCredentialExpired, refreshRemoteSession, revokeRemoteSession, sessionAfterRevalidation, shouldRefreshSession, type CurrentUserResult, type LocalSession, type SignInResult } from '../api/sign-in';
 import { singleFlightByToken, tokenAfterCasLoss } from './refresh';
 import { API_BASE_URL } from '../../../api/config';
+import { newLocalId } from './local-id';
 
 export type { LocalSession } from '../api/sign-in';
 
@@ -49,16 +50,6 @@ export async function expoSecureTokenStore(): Promise<SecureTokenStore> {
       else await SecureStore.deleteItemAsync(PENDING);
     },
   };
-}
-
-
-function newLocalId(): string {
-  const c = globalThis.crypto as Crypto | undefined;
-  if (c?.randomUUID) return c.randomUUID();
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
-    const r = Math.floor(Math.random() * 16);
-    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
 }
 
 /** Persists user + session rows locally; token goes to secure storage. */
