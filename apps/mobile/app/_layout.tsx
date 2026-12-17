@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { LocaleProvider } from '../src/i18n';
 import { ThemeProvider } from '../src/ui/theme';
+import { FontGate } from '../src/ui/font-gate';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { claimPendingGuestData } from '../src/features/auth/api/claim';
 import { refreshEntitlementsOnLaunch } from '../src/entitlements';
@@ -58,7 +59,10 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <LocaleProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        {/* Inter has to be registered before any screen paints (issue 150). */}
+        <FontGate>
+          <Stack screenOptions={{ headerShown: false }} />
+        </FontGate>
       </LocaleProvider>
     </ThemeProvider>
   );

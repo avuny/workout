@@ -8,6 +8,17 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Added
+- Auth restyle stage 1 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
+  Inter 400/500/600/700 loaded through `expo-font` from the bundled
+  `@expo-google-fonts/inter` files and held behind `FontGate` so no screen paints
+  in the system face, plus the restyle token set (colour, radius, spacing, type
+  and control sizes) as a second named set. Nothing visual changes in this stage:
+  no component reads the new tokens yet, and the existing tokens are untouched.
+  Dependencies added: `expo-font`, `@expo-google-fonts/inter`,
+  `react-native-reanimated` (+ `react-native-worklets`), `react-native-svg`,
+  `expo-haptics`, `expo-linear-gradient`, `lucide-react-native`.
+
 ### Changed
 - Sign Up screen rebuilt to the mockup from the design kit: hero band
   with "Create Your Account", Log In / Sign Up segments, labelled
