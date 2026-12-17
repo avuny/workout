@@ -58,13 +58,16 @@ vi.mock('react-native', () => {
       className,
       children,
       testID,
+      onLayout: _onLayout,
       ...rest
     }: {
       style?: unknown;
       className?: string;
       children?: unknown;
       testID?: string;
+      onLayout?: unknown;
     }) => (
+      // onLayout is dropped: jsdom has no layout to report (issue 142).
       <div className={className} data-testid={testID} data-style={JSON.stringify(flatten(style))} {...(rest as object)}>
         {children as never}
       </div>
@@ -134,6 +137,14 @@ vi.mock('react-native', () => {
     // subscribes on mount; the guard only needs the subscription to exist.
     AppState: {
       addEventListener: () => ({ remove: () => undefined }),
+    },
+    // Verify-email compacts its header while the keyboard is open on a
+    // short device (142); the guard renders the tall, closed state.
+    Keyboard: {
+      addListener: () => ({ remove: () => undefined }),
+    },
+    Dimensions: {
+      get: () => ({ width: 411, height: 914 }),
     },
   };
 });
