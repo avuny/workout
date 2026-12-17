@@ -39,7 +39,7 @@ export default function Screen() {
     <WorkoutHistorySwitch
       labels={{ workout: titles.workout, history: titles.history }}
       workout={
-        <ScrollView>
+        <ScrollView style={{ flex: 1 }}>
           <WorkoutScreen
             key={workoutRefresh}
             locale={locale}

@@ -31,7 +31,10 @@ export function WorkoutHistorySwitch({
 }): ReactNode {
   const [segment, setSegment] = useState<WorkoutTabSegment>(initial);
   return (
-    <View>
+    // `flex: 1` is load-bearing, not tidying: the tab scene bounds this view,
+    // and without it the two segments' scrollers size to their content and
+    // overflow the scene instead of scrolling inside it.
+    <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
         <Segmented<WorkoutTabSegment>
           options={[
@@ -43,7 +46,7 @@ export function WorkoutHistorySwitch({
           testID="workout-segment"
         />
       </View>
-      {segment === 'workout' ? workout : history}
+      <View style={{ flex: 1 }}>{segment === 'workout' ? workout : history}</View>
     </View>
   );
 }

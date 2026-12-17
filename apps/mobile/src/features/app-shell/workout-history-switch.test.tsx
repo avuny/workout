@@ -79,6 +79,22 @@ describe('Workout tab segments (issue 153)', () => {
     expect(screen.queryByText('history-body')).toBeNull();
   });
 
+  it('bounds both segments to the tab scene instead of sizing to content', () => {
+    const { container } = renderSwitch();
+    // The switch root and the slot the active segment renders into both carry
+    // flex: 1. Without it a ScrollView or a FlatList inside sizes to its
+    // content and overflows the scene rather than scrolling within it.
+    const styleOf = (el: Element | null) =>
+      JSON.parse(el?.getAttribute('data-style') ?? '{}') as { flex?: number };
+    const flexed = Array.from(container.querySelectorAll('[data-style]')).filter(
+      (el) => styleOf(el).flex === 1,
+    );
+    // The root is the element the tab scene bounds, and the slot is what the
+    // active segment renders into. Both, not either.
+    expect(styleOf(container.firstElementChild).flex).toBe(1);
+    expect(flexed.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('marks the chosen segment selected for assistive tech', () => {
     renderSwitch();
     const segments = () => Array.from(document.querySelectorAll('[data-role="tab"]'));
