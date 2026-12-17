@@ -33,6 +33,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   terms.)
 
 ### Changed
+- Verify Email fits a small phone (#142): while the keyboard is open on a
+  short device the header compacts (brand tile drops, gaps tighten, column
+  top-aligns) so the code boxes and the primary sit in one frame above the
+  keyboard, and the full composition returns when it closes. The OTP row
+  also shrinks its boxes to a narrow container instead of clipping the
+  first box off a 320pt screen; tall devices keep 48pt boxes.
 - Onboarding screens held to the design standard: title, body and Skip
   now read their type roles, Skip keeps a 44pt touch target while staying
   a demoted text link clear of the navigation bar, and the actions
@@ -75,6 +81,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   behaviour change.
 
 ### Fixed
+- A returning guest is no longer sent back to onboarding on every cold start
+  (issue 171): the entry guard gave onboarding priority even when a session or a
+  guest already existed, so a guest who entered from the sign-in screen - and so
+  never completed onboarding - met it again on every relaunch. Onboarding now
+  only wins for a genuinely first run, and the flag still gates that case.
 - "Continue Without an Account" works on a release build (issue 165): the guest
   action called `crypto.randomUUID()` bare, which Hermes does not always provide,
   so the handler threw before it could navigate and the button did nothing at all

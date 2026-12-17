@@ -31,13 +31,24 @@ vi.mock('react-native', () => {
   const box = (tag: 'div' | 'span') =>
     ({ style, children, ...rest }: AnyProps) => {
       const Tag = tag;
-      const { accessibilityRole, accessibilityLabel, testID, ...domRest } = rest as Record<string, unknown>;
+      const { accessibilityRole, accessibilityLabel, testID, onLayout, ...domRest } = rest as Record<string, unknown>;
       return (
         <Tag
           data-style={JSON.stringify(style)}
           data-testid={testID as string}
           data-role={accessibilityRole as string}
           aria-label={accessibilityLabel as string}
+          // jsdom has no layout, so a click stands in for the row measuring
+          // itself at 272pt - a 320pt phone inside 24pt screen padding
+          // (issue 142). Only components that pass onLayout get the handler.
+          onClick={
+            onLayout
+              ? () =>
+                  (onLayout as (e: unknown) => void)({
+                    nativeEvent: { layout: { width: 272 } },
+                  })
+              : undefined
+          }
           {...(domRest as object)}
         >
           {children as never}
@@ -210,6 +221,19 @@ describe('design kit', () => {
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
       expect((input.parentElement as HTMLElement).dataset.style).toContain('"overflow":"hidden"');
     }
+  });
+
+  it('shrinks the boxes to a narrow row instead of clipping the first (142)', () => {
+    // Six 48pt boxes plus five 8pt gaps are 328pt: on a 320pt phone the
+    // first box ran off the left edge. At a 272pt row each box is
+    // floor((272 - 40) / 6) = 38pt, so the row is 268pt and fits.
+    const { container } = render(<OtpField value="" onChange={() => {}} testID="otp" />);
+    const width = () =>
+      JSON.parse(screen.getByLabelText('Digit 1 of 6').dataset.style as string).width as number;
+    expect(width()).toBe(48);
+    fireEvent.click(screen.getByTestId('otp'));
+    expect(width()).toBe(38);
+    expect(container.querySelectorAll('input')).toHaveLength(6);
   });
 
   it('spreads a pasted code across the boxes instead of truncating it', () => {

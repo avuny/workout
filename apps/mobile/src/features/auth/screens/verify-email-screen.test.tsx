@@ -22,6 +22,8 @@ const h = vi.hoisted(() => ({
   resendEmailOtp: vi.fn(),
   params: {} as Record<string, string>,
   appStateHandler: null as ((state: string) => void) | null,
+  keyboardHandlers: {} as Record<string, () => void>,
+  screenHeight: 914,
 }));
 
 vi.mock('expo-router', () => ({
@@ -34,10 +36,11 @@ vi.mock('react-native', async () => {
   const box = (tag: 'div' | 'span') =>
     ({ style, contentContainerStyle, children, ...rest }: AnyProps & { contentContainerStyle?: unknown }) => {
       const Tag = tag;
-      const { accessibilityRole, accessibilityLabel, testID, ...domRest } = rest as Record<
+      const { accessibilityRole, accessibilityLabel, testID, onLayout, ...domRest } = rest as Record<
         string,
         unknown
       >;
+      void onLayout;
       return (
         <Tag
           data-style={JSON.stringify(style)}
@@ -135,6 +138,15 @@ vi.mock('react-native', async () => {
         return { remove: () => undefined };
       },
     },
+    Keyboard: {
+      addListener: (event: string, handler: () => void) => {
+        h.keyboardHandlers[event] = handler;
+        return { remove: () => undefined };
+      },
+    },
+    Dimensions: {
+      get: () => ({ width: 320, height: h.screenHeight }),
+    },
   };
 });
 vi.mock('react-native-safe-area-context', () => ({
@@ -167,6 +179,8 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   h.appStateHandler = null;
+  h.keyboardHandlers = {};
+  h.screenHeight = 914;
 });
 
 describe('verify-email screen (#108)', () => {
@@ -206,6 +220,43 @@ describe('verify-email screen (#108)', () => {
     expect(JSON.parse(scroll.getAttribute('data-style') ?? '{}').flex).toBe(1);
     const container = JSON.parse(scroll.getAttribute('data-content-style') ?? '{}');
     expect(container.flexGrow).toBe(1);
+    expect(container.justifyContent).toBe('center');
+  });
+
+  it('compacts the header while the keyboard is open on a short device (142)', () => {
+    // The tile is decoration once typing starts; on a 640pt phone it and
+    // the centred gaps push the boxes and the primary under the keyboard.
+    // Compact drops the tile, tightens the gap and top-aligns, and closing
+    // the keyboard returns the full composition.
+    h.screenHeight = 640;
+    setParams();
+    render(<VerifyEmailScreen />);
+    expect(screen.getByLabelText('Avuny Workout')).toBeTruthy();
+
+    act(() => h.keyboardHandlers.keyboardDidShow());
+    expect(screen.queryByLabelText('Avuny Workout')).toBeNull();
+    expect(screen.getByText('Verify Your Email')).toBeTruthy();
+    const container = JSON.parse(
+      screen.getByTestId('verify-scroll').getAttribute('data-content-style') ?? '{}',
+    );
+    expect(container.justifyContent).toBe('flex-start');
+    expect(container.gap).toBe(8);
+
+    act(() => h.keyboardHandlers.keyboardDidHide());
+    expect(screen.getByLabelText('Avuny Workout')).toBeTruthy();
+  });
+
+  it('keeps the full header with the keyboard open on a tall device (142)', () => {
+    // The tall composition must not move: Android resizes the window for
+    // the keyboard, so the short-device decision reads the screen height.
+    h.screenHeight = 914;
+    setParams();
+    render(<VerifyEmailScreen />);
+    act(() => h.keyboardHandlers.keyboardDidShow());
+    expect(screen.getByLabelText('Avuny Workout')).toBeTruthy();
+    const container = JSON.parse(
+      screen.getByTestId('verify-scroll').getAttribute('data-content-style') ?? '{}',
+    );
     expect(container.justifyContent).toBe('center');
   });
 
