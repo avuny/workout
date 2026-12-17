@@ -38,7 +38,7 @@ vi.mock('expo-router', () => ({
 vi.mock('react-native', () => ({ View: 'div', Text: 'span', StyleSheet: { create: (s: unknown) => s } }));
 vi.mock('../../i18n', () => ({
   useLocale: () => ({ locale: 'en' }),
-  tabTitles: { en: { profile: 'Profile', history: 'History', workout: 'Workout', exercises: 'Exercises', measure: 'Measure', loading: 'Loading…' } },
+  useTranslation: () => (key: string) => key,
 }));
 vi.mock('../app-shell/tab-icon', () => ({ TabBarIcon: () => null }));
 vi.mock('../../workouts', () => ({ MinimizedWorkoutBarContainer: () => null }));

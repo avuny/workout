@@ -15,13 +15,10 @@ export default function OnboardingProgressScreen() {
   };
   return (
     <OnboardingStepScreen
-      body="Watch the numbers move over weeks, not sessions, and know when to add weight."
-      ctaLabel="Get Started"
       onBack={() => router.back()}
       onNext={() => { void finish(); }}
       onSkip={() => { void finish(); }}
       step={3}
-      title="See Your Progress"
     />
   );
 }

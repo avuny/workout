@@ -14,7 +14,7 @@ import {
 } from '../../src/features/auth';
 import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { MinimizedWorkoutBarContainer } from '../../src/features/workouts';
-import { tabTitles, useLocale } from '../../src/i18n';
+import { useLocale, useTranslation } from '../../src/i18n';
 
 /**
  * Protected tabs: revalidates the session; no/revoked session and no guest
@@ -28,7 +28,7 @@ import { tabTitles, useLocale } from '../../src/i18n';
 export default function TabsLayout() {
   const router = useRouter();
   const { locale } = useLocale();
-  const titles = tabTitles[locale];
+  const t = useTranslation();
   const [session, setSession] = useState<LocalSession | null | undefined>(
     undefined,
   );
@@ -47,7 +47,7 @@ export default function TabsLayout() {
   if (session === undefined)
     return (
       <View>
-        <Text>{titles.loading}</Text>
+        <Text>{t('common.loading')}</Text>
       </View>
     );
   if (!session && !hasGuest) return <Redirect href="/sign-in" />;
@@ -72,7 +72,7 @@ export default function TabsLayout() {
             key={tab.name}
             name={tab.name}
             options={{
-              title: titles[tab.name],
+              title: t(`tabs.${tab.name}` as const),
               tabBarIcon: ({ focused, color, size }) => (
                 <TabBarIcon
                   tab={tab}

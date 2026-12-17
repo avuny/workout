@@ -15,13 +15,10 @@ export default function OnboardingTrainScreen() {
   };
   return (
     <OnboardingStepScreen
-      body="Build a plan around the equipment you actually have and the days you actually train."
-      ctaLabel="Next"
       onBack={() => undefined}
       onNext={() => router.push('/onboarding/track')}
       onSkip={() => { void finish(); }}
       step={1}
-      title="Train Your Way"
     />
   );
 }
