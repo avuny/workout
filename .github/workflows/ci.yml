@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -32,7 +32,7 @@ jobs:
       - run: pnpm typecheck
   unit:
     needs: change-tier
-    if: needs.change-tier.outputs.docs-only != 'true'
+    if: needs.change-tier.outputs.docs-only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
       - run: pnpm test
   lint:
     needs: change-tier
-    if: needs.change-tier.outputs.docs-only != 'true'
+    if: needs.change-tier.outputs.docs-only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +65,7 @@ jobs:
       - run: pnpm build
   api-generated:
     needs: change-tier
-    if: needs.change-tier.outputs.docs-only != 'true'
+    if: needs.change-tier.outputs.docs-only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
