@@ -1,5 +1,7 @@
 import type { GuestClaimEntry } from '@avuny/workout-contracts';
 
+import { newLocalId } from './local-id';
+
 /**
  * Guest mode (#7). A guest uses the app locally with no account. The session is
  * a local marker, not a credential: it never talks to the server, and it is
@@ -33,7 +35,7 @@ export async function expoGuestStore(): Promise<GuestStore> {
 }
 
 export async function startGuestSession(store: GuestStore, now: Date = new Date()): Promise<GuestSession> {
-  const session: GuestSession = { guestId: crypto.randomUUID(), startedAt: now.toISOString() };
+  const session: GuestSession = { guestId: newLocalId(), startedAt: now.toISOString() };
   await store.set(JSON.stringify(session));
   return session;
 }

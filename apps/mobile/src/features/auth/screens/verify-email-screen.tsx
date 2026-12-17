@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, View } from 'react-native';
+import { AppState, Dimensions, Keyboard, Pressable, ScrollView, View } from 'react-native';
 
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
@@ -56,6 +56,28 @@ export default function VerifyEmailScreen() {
   const [busy, setBusy] = useState(false);
   const [verified, setVerified] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  // Compact header (issue 142): on a short device the header takes about
+  // 300 of the roughly 390pt above the keyboard, so the boxes clip at the
+  // keyboard's edge and the primary sits below it. While the keyboard is
+  // open on such a device the tile drops, the gaps tighten and the column
+  // starts at the top instead of centring, which puts the boxes and the
+  // primary in one frame; closing the keyboard returns the full
+  // composition. The decision reads the screen height, not the window
+  // height: Android resizes the window for the keyboard, so a tall phone
+  // with the keyboard open reports a short window and would compact a
+  // composition that must not move.
+  const compact = keyboardOpen && Dimensions.get('screen').height <= 700;
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const tick = useCallback(() => {
     const target = new Date(resendAt).getTime();
@@ -140,16 +162,17 @@ export default function VerifyEmailScreen() {
       contentContainerStyle={{
         flexGrow: 1,
         padding: theme.spacing.xl,
-        paddingTop: topPadding.paddingTop,
-        gap: theme.spacing.lg,
+        paddingTop: compact ? topPadding.paddingTop - theme.spacing.lg : topPadding.paddingTop,
+        gap: compact ? theme.spacing.sm : theme.spacing.lg,
         alignItems: 'center',
-        justifyContent: 'center',
+        justifyContent: compact ? 'flex-start' : 'center',
       }}
       // Without this the first tap on Verify only dismisses the keyboard, so
       // the button is reachable but not pressable while typing.
       keyboardShouldPersistTaps="handled"
       testID="verify-scroll"
     >
+      {compact ? null : (
       <View
         style={{
           width: 64,
@@ -162,6 +185,7 @@ export default function VerifyEmailScreen() {
       >
         <BrandMark size={40} />
       </View>
+      )}
 
       <Text
         style={{ ...typeStyle('title'), color: theme.color.foreground, textAlign: 'center' }}
