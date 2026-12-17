@@ -24,8 +24,8 @@ mkdir -p "$OUT_DIR"
 # The labels come from the app's own catalogue, not from a second copy of the
 # strings: if a translation changes, the capture follows it.
 case "$LOCALE" in
-  ar) history_label="السجل" ;;
-  *) history_label="History" ;;
+  ar) history_label="السجل"; profile_tab="الملف الشخصي"; workout_tab="التمرين" ;;
+  *) history_label="History"; profile_tab="Profile"; workout_tab="Workout" ;;
 esac
 
 dump_tree() {
@@ -140,6 +140,37 @@ for f in "tabs-workout-${LOCALE}-${SCHEME}.png" "tabs-history-${LOCALE}-${SCHEME
     exit 1
   fi
 done
+
+# Criterion 2's survival half, photographed rather than asserted (#153): leave
+# the Workout tab for Profile through the tab bar, come back the same way, and
+# photograph what the segment control shows on return. The frame is evidence
+# for a person to read; the script does not claim the state survived, it only
+# proves the sequence ran and produced a frame at the end of it.
+profile_node="$(bounds_of "$tree" "content-desc=\"${profile_tab}\"")"
+[ -z "$profile_node" ] && profile_node="$(bounds_of "$tree" "text=\"${profile_tab}\"")"
+if [ -n "$profile_node" ]; then
+  echo "signed-in proof: leaving for the '${profile_tab}' tab"
+  tap_bounds "$profile_node"
+  sleep "$SETTLE"
+  tree="$(dump_tree)"
+  workout_node="$(bounds_of "$tree" "content-desc=\"${workout_tab}\"")"
+  [ -z "$workout_node" ] && workout_node="$(bounds_of "$tree" "text=\"${workout_tab}\"")"
+  if [ -n "$workout_node" ]; then
+    echo "signed-in proof: returning to the '${workout_tab}' tab"
+    tap_bounds "$workout_node"
+    sleep "$SETTLE"
+    adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-history-return-${LOCALE}-${SCHEME}.png"
+    echo "signed-in proof: captured the return frame"
+  else
+    echo "signed-in proof: '${workout_tab}' tab not addressable from the bar, no return frame" >&2
+    adb exec-out screencap -p < /dev/null > "$OUT_DIR/signed-in-fail-return-${LOCALE}-${SCHEME}.png" || true
+    printf '%s' "$tree" | grep -oE '(content-desc|resource-id|text)="[^"]*"' | grep -v '=""' | head -30 >&2 || true
+  fi
+else
+  echo "signed-in proof: '${profile_tab}' tab not addressable from the bar, no return frame" >&2
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/signed-in-fail-return-${LOCALE}-${SCHEME}.png" || true
+  printf '%s' "$tree" | grep -oE '(content-desc|resource-id|text)="[^"]*"' | grep -v '=""' | head -30 >&2 || true
+fi
 
 # The two frames must differ: one has the Workout segment active and the other
 # History, and two byte-identical files would mean the tap did nothing.
