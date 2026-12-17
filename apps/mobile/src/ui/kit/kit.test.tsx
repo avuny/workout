@@ -73,8 +73,10 @@ vi.mock('react-native', () => {
       accessibilityRole,
       accessibilityLabel,
       testID,
+      focusable,
     }: {
       onPress?: () => void;
+      focusable?: boolean;
       children?: unknown;
       style?: unknown;
       disabled?: boolean;
@@ -90,6 +92,7 @@ vi.mock('react-native', () => {
         data-style={JSON.stringify(typeof style === 'function' ? style({ pressed: false }) : style)}
         data-state={JSON.stringify(accessibilityState)}
         data-role={accessibilityRole}
+        data-focusable={focusable === undefined ? undefined : String(focusable)}
         aria-label={accessibilityLabel}
       >
         {children as never}
@@ -194,6 +197,20 @@ describe('design kit', () => {
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
       expect(input.getAttribute('importantForAutofill')).toBe('no');
       expect(input.getAttribute('autoComplete')).toBe('off');
+    }
+  });
+
+  it('keeps the OTP box wrapper out of focus so no platform highlight paints (140)', () => {
+    // The grey rectangle on the empty first box tracked the pressable
+    // ancestor, not the input: wrapper fill, transparent input, autofill
+    // exclusion and a one-point input all moved no pixel. The input is the
+    // only focus target and the wrapper clips to the box radius.
+    const { container } = render(<OtpField value="" onChange={() => {}} />);
+    const wrappers = container.querySelectorAll('button');
+    expect(wrappers).toHaveLength(6);
+    for (const wrapper of wrappers) {
+      expect(wrapper.getAttribute('data-focusable')).toBe('false');
+      expect(wrapper.dataset.style).toContain('"overflow":"hidden"');
     }
   });
 

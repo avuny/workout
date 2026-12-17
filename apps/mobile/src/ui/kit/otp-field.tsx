@@ -68,7 +68,23 @@ export function OtpField({
   return (
     <View accessibilityRole="none" testID={testID} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
       {digits.map((digit, index) => (
-        <Pressable key={index} onPress={() => refs.current[index]?.focus()}>
+        // The wrapper must not be a focus target of its own (issue 140).
+        // Measured on the empty Verify captures: box one, the box the
+        // platform focuses on arrival, painted a square-cornered translucent
+        // grey rectangle over its fill and border together (#DFE0DB light,
+        // #3E4139 dark), overhanging the rounded corners. Moving the fill to
+        // this wrapper, making the input transparent, excluding autofill and
+        // shrinking the input to one point all moved no pixel, so the
+        // rectangle tracks this ancestor, not the input: it is the
+        // platform's focus highlight drawn on the pressable's bounds. The
+        // input is the only focus target, and the wrapper clips to the
+        // box radius so nothing square can paint over the corners.
+        <Pressable
+          key={index}
+          focusable={false}
+          onPress={() => refs.current[index]?.focus()}
+          style={{ borderRadius: theme.radius.md, overflow: 'hidden' }}
+        >
           <TextInput
             ref={(node) => {
               refs.current[index] = node;
