@@ -105,6 +105,14 @@ function run(
     CAPTURE_SETTLE_SECONDS: '0',
     CAPTURE_FILL_SETTLE_SECONDS: '0',
     CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
+    // Every wait in the script is a knob, so a test against a stub device
+    // spends no wall clock. Before this, three of these tests sat close to
+    // vitest's 5s default locally and past it on a busy CI runner, which is a
+    // test that measures the machine rather than the script (#154).
+    CAPTURE_POLL_SECONDS: '0',
+    CAPTURE_MODE_SETTLE_SECONDS: '0',
+    CAPTURE_REBOOT_SETTLE_SECONDS: '0',
+    CAPTURE_RELAUNCH_SETTLE_SECONDS: '0',
   };
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
@@ -274,6 +282,8 @@ function runSignedIn(
     PATH: `${bin}:${process.env.PATH}`,
     OUT_DIR: out,
     CAPTURE_SETTLE_SECONDS: '0',
+    CAPTURE_POLL_SECONDS: '0',
+    CAPTURE_RELAUNCH_SETTLE_SECONDS: '0',
   };
   const exec = () =>
     execFileSync('bash', ['scripts/capture-signed-in.sh', locale, scheme], {

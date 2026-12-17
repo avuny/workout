@@ -18,6 +18,11 @@ LOCALE="${1:?usage: capture-signed-in.sh <locale> <scheme>}"
 SCHEME="${2:?usage: capture-signed-in.sh <locale> <scheme>}"
 OUT_DIR="${OUT_DIR:-captures}"
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# Same knobs as capture-screens.sh: the poll between attempts and the wait
+# after a force-stop and relaunch are real seconds on a device and must not be
+# spent in the unit tests, which drive this script against a stub.
+POLL="${CAPTURE_POLL_SECONDS:-2}"
+RELAUNCH_SETTLE="${CAPTURE_RELAUNCH_SETTLE_SECONDS:-3}"
 
 mkdir -p "$OUT_DIR"
 
@@ -67,7 +72,7 @@ for attempt in 1 2 3 4 5; do
   if [ -z "$guest" ]; then
     echo "signed-in proof: guest action not in the tree on attempt $attempt, scrolling" >&2
     adb shell input swipe 540 1900 540 700 300 < /dev/null > /dev/null 2>&1 || true
-    sleep 2
+    sleep "$POLL"
     continue
   fi
   # A node can be in the tree and off the screen: its bounds then point below
@@ -76,7 +81,7 @@ for attempt in 1 2 3 4 5; do
   if [ "$4" -ge "$(( screen_h - 80 ))" ] || [ "$2" -le 0 ]; then
     echo "signed-in proof: guest action is off screen at y=$2..$4 of $screen_h, scrolling" >&2
     adb shell input swipe 540 1900 540 700 300 < /dev/null > /dev/null 2>&1 || true
-    sleep 2
+    sleep "$POLL"
     continue
   fi
   echo "signed-in proof: tapping the guest action (attempt $attempt)"
@@ -84,7 +89,7 @@ for attempt in 1 2 3 4 5; do
   # Poll for the tab bar rather than trusting one fixed sleep: the session
   # write and the redirect are both asynchronous.
   for _ in 1 2 3 4 5 6; do
-    sleep 2
+    sleep "$POLL"
     tree="$(dump_tree)"
     if printf '%s' "$tree" | grep -q 'workout-segment'; then
       entered=1
@@ -213,7 +218,7 @@ guest_step() {
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-1-entered-${LOCALE}-${SCHEME}.png"
 echo "guest persistence: backgrounding the app"
 adb shell input keyevent 3 < /dev/null > /dev/null 2>&1 || true
-sleep 3
+sleep "$RELAUNCH_SETTLE"
 adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
 sleep "$SETTLE"
 guest_step "background then foreground" "$(dump_tree)" || exit 1
@@ -221,7 +226,7 @@ adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-2-foreground-${LOCALE}-$
 
 echo "guest persistence: force-stopping and relaunching"
 adb shell am force-stop "$APP_ID" < /dev/null > /dev/null 2>&1 || true
-sleep 3
+sleep "$RELAUNCH_SETTLE"
 adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
 sleep "$SETTLE"
 guest_step "kill and reopen" "$(dump_tree)" || exit 1
