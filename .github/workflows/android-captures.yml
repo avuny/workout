@@ -309,6 +309,22 @@ jobs:
           path: captures/*.png
           if-no-files-found: error
 
+  capture-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --no-frozen-lockfile
+      # The capture scripts' own harness, moved here from `unit` on the owner's
+      # ruling: each test spawns a real bash script per screen, so on a loaded
+      # runner one of them took 6287ms against unit's 5s default with every wait
+      # in the scripts already zeroed. It needs no device - the scripts are
+      # driven against a PATH-stubbed `adb` - but it belongs with the scripts it
+      # asserts rather than in the job that runs everything else.
+      - name: The capture scripts' own tests
+        run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts
   gate:
     needs: [capture, capture-small]
     runs-on: ubuntu-latest

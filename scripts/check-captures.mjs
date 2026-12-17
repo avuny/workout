@@ -141,13 +141,32 @@ function decodePng(buffer) {
 }
 
 /**
- * Mean absolute difference between two captures, ignoring the top band where
- * the status bar clock lives. A light and a dark leg of the same screen must
- * differ by far more than this threshold; identical legs measure 0.00.
+ * The band the checks skip, because the status-bar clock differs between two
+ * legs of the same screen and nothing else there does. It is the status bar, not
+ * a tenth of the frame: at 10% of a 2400px capture this ignored 240 rows, which
+ * is the status bar plus the whole screen header. That is how a white header
+ * strip passed a dark-screen check at cc20ee1 - the defect sat inside the part
+ * of the frame the gate had decided not to look at.
+ */
+const STATUS_BAR_FRACTION = 0.03;
+
+/**
+ * Rows to skip, with a floor of one so a small fixture still has a status bar
+ * to differ in: the gate's own test fixtures are 32px tall, and a fraction of a
+ * row there would mean no band is skipped at all.
+ */
+function statusBarRows(image) {
+  return Math.max(1, Math.round(image.height * STATUS_BAR_FRACTION));
+}
+
+/**
+ * Mean absolute difference between two captures, ignoring the status bar. A
+ * light and a dark leg of the same screen must differ by far more than this
+ * threshold; identical legs measure 0.00.
  */
 function meanAbsDifference(a, b) {
   if (a.width !== b.width || a.height !== b.height) return null;
-  const top = Math.floor(a.height * 0.1);
+  const top = statusBarRows(a);
   let total = 0;
   let count = 0;
   for (let y = top; y < a.height; y++) {
@@ -169,7 +188,7 @@ function meanAbsDifference(a, b) {
  * dark capture has to be darker than its light twin, not merely different.
  */
 function meanLuminance(image) {
-  const top = Math.floor(image.height * 0.1);
+  const top = statusBarRows(image);
   let total = 0;
   let count = 0;
   for (let y = top; y < image.height; y++) {
@@ -193,6 +212,58 @@ function meanLuminance(image) {
  */
 const SCHEME_MAD_FLOOR = 2;
 const SCHEME_LUMINANCE_DROP = 40;
+
+/**
+ * The header band, checked on its own, and the reason it exists: a frame is
+ * measured as a whole, so one bright band can hide inside a dark screen. At
+ * cc20ee1 the tab header was still white on a dark device - 255 in both
+ * schemes, rows 72-288 - and the frame passed, because the scenes below it were
+ * dark enough to carry the mean. It sat inside the top tenth of the frame,
+ * which the gate used to skip entirely as "the status bar".
+ *
+ * So the band between the status bar and the top of the content is measured the
+ * same way the frame is: it has to be darker in the dark capture by the same
+ * drop. A screen whose header follows the scheme passes; a screen whose header
+ * does not, does not.
+ */
+const HEADER_BAND_END = 0.2;
+const HEADER_BAND_COUNT = 8;
+/**
+ * A band this dark is already a dark band, and asking it for a 40-point drop
+ * would fail a screen that got it right: the sign-in header measures 39.6 in
+ * dark against 68.1 in light, which is 28.5 of drop and no light band at all.
+ * The check is about a bright band that did not change, not about a dark one
+ * that could not get much darker.
+ */
+const SCHEME_HEADER_BRIGHT = 120;
+
+/**
+ * The header zone, cut into bands so one bright strip cannot be averaged away
+ * by the dark content underneath it. The zone is the part of the frame a screen
+ * header occupies, and each band inside it is measured the same way the frame
+ * is.
+ */
+function headerBands(image) {
+  const from = statusBarRows(image);
+  const to = Math.floor(image.height * HEADER_BAND_END);
+  const bands = [];
+  for (let index = 0; index < HEADER_BAND_COUNT; index++) {
+    const start = from + Math.floor(((to - from) * index) / HEADER_BAND_COUNT);
+    const end = from + Math.floor(((to - from) * (index + 1)) / HEADER_BAND_COUNT);
+    if (end <= start) continue;
+    let total = 0;
+    let count = 0;
+    for (let y = start; y < end; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const at = (y * image.width + x) * image.channels;
+        total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
+        count++;
+      }
+    }
+    if (count) bands.push({ from: start, to: end, luminance: total / count });
+  }
+  return bands;
+}
 
 if (listScreens) {
   for (const screen of manifest.screens) {
@@ -321,6 +392,22 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       schemeFailed.push(
         `${screen} ${locale}: the dark capture is not darker (luminance ${darkLuminance.toFixed(1)} against ${lightLuminance.toFixed(1)} in light, a drop of ${(lightLuminance - darkLuminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the surface ignores the device scheme even though the text moved`,
       );
+    }
+    // And the header zone band by band, because the mean can hide one bright
+    // band inside it: at cc20ee1 the white header sat in the top 216 rows and
+    // the dark content under it carried the zone's average.
+    const lightHeaderBands = headerBands(light);
+    const darkHeaderBands = headerBands(dark);
+    for (let index = 0; index < Math.min(lightHeaderBands.length, darkHeaderBands.length); index++) {
+      const lightBand = lightHeaderBands[index];
+      const darkBand = darkHeaderBands[index];
+      if (darkBand.luminance > SCHEME_HEADER_BRIGHT
+        && lightBand.luminance - darkBand.luminance < SCHEME_LUMINANCE_DROP) {
+        schemeFailed.push(
+          `${screen} ${locale}: the header stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, a drop of ${(lightBand.luminance - darkBand.luminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the top of the screen ignores the device scheme while the rest follows it`,
+        );
+        break;
+      }
     }
   }
 }

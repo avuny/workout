@@ -174,12 +174,29 @@ describe('the capture gate checks content, not just filenames', () => {
       dirWith((s, l, c) =>
         // Same pixels below the status bar, different clock in it: the bytes
         // differ, so the hash check passes and only the pixel check catches it.
-        c === 'dark' ? png(shade(s, l, 'light'), [200, 10, 10]) : png(shade(s, l, c)),
+        // The clock differs in the status bar (the one row the gate skips) and
+        // nothing below it does.
+        c === 'dark'
+          ? png(shade(s, l, 'light'), undefined, { from: 0, to: 1, color: [200, 10, 10] })
+          : png(shade(s, l, c)),
       ),
     );
     expect(ok).toBe(false);
     expect(out).toContain('SCHEME NOT APPLIED');
     expect(out).toContain('light and dark are the same pixels');
+  });
+
+  it('fails when the header stays light in the dark capture', () => {
+    // The cc20ee1 case: the tab header was still white on a dark device, 255 in
+    // both schemes, while the scenes below it went dark. The frame's mean drops
+    // far enough to pass the surface check, and the band sat inside the top
+    // tenth the gate used to skip as "the status bar", so only a header-zone
+    // check catches it.
+    const { ok, out } = gate(
+      dirWith((s, l, c) => (c === 'dark' ? png(shade(s, l, c), LIGHT) : png(shade(s, l, c)))),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('the header stayed light in the dark capture');
   });
 
   it('still fails when a file is missing', () => {
