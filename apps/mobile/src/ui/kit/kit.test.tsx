@@ -185,6 +185,30 @@ describe('design kit', () => {
     expect(screen.getAllByLabelText(/Digit \d of 6/)).toHaveLength(6);
   });
 
+  it('paints the box itself, so the platform cannot grey the focused one (140)', () => {
+    // The defect: on Android the focused, empty box showed #DFE0DB where the
+    // muted token is #F1F2ED, because the input's own native background drew
+    // over the fill. Measured on the empty Verify captures at head 6c43567.
+    render(<OtpField value="" onChange={() => {}} />);
+    fireEvent.focus(screen.getByLabelText('Digit 1 of 6'));
+    const input = screen.getByLabelText('Digit 1 of 6') as HTMLElement;
+    const inputStyle = JSON.parse(input.dataset.style as string);
+    const box = input.parentElement as HTMLElement;
+    const boxStyle = JSON.parse(box.dataset.style as string);
+
+    // The fill is the wrapper's, and the input contributes no background.
+    expect(boxStyle.backgroundColor).toBeTruthy();
+    expect(inputStyle.backgroundColor).toBe('transparent');
+    // The native drawable is off as well: a style cannot remove it.
+    expect(input.getAttribute('underlineColorAndroid')).toBe('transparent');
+    // The focused box is still the green ring, on the box.
+    expect(boxStyle.borderWidth).toBe(1.5);
+    expect(boxStyle.borderColor).toBeTruthy();
+    // And the geometry the mockup draws has not moved.
+    expect(boxStyle.width).toBe(48);
+    expect(boxStyle.height).toBe(56);
+  });
+
   it('spreads a pasted code across the boxes instead of truncating it', () => {
     const onChange = vi.fn();
     const onComplete = vi.fn();
@@ -204,8 +228,11 @@ describe('design kit', () => {
   it('rings only the focused box and leaves the rest hairline', () => {
     render(<OtpField value="48" onChange={() => {}} />);
     fireEvent.focus(screen.getByLabelText('Digit 3 of 6'));
+    // The border lives on the box the input sits in, not on the input: the
+    // input is transparent so the platform cannot paint over our fill (140).
     const border = (label: string) =>
-      JSON.parse(screen.getByLabelText(label).dataset.style as string).borderWidth as number;
+      JSON.parse((screen.getByLabelText(label).parentElement as HTMLElement).dataset.style as string)
+        .borderWidth as number;
     expect(border('Digit 3 of 6')).toBe(1.5);
     expect(border('Digit 4 of 6')).toBe(1);
     expect(border('Digit 1 of 6')).toBe(1);

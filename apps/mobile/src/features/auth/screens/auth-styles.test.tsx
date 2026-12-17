@@ -292,16 +292,21 @@ describe('auth screens use the house style (#43)', () => {
     expect(otpRowStyle.flexDirection).toBe('row');
     expect(otpRowStyle.gap).toBe(8);
     for (let digit = 1; digit <= 6; digit += 1) {
-      const box = screen.getByLabelText(`Digit ${digit} of 6`);
-      const boxStyle = JSON.parse(box.dataset.style as string);
+      const input = screen.getByLabelText(`Digit ${digit} of 6`);
+      // Geometry, fill and border are the box the input sits in; the input
+      // carries the digit's type and no background of its own, so the platform
+      // cannot paint over the fill (issue 140).
+      const boxStyle = JSON.parse((input.parentElement as HTMLElement).dataset.style as string);
+      const inputStyle = JSON.parse(input.dataset.style as string);
       expect(boxStyle.width).toBe(48);
       expect(boxStyle.height).toBe(56);
       expect(boxStyle.borderRadius).toBe(12);
-      expect(boxStyle.fontSize).toBe(24);
-      expect(boxStyle.fontWeight).toBe('700');
+      expect(inputStyle.fontSize).toBe(24);
+      expect(inputStyle.fontWeight).toBe('700');
       expect(boxStyle.backgroundColor).toBeTruthy();
       expect(boxStyle.borderColor).toBeTruthy();
-      expect(boxStyle.color).toBe(titleStyle.color);
+      expect(inputStyle.color).toBe(titleStyle.color);
+      expect(inputStyle.backgroundColor).toBe('transparent');
     }
 
     // Kit buttons: 48pt pills, button type role on the labels.

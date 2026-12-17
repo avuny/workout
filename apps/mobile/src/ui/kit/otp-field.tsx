@@ -69,22 +69,17 @@ export function OtpField({
     <View accessibilityRole="none" testID={testID} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
       {digits.map((digit, index) => (
         <Pressable key={index} onPress={() => refs.current[index]?.focus()}>
-          <TextInput
-            ref={(node) => {
-              refs.current[index] = node;
-            }}
-            accessibilityLabel={`Digit ${index + 1} of ${length}`}
-            keyboardType="number-pad"
-            maxLength={length}
-            value={digit}
-            onFocus={() => setFocused(index)}
-            onBlur={() => setFocused((current) => (current === index ? null : current))}
-            onChangeText={(text) => handleInput(index, text)}
-            onKeyPress={(event) => {
-              if (event.nativeEvent.key === 'Backspace' && !digit && index > 0) {
-                refs.current[index - 1]?.focus();
-              }
-            }}
+          {/*
+            The box is this wrapper, not the input. An Android TextInput keeps
+            its own native background drawable, and on the focused box that
+            drawable painted a grey rectangle over our fill: `#DFE0DB` where the
+            token is `#F1F2ED`, on the one field every user's eye lands on when
+            the screen opens (issue 140). A fill on the input cannot win that
+            argument, because the platform draws on top of it. So the input is
+            transparent, the wrapper carries the fill and the border, and the
+            focused state means the green border and nothing else.
+          */}
+          <View
             style={{
               width: 48,
               height: 56,
@@ -92,11 +87,40 @@ export function OtpField({
               backgroundColor: theme.color.muted,
               borderWidth: focused === index ? 1.5 : theme.border.hairline,
               borderColor: focused === index ? theme.color.primary : theme.color.border,
-              textAlign: 'center',
-              color: theme.color.foreground,
-              ...typeStyle('otpDigit'),
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
-          />
+          >
+            <TextInput
+              ref={(node) => {
+                refs.current[index] = node;
+              }}
+              accessibilityLabel={`Digit ${index + 1} of ${length}`}
+              keyboardType="number-pad"
+              maxLength={length}
+              value={digit}
+              // Removes the platform's underline and with it the drawable that
+              // was painting the grey. Stated here as well as in the style
+              // because the two are separate mechanisms on Android.
+              underlineColorAndroid="transparent"
+              onFocus={() => setFocused(index)}
+              onBlur={() => setFocused((current) => (current === index ? null : current))}
+              onChangeText={(text) => handleInput(index, text)}
+              onKeyPress={(event) => {
+                if (event.nativeEvent.key === 'Backspace' && !digit && index > 0) {
+                  refs.current[index - 1]?.focus();
+                }
+              }}
+              style={{
+                width: 48,
+                height: 56,
+                backgroundColor: 'transparent',
+                textAlign: 'center',
+                color: theme.color.foreground,
+                ...typeStyle('otpDigit'),
+              }}
+            />
+          </View>
         </Pressable>
       ))}
       <Text style={{ display: 'none' }}>{value}</Text>
