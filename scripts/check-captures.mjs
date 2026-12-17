@@ -11,7 +11,7 @@
  * capture script seeds a local guest session through the app's own guest
  * flow before the first of them, so a missing signed-in frame is red here
  * rather than skipped. `--skip-guest` is the one scope flag left, and it
- * drops only the tall-only guest segment frames for the small-device set.
+ * drops only the tall-only guest segment frame for the small-device set.
  *
  * Presence is not the same as evidence. A run where the app never launched
  * produced sixteen files of the emulator's launcher, each with a correct name,
@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const dir = resolve(process.argv[2] ?? 'captures');
 // `--skip-guest` drops only the `guest: true` segment frames
-// (tabs-workout/tabs-history): scripts/capture-signed-in.sh produces them on
+// (tabs-history): scripts/capture-signed-in.sh produces it on
 // the tall legs alone, so the small-device gate call carries the flag and the
 // tall call does not. Every other screen, signed-in included, is expected by
 // both calls (#155) - there is no flag that un-gates a tab.

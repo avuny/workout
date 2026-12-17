@@ -37,16 +37,19 @@ the small device), and cite the artifacts in the PR's evidence.
 ## Screens behind the session guard (#153, #155)
 
 `requiresAuth: true` entries are produced by the ordinary loop behind the
-seeded guest session (#155) and gated on both device sets. The two marked
-`guest: true` are the exception: they are the tab-bar segment frames, and
-`scripts/capture-signed-in.sh` photographs them on the tall legs by taking
+seeded guest session (#155) and gated on both device sets. The one marked
+`guest: true` is the exception: it is the History segment frame, and
+`scripts/capture-signed-in.sh` photographs it on the tall legs by taking
 the guest path from the sign-in screen - a real state the app offers with no
-account - then deep linking to the Workout tab and tapping each segment. No
-credential and no production account is involved, and `--list-screens` never
-lists them for the ordinary loop, which would photograph the Workout segment
-under the History name.
+account - then deep linking to the Workout tab and tapping the History
+segment. No credential and no production account is involved, and
+`--list-screens` never lists it for the ordinary loop, which would
+photograph the Workout segment under the History name. There is no separate
+`tabs-workout` frame: the `workout` entry is that screen, Workout segment
+active, captured behind the same seeded session; listing it twice was one
+image under two names and the gate's duplicate check failed it.
 
 The tall gate call therefore carries no scope flag and expects every screen;
-the small legs do not produce the segment frames, so their gate call carries
-`--skip-guest`, which drops only those two. There is no flag that un-gates a
-signed-in tab.
+the small legs do not produce the History segment frame, so their gate call
+carries `--skip-guest`, which drops only that one. There is no flag that
+un-gates a signed-in tab.

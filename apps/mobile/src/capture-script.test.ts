@@ -350,5 +350,10 @@ describe('the signed-in capture script', () => {
     const { exec, out } = runSignedIn('en', 'light');
     exec();
     expect(existsSync(join(out, 'guest-3-relaunch-en-light.png'))).toBe(true);
+    // The History segment is this script's frame; the Workout segment is the
+    // ordinary loop's `workout` screen since #155, so writing it again under
+    // a tabs-workout name is the duplicate the gate failed at 0af13ec5.
+    expect(existsSync(join(out, 'tabs-history-en-light.png'))).toBe(true);
+    expect(existsSync(join(out, 'tabs-workout-en-light.png'))).toBe(false);
   });
 });

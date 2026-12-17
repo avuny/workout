@@ -239,12 +239,13 @@ describe('the capture gate checks content, not just filenames', () => {
   });
 
   it('skips only the guest segment frames under --skip-guest', () => {
-    // The small-device set has no tabs-workout/tabs-history frames: the
-    // segment tap that produces them runs on the tall legs alone (#153).
+    // The small-device set has no tabs-history frame: the segment tap that
+    // produces it runs on the tall legs alone (#153). There is no
+    // tabs-workout frame to skip: the workout screen is that image (#155).
     // Without the flag their absence is red; with it, the same directory
     // passes and a missing signed-in tab is still red.
     const dir = dirWith((s, l, c) => png(shade(s, l, c)));
-    for (const screen of ['tabs-workout', 'tabs-history']) {
+    for (const screen of ['tabs-history']) {
       for (const locale of LOCALES) {
         for (const scheme of SCHEMES) rmSync(join(dir, `${screen}-${locale}-${scheme}.png`));
       }

@@ -220,8 +220,8 @@ jobs:
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
-          if [ "$count" -lt 13 ]; then
-            echo "the leg produced $count screen captures, expected 13 (eleven ordinary screens, signed-in included, plus the two guest-path frames): the upload would carry a partial set" >&2
+          if [ "$count" -lt 12 ]; then
+            echo "the leg produced $count screen captures, expected 12 (eleven ordinary screens, signed-in included, plus the History guest-path frame; the Workout segment is the workout screen itself since #155): the upload would carry a partial set" >&2
             ls -la captures || true
             exit 1
           fi
