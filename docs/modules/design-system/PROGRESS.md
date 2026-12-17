@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-16                                   |
+| Last updated  | 2026-12-17                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Spec landed, runtime files staged            |
@@ -18,6 +18,10 @@ before any UI work in #65.
 
 ## Landed here
 
+- `auth-restyle.md` + `captures/auth-restyle-reference-576x1280.jpg` - Khaled's
+  auth restyle spec and the reference image it was issued with, 17 Dec 2026.
+  It supersedes section 11 for the auth screens only, and the staged plan plus
+  the six differences between the reference and the build live on its issue.
 - `spec.md` - the spec, from Khaled's 28 screenshots (22 app, 6 admin). Colour
   layer, type scale, space and radii, component inventory with states, screen
   anatomy, missing states, RTL flip list, open questions.
