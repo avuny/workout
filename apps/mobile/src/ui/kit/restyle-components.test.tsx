@@ -61,6 +61,7 @@ vi.mock('react-native', () => {
     ActivityIndicator: () => <span data-testid="spinner" />,
     StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 360, height: 800, scale: 2, fontScale: 1 }),
+    useColorScheme: () => 'light',
     Animated: {
       View: box('div'),
       Value: class {
@@ -81,6 +82,7 @@ vi.mock('react-native', () => {
 
 const { AuthHeader, AuthInput, SegmentedTabs, SocialButton } = await import('./index');
 const { restylePalette } = await import('../tokens');
+const { ThemeProvider } = await import('../theme');
 
 afterEach(cleanup);
 
@@ -208,5 +210,36 @@ describe('SocialButton (issue 150 stage 2)', () => {
     expect(screen.getByTestId('apple').getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(screen.getByTestId('apple'));
     expect(onPress).not.toHaveBeenCalled();
+  });
+});
+
+describe('the restyle set follows the scheme the provider resolved (#161)', () => {
+  it('paints the dark palette inside a dark ThemeProvider, not the light one', () => {
+    render(
+      <ThemeProvider scheme="dark">
+        <AuthInput placeholder="Email" testID="email" />
+      </ThemeProvider>,
+    );
+    const field = styleOf(screen.getByTestId('email').parentElement);
+    expect(field.backgroundColor).toBe(restylePalette.dark.field);
+    expect(field.backgroundColor).not.toBe(restylePalette.light.field);
+  });
+
+  it('paints the light palette inside a light ThemeProvider', () => {
+    render(
+      <ThemeProvider scheme="light">
+        <AuthInput placeholder="Email" testID="email" />
+      </ThemeProvider>,
+    );
+    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
+      restylePalette.light.field,
+    );
+  });
+
+  it('falls back to the light palette when there is no provider at all', () => {
+    render(<AuthInput placeholder="Email" testID="email" />);
+    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
+      restylePalette.light.field,
+    );
   });
 });

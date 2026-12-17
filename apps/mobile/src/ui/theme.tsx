@@ -40,7 +40,11 @@ export function ThemeProvider({
     () => (resolved === 'dark' ? darkTheme : lightTheme),
     [resolved],
   );
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <SchemeContext.Provider value={resolved}>
+      <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+    </SchemeContext.Provider>
+  );
 }
 
 export function useTheme(): Theme {
