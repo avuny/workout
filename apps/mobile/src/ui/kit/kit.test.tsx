@@ -73,8 +73,10 @@ vi.mock('react-native', () => {
       accessibilityRole,
       accessibilityLabel,
       testID,
+      focusable,
     }: {
       onPress?: () => void;
+      focusable?: boolean;
       children?: unknown;
       style?: unknown;
       disabled?: boolean;
@@ -90,6 +92,7 @@ vi.mock('react-native', () => {
         data-style={JSON.stringify(typeof style === 'function' ? style({ pressed: false }) : style)}
         data-state={JSON.stringify(accessibilityState)}
         data-role={accessibilityRole}
+        data-focusable={focusable === undefined ? undefined : String(focusable)}
         aria-label={accessibilityLabel}
       >
         {children as never}
@@ -194,6 +197,18 @@ describe('design kit', () => {
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
       expect(input.getAttribute('importantForAutofill')).toBe('no');
       expect(input.getAttribute('autoComplete')).toBe('off');
+    }
+  });
+
+  it('gives OTP boxes no pressable ancestor to paint a highlight (140)', () => {
+    // The grey rectangle on the empty first box survived wrapper fill,
+    // transparent input, autofill exclusion, a one-point input and a
+    // non-focusable pressable. The input fills the box, so there is no
+    // pressable at all; the plain wrapper only clips to the radius.
+    const { container } = render(<OtpField value="" onChange={() => {}} />);
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+    for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
+      expect((input.parentElement as HTMLElement).dataset.style).toContain('"overflow":"hidden"');
     }
   });
 

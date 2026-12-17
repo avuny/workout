@@ -37,6 +37,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   now read their type roles, Skip keeps a 44pt touch target while staying
   a demoted text link clear of the navigation bar, and the actions
   anchor to the bottom of the screen instead of trailing the copy.
+- OTP code boxes no longer paint a grey first box on arrival (#140):
+  the boxes have no pressable ancestor for the platform highlight to
+  draw on, and the plain wrapper clips to the box radius.
 - Brand tile contrast fixed (#145): the tint behind the brand mark
   deepened in light and lifted in dark, so the mark clears its tile
   in dark (2.13:1, was 1.32:1) and the tile keeps a quiet edge in
