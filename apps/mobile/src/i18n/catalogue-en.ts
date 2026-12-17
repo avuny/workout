@@ -1,0 +1,115 @@
+import type { MessageEntry } from './catalogue';
+
+/**
+ * English catalogue (#131), source of the key space.
+ *
+ * Onboarding and tab strings are extracted and wired in this PR. Auth
+ * keys are catalogued ahead of adoption and reconciled against the
+ * merged Sign Up (#132) and Forgot Password / Verify Email (#134)
+ * screens, per agent-021's review of superseded PR #138: the values
+ * below are the strings those screens render today, so adoption is a
+ * call-site change. Log In strings are the ones named in #131; that
+ * screen is Codex's and is not edited here.
+ */
+export const en = {
+  'common.loading': 'Loading…',
+
+  'tabs.profile': 'Profile',
+  'tabs.history': 'History',
+  'tabs.workout': 'Workout',
+  'tabs.exercises': 'Exercises',
+  'tabs.measure': 'Measure',
+
+  'onboarding.train.title': 'Train Your Way',
+  'onboarding.train.body':
+    'Build a plan around the equipment you actually have and the days you actually train.',
+  'onboarding.track.title': 'Track Every Rep',
+  'onboarding.track.body':
+    'Log every set as you finish it, and see the week fill in without a spreadsheet.',
+  'onboarding.progress.title': 'See Your Progress',
+  'onboarding.progress.body':
+    'Watch the numbers move over weeks, not sessions, and know when to add weight.',
+  'onboarding.next': 'Next',
+  'onboarding.getStarted': 'Get Started',
+  'onboarding.skip': 'Skip',
+  'onboarding.stepOf': 'Step {step} of {total}',
+  'onboarding.stepOfCurrent': 'Step {step} of {total}, current',
+  'onboarding.illustration': '{title} illustration',
+
+  'templates.exerciseCount': {
+    one: '{count} exercise',
+    other: '{count} exercises',
+  },
+  'templates.setCount': {
+    one: '{count} set',
+    other: '{count} sets',
+  },
+  'workout.targetMinutes': {
+    one: '{count} min target',
+    other: '{count} min target',
+  },
+
+  'auth.signIn.welcomeBack': 'Welcome Back',
+  'auth.signIn.subtitle': 'Continue your journey. Get stronger every day.',
+  'auth.signIn.logIn': 'Log In',
+  'auth.signIn.signUp': 'Sign Up',
+  'auth.signIn.emailOrUsername': 'Email or Username',
+  'auth.signIn.password': 'Password',
+  'auth.signIn.rememberMe': 'Remember me',
+  'auth.signIn.forgotPassword': 'Forgot Password?',
+  'auth.signIn.signIn': 'Sign In',
+  'auth.signIn.orContinueWith': 'Or continue with',
+  'auth.signIn.google': 'Google',
+  'auth.signIn.apple': 'Apple',
+  'auth.signIn.continueWithoutAccount': 'Continue Without an Account',
+
+  'auth.signUp.title': 'Create Your Account',
+  'auth.signUp.subtitle': 'Start building your stronger self.',
+  'auth.signUp.email': 'Email address',
+  'auth.signUp.username': 'Username',
+  'auth.signUp.usernamePlaceholder': 'Choose a username',
+  'auth.signUp.password': 'Password',
+  'auth.signUp.passwordPlaceholder': 'Create a password',
+  'auth.signUp.passwordHelper': 'Minimum 8 characters',
+  'auth.signUp.orContinueWith': 'Or continue with',
+  'auth.signUp.google': 'Google',
+  'auth.signUp.apple': 'Apple',
+  'auth.signUp.createAccount': 'Create Account',
+  'auth.signUp.creating': 'Creating…',
+  'auth.signUp.logIn': 'Log In',
+
+  'auth.forgot.title': 'Forgot Your Password?',
+  'auth.forgot.subtitle':
+    'Enter your email or username and we will send a 6-digit reset code.',
+  'auth.forgot.backToSignIn': 'Back to Sign In',
+  'auth.forgot.emailOrUsername': 'Email or Username',
+  'auth.forgot.emailOrUsernamePlaceholder': 'Enter email or username',
+  'auth.forgot.sendResetCode': 'Send Reset Code',
+  'auth.forgot.enterEmailOrUsername': 'Enter your email or username.',
+  'auth.forgot.codeSent': 'We sent a 6-digit code to your email.',
+  'auth.forgot.deliveryNotConfigured':
+    'Email delivery is not configured yet, so no code was sent. If you have a code, enter it below.',
+  'auth.forgot.codeOnItsWay':
+    'If an account matches that email or username, a code is on its way.',
+  'auth.forgot.resetTitle': 'Reset Password',
+  'auth.forgot.resetSubtitle': 'Enter the 6-digit code and choose a new password.',
+  'auth.forgot.newPassword': 'New Password',
+  'auth.forgot.newPasswordPlaceholder': 'At least 8 characters',
+  'auth.forgot.passwordHelper': 'Minimum 8 characters',
+  'auth.forgot.confirmNewPassword': 'Confirm New Password',
+  'auth.forgot.confirmPlaceholder': 'Repeat the new password',
+  'auth.forgot.resetPassword': 'Reset Password',
+  'auth.forgot.requestAnotherCode': 'Request Another Code',
+  'auth.forgot.passwordsDoNotMatch': 'Passwords do not match.',
+  'auth.forgot.codeDidNotWork':
+    'That code did not work. Request a new code and try again.',
+
+  'auth.verify.title': 'Verify Your Email',
+  'auth.verify.verify': 'Verify',
+  'auth.verify.verifying': 'Verifying…',
+  'auth.verify.resendCode': 'Resend Code',
+  'auth.verify.continueToApp': 'Continue to App',
+} as const satisfies Record<string, MessageEntry>;
+
+/** The typed key space: a missing key is a compile error at the call site. */
+export type MessageKey = keyof typeof en;

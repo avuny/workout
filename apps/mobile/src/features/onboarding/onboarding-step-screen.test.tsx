@@ -63,25 +63,19 @@ vi.mock('react-native', () => {
 
 const { OnboardingStepScreen } = await import('./onboarding-step-screen');
 
-const COPY = {
-  1: { title: 'Train Your Way', body: 'body one', ctaLabel: 'Next' },
-  2: { title: 'Track Every Rep', body: 'body two', ctaLabel: 'Next' },
-  3: { title: 'See Your Progress', body: 'body three', ctaLabel: 'Get Started' },
-} as const;
-
 afterEach(() => cleanup());
 
 describe('the onboarding screens (issue 109)', () => {
   it('shows the title, the body and one action per screen', () => {
-    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
     expect(screen.getByText('Train Your Way')).toBeDefined();
-    expect(screen.getByText('body one')).toBeDefined();
+    expect(screen.getByText('Build a plan around the equipment you actually have and the days you actually train.')).toBeDefined();
     expect(screen.getByText('Next')).toBeDefined();
     expect(screen.getByText('Skip')).toBeDefined();
   });
 
   it('draws three dots and marks exactly the current one', () => {
-    render(<OnboardingStepScreen {...COPY[2]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={2} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={2} />);
     expect(screen.getByTestId('onboarding-dots').children.length).toBe(3);
     expect(screen.getAllByTestId('onboarding-dot-active').length).toBe(1);
     expect(screen.getByLabelText('Step 2 of 3, current')).toBeDefined();
@@ -90,20 +84,20 @@ describe('the onboarding screens (issue 109)', () => {
 
   it('advances when the action is pressed', () => {
     const onNext = vi.fn();
-    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={onNext} onSkip={vi.fn()} step={1} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={onNext} onSkip={vi.fn()} step={1} />);
     fireEvent.click(screen.getByTestId('onboarding-next-1'));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
   it('leaves when Skip is pressed', () => {
     const onSkip = vi.fn();
-    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={onSkip} step={1} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={onSkip} step={1} />);
     fireEvent.click(screen.getByTestId('onboarding-skip-1'));
     expect(onSkip).toHaveBeenCalledTimes(1);
   });
 
   it('ends with Get Started and no Next on the third screen', () => {
-    render(<OnboardingStepScreen {...COPY[3]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={3} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={3} />);
     expect(screen.getByText('Get Started')).toBeDefined();
     expect(screen.queryByText('Next')).toBeNull();
     expect(screen.getByLabelText('Step 3 of 3, current')).toBeDefined();
@@ -111,7 +105,7 @@ describe('the onboarding screens (issue 109)', () => {
 
   it('holds the section 11 hierarchy and a reachable Skip (issue 109 audit)', () => {
     const { container } = render(
-      <OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />,
+      <OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />,
     );
     // Title reads the onboardingTitle role (28/800, line height 34), not a
     // raw size typed in the screen.
@@ -135,7 +129,7 @@ describe('the onboarding screens (issue 109)', () => {
     // The assets are not in the repo and the brief says not to invent them, so
     // the card is the panel and nothing else. If someone drops a placeholder
     // image in later without the real asset, this fails.
-    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
+    render(<OnboardingStepScreen onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
     const panel = screen.getByTestId('onboarding-illustration-1');
     const style = JSON.parse(panel.dataset.style as string);
     expect(style.aspectRatio).toBeCloseTo(4 / 3, 5);

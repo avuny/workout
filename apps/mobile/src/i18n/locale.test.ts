@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyLocalMigrations } from '../db/migrations';
 import { resolveLocale } from './locale';
 import { createLocaleStore, type LocaleSettingsDb } from './locale-store';
-import { tabTitles } from './tab-copy';
+import { fallbackKeys, translate } from './translate';
 
 describe('resolveLocale (#18 7682396271)', () => {
   it('stored choice wins over device locale', () => {
@@ -24,10 +24,10 @@ describe('resolveLocale (#18 7682396271)', () => {
     expect(resolveLocale('', 'en-US')).toBe('en');
   });
 
-  it('tab titles keep en/ar key parity', () => {
-    expect(Object.keys(tabTitles.ar).sort()).toEqual(
-      Object.keys(tabTitles.en).sort(),
-    );
+  it('tab titles resolve from the catalogue in both locales (#131)', () => {
+    expect(translate('en', 'tabs.workout')).toBe('Workout');
+    expect(translate('ar', 'tabs.workout')).toBe('التمرين');
+    expect(fallbackKeys('ar')).not.toContain('tabs.workout');
   });
 });
 

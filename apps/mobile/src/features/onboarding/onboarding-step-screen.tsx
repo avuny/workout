@@ -6,6 +6,7 @@ import { Text } from '../../ui/text';
 import { PrimaryButton } from '../../ui/kit';
 import { radius } from '../../ui/tokens';
 import { typeStyle } from '../../ui/type-scale';
+import { useTranslation } from '../../i18n/use-translation';
 import { makeSwipeHandlers } from './swipe';
 
 /**
@@ -30,23 +31,27 @@ export type OnboardingStep = 1 | 2 | 3;
 
 const STEPS: OnboardingStep[] = [1, 2, 3];
 
+const STEP_KEYS = {
+  1: { title: 'onboarding.train.title', body: 'onboarding.train.body', cta: 'onboarding.next' },
+  2: { title: 'onboarding.track.title', body: 'onboarding.track.body', cta: 'onboarding.next' },
+  3: { title: 'onboarding.progress.title', body: 'onboarding.progress.body', cta: 'onboarding.getStarted' },
+} as const;
+
 export function OnboardingStepScreen({
   step,
-  title,
-  body,
-  ctaLabel,
   onNext,
   onBack,
   onSkip,
 }: {
   step: OnboardingStep;
-  title: string;
-  body: string;
-  ctaLabel: string;
   onNext: () => void;
   onBack: () => void;
   onSkip: () => void;
 }): React.JSX.Element {
+  const t = useTranslation();
+  const title = t(STEP_KEYS[step].title);
+  const body = t(STEP_KEYS[step].body);
+  const ctaLabel = t(STEP_KEYS[step].cta);
   const topPadding = useTopInsetPadding();
   const bottomPadding = useBottomInsetPadding();
   // F1: the slide moves on the button and on a horizontal swipe, forwards and
@@ -67,7 +72,7 @@ export function OnboardingStepScreen({
       {...swipe}
     >
       <View
-        accessibilityLabel={`${title} illustration`}
+        accessibilityLabel={t('onboarding.illustration', { title })}
         className="w-full border border-border bg-illustration"
         style={{ aspectRatio: 4 / 3, borderRadius: radius.lg + 4 }}
         testID={`onboarding-illustration-${step}`}
@@ -93,7 +98,7 @@ export function OnboardingStepScreen({
           <View
             key={dot}
             accessibilityRole="image"
-            accessibilityLabel={dot === step ? `Step ${dot} of 3, current` : `Step ${dot} of 3`}
+            accessibilityLabel={dot === step ? t('onboarding.stepOfCurrent', { step: dot, total: 3 }) : t('onboarding.stepOf', { step: dot, total: 3 })}
             className={dot === step ? 'bg-primary' : 'bg-border'}
             testID={dot === step ? 'onboarding-dot-active' : `onboarding-dot-${dot}`}
             // The class layer carries the colour so no raw literal lands in a
@@ -123,7 +128,7 @@ export function OnboardingStepScreen({
           testID={`onboarding-skip-${step}`}
         >
           <Text className="text-center text-muted-foreground underline" style={typeStyle('link')}>
-            Skip
+            {t('onboarding.skip')}
           </Text>
         </Pressable>
       </View>

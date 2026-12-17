@@ -10,9 +10,8 @@ export {
   type LocaleStore,
 } from './locale-store';
 export { getLocalLocaleStore } from './local-locale-store';
-export {
-  LocaleProvider,
-  useLocale,
-  type LocaleContextValue,
-} from './locale-provider';
-export { tabTitles } from './tab-copy';
+export { LocaleProvider } from './locale-provider';
+export { useLocale, type LocaleContextValue } from './locale-context';
+export { useTranslation } from './use-translation';
+export { createTranslator, fallbackKeys, translate, type Translator } from './translate';
+export type { MessageKey } from './catalogue-en';
