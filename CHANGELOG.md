@@ -9,6 +9,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- Brand tile contrast fixed (#145): the tint behind the brand mark
+  deepened in light and lifted in dark, so the mark clears its tile
+  in dark (2.13:1, was 1.32:1) and the tile keeps a quiet edge in
+  light (1.27:1 against the page, was 1.10:1). Both pairs are pinned
+  by a contrast test beside the token values.
 - Sign Up screen rebuilt to the mockup from the design kit: hero band
   with "Create Your Account", Log In / Sign Up segments, labelled
   fields with icons, placeholders and a password reveal, a live

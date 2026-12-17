@@ -174,6 +174,40 @@ function specPalette(name: 'lightPalette' | 'darkPalette'): Record<string, strin
   return out;
 }
 
+/**
+ * The brand tile is primaryTint carrying the brand mark, whose raster is
+ * #141613 in both schemes. In dark that pair read 1.32:1 (the tile
+ * swallowed the mark) and in light the tile read 1.10:1 against the page
+ * (the square disappeared) — #145. Both pairs are pinned here so a
+ * palette edit cannot quietly bring either back, along with the two
+ * roles that sit on the tint and moved with it.
+ */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const [r, g, blue] = channels.map((c) =>
+      c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+describe('brand tile contrast (#145)', () => {
+  it.each([
+    ['light', lightPalette],
+    ['dark', darkPalette],
+  ] as const)('%s: mark clears the tile and the tile keeps an edge', (_scheme, palette) => {
+    expect(contrast('#141613', palette.primaryTint)).toBeGreaterThanOrEqual(2);
+    expect(contrast(palette.primaryTint, palette.background)).toBeGreaterThanOrEqual(1.25);
+    expect(contrast(palette.primaryTintForeground, palette.primaryTint)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+    expect(contrast(palette.primaryBorder, palette.primaryTint)).toBeGreaterThanOrEqual(2.95);
+  });
+});
+
 describe('the token module and the spec agree', () => {
   it('light palette matches the spec value for value', () => {
     expect({ ...lightPalette }).toEqual(specPalette('lightPalette'));

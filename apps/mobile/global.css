@@ -43,10 +43,10 @@
       --color-primary-foreground: #0b2500;
       --color-primary-hover: #78ba10;
       --color-primary-text: #53800e;
-      --color-primary-tint: #e9f3d8;
+      --color-primary-tint: #d5e6b4;
       --color-primary-tint-foreground: #0b2500;
       --color-primary-tint-soft: #eef8df;
-      --color-primary-border: #739537;
+      --color-primary-border: #688a30;
       --color-destructive: #c42b32;
       --color-destructive-foreground: #ffffff;
       --color-destructive-tint: #f9e7e6;
@@ -63,7 +63,7 @@
       --color-hero-glow: rgba(133,204,22,0.16);
       --color-sidebar: #ffffff;
       --color-sidebar-foreground: #151513;
-      --color-sidebar-primary: #e9f3d8;
+      --color-sidebar-primary: #d5e6b4;
       --color-overlay: rgba(18,20,16,0.46);
       --color-skeleton: #eeefea;
       --color-skeleton-sheen: #f7f8f4;
@@ -89,10 +89,10 @@
       --color-primary-foreground: #0b1500;
       --color-primary-hover: #a9ea38;
       --color-primary-text: #9ade22;
-      --color-primary-tint: #253112;
+      --color-primary-tint: #3d531e;
       --color-primary-tint-foreground: #cfea9e;
       --color-primary-tint-soft: #1e2812;
-      --color-primary-border: #5d802b;
+      --color-primary-border: #7aa63b;
       --color-destructive: #f2686d;
       --color-destructive-foreground: #1a0b0c;
       --color-destructive-tint: #3a1a1c;
@@ -109,7 +109,7 @@
       --color-hero-glow: rgba(154,222,34,0.14);
       --color-sidebar: #16190f;
       --color-sidebar-foreground: #f2f4ee;
-      --color-sidebar-primary: #253112;
+      --color-sidebar-primary: #3d531e;
       --color-overlay: rgba(0,0,0,0.62);
       --color-skeleton: #23271e;
       --color-skeleton-sheen: #2b3025;
