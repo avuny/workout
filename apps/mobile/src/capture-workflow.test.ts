@@ -85,8 +85,8 @@ describe('the capture workflow can actually be run', () => {
     for (const line of [...gateInvocations, listingInvocations[0]]) {
       expect(line).not.toContain('--allow-auth');
     }
-    expect(gateInvocations[0]).toContain('check-captures.mjs captures ');
-    expect(gateInvocations[1]).toContain('check-captures.mjs captures-small ');
+    expect(gateInvocations[0]).toBe('run: node scripts/check-captures.mjs captures');
+    expect(gateInvocations[1]).toBe('run: node scripts/check-captures.mjs captures-small');
   });
 
   it('captures the small device in every locale and scheme (#136)', () => {
