@@ -47,6 +47,11 @@ function png(
   [r, g, b]: [number, number, number],
   top?: [number, number, number],
   band?: { from: number; to: number; color: [number, number, number] },
+  // A real capture has words on it, so the fixture does too: a strip of the
+  // opposite colour inside the content region. Without it every fixture is a
+  // flat rectangle, which the content-contrast check correctly calls
+  // unreadable. `flat` turns the strip off for the test that needs that.
+  flat = false,
 ): Buffer {
   const width = 32;
   const height = 32;
@@ -70,7 +75,12 @@ function png(
       // can differ in bytes while being identical where the gate looks.
       // `band` paints a block inside the area the gate looks at, so a fixture
       // can move some pixels without changing the surface underneath.
-      const [cr, cg, cb] = top && y < 3 ? top : band && y >= band.from && y < band.to ? band.color : [r, g, b];
+      const text = !flat && y >= 12 && y < 16 ? [255 - r, 255 - g, 255 - b] : null;
+      const [cr, cg, cb] = top && y < 3
+        ? top
+        : band && y >= band.from && y < band.to
+          ? band.color
+          : (text as [number, number, number]) ?? [r, g, b];
       rows[at] = Math.max(0, Math.min(255, cr + next() - 3));
       rows[at + 1] = Math.max(0, Math.min(255, cg + next() - 3));
       rows[at + 2] = Math.max(0, Math.min(255, cb + next() - 3));
@@ -198,6 +208,15 @@ describe('the capture gate checks content, not just filenames', () => {
     );
     expect(ok).toBe(false);
     expect(out).toContain('the header stayed light in the dark capture');
+  });
+
+  it('fails when the text is painted in the surface colour', () => {
+    // The f717e12 case: the workout screen's text was black on a dark surface
+    // in dark mode, 0 on 19, and every other check passed it because the frame
+    // was dark and the pair differed. A flat capture is exactly that screen.
+    const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c), undefined, undefined, true)));
+    expect(ok).toBe(false);
+    expect(out).toContain('nothing in the content region contrasts with the surface');
   });
 
   it('still fails when a file is missing', () => {
