@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildClaimEntries,
   clearGuestSession,
+  entryDestination,
   entryRoute,
   loadGuestSession,
   startGuestSession,
@@ -82,5 +83,34 @@ describe('guest mode (#7)', () => {
     expect(entries).toEqual([
       { type: 'exercise', clientId: '11111111-1111-4111-8111-111111111111', updatedAt: '2026-12-14T09:00:00.000Z' },
     ]);
+  });
+});
+
+describe('where the app opens (issue 171)', () => {
+  it('sends a genuinely first run to onboarding', () => {
+    expect(entryDestination({ hasSession: false, hasGuest: false, onboardingDue: true })).toBe(
+      '/onboarding/train',
+    );
+  });
+
+  it('does not send a returning guest back through onboarding', () => {
+    // The defect: a guest who entered from the sign-in screen never completed
+    // onboarding, so every cold start put them back in front of it with their
+    // data behind it.
+    expect(entryDestination({ hasSession: false, hasGuest: true, onboardingDue: true })).toBe(
+      '/(tabs)/workout',
+    );
+  });
+
+  it('does not send a signed-in person back through onboarding either', () => {
+    expect(entryDestination({ hasSession: true, hasGuest: false, onboardingDue: true })).toBe(
+      '/(tabs)/workout',
+    );
+  });
+
+  it('keeps the onboarding flag for the first run only: it still gates an unidentified open', () => {
+    expect(entryDestination({ hasSession: false, hasGuest: false, onboardingDue: false })).toBe(
+      '/sign-in',
+    );
   });
 });

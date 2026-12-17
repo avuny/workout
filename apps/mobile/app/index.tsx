@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { expoOnboardingStore, isOnboardingDue } from '../src/features/onboarding';
-import { entryRoute, expoGuestStore, loadGuestSession } from '../src/features/auth/lib/guest';
+import { entryDestination, expoGuestStore, loadGuestSession } from '../src/features/auth/lib/guest';
 
 /** Entry guard: a session or a guest gets the tabs; a revoked session clears it. */
 export default function Index() {
@@ -16,11 +16,17 @@ export default function Index() {
         expoGuestStore().then(loadGuestSession).catch(() => null),
         expoOnboardingStore().then(isOnboardingDue).catch(() => false),
       ]);
-      // Onboarding comes first, once (F2 on issue 109): a fresh install sees the three
-      // screens before the entry guard's destination, and a completion or a skip
-      // is recorded so a relaunch goes straight past them.
+      // Onboarding comes first for a genuinely first run (F2 on issue 109), and
+      // only for one: an existing session or a guest has already chosen to use
+      // the app, so they go straight to the tabs (issue 171).
       if (!cancelled) {
-        setRoute(onboardingDue ? '/onboarding/train' : entryRoute(revalidated.session !== null, guest !== null));
+        setRoute(
+          entryDestination({
+            hasSession: revalidated.session !== null,
+            hasGuest: guest !== null,
+            onboardingDue,
+          }),
+        );
       }
     })();
     return () => { cancelled = true; };
