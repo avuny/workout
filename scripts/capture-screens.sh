@@ -26,6 +26,14 @@ MODE="${3:-set}"
 OUT_DIR="${OUT_DIR:-captures}"
 # Settle time after a deep link, in seconds. The test harness sets 0.
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# Waits that are not per-capture settles: the boot poll, the settle after a
+# locale change reboots the device, the settle after the night-mode switch, and
+# the scroll poll on a small device. They are knobs for the same reason the
+# settles are: the unit tests drive this script against a stub device and must
+# not spend real seconds waiting for a device that is not there (#154).
+POLL="${CAPTURE_POLL_SECONDS:-2}"
+MODE_SETTLE="${CAPTURE_MODE_SETTLE_SECONDS:-3}"
+REBOOT_SETTLE="${CAPTURE_REBOOT_SETTLE_SECONDS:-5}"
 # Settle after tapping a field and again after typing into it, in seconds. A
 # real device needs both: the keyboard animation moves the field, and a dump
 # taken mid-animation reads the old tree. The test harness sets 0.
@@ -39,10 +47,8 @@ FILL_SETTLE="${CAPTURE_FILL_SETTLE_SECONDS:-2}"
 FILL_KEY_SETTLE="${CAPTURE_FILL_KEY_SETTLE_SECONDS:-0.35}"
 # The remaining fixed pauses, named so the stubbed-adb unit harness can zero
 # every one of them (coordinator ruling 7810853410: no larger test timeout).
-# Defaults are exactly the pauses this script always took on a device: 3s for
-# the ui-mode switch to land, 5s after a locale reboot, 2s after a swipe.
-UI_SETTLE="${CAPTURE_UI_SETTLE_SECONDS:-3}"
-LOCALE_SETTLE="${CAPTURE_LOCALE_SETTLE_SECONDS:-5}"
+# The ui-mode and locale-reboot pauses are the MODE_SETTLE/REBOOT_SETTLE knobs
+# above; this one is the 2s after a swipe.
 SWIPE_SETTLE="${CAPTURE_SWIPE_SETTLE_SECONDS:-2}"
 # A zero settle is no pause at all, and must not spawn `sleep 0` to prove it:
 # the stubbed-adb unit harness zeroes every settle, and at a3f06230 the first
@@ -87,7 +93,7 @@ for _ in $(seq 1 90); do
     booted=1
     break
   fi
-  sleep 2
+  settle "$POLL"
 done
 if [ "$booted" -ne 1 ]; then
   echo "capture: sys.boot_completed never became 1 within 180s" >&2
@@ -104,9 +110,9 @@ if [ "$LOCALE" = "ar" ]; then
   adb wait-for-device
   for _ in $(seq 1 60); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-    settle "$SWIPE_SETTLE"
+    settle "$POLL"
   done
-  settle "$LOCALE_SETTLE"
+  settle "$REBOOT_SETTLE"
 fi
 
 if [ "$SCHEME" = "dark" ]; then
@@ -114,7 +120,7 @@ if [ "$SCHEME" = "dark" ]; then
 else
   adb shell cmd uimode night no
 fi
-settle "$UI_SETTLE"
+settle "$MODE_SETTLE"
 
 mkdir -p "$OUT_DIR"
 
@@ -439,4 +445,3 @@ if [ "$actual_filled" -lt "$expected_filled" ]; then
 fi
 
 ls -l "$OUT_DIR"
-

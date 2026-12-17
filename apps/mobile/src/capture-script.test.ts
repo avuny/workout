@@ -122,17 +122,17 @@ function run(
     CAPTURE_SETTLE_SECONDS: '0',
     CAPTURE_FILL_SETTLE_SECONDS: '0',
     CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
-    // Every pause the script takes is zeroed, including the ui-mode,
-    // locale-reboot and swipe settles that used to be fixed sleeps. This is
-    // coordinator ruling 7810853410, option 2: the spawn is stubbed (the adb
-    // above is a fake on PATH, no device is ever touched) and the assertions
-    // are on what the script does with it. The timeouts at 33a998dc were the
-    // un-zeroable fixed 3s ui-mode sleep plus process spawns under load, not
-    // a device; the fix is removing wall-clock from the harness, never a
-    // larger timeout, a retry or a skip.
-    CAPTURE_UI_SETTLE_SECONDS: '0',
-    CAPTURE_LOCALE_SETTLE_SECONDS: '0',
+    // Every pause the script takes is zeroed. This is coordinator ruling
+    // 7810853410, option 2: the spawn is stubbed (the adb above is a fake on
+    // PATH, no device is ever touched) and the assertions are on what the
+    // script does with it. The timeouts at 33a998dc were fixed sleeps plus
+    // process spawns under load, not a device; the fix is removing
+    // wall-clock from the harness, never a larger timeout, a retry or a skip.
     CAPTURE_SWIPE_SETTLE_SECONDS: '0',
+    CAPTURE_POLL_SECONDS: '0',
+    CAPTURE_MODE_SETTLE_SECONDS: '0',
+    CAPTURE_REBOOT_SETTLE_SECONDS: '0',
+    CAPTURE_RELAUNCH_SETTLE_SECONDS: '0',
   };
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
@@ -161,9 +161,11 @@ describe('the capture script captures every screen it lists', () => {
     // Derived from the manifest, so adding a screen cannot leave this asserting
     // yesterday's set. Signed-in screens are in the set since #155, reached
     // by seeding the guest session through sign-in's own guest action.
-    const screens: { id: string; fill?: unknown }[] = JSON.parse(
+    const screens: { id: string; fill?: unknown; guest?: boolean }[] = JSON.parse(
       readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    ).screens;
+    ).screens.filter((s: { guest?: boolean }) => !s.guest);
+    // The guest segment frames are capture-signed-in.sh's, not this loop's:
+    // listing them here would photograph the Workout segment as History.
     const expected = screens.flatMap((s) => (s.fill === undefined
       ? [`${s.id}-en-light.png`]
       : [`${s.id}-en-light.png`, `${s.id}-filled-en-light.png`]));
@@ -248,5 +250,105 @@ describe('the capture script captures every screen it lists', () => {
     // second half of the same lesson as the launcher captures.
     const { exec } = run('en', 'light', { uiTree: 'redbox' });
     expect(exec).toThrow(/shows '(Metro|Unable to load script)'/);
+  });
+});
+
+/**
+ * `capture-signed-in.sh` is the acceptance evidence for the tab bar and its
+ * segments, so its guest-persistence probe gets the same treatment as the
+ * pre-auth script: a stub device that can land the app on a screen the probe
+ * does not recognise, which is what an error boundary or a blank build looks
+ * like from the outside.
+ */
+function stubSignedInAdb(
+  dir: string,
+  options: { unknownAfterHome?: boolean } = {},
+) {
+  const path = join(dir, 'adb');
+  const tapped = join(dir, 'guest.tapped');
+  const home = join(dir, 'home.pressed');
+  // Before the guest action is tapped: the sign-in screen, with the guest
+  // action in the tree and on screen.
+  const signInTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" resource-id="login-guest" text="Continue without an account" class="android.widget.TextView" bounds="[40,600][900,680]" /></node></hierarchy>`;
+  // After it: the tab bar with the Workout segment active, both segments in the
+  // tree, and the two tabs the return frame walks through.
+  const tabsTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" resource-id="workout-segment" text="" class="android.view.View" bounds="[40,300][1040,400]" /><node index="2" text="Workout" class="android.widget.TextView" bounds="[40,300][400,400]" /><node index="3" text="History" class="android.widget.TextView" bounds="[640,300][1040,400]" /><node index="4" content-desc="Profile" text="" class="android.view.View" bounds="[0,2280][360,2400]" /><node index="5" content-desc="Workout" text="" class="android.view.View" bounds="[360,2280][720,2400]" /></node></hierarchy>`;
+  // What a crash or a failed bundle looks like: in front, and none of the three
+  // states the probe knows how to classify.
+  const unknownTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" resource-id="error-boundary" text="Something went wrong" class="android.widget.TextView" bounds="[40,600][900,680]" /></node></hierarchy>`;
+  for (const [name, xml] of [
+    ['signin.xml', signInTree],
+    ['tabs.xml', tabsTree],
+    ['unknown.xml', unknownTree],
+  ] as const) {
+    writeFileSync(join(dir, name), xml);
+  }
+  // The script waits for the app to settle; a stub device settles instantly.
+  const noSleep = join(dir, 'sleep');
+  writeFileSync(noSleep, '#!/usr/bin/env bash\nexit 0\n');
+  chmodSync(noSleep, 0o755);
+  writeFileSync(
+    path,
+    `#!/usr/bin/env bash
+case "$*" in
+  *"input tap"*) printf 'x' >> '${dir}/taps.log'; touch '${tapped}'; echo ok ;;
+  *keyevent*) touch '${home}'; echo ok ;;
+  *"wm size"*) echo "Physical size: 1080x2400" ;;
+  *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
+  *"cat /sdcard/window.xml"*)
+    if [ -f '${home}' ] && [ '${options.unknownAfterHome ? 'yes' : 'no'}' = yes ]; then cat '${dir}/unknown.xml'
+    elif [ -f '${tapped}' ]; then cat '${dir}/tabs.xml'
+    else cat '${dir}/signin.xml'; fi ;;
+  *"am start"*) echo "Status: ok" ;;
+  # The frames carry the tap count, so the segment tap has to produce a frame
+  # that differs from the one before it, the way a real device does.
+  *screencap*) { printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero; cat '${dir}/taps.log' 2>/dev/null || true; } ;;
+  *) cat > /dev/null 2>&1 || true ;;
+esac
+`,
+  );
+  chmodSync(path, 0o755);
+}
+
+function runSignedIn(
+  locale: string,
+  scheme: string,
+  options: { unknownAfterHome?: boolean } = {},
+) {
+  const { bin, out } = workspace();
+  stubSignedInAdb(bin, options);
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    OUT_DIR: out,
+    CAPTURE_SETTLE_SECONDS: '0',
+    CAPTURE_POLL_SECONDS: '0',
+    CAPTURE_RELAUNCH_SETTLE_SECONDS: '0',
+  };
+  const exec = () =>
+    execFileSync('bash', ['scripts/capture-signed-in.sh', locale, scheme], {
+      cwd: REPO,
+      env,
+      stdio: 'pipe',
+      encoding: 'utf8',
+    });
+  return { exec, out };
+}
+
+describe('the signed-in capture script', () => {
+  it('fails when a guest persistence step lands on a screen it does not recognise', () => {
+    // The probe used to return success for a screen it could not classify, so
+    // an error screen or a blank build would have been recorded as a passing
+    // step. This is the assertion that makes the harness able to fail.
+    const { exec } = runSignedIn('en', 'light', { unknownAfterHome: true });
+    expect(exec).toThrow(/unrecognised screen/);
+  });
+
+  it('passes when every guest step lands back on the tabs', () => {
+    // The guard above must not be passing because the script dies earlier for
+    // an unrelated reason: this run walks the same path and completes.
+    const { exec, out } = runSignedIn('en', 'light');
+    exec();
+    expect(existsSync(join(out, 'guest-3-relaunch-en-light.png'))).toBe(true);
   });
 });

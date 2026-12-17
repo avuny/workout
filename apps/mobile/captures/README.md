@@ -7,7 +7,7 @@ screens must be captured; the images themselves come from the
 
 - `manifest.json` - the screens, their deep links, and the locale and scheme
   matrix. The tab bar is three destinations, owner decision 2026-12-16:
-  Profile, Workout, Exercises, in that order. Templates and History live under
+  Profile, Exercises, Workout, in that order (issue 153). Templates and History live under
   Workout and Measure is out of this phase, so none of the three has a tab of
   its own. `requiresAuth: true` entries are produced behind a local guest
   session (#155): before the first of them the capture script opens sign-in
@@ -33,3 +33,20 @@ To add a screen, add it to the manifest with its deep link; both device sets
 and the gate follow the manifest. To use the captures on a PR, dispatch the
 workflow on that head, download `captures-all` (and `captures-small-all` for
 the small device), and cite the artifacts in the PR's evidence.
+
+## Screens behind the session guard (#153, #155)
+
+`requiresAuth: true` entries are produced by the ordinary loop behind the
+seeded guest session (#155) and gated on both device sets. The two marked
+`guest: true` are the exception: they are the tab-bar segment frames, and
+`scripts/capture-signed-in.sh` photographs them on the tall legs by taking
+the guest path from the sign-in screen - a real state the app offers with no
+account - then deep linking to the Workout tab and tapping each segment. No
+credential and no production account is involved, and `--list-screens` never
+lists them for the ordinary loop, which would photograph the Workout segment
+under the History name.
+
+The tall gate call therefore carries no scope flag and expects every screen;
+the small legs do not produce the segment frames, so their gate call carries
+`--skip-guest`, which drops only those two. There is no flag that un-gates a
+signed-in tab.

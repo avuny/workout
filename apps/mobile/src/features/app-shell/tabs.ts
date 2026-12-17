@@ -1,12 +1,17 @@
 /**
- * The five tabs, in order, with their labels and icons (#25, P1-S4-T1).
+ * The tab bar: three tabs, in order (issue 153, Khaled 17 Dec 2026).
  *
- * Kept as data so the tab bar and its test read from one source. Five is the
- * recorded count: workout templates live inside the Workout tab and the routine
- * programme may later earn a tab by replacing one of these, never by adding a
- * sixth (Khaled, 12 Dec 2026, docs/modules/app-shell/spec.md).
+ * It was five. History lost its tab and became the second segment of a control
+ * inside the Workout tab, and Measure came out of the bar for now - both
+ * reversible in one line, which is why neither screen file was deleted. The
+ * route files stay in the tree, so a deep link to either still resolves; what
+ * changed is that nothing in the app navigates to them.
+ *
+ * Kept as data so the bar and its test read from one source. Three is the
+ * recorded count: templates and routines live inside the Workout tab and may
+ * never earn a tab of their own.
  */
-export type TabName = 'profile' | 'history' | 'workout' | 'exercises' | 'measure';
+export type TabName = 'profile' | 'exercises' | 'workout';
 
 export type TabDefinition = {
   name: TabName;
@@ -20,8 +25,6 @@ export const INACTIVE_TINT = '#6B7280';
 
 export const TABS: readonly TabDefinition[] = [
   { name: 'profile', title: 'Profile', icon: 'person-outline' },
-  { name: 'history', title: 'History', icon: 'time-outline' },
-  { name: 'workout', title: 'Workout', icon: 'barbell-outline' },
   { name: 'exercises', title: 'Exercises', icon: 'list-outline' },
-  { name: 'measure', title: 'Measure', icon: 'analytics-outline' },
+  { name: 'workout', title: 'Workout', icon: 'barbell-outline' },
 ];

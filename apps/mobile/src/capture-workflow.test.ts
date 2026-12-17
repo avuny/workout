@@ -91,6 +91,11 @@ describe('the capture workflow can actually be run', () => {
     // to match the code. What matters is which directory each gate checks.
     expect(gateInvocations[0]).toMatch(/check-captures\.mjs\s+captures(\s|$)/);
     expect(gateInvocations[1]).toMatch(/check-captures\.mjs\s+captures-small(\s|$)/);
+    // The guest segment frames are tall-only (#153): the tall gate expects
+    // them, the small gate skips only them. Swapping the flag would un-gate
+    // the segment frames where they exist and demand them where they cannot.
+    expect(gateInvocations[0]).not.toContain('--skip-guest');
+    expect(gateInvocations[1]).toContain('--skip-guest');
   });
 
   it('captures the small device in every locale and scheme (#136)', () => {

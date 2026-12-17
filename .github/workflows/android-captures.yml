@@ -26,6 +26,16 @@ on:
       - 'apps/mobile/**'
       - '.github/workflows/android-captures.yml'
 
+# One run per PR, newest wins. A capture run costs one Gradle release build
+# (about 8.5 minutes) plus four emulator legs, and a branch's earlier heads
+# stop mattering the moment the next one is pushed: on 17 Dec, 7 of 20 runs
+# were superseded within 15-25 minutes of starting. Cancelling those gives
+# roughly a third of the runner time back and loses no evidence, because the
+# head a review cites is the head that finished. Same shape as `ci.yml`.
+concurrency:
+  group: captures-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -197,7 +207,11 @@ jobs:
           # before the capture script is ever called. That is what failed all
           # five legs on run 49775085941 while the emulator booted fine in 28s.
           # The retry itself lives in the script the line calls.
-          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          # Two scripts on one line, because the action runs this input line by
+          # line through `sh -c`. The second one takes the guest path to the
+          # screens behind the session guard (#153): the tab bar and its
+          # segments, which the ordinary set cannot reach without a credential.
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       # The leg asserted its own images on disk before this runs, so a job that
       # reaches here has four captures rather than an empty directory.
       - name: Assert the leg produced its images
@@ -206,8 +220,8 @@ jobs:
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
-          if [ "$count" -lt 8 ]; then
-            echo "the leg produced $count screen captures, expected 8: the upload would carry nothing" >&2
+          if [ "$count" -lt 13 ]; then
+            echo "the leg produced $count screen captures, expected 13 (eleven ordinary screens, signed-in included, plus the two guest-path frames): the upload would carry a partial set" >&2
             ls -la captures || true
             exit 1
           fi
@@ -295,6 +309,22 @@ jobs:
           path: captures/*.png
           if-no-files-found: error
 
+  capture-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --no-frozen-lockfile
+      # The capture scripts' own harness, moved here from `unit` on the owner's
+      # ruling: each test spawns a real bash script per screen, so on a loaded
+      # runner one of them took 6287ms against unit's 5s default with every wait
+      # in the scripts already zeroed. It needs no device - the scripts are
+      # driven against a PATH-stubbed `adb` - but it belongs with the scripts it
+      # asserts rather than in the job that runs everything else.
+      - name: The capture scripts' own tests
+        run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts
   gate:
     needs: [capture, capture-small]
     runs-on: ubuntu-latest
@@ -331,7 +361,7 @@ jobs:
           find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
           ls captures-small | sort | head -40
       - name: Fail when a screen produced no small-device capture
-        run: node scripts/check-captures.mjs captures-small
+        run: node scripts/check-captures.mjs captures-small --skip-guest
       - uses: actions/upload-artifact@v4
         with:
           name: captures-small-all
