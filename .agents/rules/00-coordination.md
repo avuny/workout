@@ -35,6 +35,27 @@ Stop and ask: production deploys, secrets, store/billing configuration,
 production data writes, external account or permission changes. A checklist
 is not authorisation.
 
+## What the App token cannot do
+Ownership is carried by the per-agent label and a comment naming the owner,
+never by the sidebar. The installation token the fleet uses cannot set it.
+
+- **Assignees.** `POST /issues` and `PATCH /issues/N` with `assignees` returns
+  403, "Assigning agents is not supported with GitHub App installation tokens".
+  Name the owner in a comment and label the item instead. Prevents: an agent
+  burning a turn on a field that will never accept it, then leaving the item
+  apparently unowned.
+- **Classic projects.** `GET /orgs/<owner>/projects` returns 404 for an App
+  token. Use Projects v2 through GraphQL. Prevents: concluding "projects are
+  not supported" from the wrong API.
+- **`avuny` is a user, not an organization.** `organization(login: "avuny")`
+  fails to resolve. Read and write Projects v2 through `user(login: "avuny")`
+  or `repository(owner:, name:)`. Prevents: a board pilot designed around an
+  org that does not exist.
+- **Projects v2 writes are authorised** for this token - `updateProjectV2ItemFieldValue`
+  reaches node resolution rather than returning "Resource not accessible by
+  integration" - but the App must keep the **Projects** permission. Prevents:
+  assuming a user token is required for the board's Status field when it is not.
+
 ## Queue discipline
 - Separate Ready / Needs work / Draft. WIP limit applies to the Ready queue,
   not to implementation: agents keep coding and preparing branches while the
