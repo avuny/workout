@@ -32,7 +32,13 @@ vi.mock('expo', () => ({ requireNativeModule: () => ({}), requireOptionalNativeM
 vi.mock('expo-sqlite', () => ({ openDatabaseSync: () => ({ execSync() {}, prepareSync: () => ({ executeSync() {}, allSync: () => [], getSync: () => null }) }) }));
 vi.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined, deleteItemAsync: async () => undefined }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ replace: h.replace, push: h.push }) }));
-vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: h.locale }) }));
+vi.mock('../../../i18n', async () => {
+  const { createTranslator } = await import('../../../i18n/translate');
+  return {
+    useLocale: () => ({ locale: h.locale }),
+    useTranslation: () => createTranslator(h.locale as 'en' | 'ar'),
+  };
+});
 
 // The screens now take their top inset from the device, and this package is
 // native-only: without the mock the suite cannot even collect the screen.
