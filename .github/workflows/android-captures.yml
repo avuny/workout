@@ -276,7 +276,7 @@ jobs:
       - name: Assert the leg produced its images
         run: |
           set -euo pipefail
-          expected=$(node scripts/check-captures.mjs captures --allow-auth --list-screens | grep -c .)
+          expected=$(node scripts/check-captures.mjs captures --list-screens | grep -c .)
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "small-device captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count of $expected"
           if [ "$count" -lt "$expected" ]; then
@@ -310,7 +310,7 @@ jobs:
           find captures-raw -name '*.png' -exec cp {} captures/ \;
           ls captures | sort | head -40
       - name: Fail when a screen produced no capture
-        run: node scripts/check-captures.mjs captures --allow-auth
+        run: node scripts/check-captures.mjs captures
       - uses: actions/upload-artifact@v4
         with:
           name: captures-all
@@ -331,7 +331,7 @@ jobs:
           find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
           ls captures-small | sort | head -40
       - name: Fail when a screen produced no small-device capture
-        run: node scripts/check-captures.mjs captures-small --allow-auth
+        run: node scripts/check-captures.mjs captures-small
       - uses: actions/upload-artifact@v4
         with:
           name: captures-small-all

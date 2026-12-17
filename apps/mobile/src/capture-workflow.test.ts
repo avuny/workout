@@ -79,9 +79,11 @@ describe('the capture workflow can actually be run', () => {
     // captures, each checked in its own directory with the same scope the
     // capture script listed with.
     expect(gateInvocations.length).toBe(2);
-    const scope = (line: string) => line.includes('--allow-auth');
-    for (const gate of gateInvocations) {
-      expect(scope(gate)).toBe(scope(listingInvocations[0]));
+    // No --allow-auth anywhere (#155): the signed-in screens are captured
+    // behind a seeded guest session and gated like the rest, so a scope flag
+    // creeping back into any invocation silently un-gates the tabs.
+    for (const line of [...gateInvocations, listingInvocations[0]]) {
+      expect(line).not.toContain('--allow-auth');
     }
     expect(gateInvocations[0]).toContain('check-captures.mjs captures ');
     expect(gateInvocations[1]).toContain('check-captures.mjs captures-small ');

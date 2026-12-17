@@ -36,7 +36,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // they carry no text until something is typed: an empty form is what the
   // screen looks like before the fill, and a stub whose fields were already
   // "filled" could not tell a landed fill from a missing one.
-  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" text="Use without an account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
+  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
   const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
   // What `input text` typed, so the next dump can show it and so the test can
@@ -47,6 +47,14 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // cleared on each launch the way a fresh screen clears its fields, and the
   // assertion needs the whole run rather than the last screen's state.
   const typedLog = join(dir, 'typed.log');
+  // The guest seed (#155): tapping the guest action writes the marker the
+  // real app writes to secure storage, and from then on the tree is the
+  // tabs, not sign-in. Only a tap on the guest node's centre counts, so the
+  // fill taps on fields cannot seed a session by accident.
+  const guestMarker = join(dir, 'guest.marker');
+  const tapLog = join(dir, 'tap.log');
+  const tabsXmlPath = join(dir, 'tabs.xml');
+  writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
   const filledXmlPath = join(dir, 'filled.xml');
   const emptyXmlPath = join(dir, 'empty.xml');
   writeFileSync(emptyXmlPath, uiXml);
@@ -66,8 +74,9 @@ case "$*" in
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     typed="$(cat '${typedFile}' 2>/dev/null || true)"
-    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; elif [ -f '${guestMarker}' ]; then cat '${tabsXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
   *"input text "*) ${recordTyping} ;;
+  *"input tap"*) echo "$*" >> '${tapLog}'; case "$*" in *"320 630"*) touch '${guestMarker}' ;; esac ;;
   *getprop*) echo 1 ;;
   *screencap*) { printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero; cat '${typedFile}' 2>/dev/null || true; } ;;
   # Every other call eats stdin, the way a real adb shell does.
@@ -109,6 +118,7 @@ function run(
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
   const typed = join(bin, 'typed.log');
+  const taps = join(bin, 'tap.log');
   const exec = () =>
     execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme], {
       cwd: REPO,
@@ -116,7 +126,7 @@ function run(
       stdio: 'pipe',
       encoding: 'utf8',
     });
-  return { exec, out, marker, typed };
+  return { exec, out, marker, typed, taps };
 }
 
 describe('the capture script captures every screen it lists', () => {
@@ -126,18 +136,22 @@ describe('the capture script captures every screen it lists', () => {
     expect(existsSync(marker)).toBe(true);
   });
 
-  it('produces one file per pre-auth screen, not one per cell', () => {
-    const { exec, out } = run('en', 'light');
+  it('produces one file per manifest screen, signed-in included, not one per cell', () => {
+    const { exec, out, taps } = run('en', 'light');
     exec();
     // Derived from the manifest, so adding a screen cannot leave this asserting
-    // yesterday's set. One file per pre-auth screen, in this locale and scheme.
-    const preAuth: { id: string; fill?: unknown }[] = JSON.parse(
+    // yesterday's set. Signed-in screens are in the set since #155, reached
+    // by seeding the guest session through sign-in's own guest action.
+    const screens: { id: string; fill?: unknown }[] = JSON.parse(
       readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    ).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth);
-    const expected = preAuth.flatMap((s) => (s.fill === undefined
+    ).screens;
+    const expected = screens.flatMap((s) => (s.fill === undefined
       ? [`${s.id}-en-light.png`]
       : [`${s.id}-en-light.png`, `${s.id}-filled-en-light.png`]));
     expect(readdirSync(out).sort()).toEqual(expected.sort());
+    // The seed actually happened: a tap on the guest node's centre, which is
+    // the only way the stub's tree stops being sign-in.
+    expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
   });
 
   it('types into the field and saves the filled state beside the empty one', () => {

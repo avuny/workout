@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Captures every pre-auth screen in each locale and scheme on a booted emulator.
+# Captures every manifest screen in each locale and scheme on a booted emulator.
+# Signed-in screens (#155) are reached by seeding a local guest session
+# through the app's own "Continue Without an Account" flow before the first
+# requiresAuth screen: no backend, no credentials, nothing production.
 #
 #   scripts/capture-screens.sh <locale> <scheme> [mode]
 #
@@ -146,7 +149,7 @@ typed_landed() {
   return 0
 }
 
-node scripts/check-captures.mjs "$OUT_DIR" --allow-auth --list-screens > /tmp/screens.txt
+node scripts/check-captures.mjs "$OUT_DIR" --list-screens > /tmp/screens.txt
 if [ ! -s /tmp/screens.txt ]; then
   echo "no screens listed from the manifest; refusing to upload an empty set" >&2
   exit 1
@@ -163,8 +166,68 @@ if ! install_out="$(adb install -r "$APK" 2>&1)"; then
 fi
 echo "$install_out"
 
-while IFS='|' read -r id deep_link fill_spec <&3; do
+
+# Seed a local guest session (#155). The tab guard admits a guest marker in
+# secure storage, which adb cannot write on a release build, so the seed goes
+# through the app itself: open sign-in, tap its guest action, and the app
+# writes the marker and lands on the tabs. Local only by construction - the
+# guest flow never talks to the backend and no credential exists to leak.
+# The node is found by testID where the tree carries it and by its label
+# otherwise; the label is the screen's own hardcoded copy today, and the
+# testID search is what keeps this working when it is translated. On a small
+# device the action sits below the fold, so scroll for it the way the
+# small-device proof below does.
+guest_bounds() {
+  printf '%s' "$1" | tr '<' '\n' \
+    | grep -E 'resource-id="login-guest"|text="Continue Without an Account"' \
+    | head -1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+}
+seed_guest_session() {
+  echo "seeding a local guest session for the signed-in screens"
+  if ! seed_out="$(adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null 2>&1)"; then
+    echo "am start failed while seeding the guest session:" >&2
+    echo "$seed_out" >&2
+    exit 1
+  fi
+  sleep "$SETTLE"
+  bounds=""
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    seed_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    bounds="$(guest_bounds "$seed_tree")"
+    [ -n "$bounds" ] && break
+    echo "guest action not on screen yet, swiping up (attempt $attempt)"
+    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+    sleep 2
+  done
+  if [ -z "$bounds" ]; then
+    echo "capture: no guest action in the sign-in UI tree, so no session was seeded and the signed-in screens would photograph sign-in" >&2
+    printf '%s' "${seed_tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+    exit 1
+  fi
+  read -r gx1 gy1 gx2 gy2 <<< "$bounds"
+  adb shell input tap "$(( (gx1 + gx2) / 2 ))" "$(( (gy1 + gy2) / 2 ))" < /dev/null > /dev/null
+  sleep "$SETTLE"
+  # The tap has to have landed inside the tabs: if sign-in is still showing
+  # its guest action, the marker was never written and every signed-in
+  # capture after this would be sign-in under a tab's name.
+  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  seeded_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+  if [ -n "$(guest_bounds "$seeded_tree")" ]; then
+    echo "capture: guest seed did not take - sign-in is still in front after tapping its guest action" >&2
+    exit 1
+  fi
+  echo "guest session seeded; the tabs are reachable"
+}
+guest_seeded=0
+
+while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
   [ -z "$id" ] && continue
+  if [ "$auth_flag" = "auth" ] && [ "$guest_seeded" -ne 1 ]; then
+    seed_guest_session
+    guest_seeded=1
+  fi
   echo "capturing $id from $deep_link"
   # The launch result is printed, not discarded: an intent that resolves to
   # nothing is the failure this whole script has to make loud. stdin stays
@@ -209,6 +272,13 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       exit 1
     fi
   done
+  # A signed-in screen that bounced off the guard photographs sign-in under
+  # a tab's name, and the gate cannot tell: the image is distinct, dark when
+  # it should be, and wrong. The guest action in the tree is the tell.
+  if [ "$auth_flag" = "auth" ] && [ -n "$(guest_bounds "$ui_tree")" ]; then
+    echo "capture $id: the guard bounced this screen to sign-in, so the frame would not be the signed-in screen" >&2
+    exit 1
+  fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 
   # The live state, when the manifest asks for one (issue 133 follow-up). Until

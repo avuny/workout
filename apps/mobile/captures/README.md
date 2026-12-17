@@ -9,8 +9,11 @@ screens must be captured; the images themselves come from the
   matrix. The tab bar is three destinations, owner decision 2026-12-16:
   Profile, Workout, Exercises, in that order. Templates and History live under
   Workout and Measure is out of this phase, so none of the three has a tab of
-  its own. `requiresAuth: true` entries are listed but not produced yet; they
-  need a seeded session, which is the next increment.
+  its own. `requiresAuth: true` entries are produced behind a local guest
+  session (#155): before the first of them the capture script opens sign-in
+  and taps its guest action, so the app writes its own guest marker and the
+  tabs open with no backend and no credentials. A signed-in frame that
+  bounced back to sign-in fails the script, and a missing one fails the gate.
 - `.github/workflows/android-captures.yml` - builds a release APK, boots one
   emulator per matrix cell, deep-links each screen, and screenshots it as
   `captures/<screen>-<locale>-<scheme>.png`. Two device profiles run the same
@@ -19,7 +22,7 @@ screens must be captured; the images themselves come from the
   Arabic is visible to the gate rather than only in en/light.
 - `scripts/check-captures.mjs` - the gate, run by the workflow on both the
   tall set and the small set. `node scripts/check-captures.mjs
-  <dir> --allow-auth` exits non-zero and lists every capture that is missing,
+  <dir>` exits non-zero and lists every capture that is missing,
   empty, too small to be a screen, or not a PNG at all, so a screen that
   produced nothing is red rather than silent. Existence alone is not enough:
   `adb exec-out screencap > file` creates the file even when screencap fails or

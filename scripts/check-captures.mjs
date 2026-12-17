@@ -2,13 +2,15 @@
 /**
  * Fails when a screen in the manifest has no capture for a locale and scheme.
  *
- *   node scripts/check-captures.mjs <captures-dir> [--allow-auth]
+ *   node scripts/check-captures.mjs <captures-dir>
  *
  * The capture job uploads `captures/<screen>-<locale>-<scheme>.png` per matrix
  * cell. This check is the gate that makes a missing capture red instead of
  * silent: it reads the manifest, lists what is absent, and exits non-zero.
- * `--allow-auth` skips screens marked `requiresAuth`, for the increment where
- * the job can only reach the pre-auth screens.
+ * Screens marked `requiresAuth` are expected like any other (#155): the
+ * capture script seeds a local guest session through the app's own guest
+ * flow before the first of them, so a missing signed-in frame is red here
+ * rather than skipped.
  *
  * Presence is not the same as evidence. A run where the app never launched
  * produced sixteen files of the emulator's launcher, each with a correct name,
@@ -23,7 +25,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = resolve(process.argv[2] ?? 'captures');
-const allowAuth = process.argv.includes('--allow-auth');
 const listScreens = process.argv.includes('--list-screens');
 // Resolved from this script, not the caller's cwd: the workflow and the README
 // both run from the repo root, and a gate that silently reads nothing is worse
@@ -192,18 +193,16 @@ const SCHEME_LUMINANCE_DROP = 40;
 
 if (listScreens) {
   for (const screen of manifest.screens) {
-    if (allowAuth && screen.requiresAuth) continue;
     // Third field: the fill steps, `input::text` pairs joined by `;;`. Empty for
     // a screen with no fill, so the capture script reads one shape either way.
     const fillSpec = (screen.fill ?? []).map((step) => `${step.input}::${step.text}`).join(';;');
-    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}`);
+    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}|${screen.requiresAuth ? 'auth' : ''}`);
   }
   process.exit(0);
 }
 
 const wanted = [];
 for (const screen of manifest.screens) {
-  if (allowAuth && screen.requiresAuth) continue;
   for (const locale of manifest.locales) {
     for (const scheme of manifest.schemes) {
       wanted.push({ file: `${screen.id}-${locale}-${scheme}.png`, screen: screen.id, locale, scheme });
@@ -227,12 +226,10 @@ for (const screen of manifest.screens) {
 const missing = wanted
   .map((w) => ({ ...w, problem: captureProblem(join(dir, w.file)) }))
   .filter((w) => w.problem !== null);
-const skipped = manifest.screens.filter((s) => allowAuth && s.requiresAuth).map((s) => s.id);
 
 console.log(`captures dir: ${dir}`);
 console.log(`expected: ${wanted.length} (${manifest.locales.join('/')} x ${manifest.schemes.join('/')})`);
 console.log(`present: ${wanted.length - missing.length}`);
-if (skipped.length) console.log(`skipped (requiresAuth): ${skipped.join(', ')}`);
 
 if (missing.length) {
   console.error(`\nMISSING ${missing.length} capture(s):`);
