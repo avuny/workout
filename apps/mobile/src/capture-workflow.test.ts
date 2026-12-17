@@ -41,7 +41,13 @@ const listingInvocations = SCRIPT.split('\n').filter((line) =>
 );
 const gateInvocations = WORKFLOW.split('\n')
   .map((line) => line.trim())
-  .filter((line) => line.includes('check-captures.mjs captures'));
+  .filter((line) => line.startsWith('run: node scripts/check-captures.mjs'));
+// The small-device job's slice of the workflow, from its job key to the gate
+// job, so its matrix can be asserted without matching the tall job's.
+const smallJob = WORKFLOW.slice(
+  WORKFLOW.indexOf('\n  capture-small:'),
+  WORKFLOW.indexOf('\n  gate:'),
+);
 
 describe('the capture workflow can actually be run', () => {
   it('declares a trigger that fires before the default branch', () => {
@@ -69,9 +75,33 @@ describe('the capture workflow can actually be run', () => {
 
   it('captures and checks the same screen set', () => {
     expect(listingInvocations.length).toBe(1);
-    expect(gateInvocations.length).toBe(1);
+    // Two gated sets since #136: the tall captures and the small-device
+    // captures, each checked in its own directory with the same scope the
+    // capture script listed with.
+    expect(gateInvocations.length).toBe(2);
     const scope = (line: string) => line.includes('--allow-auth');
-    expect(scope(listingInvocations[0])).toBe(scope(gateInvocations[0]));
+    for (const gate of gateInvocations) {
+      expect(scope(gate)).toBe(scope(listingInvocations[0]));
+    }
+    expect(gateInvocations[0]).toContain('check-captures.mjs captures ');
+    expect(gateInvocations[1]).toContain('check-captures.mjs captures-small ');
+  });
+
+  it('captures the small device in every locale and scheme (#136)', () => {
+    // The small profile was en/light only, so a small-screen regression in
+    // dark or Arabic was invisible to the gate. It runs the same matrix as
+    // the tall set now, and this fails if it ever narrows back.
+    expect(smallJob).toContain('locale: [en, ar]');
+    expect(smallJob).toContain('scheme: [light, dark]');
+    expect(smallJob).toContain(
+      'script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" small',
+    );
+    expect(smallJob).toContain('name: small-device-${{ matrix.locale }}-${{ matrix.scheme }}');
+    expect(WORKFLOW).not.toContain('small-device-en-light');
+    // And the gate actually collects and checks that set, in a directory of
+    // its own so small files cannot overwrite the tall ones they compare to.
+    expect(WORKFLOW).toContain('pattern: small-device-*');
+    expect(WORKFLOW).toContain('name: captures-small-all');
   });
 
   it('caches Gradle artifacts and retries only a resolution failure (#114)', () => {
@@ -93,7 +123,9 @@ describe('the capture workflow can actually be run', () => {
   });
 
   it('fails on a missing capture rather than listing what is there', () => {
-    expect(gateInvocations[0]).not.toContain('--list-screens');
+    for (const gate of gateInvocations) {
+      expect(gate).not.toContain('--list-screens');
+    }
     expect(listingInvocations[0]).toContain('--list-screens');
   });
 });

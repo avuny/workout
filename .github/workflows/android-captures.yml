@@ -2,8 +2,10 @@ name: Android captures (en/ar, light/dark)
 
 # Device captures for the UI acceptance bar (#74). Every screen in
 # apps/mobile/captures/manifest.json is captured in each locale and scheme,
-# uploaded as captures/<screen>-<locale>-<scheme>.png, and a final gate job
-# fails when any expected file is missing. A missing capture is red, not silent.
+# on a tall phone and on a small one (#136), uploaded as
+# captures/<screen>-<locale>-<scheme>.png, and a final gate job fails when
+# any expected file is missing from either set. A missing capture is red,
+# not silent.
 # Two ways in, because one of them cannot work yet. Dispatch only reaches a
 # workflow that exists on the default branch, and `main` does not carry this
 # file: it arrives through the dev-to-main gate these captures are meant to
@@ -229,11 +231,24 @@ jobs:
   # The small-device proof. The matrix above runs on a tall phone, because the
   # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
   # the Log In sheet at all (472px of space for ~542px of content). A tall device
-  # alone would hide the other half of the problem, so this leg runs the same
-  # script on a deliberately small phone and requires the guest action to be
+  # alone would hide the other half of the problem, so these legs run the same
+  # script on a deliberately small phone and require the guest action to be
   # reachable by scrolling rather than clipped.
+  # Same locale/scheme matrix as the tall set (#136): this used to be en/light
+  # only, so a defect that shows up only on a small screen in dark or Arabic
+  # was invisible to the gate - and every dark defect so far was
+  # scheme-specific, caught only because the tall set captures both schemes.
+  # The legs run in parallel like the tall matrix; on run 49877488883 the
+  # single en/light small leg took 2m18s and the slowest (ar) tall leg ~3m10s,
+  # so the matrix costs roughly 11 runner-minutes and about a minute of wall
+  # clock. No dimension is dropped to save that.
   capture-small:
     needs: apk
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [en, ar]
+        scheme: [light, dark]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -246,7 +261,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Capture small device (en, light)
+      - name: Capture small device (${{ matrix.locale }}, ${{ matrix.scheme }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -254,15 +269,29 @@ jobs:
           profile: Nexus S
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/capture-with-retry.sh en light small
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" small
+      # The leg asserted its own images on disk before this runs, against the
+      # manifest's screen list rather than a hardcoded count, so a screen added
+      # to the manifest raises the bar here without an edit.
+      - name: Assert the leg produced its images
+        run: |
+          set -euo pipefail
+          expected=$(node scripts/check-captures.mjs captures --allow-auth --list-screens | grep -c .)
+          count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
+          echo "small-device captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count of $expected"
+          if [ "$count" -lt "$expected" ]; then
+            echo "the leg produced $count captures, expected $expected: the upload would carry a partial set" >&2
+            ls -la captures || true
+            exit 1
+          fi
       # Deliberately not named captures-*: the gate collects every artifact
       # matching that pattern into one directory, and a small-device screenshot
       # called sign-in-en-light.png would overwrite the tall one it is meant to
-      # be compared against. The assertion for this leg is the job's own exit
-      # code, and the images are uploaded for a human to look at.
+      # be compared against. The gate collects small-device-* into its own
+      # directory and runs the same manifest check there (#136).
       - uses: actions/upload-artifact@v4
         with:
-          name: small-device-en-light
+          name: small-device-${{ matrix.locale }}-${{ matrix.scheme }}
           path: captures/*.png
           if-no-files-found: error
 
@@ -286,5 +315,26 @@ jobs:
         with:
           name: captures-all
           path: captures/*.png
+          if-no-files-found: error
+      # The small-device set gets the same gate, in its own directory so its
+      # files cannot overwrite the tall ones (#136). The expected list comes
+      # from the manifest, so a missing small dark or Arabic capture is red
+      # here, and the scheme check applies the same darkness floor to the
+      # small pairs as to the tall ones.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: small-device-*
+          path: captures-small-raw
+      - name: Collect small-device captures
+        run: |
+          mkdir -p captures-small
+          find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
+          ls captures-small | sort | head -40
+      - name: Fail when a screen produced no small-device capture
+        run: node scripts/check-captures.mjs captures-small --allow-auth
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures-small-all
+          path: captures-small/*.png
           if-no-files-found: error
 
