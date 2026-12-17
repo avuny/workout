@@ -13,11 +13,24 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children?: unknown }) => <div>{children as never}</div>,
   Text: ({ children }: { children?: unknown }) => <span>{children as never}</span>,
   ActivityIndicator: () => <span />,
-  Pressable: ({ onPress, disabled, children }: {
+  Pressable: ({ onPress, disabled, children, style, testID }: {
     onPress?: () => void; disabled?: boolean; children?: unknown;
-  }) => (
-    <button disabled={disabled} onClick={onPress}>{children as never}</button>
-  ),
+    style?: unknown; testID?: string;
+  }) => {
+    const resolved = typeof style === 'function'
+      ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
+      : style;
+    return (
+      <button
+        data-style={JSON.stringify(resolved ?? {})}
+        data-testid={testID}
+        disabled={disabled}
+        onClick={onPress}
+      >
+        {children as never}
+      </button>
+    );
+  },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 
@@ -59,6 +72,17 @@ describe('Profile linked providers (#6)', () => {
     await vi.waitFor(() => expect(fake.unlink).toHaveBeenCalledWith('token-1', 'google'));
     await vi.waitFor(() => expect(screen.queryByText('Linked as a@b.co')).toBeNull());
     expect(screen.getAllByText('Not linked')).toHaveLength(3);
+  });
+
+  it('demotes the unlink confirm-yes to a text link, no filled control (section 11 point 2)', async () => {
+    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    fireEvent.click(await screen.findByText('Unlink'));
+    const confirmYes = await screen.findByTestId('unlink-confirm-yes');
+    const style = JSON.parse(confirmYes.dataset.style as string) as Record<string, unknown>;
+    // Sign out is the Profile screen's only filled/tinted control, so the
+    // confirmation's yes carries no fill and keeps a 44pt target as text.
+    expect(style.backgroundColor).toBeUndefined();
+    expect(style.minHeight).toBe(44);
   });
 
   it('surfaces the server last-method refusal and stays open', async () => {

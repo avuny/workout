@@ -1,7 +1,7 @@
 import type { IdentityProvider, LinkedIdentitiesResponse } from '@avuny/workout-contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { DestructiveButton, OutlineButton } from '../../../ui/kit';
+import { OutlineButton } from '../../../ui/kit';
 import { KitIcon } from '../../../ui/kit/icon';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
@@ -180,12 +180,27 @@ export function LinkedProvidersSection({
                         {error}
                       </Text>
                     ) : null}
-                    <DestructiveButton
-                      title={busy ? copy.unlinking : copy.unlinkConfirmYes}
+                    {/* Section 11 point 2: Sign out below is the screen's
+                        only filled/tinted control, so the confirm-yes is
+                        demoted to a destructive text link even in this
+                        confirmation state; Cancel keeps the outline. */}
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: busy, busy }}
                       disabled={busy}
-                      loading={busy}
                       onPress={() => void onConfirmUnlink(provider)}
-                    />
+                      testID="unlink-confirm-yes"
+                      style={({ pressed }) => ({
+                        minHeight: 44,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        opacity: pressed || busy ? 0.6 : 1,
+                      })}
+                    >
+                      <Text style={{ ...typeStyle('link'), color: theme.color.destructive }}>
+                        {busy ? copy.unlinking : copy.unlinkConfirmYes}
+                      </Text>
+                    </Pressable>
                     <OutlineButton
                       title={copy.unlinkConfirmNo}
                       disabled={busy}
