@@ -116,14 +116,29 @@ describe('the shipped example templates (#158)', () => {
     db.close();
   });
 
-  it('does not resurrect an example the user deleted', async () => {
+  it('cannot be removed by a user, and re-seeding never resurrects or duplicates one', async () => {
     const db = freshDb();
     const repository = createSqliteWorkoutTemplateRepository(adapter(db));
     await repository.ensureExamplesSeeded(NOW);
     const [example] = EXAMPLE_TEMPLATES;
+
+    // Examples are read-only: remove() refuses to touch an is_example row.
     await repository.remove(null, example.id, NOW);
+    expect(await repository.get(null, example.id)).not.toBeNull();
+
+    // A tombstoned row with the seed id is left exactly as it is: the seed
+    // writes only when no row with that id exists at all.
+    db.prepare('UPDATE workout_templates SET deleted_at = ?, updated_at = ? WHERE id = ?').run(
+      NOW,
+      NOW,
+      example.id,
+    );
     expect(await repository.ensureExamplesSeeded(NOW)).toBe(0);
     expect(await repository.get(null, example.id)).toBeNull();
+    const rows = db
+      .prepare('SELECT COUNT(*) AS n FROM workout_templates WHERE id = ?')
+      .get(example.id) as { n: number };
+    expect(rows.n).toBe(1);
     db.close();
   });
 });
