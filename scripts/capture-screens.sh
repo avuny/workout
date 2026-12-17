@@ -44,6 +44,17 @@ FILL_KEY_SETTLE="${CAPTURE_FILL_KEY_SETTLE_SECONDS:-0.35}"
 UI_SETTLE="${CAPTURE_UI_SETTLE_SECONDS:-3}"
 LOCALE_SETTLE="${CAPTURE_LOCALE_SETTLE_SECONDS:-5}"
 SWIPE_SETTLE="${CAPTURE_SWIPE_SETTLE_SECONDS:-2}"
+# A zero settle is no pause at all, and must not spawn `sleep 0` to prove it:
+# the stubbed-adb unit harness zeroes every settle, and at a3f06230 the first
+# harness test still timed out at 5s on process spawns alone (a `sleep 0` per
+# settle and per typed character, two `cut` spawns per character checked).
+# Device defaults are all non-zero, so on a device nothing changes.
+settle() {
+  case "$1" in
+    0|0.0|0.00) ;;
+    *) sleep "$1" ;;
+  esac
+}
 # The app under capture. Until this script installed the APK, the emulator never
 # had it, every deep link resolved to nothing, and screencap photographed the
 # launcher sixteen times while the gate went green on sixteen correct filenames
@@ -93,9 +104,9 @@ if [ "$LOCALE" = "ar" ]; then
   adb wait-for-device
   for _ in $(seq 1 60); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-    sleep "$SWIPE_SETTLE"
+    settle "$SWIPE_SETTLE"
   done
-  sleep "$LOCALE_SETTLE"
+  settle "$LOCALE_SETTLE"
 fi
 
 if [ "$SCHEME" = "dark" ]; then
@@ -103,7 +114,7 @@ if [ "$SCHEME" = "dark" ]; then
 else
   adb shell cmd uimode night no
 fi
-sleep "$UI_SETTLE"
+settle "$UI_SETTLE"
 
 mkdir -p "$OUT_DIR"
 
@@ -143,8 +154,8 @@ typed_landed() {
   # boxes holding one digit each both land in this string.
   fields="$(edit_texts "$tree" | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' | tr -d '\n')"
   while [ -n "$text" ]; do
-    char="$(printf '%s' "$text" | cut -c1)"
-    text="$(printf '%s' "$text" | cut -c2-)"
+    char="${text:0:1}"
+    text="${text:1}"
     case "$char" in
       ' ') continue ;;
     esac
@@ -197,7 +208,7 @@ seed_guest_session() {
     echo "$seed_out" >&2
     exit 1
   fi
-  sleep "$SETTLE"
+  settle "$SETTLE"
   bounds=""
   for attempt in 1 2 3 4; do
     adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
@@ -206,7 +217,7 @@ seed_guest_session() {
     [ -n "$bounds" ] && break
     echo "guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep "$SWIPE_SETTLE"
+    settle "$SWIPE_SETTLE"
   done
   if [ -z "$bounds" ]; then
     echo "capture: no guest action in the sign-in UI tree, so no session was seeded and the signed-in screens would photograph sign-in" >&2
@@ -215,7 +226,7 @@ seed_guest_session() {
   fi
   read -r gx1 gy1 gx2 gy2 <<< "$bounds"
   adb shell input tap "$(( (gx1 + gx2) / 2 ))" "$(( (gy1 + gy2) / 2 ))" < /dev/null > /dev/null
-  sleep "$SETTLE"
+  settle "$SETTLE"
   # The tap has to have landed inside the tabs: if sign-in is still showing
   # its guest action, the marker was never written and every signed-in
   # capture after this would be sign-in under a tab's name.
@@ -249,7 +260,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
     echo "am start reported an error for $id ($deep_link)" >&2
     exit 1
   fi
-  sleep "$SETTLE"
+  settle "$SETTLE"
   # Which scheme did the app resolve? Read it from the app's own log line rather
   # than inferring it from the pixels, so a light/dark pair that looks identical
   # tells us immediately whether the app or the emulator is at fault.
@@ -312,7 +323,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
       fi
       read -r x1 y1 x2 y2 <<< "$bounds"
       adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
-      sleep "$FILL_SETTLE"
+      settle "$FILL_SETTLE"
       # Character by character, so a slow emulator cannot drop one of six
       # digits. `cut` rather than word splitting, because the value can hold
       # characters a shell would treat as syntax.
@@ -321,10 +332,10 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
         typed_char="$(printf '%s' "$typed_rest" | cut -c1)"
         typed_rest="$(printf '%s' "$typed_rest" | cut -c2-)"
         adb shell input text "$typed_char" < /dev/null > /dev/null
-        sleep "$FILL_KEY_SETTLE"
+        settle "$FILL_KEY_SETTLE"
       done
       typed_total="$typed_total$field_text"
-      sleep "$FILL_SETTLE"
+      settle "$FILL_SETTLE"
     done <<< "$(printf '%s' "$fill_spec" | tr ';' '\n' | grep . || true)"
     adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
     filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
@@ -345,7 +356,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
     # how the small leg failed on 2026-12-16. ESC closes the IME without
     # navigating, which BACK would do.
     adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-    sleep "$FILL_SETTLE"
+    settle "$FILL_SETTLE"
   fi
 done 3< /tmp/screens.txt
 
@@ -369,7 +380,7 @@ fi
 if [ "$MODE" = "small" ]; then
   echo "small-device proof: $(adb shell wm size | tr -d '\r')"
   adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
-  sleep "$SETTLE"
+  settle "$SETTLE"
   found=0
   tree=""
   for attempt in 1 2 3; do
@@ -383,7 +394,7 @@ if [ "$MODE" = "small" ]; then
     fi
     echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep "$SWIPE_SETTLE"
+    settle "$SWIPE_SETTLE"
   done
   if [ "$found" -ne 1 ]; then
     echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
