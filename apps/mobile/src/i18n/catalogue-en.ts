@@ -3,13 +3,10 @@ import type { MessageEntry } from './catalogue';
 /**
  * English catalogue (#131), source of the key space.
  *
- * Onboarding and tab strings are extracted and wired in this PR. Auth
- * keys are catalogued ahead of adoption and reconciled against the
- * merged Sign Up (#132) and Forgot Password / Verify Email (#134)
- * screens, per agent-021's review of superseded PR #138: the values
- * below are the strings those screens render today, so adoption is a
- * call-site change. Log In strings are the ones named in #131; that
- * screen is Codex's and is not edited here.
+ * Onboarding, tab and auth strings are extracted and wired (#156,
+ * then auth adoption). Log In strings are the ones named in #131;
+ * that screen is Codex's and is not edited here, so its keys wait
+ * for its owner.
  */
 export const en = {
   'common.loading': 'Loading…',
@@ -77,6 +74,10 @@ export const en = {
   'auth.signUp.createAccount': 'Create Account',
   'auth.signUp.creating': 'Creating…',
   'auth.signUp.logIn': 'Log In',
+  'auth.signUp.signUp': 'Sign Up',
+  'auth.signUp.emailPlaceholder': 'you@example.com',
+  'auth.signUp.providerUnavailable':
+    '{provider} sign-up is not available yet. Use your email and password for now.',
 
   'auth.forgot.title': 'Forgot Your Password?',
   'auth.forgot.subtitle':
@@ -109,6 +110,12 @@ export const en = {
   'auth.verify.verifying': 'Verifying…',
   'auth.verify.resendCode': 'Resend Code',
   'auth.verify.continueToApp': 'Continue to App',
+  'auth.verify.codeSentTo': 'We sent a 6-digit verification code to {email}',
+  'auth.verify.yourEmail': 'your email',
+  'auth.verify.deliveryNotConfigured':
+    'Email delivery is not configured yet, so no code was sent. You can verify later from Profile.',
+  'auth.verify.verified': 'Email verified.',
+  'auth.verify.resendCountdown': 'Resend Code ({countdown})',
 } as const satisfies Record<string, MessageEntry>;
 
 /** The typed key space: a missing key is a compile error at the call site. */

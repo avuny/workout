@@ -7,6 +7,8 @@
  * screens that have not been redesigned yet; each screen unit moves its screen
  * onto this kit and off them.
  */
+export { AuthHeader } from './auth-header';
+export { AuthInput } from './auth-input';
 export { AvatarChip } from './avatar-chip';
 export { BrandMark } from './brand-mark';
 export { Checkbox } from './checkbox';
@@ -14,4 +16,6 @@ export { DestructiveButton, GhostButton, OutlineButton, PrimaryButton } from './
 export { HeroBand } from './hero-band';
 export { OtpField } from './otp-field';
 export { Segmented } from './segmented';
+export { SegmentedTabs } from './segmented-tabs';
+export { SocialButton } from './social-button';
 export { TextField } from './text-field';

@@ -12,6 +12,7 @@ import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
 import { loadGuestOwnedRows, ownClaimedRows } from '../lib/guest-rows';
 import { rememberAccount } from '../lib/saved-accounts';
+import { useTranslation } from '../../../i18n/use-translation';
 
 type Mode = 'login' | 'signup';
 type FieldErrors = { email?: string; username?: string };
@@ -47,6 +48,7 @@ type FieldErrors = { email?: string; username?: string };
 export default function SignUpScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const t = useTranslation();
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -104,13 +106,13 @@ export default function SignUpScreen() {
   }
 
   function onProvider(name: string) {
-    setError(`${name} sign-up is not available yet. Use your email and password for now.`);
+    setError(t('auth.signUp.providerUnavailable', { provider: name }));
   }
 
   return (
     <HeroBand
-      title="Create Your Account"
-      subtitle="Start building your stronger self."
+      title={t('auth.signUp.title')}
+      subtitle={t('auth.signUp.subtitle')}
       testID="signup-hero"
     >
       {/* The sheet scrolls, as on Log In: on a short phone the provider pair
@@ -122,8 +124,8 @@ export default function SignUpScreen() {
       >
         <Segmented<Mode>
           options={[
-            { value: 'login', label: 'Log In' },
-            { value: 'signup', label: 'Sign Up' },
+            { value: 'login', label: t('auth.signUp.logIn') },
+            { value: 'signup', label: t('auth.signUp.signUp') },
           ]}
           value="signup"
           onChange={(next) => {
@@ -133,13 +135,13 @@ export default function SignUpScreen() {
         />
 
         <TextField
-          label="Email address"
+          label={t('auth.signUp.email')}
           value={email}
           onChangeText={(next) => {
             setEmail(next);
             setFieldErrors((current) => ({ ...current, email: undefined }));
           }}
-          placeholder="you@example.com"
+          placeholder={t('auth.signUp.emailPlaceholder')}
           leadingIcon={<KitIcon name="mail-outline" size={20} color={iconColour} />}
           error={fieldErrors.email ?? null}
           autoCapitalize="none"
@@ -148,13 +150,13 @@ export default function SignUpScreen() {
           testID="signup-email"
         />
         <TextField
-          label="Username"
+          label={t('auth.signUp.username')}
           value={username}
           onChangeText={(next) => {
             setUsername(next);
             setFieldErrors((current) => ({ ...current, username: undefined }));
           }}
-          placeholder="Choose a username"
+          placeholder={t('auth.signUp.usernamePlaceholder')}
           leadingIcon={<KitIcon name="person-outline" size={20} color={iconColour} />}
           error={fieldErrors.username ?? null}
           autoCapitalize="none"
@@ -162,16 +164,16 @@ export default function SignUpScreen() {
           testID="signup-username"
         />
         <TextField
-          label="Password"
+          label={t('auth.signUp.password')}
           value={password}
           onChangeText={setPassword}
-          placeholder="Create a password"
+          placeholder={t('auth.signUp.passwordPlaceholder')}
           leadingIcon={<KitIcon name="lock-closed-outline" size={20} color={iconColour} />}
           passwordToggle={{
             showIcon: <KitIcon name="eye-outline" size={20} color={iconColour} />,
             hideIcon: <KitIcon name="eye-off-outline" size={20} color={iconColour} />,
           }}
-          helper="Minimum 8 characters"
+          helper={t('auth.signUp.passwordHelper')}
           helperState={ruleState}
           secureTextEntry
           testID="signup-password"
@@ -184,7 +186,7 @@ export default function SignUpScreen() {
         ) : null}
 
         <PrimaryButton
-          title={busy ? 'Creating…' : 'Create Account'}
+          title={busy ? t('auth.signUp.creating') : t('auth.signUp.createAccount')}
           onPress={onSubmit}
           loading={busy}
           testID="signup-submit"
@@ -192,14 +194,14 @@ export default function SignUpScreen() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
           <View style={{ flex: 1, height: theme.border.hairline, backgroundColor: theme.color.border }} />
-          <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>Or continue with</Text>
+          <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>{t('auth.signUp.orContinueWith')}</Text>
           <View style={{ flex: 1, height: theme.border.hairline, backgroundColor: theme.color.border }} />
         </View>
 
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
           <View style={{ flex: 1 }}>
             <GhostButton
-              title="Google"
+              title={t('auth.signUp.google')}
               leadingIcon={<KitIcon name="logo-google" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Google')}
               testID="signup-google"
@@ -207,7 +209,7 @@ export default function SignUpScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <GhostButton
-              title="Apple"
+              title={t('auth.signUp.apple')}
               leadingIcon={<KitIcon name="logo-apple" size={18} color={theme.color.foreground} />}
               onPress={() => onProvider('Apple')}
               testID="signup-apple"

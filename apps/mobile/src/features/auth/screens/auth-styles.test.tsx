@@ -163,7 +163,10 @@ vi.mock('../lib/saved-accounts', () => ({
 vi.mock('../../onboarding/slide-carousel', () => ({ OnboardingCarousel: () => null }));
 vi.mock('../lib/guest', () => ({ expoGuestStore: vi.fn(), startGuestSession: vi.fn() }));
 vi.mock('../api/sign-in', () => ({ signInWithEmail: vi.fn() }));
-vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: 'en' }) }));
+vi.mock('../../../i18n/use-translation', async () => {
+  const { createTranslator } = await import('../../../i18n/translate');
+  return { useTranslation: () => createTranslator('en') };
+});
 vi.mock('../api/forgot-password', () => ({
   requestPasswordReset: vi.fn(),
   resetPasswordWithCode: vi.fn(),

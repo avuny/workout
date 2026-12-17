@@ -9,6 +9,16 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+- Auth restyle stage 2 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
+  the four components the restyle composes screens from, each with its states and
+  a test per state - `AuthHeader` (28% hero, radial glow, brand lockup, title and
+  subtitle), `SegmentedTabs` (sliding white pill on a neutral track, selection
+  haptic, Reduce Motion respected), `AuthInput` (52pt field, focus ring, error
+  state, password reveal) and `SocialButton` (52pt outlined, brand mark as a
+  slot). No screen uses them yet, so nothing visual changes in this stage. One
+  recorded departure: the segmented indicator animates with `Animated` from
+  react-native rather than Reanimated, which stage 1 dropped after its Gradle
+  config broke the release build.
 - Auth restyle stage 1 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
   Inter 400/500/600/700 loaded through `expo-font` from the bundled
   `@expo-google-fonts/inter` files and held behind `FontGate` so no screen paints
@@ -27,6 +37,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   now read their type roles, Skip keeps a 44pt touch target while staying
   a demoted text link clear of the navigation bar, and the actions
   anchor to the bottom of the screen instead of trailing the copy.
+- OTP code boxes no longer paint a grey first box on arrival (#140):
+  the boxes have no pressable ancestor for the platform highlight to
+  draw on, and the plain wrapper clips to the box radius.
 - Brand tile contrast fixed (#145): the tint behind the brand mark
   deepened in light and lifted in dark, so the mark clears its tile
   in dark (2.13:1, was 1.32:1) and the tile keeps a quiet edge in
@@ -62,6 +75,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   behaviour change.
 
 ### Fixed
+- "Continue Without an Account" works on a release build (issue 165): the guest
+  action called `crypto.randomUUID()` bare, which Hermes does not always provide,
+  so the handler threw before it could navigate and the button did nothing at all
+  on a device while every test passed. It now uses the same guarded id helper the
+  rest of the auth code already had.
 - Live signup no longer 500s on the deployed backend: password hashing
   used 600,000 PBKDF2 iterations, above Cloudflare Workers' 100,000 cap,
   so the first production registration failed. Hashing now uses the

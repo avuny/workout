@@ -67,4 +67,21 @@ describe('string catalogue (#131)', () => {
     // @ts-expect-error - this key is not in the English catalogue
     expect(() => translate('en', 'onboarding.noSuchKey')).toThrow();
   });
+
+  it('carries the adopted auth strings, interpolating provider, email and countdown', () => {
+    const t = createTranslator('en');
+    expect(t('auth.signUp.providerUnavailable', { provider: 'Google' })).toBe(
+      'Google sign-up is not available yet. Use your email and password for now.',
+    );
+    expect(t('auth.verify.codeSentTo', { email: 'a@b.co' })).toBe(
+      'We sent a 6-digit verification code to a@b.co',
+    );
+    expect(t('auth.verify.resendCountdown', { countdown: '00:30' })).toBe('Resend Code (00:30)');
+    // No Arabic auth copy has been supplied, so every adopted auth key
+    // is named in the visible fallback rather than silently English.
+    const fallingBack = fallbackKeys('ar');
+    for (const key of Object.keys(en).filter((k) => k.startsWith('auth.'))) {
+      expect(fallingBack, key).toContain(key);
+    }
+  });
 });

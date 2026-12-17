@@ -9,6 +9,7 @@ import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../ui/k
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
+import { useTranslation } from '../../../i18n/use-translation';
 
 /**
  * Verify Your Email (U5, issue 108, mockup brief on the issue): the centred
@@ -39,6 +40,7 @@ import { expoSecureTokenStore } from '../lib/session';
 export default function VerifyEmailScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const t = useTranslation();
   const topPadding = useTopInsetPadding();
   const params = useLocalSearchParams<{
     challengeId?: string;
@@ -164,15 +166,15 @@ export default function VerifyEmailScreen() {
       <Text
         style={{ ...typeStyle('title'), color: theme.color.foreground, textAlign: 'center' }}
       >
-        Verify Your Email
+        {t('auth.verify.title')}
       </Text>
 
       <Text
         style={{ ...typeStyle('body'), color: theme.color.mutedForeground, textAlign: 'center' }}
       >
         {emailSent
-          ? `We sent a 6-digit verification code to ${params.email ?? 'your email'}`
-          : 'Email delivery is not configured yet, so no code was sent. You can verify later from Profile.'}
+          ? t('auth.verify.codeSentTo', { email: params.email ?? t('auth.verify.yourEmail') })
+          : t('auth.verify.deliveryNotConfigured')}
       </Text>
 
       <OtpField value={code} onChange={setCode} testID="verify-otp" />
@@ -191,13 +193,13 @@ export default function VerifyEmailScreen() {
           accessibilityRole="alert"
           style={{ ...typeStyle('meta'), color: theme.color.success, textAlign: 'center' }}
         >
-          Email verified.
+          {t('auth.verify.verified')}
         </Text>
       ) : null}
 
       <View style={{ alignSelf: 'stretch' }}>
         <PrimaryButton
-          title={busy ? 'Verifying…' : 'Verify'}
+          title={busy ? t('auth.verify.verifying') : t('auth.verify.verify')}
           onPress={onVerify}
           disabled={busy || verified || code.trim().length !== 6}
           loading={busy}
@@ -214,7 +216,7 @@ export default function VerifyEmailScreen() {
         style={{ paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md }}
       >
         <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>
-          {secondsLeft > 0 ? `Resend Code (${countdown})` : 'Resend Code'}
+          {secondsLeft > 0 ? t('auth.verify.resendCountdown', { countdown }) : t('auth.verify.resendCode')}
         </Text>
       </Pressable>
 
@@ -224,7 +226,7 @@ export default function VerifyEmailScreen() {
             primary. Outlined rather than text because once the code is verified
             this is the way forward, and it should still read as a control. */}
         <OutlineButton
-          title="Continue to App"
+          title={t('auth.verify.continueToApp')}
           onPress={() => router.replace('/(tabs)/workout')}
           disabled={!verified}
           height={48}

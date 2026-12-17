@@ -32,7 +32,13 @@ vi.mock('expo-router', () => ({
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 24, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock('../../../i18n', () => ({ useLocale: () => ({ locale: h.locale }) }));
+vi.mock('../../../i18n/use-translation', async () => {
+  const { createTranslator } = await import('../../../i18n/translate');
+  return {
+    useTranslation: () => createTranslator(h.locale as 'en' | 'ar'),
+  };
+});
+vi.mock('../../../i18n/locale-context', () => ({ useLocale: () => ({ locale: h.locale }) }));
 vi.mock('react-native', () => {
   // Flattened, because the app's Text merges its variant style with the style
   // prop into an array and react-dom cannot set an array as style.

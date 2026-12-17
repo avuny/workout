@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { useLocale } from '../../../i18n';
+import { useLocale } from '../../../i18n/locale-context';
+import { useTranslation } from '../../../i18n/use-translation';
 import { Feather } from '@expo/vector-icons';
 
 import { OtpField, PrimaryButton, TextField } from '../../../ui/kit';
@@ -32,6 +33,7 @@ export default function ForgotPasswordScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { locale } = useLocale();
+  const t = useTranslation();
   const [identifier, setIdentifier] = useState('');
   const [challengeId, setChallengeId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export default function ForgotPasswordScreen() {
 
   async function requestCode(): Promise<boolean> {
     if (identifier.trim().length === 0) {
-      setError('Enter your email or username.');
+      setError(t('auth.forgot.enterEmailOrUsername'));
       return false;
     }
     setBusy(true);
@@ -63,10 +65,10 @@ export default function ForgotPasswordScreen() {
     setChallengeId(result.data.otp?.challengeId ?? null);
     setNotice(
       result.data.verificationEmailSent
-        ? 'We sent a 6-digit code to your email.'
+        ? t('auth.forgot.codeSent')
         : result.data.otp
-          ? 'Email delivery is not configured yet, so no code was sent. If you have a code, enter it below.'
-          : 'If an account matches that email or username, a code is on its way.',
+          ? t('auth.forgot.deliveryNotConfigured')
+          : t('auth.forgot.codeOnItsWay'),
     );
     return true;
   }
@@ -81,11 +83,11 @@ export default function ForgotPasswordScreen() {
 
   async function onReset() {
     if (password !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError(t('auth.forgot.passwordsDoNotMatch'));
       return;
     }
     if (!challengeId) {
-      setError('That code did not work. Request a new code and try again.');
+      setError(t('auth.forgot.codeDidNotWork'));
       return;
     }
     setBusy(true);
@@ -115,7 +117,7 @@ export default function ForgotPasswordScreen() {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back to Sign In"
+        accessibilityLabel={t('auth.forgot.backToSignIn')}
         testID="forgot-back"
         onPress={backToSignIn}
         style={{
@@ -140,20 +142,20 @@ export default function ForgotPasswordScreen() {
         <>
           <View style={{ gap: theme.spacing.sm }}>
             <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>
-              Forgot Your Password?
+              {t('auth.forgot.title')}
             </Text>
             <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
-              Enter your email or username and we will send a 6-digit reset code.
+              {t('auth.forgot.subtitle')}
             </Text>
           </View>
 
           <TextField
-            label="Email or Username"
+            label={t('auth.forgot.emailOrUsername')}
             value={identifier}
             onChangeText={setIdentifier}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="Enter email or username"
+            placeholder={t('auth.forgot.emailOrUsernamePlaceholder')}
             leadingIcon={<Feather name="mail" size={18} color={theme.color.mutedForeground} />}
             testID="forgot-identifier"
           />
@@ -168,7 +170,7 @@ export default function ForgotPasswordScreen() {
           ) : null}
 
           <PrimaryButton
-            title="Send Reset Code"
+            title={t('auth.forgot.sendResetCode')}
             onPress={onRequest}
             disabled={identifier.trim().length === 0}
             loading={busy}
@@ -181,7 +183,7 @@ export default function ForgotPasswordScreen() {
             style={{ alignSelf: 'center', paddingVertical: theme.spacing.sm }}
           >
             <Text style={{ ...typeStyle('link'), color: theme.color.mutedForeground }}>
-              Back to Sign In
+              {t('auth.forgot.backToSignIn')}
             </Text>
           </Pressable>
         </>
@@ -189,10 +191,10 @@ export default function ForgotPasswordScreen() {
         <>
           <View style={{ gap: theme.spacing.sm }}>
             <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>
-              Reset Password
+              {t('auth.forgot.resetTitle')}
             </Text>
             <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
-              Enter the 6-digit code and choose a new password.
+              {t('auth.forgot.resetSubtitle')}
             </Text>
             {notice ? (
               <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
@@ -204,7 +206,7 @@ export default function ForgotPasswordScreen() {
           <OtpField value={code} onChange={setCode} testID="forgot-code" />
 
           <TextField
-            label="New Password"
+            label={t('auth.forgot.newPassword')}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -212,14 +214,14 @@ export default function ForgotPasswordScreen() {
               showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
               hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
             }}
-            placeholder="At least 8 characters"
+            placeholder={t('auth.forgot.newPasswordPlaceholder')}
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
-            helper="Minimum 8 characters"
+            helper={t('auth.forgot.passwordHelper')}
             helperState={password.length >= 8 ? 'passed' : 'idle'}
             testID="forgot-password"
           />
           <TextField
-            label="Confirm New Password"
+            label={t('auth.forgot.confirmNewPassword')}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             secureTextEntry
@@ -227,7 +229,7 @@ export default function ForgotPasswordScreen() {
               showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
               hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
             }}
-            placeholder="Repeat the new password"
+            placeholder={t('auth.forgot.confirmPlaceholder')}
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
             testID="forgot-confirm-password"
           />
@@ -242,7 +244,7 @@ export default function ForgotPasswordScreen() {
           ) : null}
 
           <PrimaryButton
-            title="Reset Password"
+            title={t('auth.forgot.resetPassword')}
             onPress={onReset}
             disabled={code.length !== 6 || password.length < 8 || confirmPassword.length === 0}
             loading={busy}
@@ -257,7 +259,7 @@ export default function ForgotPasswordScreen() {
             style={{ alignSelf: 'center', paddingVertical: theme.spacing.sm }}
           >
             <Text style={{ ...typeStyle('link'), color: theme.color.mutedForeground }}>
-              Request Another Code
+              {t('auth.forgot.requestAnotherCode')}
             </Text>
           </Pressable>
         </>
