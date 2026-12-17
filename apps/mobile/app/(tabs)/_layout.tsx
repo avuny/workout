@@ -2,11 +2,8 @@ import { Redirect, Tabs, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { TabBarIcon } from '../../src/features/app-shell/tab-icon';
-import {
-  ACTIVE_TINT,
-  INACTIVE_TINT,
-  TABS,
-} from '../../src/features/app-shell/tabs';
+import { tabsScreenOptions } from '../../src/features/app-shell/tabs-screen-options';
+import { TABS } from '../../src/features/app-shell/tabs';
 import {
   expoSecureTokenStore,
   revalidateLocalSession,
@@ -15,6 +12,7 @@ import {
 import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { MinimizedWorkoutBarContainer } from '../../src/features/workouts';
 import { useLocale, useTranslation } from '../../src/i18n';
+import { useTheme } from '../../src/ui/theme';
 
 /**
  * Protected tabs: revalidates the session; no/revoked session and no guest
@@ -33,6 +31,7 @@ import { useLocale, useTranslation } from '../../src/i18n';
  */
 export default function TabsLayout() {
   const router = useRouter();
+  const theme = useTheme();
   const { locale } = useLocale();
   const t = useTranslation();
   const [session, setSession] = useState<LocalSession | null | undefined>(
@@ -68,10 +67,9 @@ export default function TabsLayout() {
         // Screens stay mounted when you switch tabs, so a half-filled form or a
         // scrolled list is still there when you come back.
         detachInactiveScreens={false}
-        screenOptions={{
-          tabBarActiveTintColor: ACTIVE_TINT,
-          tabBarInactiveTintColor: INACTIVE_TINT,
-        }}
+        // The scenes and the bar paint from the theme, not from the
+        // platform's light default: the capture gate measures this (issue 153).
+        screenOptions={tabsScreenOptions(theme)}
       >
         {TABS.map((tab) => (
           <Tabs.Screen
