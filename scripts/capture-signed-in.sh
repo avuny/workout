@@ -172,6 +172,48 @@ else
   printf '%s' "$tree" | grep -oE '(content-desc|resource-id|text)="[^"]*"' | grep -v '=""' | head -30 >&2 || true
 fi
 
+# Guest persistence on the device (#153): does the guest marker survive
+# leaving and re-entering the app? Four steps, each asserted against the UI
+# tree and photographed, so the answer is a frame rather than a reading of the
+# store's implementation. The marker lives in expo-secure-store, which is
+# persistent, so a loss here would be a real defect in guest mode rather than
+# a capture problem.
+APP_ID="com.avuny.workout"
+LAUNCH="$APP_ID/.MainActivity"
+guest_step() {
+  # $1 = step name, $2 = the tree after the step
+  if printf '%s' "$2" | grep -q 'workout-segment'; then
+    echo "guest persistence: $1 still shows the tabs"
+    return 0
+  fi
+  echo "guest persistence FAILED: $1 landed outside the tabs" >&2
+  printf '%s' "$2" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -20 >&2 || true
+  return 1
+}
+
+adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-1-entered-${LOCALE}-${SCHEME}.png"
+echo "guest persistence: backgrounding the app"
+adb shell input keyevent 3 < /dev/null > /dev/null 2>&1 || true
+sleep 3
+adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
+sleep "$SETTLE"
+guest_step "background then foreground" "$(dump_tree)" || exit 1
+adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-2-foreground-${LOCALE}-${SCHEME}.png"
+
+echo "guest persistence: force-stopping and relaunching"
+adb shell am force-stop "$APP_ID" < /dev/null > /dev/null 2>&1 || true
+sleep 3
+adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
+sleep "$SETTLE"
+guest_step "kill and reopen" "$(dump_tree)" || exit 1
+adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-3-relaunch-${LOCALE}-${SCHEME}.png"
+
+echo "guest persistence: deep linking back in"
+adb shell am start -W -a android.intent.action.VIEW -d "workout://workout" < /dev/null > /dev/null 2>&1 || true
+sleep "$SETTLE"
+guest_step "deep link after relaunch" "$(dump_tree)" || exit 1
+adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-4-deeplink-${LOCALE}-${SCHEME}.png"
+
 # The two frames must differ: one has the Workout segment active and the other
 # History, and two byte-identical files would mean the tap did nothing.
 if cmp -s "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png" "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"; then
