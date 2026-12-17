@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Expo config plugins are loaded by Node as CommonJS, so require is the only form that resolves. */
 const { withSettingsGradle, withProjectBuildGradle } = require('expo/config-plugins');
 
 /**
