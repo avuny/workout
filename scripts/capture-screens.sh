@@ -23,6 +23,14 @@ MODE="${3:-set}"
 OUT_DIR="${OUT_DIR:-captures}"
 # Settle time after a deep link, in seconds. The test harness sets 0.
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# Waits that are not per-capture settles: the boot poll, the settle after a
+# locale change reboots the device, the settle after the night-mode switch, and
+# the scroll poll on a small device. They are knobs for the same reason the
+# settles are: the unit tests drive this script against a stub device and must
+# not spend real seconds waiting for a device that is not there (#154).
+POLL="${CAPTURE_POLL_SECONDS:-2}"
+MODE_SETTLE="${CAPTURE_MODE_SETTLE_SECONDS:-3}"
+REBOOT_SETTLE="${CAPTURE_REBOOT_SETTLE_SECONDS:-5}"
 # Settle after tapping a field and again after typing into it, in seconds. A
 # real device needs both: the keyboard animation moves the field, and a dump
 # taken mid-animation reads the old tree. The test harness sets 0.
@@ -66,7 +74,7 @@ for _ in $(seq 1 90); do
     booted=1
     break
   fi
-  sleep 2
+  sleep "$POLL"
 done
 if [ "$booted" -ne 1 ]; then
   echo "capture: sys.boot_completed never became 1 within 180s" >&2
@@ -83,9 +91,9 @@ if [ "$LOCALE" = "ar" ]; then
   adb wait-for-device
   for _ in $(seq 1 60); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-    sleep 2
+    sleep "$POLL"
   done
-  sleep 5
+  sleep "$REBOOT_SETTLE"
 fi
 
 if [ "$SCHEME" = "dark" ]; then
@@ -93,7 +101,7 @@ if [ "$SCHEME" = "dark" ]; then
 else
   adb shell cmd uimode night no
 fi
-sleep 3
+sleep "$MODE_SETTLE"
 
 mkdir -p "$OUT_DIR"
 
@@ -306,7 +314,7 @@ if [ "$MODE" = "small" ]; then
     fi
     echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
     adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep 2
+    sleep "$POLL"
   done
   if [ "$found" -ne 1 ]; then
     echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2

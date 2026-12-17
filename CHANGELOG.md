@@ -46,6 +46,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 - OTP code boxes no longer paint a grey first box on arrival (#140):
   the boxes have no pressable ancestor for the platform highlight to
   draw on, and the plain wrapper clips to the box radius.
+- Tab bar cut from five tabs to three (issue 153): Profile, Exercises, Workout.
+  History moved inside the Workout tab as the second segment of a segmented
+  control, and Measure came out of the bar. Both routes stay in the tree, so a
+  deep link to either still resolves; nothing in the app navigates to them any
+  more. The segment uses the existing kit control until the restyled
+  `SegmentedTabs` lands with auth restyle stage 2.
 - Brand tile contrast fixed (#145): the tint behind the brand mark
   deepened in light and lifted in dark, so the mark clears its tile
   in dark (2.13:1, was 1.32:1) and the tile keeps a quiet edge in
