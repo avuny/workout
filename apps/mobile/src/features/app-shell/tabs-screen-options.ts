@@ -26,5 +26,9 @@ export function tabsScreenOptions(theme: Theme) {
       backgroundColor: theme.color.background,
       borderTopColor: theme.color.border,
     },
+    // The header is a light band above the scenes on a dark device, which the
+    // gate's luminance check tolerates and a person does not. Same source.
+    headerStyle: { backgroundColor: theme.color.background },
+    headerTintColor: theme.color.foreground,
   };
 }
