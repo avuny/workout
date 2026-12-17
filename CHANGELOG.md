@@ -9,6 +9,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Changed
+- Onboarding screens held to the design standard: title, body and Skip
+  now read their type roles, Skip keeps a 44pt touch target while staying
+  a demoted text link, and the actions anchor to the bottom of the
+  screen instead of trailing the copy.
 - Sign Up screen rebuilt to the mockup from the design kit: hero band
   with "Create Your Account", Log In / Sign Up segments, labelled
   fields with icons, placeholders and a password reveal, a live

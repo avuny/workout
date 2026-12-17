@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.0 · 2026-12-12 |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-17 |
 | Owner | agent-011 |
 | Slice / epic | Slice 2 · epic #10 |
 | Current phase | 2a public route and mobile cache merged to `dev`; admin in review (PR #19) |
@@ -77,6 +77,16 @@ edit the spec to match code.
 | 2026-12-12 | T3 | `50affd1` | ETag stability had a doc comment and no guard: added two tests (unchanged set keeps its version across clock movement and across an edit to an unpublished slide; a published edit changes it) and proved the guard bites by folding `Date.now()` into the version payload - the stability test fails, then passes again on revert; `packages/slides` 15 tests | pass (fail-check on record) |
 
 | 2026-12-15 | T5 | `56608500` | v2 to v3 upgrade on real SQLite: a database seeded at v1+v2 (user row, no `cache_entries`) reopens, `applyLocalMigrations` applies v3..v7, the user row survives, `cache_entries` exists, and a cached payload written after the upgrade survives a close/reopen and is served from the cache with the network down | pass; fail-check on record (renaming v3's table fails both cache tests) |
+
+U6 design (issue #109): the three onboarding screens merged in PR #120
+(head `6be7d237`) as one component with three routes; illustrations are
+not in the repo, so the card renders the empty `--illustration` panel by
+design and that criterion stays blocked on Khaled's assets. Section 11
+audit by agent-020 (2026-12-17): one primary with Skip demoted, subtle
+kit depth, hierarchy present but typed as raw sizes — fixed to type
+roles with a 44pt Skip target and bottom-anchored actions in the same
+PR that records this row; exact-head captures en/ar light/dark are that
+PR's CI evidence.
 
 2a has no mobile device captures. Historical admin evidence above belongs to PR #19; its browser captures do not evidence the mobile carousel. See the [owner decision](https://github.com/avuny/workout/issues/18#issuecomment-7634908701).
 

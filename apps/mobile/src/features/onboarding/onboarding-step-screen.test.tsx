@@ -109,6 +109,21 @@ describe('the onboarding screens (issue 109)', () => {
     expect(screen.getByLabelText('Step 3 of 3, current')).toBeDefined();
   });
 
+  it('holds the section 11 hierarchy and a reachable Skip (issue 109 audit)', () => {
+    render(<OnboardingStepScreen {...COPY[1]} onBack={vi.fn()} onNext={vi.fn()} onSkip={vi.fn()} step={1} />);
+    // Title reads the onboardingTitle role (28/800, line height 34), not a
+    // raw size typed in the screen.
+    const title = screen.getByText('Train Your Way');
+    const titleStyle = JSON.parse(title.dataset.style as string);
+    expect(titleStyle.fontSize).toBe(28);
+    expect(titleStyle.fontWeight).toBe('800');
+    expect(titleStyle.lineHeight).toBe(34);
+    // Skip stays a demoted text link but keeps a 44pt touch target.
+    const skip = screen.getByTestId('onboarding-skip-1');
+    const skipStyle = JSON.parse(skip.dataset.style as string);
+    expect(skipStyle.minHeight).toBe(44);
+  });
+
   it('renders the illustration panel with no artwork in it', () => {
     // The assets are not in the repo and the brief says not to invent them, so
     // the card is the panel and nothing else. If someone drops a placeholder

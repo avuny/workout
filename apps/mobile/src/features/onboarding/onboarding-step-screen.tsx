@@ -5,6 +5,7 @@ import { useTopInsetPadding } from '../../ui/screen-inset';
 import { Text } from '../../ui/text';
 import { PrimaryButton } from '../../ui/kit';
 import { radius } from '../../ui/tokens';
+import { typeStyle } from '../../ui/type-scale';
 import { makeSwipeHandlers } from './swipe';
 
 /**
@@ -64,9 +65,21 @@ export function OnboardingStepScreen({
         testID={`onboarding-illustration-${step}`}
       />
       <View className="gap-3">
-        <Text className="text-center text-[28px] font-extrabold text-foreground">{title}</Text>
-        <Text className="text-center text-[15px] text-muted-foreground">{body}</Text>
+        {/* Spec section 11 point 5: hierarchy from the type roles, not raw
+            sizes typed in the screen - onboardingTitle is 28/800/34/-0.3 and
+            body is 15/400/22 (spec section 3), which the class strings
+            approximated without line height or tracking. */}
+        <Text className="text-center text-foreground" style={typeStyle('onboardingTitle')}>
+          {title}
+        </Text>
+        <Text className="text-center text-muted-foreground" style={typeStyle('body')}>
+          {body}
+        </Text>
       </View>
+      {/* Actions anchor to the bottom of the screen rather than trailing the
+          copy, so the primary sits where a thumb expects it on tall devices
+          and the three captures differ only in copy and dots. */}
+      <View className="flex-1" />
       <View className="flex-row items-center justify-center gap-2" testID="onboarding-dots">
         {STEPS.map((dot) => (
           <View
@@ -88,8 +101,22 @@ export function OnboardingStepScreen({
       </View>
       <View className="gap-3">
         <PrimaryButton title={ctaLabel} onPress={onNext} testID={`onboarding-next-${step}`} />
-        <Pressable accessibilityRole="button" onPress={onSkip} testID={`onboarding-skip-${step}`}>
-          <Text className="text-center text-[15px] text-muted-foreground underline">Skip</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onSkip}
+          style={({ pressed }) => ({
+            // Demoted to a text link (section 11 point 2), not demoted out
+            // of reach: a 44pt target around 15pt text.
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.6 : 1,
+          })}
+          testID={`onboarding-skip-${step}`}
+        >
+          <Text className="text-center text-muted-foreground underline" style={typeStyle('link')}>
+            Skip
+          </Text>
         </Pressable>
       </View>
     </View>
