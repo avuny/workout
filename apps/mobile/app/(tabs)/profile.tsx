@@ -4,23 +4,17 @@ import { Pressable, ScrollView, View } from 'react-native';
 import {
   expoSecureTokenStore,
   loadLocalSession,
-  profileSignOutAr,
-  profileSignOutEn,
   signOut,
   type LocalSession,
 } from '../../src/features/auth';
-import { useLocale } from '../../src/i18n';
+import { useLocale, useTranslation } from '../../src/i18n';
 import { expoOnboardingStore, resetOnboarding } from '../../src/features/onboarding';
 import { DestructiveButton, OutlineButton } from '../../src/ui/kit';
 import { KitIcon } from '../../src/ui/kit/icon';
 import { Text } from '../../src/ui/text';
 import { useTheme } from '../../src/ui/theme';
 import { typeStyle } from '../../src/ui/type-scale';
-import {
-  LinkedProvidersSection,
-  linkedProvidersAr,
-  linkedProvidersEn,
-} from '../../src/features/profile';
+import { LinkedProvidersSection } from '../../src/features/profile';
 
 /**
  * Profile tab. Sign-out is a two-step flow (#8 criterion 8): tapping
@@ -33,8 +27,47 @@ export default function ProfileScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { locale } = useLocale();
-  const copy = locale === 'ar' ? profileSignOutAr : profileSignOutEn;
-  const providersCopy = locale === 'ar' ? linkedProvidersAr : linkedProvidersEn;
+  const t = useTranslation();
+  // Profile copy resolves through the catalogue (#131); the Arabic
+  // entries are the strings that already shipped, carried across
+  // unchanged, and 'Show onboarding again' falls back to English
+  // visibly until Arabic copy is supplied.
+  const copy = {
+    title: t('profile.title'),
+    verifyEmail: t('profile.verifyEmail'),
+    hint: t('profile.hint'),
+    signOut: t('profile.signOut'),
+    confirmTitle: t('profile.confirmTitle'),
+    confirmBody: t('profile.confirmBody'),
+    confirmSavedAccount: t('profile.confirmSavedAccount'),
+    confirmYes: t('profile.confirmYes'),
+    confirmNo: t('profile.confirmNo'),
+    signingOut: t('profile.signingOut'),
+    error: t('profile.signOutError'),
+  };
+  const providersCopy = {
+    title: t('profile.providers.title'),
+    passwordMethod: t('profile.providers.passwordMethod'),
+    linkedAs: t('profile.providers.linkedAs'),
+    notLinked: t('profile.providers.notLinked'),
+    link: t('profile.providers.link'),
+    unlink: t('profile.providers.unlink'),
+    unlinkConfirmTitle: t('profile.providers.unlinkConfirmTitle'),
+    unlinkConfirmBody: t('profile.providers.unlinkConfirmBody'),
+    unlinkConfirmYes: t('profile.providers.unlinkConfirmYes'),
+    unlinkConfirmNo: t('profile.providers.unlinkConfirmNo'),
+    unlinking: t('profile.providers.unlinking'),
+    lastMethodHint: t('profile.providers.lastMethodHint'),
+    linkUnavailable: t('profile.providers.linkUnavailable'),
+    loading: t('profile.providers.loading'),
+    loadError: t('profile.providers.loadError'),
+    retry: t('profile.providers.retry'),
+    providers: {
+      google: t('profile.providers.google'),
+      facebook: t('profile.providers.facebook'),
+      apple: t('profile.providers.apple'),
+    },
+  };
   const [session, setSession] = useState<LocalSession | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -121,8 +154,9 @@ export default function ProfileScreen() {
       ) : null}
       {session ? <LinkedProvidersSection copy={providersCopy} token={token} /> : null}
       {/* The other half of F2 (issue 109): onboarding is shown once, and this is how
-          it is reachable again afterwards. The label is English in both locales
-          because the app has no translated copy yet - recorded on the U6 pull request. */}
+          it is reachable again afterwards. The label resolves through the
+          catalogue (#131) and falls back to English in Arabic until copy
+          is supplied - the fallback is asserted in catalogue.test.ts. */}
       <Pressable
         accessibilityRole="button"
         onPress={() => {
@@ -140,7 +174,7 @@ export default function ProfileScreen() {
         })}
       >
         <Text style={{ ...typeStyle('link'), color: theme.color.foreground, flex: 1 }}>
-          Show onboarding again
+          {t('profile.showOnboardingAgain')}
         </Text>
         <Text style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}>
           {locale === 'ar' ? '‹' : '›'}
