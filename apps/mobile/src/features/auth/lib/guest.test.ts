@@ -19,6 +19,24 @@ function memoryStore(): GuestStore & { value: string | null } {
 }
 
 describe('guest mode (#7)', () => {
+
+  it('starts a guest session on a platform with no crypto.randomUUID', async () => {
+    // Hermes on a release APK does not always carry `crypto.randomUUID`, and
+    // the guest action used to call it bare: the handler threw before it could
+    // navigate, so "Continue Without an Account" did nothing on a device while
+    // every test passed (issue 165). This is that platform, simulated.
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', { value: undefined, configurable: true });
+    try {
+      const store = memoryStore();
+      const session = await startGuestSession(store);
+      expect(session.guestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(store.value).toContain(session.guestId);
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'crypto', original);
+      else delete (globalThis as { crypto?: unknown }).crypto;
+    }
+  });
   it('starts a guest session locally and clears it again', async () => {
     const store = memoryStore();
     const session = await startGuestSession(store, new Date('2026-12-14T09:00:00.000Z'));

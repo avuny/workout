@@ -75,6 +75,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   behaviour change.
 
 ### Fixed
+- "Continue Without an Account" works on a release build (issue 165): the guest
+  action called `crypto.randomUUID()` bare, which Hermes does not always provide,
+  so the handler threw before it could navigate and the button did nothing at all
+  on a device while every test passed. It now uses the same guarded id helper the
+  rest of the auth code already had.
 - Live signup no longer 500s on the deployed backend: password hashing
   used 600,000 PBKDF2 iterations, above Cloudflare Workers' 100,000 cap,
   so the first production registration failed. Hashing now uses the
