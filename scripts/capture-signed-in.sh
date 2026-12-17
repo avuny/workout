@@ -50,16 +50,61 @@ echo "signed-in proof: opening the sign-in screen for ${LOCALE}/${SCHEME}"
 adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
 sleep "$SETTLE"
 
-tree="$(dump_tree)"
-guest="$(bounds_of "$tree" 'resource-id="[^"]*login-guest"')"
-if [ -z "$guest" ]; then
-  echo "signed-in proof: guest action not in the tree, dumping what was there" >&2
-  printf '%s' "$tree" | grep -o 'resource-id="[^"]*"' | head -20 >&2 || true
+# The guest action can be below the fold, and the tap has to be followed by a
+# wait for the app to establish the guest session: the first attempt on run
+# 50076214526 tapped it and then deep linked too early, landing back on sign-in.
+# So: tap, wait for the tab bar to appear, and if it does not, scroll and try
+# again, up to three times, with a screenshot of the failure on disk.
+screen_h="$(adb shell wm size < /dev/null | tr -d '\r' | sed -n 's/.*x\([0-9]*\).*/\1/p')"
+screen_h="${screen_h:-2400}"
+entered=0
+for attempt in 1 2 3 4 5; do
+  tree="$(dump_tree)"
+  guest="$(bounds_of "$tree" 'resource-id="[^"]*login-guest"')"
+  if [ -z "$guest" ]; then
+    guest="$(bounds_of "$tree" 'text="Continue Without an Account"')"
+  fi
+  if [ -z "$guest" ]; then
+    echo "signed-in proof: guest action not in the tree on attempt $attempt, scrolling" >&2
+    adb shell input swipe 540 1900 540 700 300 < /dev/null > /dev/null 2>&1 || true
+    sleep 2
+    continue
+  fi
+  # A node can be in the tree and off the screen: its bounds then point below
+  # the device, and a tap there does nothing at all. Scroll it into view first.
+  set -- $guest
+  if [ "$4" -ge "$(( screen_h - 80 ))" ] || [ "$2" -le 0 ]; then
+    echo "signed-in proof: guest action is off screen at y=$2..$4 of $screen_h, scrolling" >&2
+    adb shell input swipe 540 1900 540 700 300 < /dev/null > /dev/null 2>&1 || true
+    sleep 2
+    continue
+  fi
+  echo "signed-in proof: tapping the guest action (attempt $attempt)"
+  tap_bounds "$guest"
+  # Poll for the tab bar rather than trusting one fixed sleep: the session
+  # write and the redirect are both asynchronous.
+  for _ in 1 2 3 4 5 6; do
+    sleep 2
+    tree="$(dump_tree)"
+    if printf '%s' "$tree" | grep -q 'workout-segment'; then
+      entered=1
+      break
+    fi
+    if printf '%s' "$tree" | grep -qE 'text="(Workout|التمرين)"'; then
+      entered=1
+      break
+    fi
+  done
+  [ "$entered" -eq 1 ] && break
+  echo "signed-in proof: no tab bar yet after attempt $attempt" >&2
+done
+
+if [ "$entered" -ne 1 ]; then
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/signed-in-fail-${LOCALE}-${SCHEME}.png" || true
+  echo "signed-in proof FAILED: the guest path never reached the tabs" >&2
+  printf '%s' "$tree" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -40 >&2 || true
   exit 1
 fi
-echo "signed-in proof: tapping the guest action"
-tap_bounds "$guest"
-sleep "$SETTLE"
 
 # The tab group's guard accepts a guest, and this deep link lands on the Workout
 # tab whether the guest flow left us on Profile or onboarding.
@@ -68,8 +113,9 @@ sleep "$SETTLE"
 
 tree="$(dump_tree)"
 if ! printf '%s' "$tree" | grep -q 'workout-segment'; then
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/signed-in-fail-${LOCALE}-${SCHEME}.png" || true
   echo "signed-in proof FAILED: the Workout tab did not render its segment control" >&2
-  printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+  printf '%s' "$tree" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -40 >&2 || true
   exit 1
 fi
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png"
