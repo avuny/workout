@@ -53,10 +53,10 @@ export const lightPalette = {
   primaryForeground: '#0B2500', // 8.32 on primary
   primaryHover: '#78BA10', // DERIVED
   primaryText: '#53800E', // NEW - 4.50 on background, 4.71 on card
-  primaryTint: '#E9F3D8',
-  primaryTintForeground: '#0B2500', // NEW - 14.29 on primary-tint, 14.96 on tint-soft
+  primaryTint: '#D5E6B4', // CHANGED (#145) - brand mark #141613 13.70 on it, tile 1.27 on background (was 15.84 / 1.10)
+  primaryTintForeground: '#0B2500', // NEW - 12.36 on primary-tint, 14.96 on tint-soft
   primaryTintSoft: '#EEF8DF',
-  primaryBorder: '#739537', // CHANGED from #A8C96E (1.63) - 3.00 on primary-tint
+  primaryBorder: '#688A30', // CHANGED (#145, with the tint) - 3.00 on primary-tint
   destructive: '#C42B32', // 4.71 on destructive-tint, 5.37 on background
   destructiveForeground: '#FFFFFF', // DERIVED - no solid red fill exists in the design
   destructiveTint: '#F9E7E6',
@@ -73,7 +73,7 @@ export const lightPalette = {
   heroGlow: 'rgba(133,204,22,0.16)',
   sidebar: '#FFFFFF',
   sidebarForeground: '#151513',
-  sidebarPrimary: '#E9F3D8',
+  sidebarPrimary: '#D5E6B4', // mirrors primary-tint
   overlay: 'rgba(18,20,16,0.46)',
   skeleton: '#EEEFEA', // DERIVED
   skeletonSheen: '#F7F8F4', // DERIVED
@@ -100,10 +100,10 @@ export const darkPalette: Record<keyof typeof lightPalette, string> = {
   primaryForeground: '#0B1500', // DERIVED - 11.45 on primary
   primaryHover: '#A9EA38', // DERIVED
   primaryText: '#9ADE22', // DERIVED - 11.34 on background, 10.43 on card
-  primaryTint: '#253112', // DERIVED
-  primaryTintForeground: '#CFEA9E', // NEW - 10.42 on primary-tint, 11.64 on tint-soft
+  primaryTint: '#3D531E', // CHANGED (#145) - brand mark #141613 2.13 on it, tile 2.17 on background (was 1.32 / 1.35)
+  primaryTintForeground: '#CFEA9E', // NEW - 6.48 on primary-tint, 11.64 on tint-soft
   primaryTintSoft: '#1E2812', // DERIVED
-  primaryBorder: '#5D802B', // CHANGED - 3.01 on primary-tint
+  primaryBorder: '#7AA63B', // CHANGED (#145, with the tint) - 2.99 on primary-tint
   destructive: '#F2686D', // DERIVED - 5.19 on destructive-tint, 6.16 on background
   destructiveForeground: '#1A0B0C', // DERIVED
   destructiveTint: '#3A1A1C', // DERIVED
@@ -120,7 +120,7 @@ export const darkPalette: Record<keyof typeof lightPalette, string> = {
   heroGlow: 'rgba(154,222,34,0.14)', // DERIVED
   sidebar: '#16190F', // DERIVED
   sidebarForeground: '#F2F4EE', // DERIVED
-  sidebarPrimary: '#253112', // DERIVED
+  sidebarPrimary: '#3D531E', // mirrors primary-tint
   overlay: 'rgba(0,0,0,0.62)', // DERIVED
   skeleton: '#23271E', // DERIVED
   skeletonSheen: '#2B3025', // DERIVED

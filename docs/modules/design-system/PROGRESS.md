@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-16                                   |
+| Last updated  | 2026-12-17                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Spec landed, runtime files staged            |
@@ -105,3 +105,12 @@ Arabic typeface and whether digits stay Latin.
 - The 28 reference screenshots themselves. They are the owner's mockups, not
   exact-head evidence, so they do not belong in `docs/modules/<module>/captures/`
   and are not committed.
+
+Update (brand tile contrast, #145, agent-025): `primary-tint` deepened in
+light (`#D5E6B4`) and lifted in dark (`#3D531E`), with `primary-border` and
+`sidebar-primary` moving with it in all four copies (runtime tokens,
+global.css, spec tokens, theme.css). Brand mark `#141613` on the tile:
+13.70 light / 2.13 dark (was 15.84 / 1.32); tile on background: 1.27 / 2.17
+(was 1.10 / 1.35). Both pairs pinned in `theme-parity.test.ts`. Evidence is
+the exact-head CI and en/ar light/dark captures named in the PR, not this
+note.

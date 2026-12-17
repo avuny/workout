@@ -132,10 +132,10 @@ to replace a literal that had no role.
 | `--primary-foreground` | `#0b2500` | text and icons on primary |
 | `--primary-hover` | `#78ba10` | pressed primary |
 | `--primary-text` | `#53800e` | accent used as text: links, "34:18 - KG", the password helper - **NEW - accent as text measured 1.89:1** |
-| `--primary-tint` | `#e9f3d8` | selected chip, medallion, Default badge |
+| `--primary-tint` | `#d5e6b4` | selected chip, medallion, Default badge |
 | `--primary-tint-foreground` | `#0b2500` | text and icons on primary-tint and primary-tint-soft - **NEW - `primary-foreground` read 1.36:1 on the dark tint** |
 | `--primary-tint-soft` | `#eef8df` | completed set rows, success rows |
-| `--primary-border` | `#739537` | selected chip outline, outlined Start - **CHANGED from `#A8C96E` (1.63:1)** |
+| `--primary-border` | `#688a30` | selected chip outline, outlined Start - **CHANGED from `#A8C96E` (1.63:1)** |
 | `--destructive` | `#c42b32` | destructive text, icon and border |
 | `--destructive-foreground` | `#ffffff` | text on a solid red fill |
 | `--destructive-tint` | `#f9e7e6` | destructive button fill |
@@ -152,7 +152,7 @@ to replace a literal that had no role.
 | `--hero-glow` | `rgba(133, 204, 22, 0.16)` | radial glow behind the hero lockup |
 | `--sidebar` | `#ffffff` | admin sidebar |
 | `--sidebar-foreground` | `#151513` | admin sidebar text |
-| `--sidebar-primary` | `#e9f3d8` | admin active nav pill |
+| `--sidebar-primary` | `#d5e6b4` | admin active nav pill |
 | `--overlay` | `rgba(18, 20, 16, 0.46)` | scrim behind sheet and dialog |
 | `--skeleton` | `#eeefea` | loading placeholder |
 | `--skeleton-sheen` | `#f7f8f4` | loading sheen |
@@ -186,10 +186,10 @@ is DERIVED and marked in the file so he can correct it in one place.
 | `--primary-foreground` | `#0b1500` |
 | `--primary-hover` | `#a9ea38` |
 | `--primary-text` | `#9ade22` - **NEW - accent as text measured 1.89:1** |
-| `--primary-tint` | `#253112` |
+| `--primary-tint` | `#3d531e` |
 | `--primary-tint-foreground` | `#cfea9e` - **NEW - `primary-foreground` read 1.36:1 on the dark tint** |
 | `--primary-tint-soft` | `#1e2812` |
-| `--primary-border` | `#5d802b` - **CHANGED from `#A8C96E` (1.63:1)** |
+| `--primary-border` | `#7aa63b` - **CHANGED from `#A8C96E` (1.63:1)** |
 | `--destructive` | `#f2686d` |
 | `--destructive-foreground` | `#1a0b0c` |
 | `--destructive-tint` | `#3a1a1c` |
@@ -206,7 +206,7 @@ is DERIVED and marked in the file so he can correct it in one place.
 | `--hero-glow` | `rgba(154, 222, 34, 0.14)` |
 | `--sidebar` | `#16190f` |
 | `--sidebar-foreground` | `#f2f4ee` |
-| `--sidebar-primary` | `#253112` |
+| `--sidebar-primary` | `#3d531e` |
 | `--overlay` | `rgba(0, 0, 0, 0.62)` |
 | `--skeleton` | `#23271e` |
 | `--skeleton-sheen` | `#2b3025` |
@@ -227,7 +227,7 @@ the theme is listed; a pair not listed is not used as text anywhere in the spec.
 | `primary-foreground` on `primary` | text | 4.5 | 8.32 | 11.45 |
 | `primary-text` on `background` | text | 4.5 | 4.5 | 11.34 |
 | `primary-text` on `card` | text | 4.5 | 4.71 | 10.43 |
-| `primary-tint-foreground` on `primary-tint` | text | 4.5 | 14.29 | 10.42 |
+| `primary-tint-foreground` on `primary-tint` | text | 4.5 | 12.36 | 6.48 |
 | `primary-tint-foreground` on `primary-tint-soft` | text | 4.5 | 14.96 | 11.64 |
 | `success-foreground` on `success-tint` | text | 4.5 | 14.96 | 11.64 |
 | `destructive` on `destructive-tint` | text | 4.5 | 4.71 | 5.19 |
@@ -236,10 +236,12 @@ the theme is listed; a pair not listed is not used as text anywhere in the spec.
 | `warning-foreground` on `warning` | text | 4.5 | 4.61 | 8.37 |
 | `hero-foreground` on `hero` | text | 4.5 | 11.49 | 14.44 |
 | `ring` on `background` | non-text | 3.0 | 3.0 | 11.34 |
-| `primary-border` on `primary-tint` | non-text | 3.0 | 3.0 | 3.01 |
+| `primary-border` on `primary-tint` | non-text | 3.0 | 3.0 | 2.99 |
 | `input-border` on `background` | non-text | 3.0 | 3.0 | 3.01 |
 | `primary` on `background` | fill only, never text | - | 1.89 | 11.34 |
-| `primary-tint` on `card` | fill only | - | 1.15 | 1.24 |
+| `primary-tint` on `card` | fill only | - | 1.33 | 1.99 |
+| brand mark `#141613` on `primary-tint` | non-text (#145) | 2.0 | 13.70 | 2.13 |
+| `primary-tint` on `background` | fill edge (#145) | 1.25 | 1.27 | 2.17 |
 | `hero-muted-foreground` on `hero` | text | 4.5 | 6.83 (composited) | 7.77 (composited) |
 
 Three failures were found in the first version of this spec and are fixed here, not softened:

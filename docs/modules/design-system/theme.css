@@ -58,10 +58,10 @@
   --primary-foreground: #0b2500;    /* 8.32 on primary - never white */
   --primary-hover: #78ba10;         /* pressed (DERIVED) */
   --primary-text: #53800e;          /* CHANGED/NEW: accent used AS TEXT. 4.50 on background, 4.71 on card */
-  --primary-tint: #e9f3d8;          /* selected chip, medallion, Default badge */
+  --primary-tint: #d5e6b4;          /* selected chip, medallion, Default badge */
   --primary-tint-foreground: #0b2500; /* NEW: 14.29 on primary-tint, 14.96 on tint-soft */
   --primary-tint-soft: #eef8df;     /* completed set rows, success rows */
-  --primary-border: #739537;        /* CHANGED from #a8c96e (1.63). 3.00 on primary-tint */
+  --primary-border: #688a30;        /* CHANGED from #a8c96e (1.63). 3.00 on primary-tint */
 
   /* semantic */
   --destructive: #c42b32;           /* 4.71 on destructive-tint, 5.37 on background */
@@ -84,7 +84,7 @@
   /* admin shell */
   --sidebar: #ffffff;
   --sidebar-foreground: #151513;
-  --sidebar-primary: #e9f3d8;       /* active nav pill */
+  --sidebar-primary: #d5e6b4;       /* active nav pill */
 
   /* effects */
   --overlay: rgba(18, 20, 16, 0.46); /* sampled flat #898987 over #fafaf8 */
@@ -129,10 +129,10 @@
   --primary-foreground: #0b1500;    /* DERIVED - 11.45 on primary */
   --primary-hover: #a9ea38;         /* DERIVED */
   --primary-text: #9ade22;          /* DERIVED - 11.34 on background, 10.43 on card */
-  --primary-tint: #253112;          /* DERIVED */
+  --primary-tint: #3d531e;          /* DERIVED */
   --primary-tint-foreground: #cfea9e; /* NEW - 10.42 on primary-tint, 11.64 on tint-soft */
   --primary-tint-soft: #1e2812;     /* DERIVED */
-  --primary-border: #5d802b;        /* CHANGED/NEW - 3.01 on primary-tint */
+  --primary-border: #7aa63b;        /* CHANGED/NEW - 3.01 on primary-tint */
 
   --destructive: #f2686d;           /* DERIVED - 5.19 on destructive-tint, 6.16 on background */
   --destructive-foreground: #1a0b0c;/* DERIVED */
@@ -152,7 +152,7 @@
 
   --sidebar: #16190f;               /* DERIVED */
   --sidebar-foreground: #f2f4ee;    /* DERIVED */
-  --sidebar-primary: #253112;       /* DERIVED */
+  --sidebar-primary: #3d531e;       /* DERIVED */
 
   --overlay: rgba(0, 0, 0, 0.62);   /* DERIVED */
   --shadow-color: 0 0 0;            /* DERIVED */
