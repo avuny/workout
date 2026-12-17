@@ -3,6 +3,7 @@ import type {
   WorkoutTemplateExercise,
   WorkoutTemplateSet,
 } from '../types';
+import { EXAMPLE_TEMPLATES } from './example-seed';
 import {
   assertTombstoneHierarchy,
   assertUniqueChildIds,
@@ -405,6 +406,61 @@ export function createSqliteWorkoutTemplateRepository(
           [deletedAt, deletedAt, id],
         );
       });
+    },
+
+    async ensureExamplesSeeded(now) {
+      let inserted = 0;
+      await db.withTransactionAsync(async () => {
+        for (const template of EXAMPLE_TEMPLATES) {
+          const existing = await db.getFirstAsync<{ id: string }>(
+            'SELECT id FROM workout_templates WHERE id = ?',
+            [template.id],
+          );
+          // A row with this id already exists: it is ours and already seeded,
+          // or it was tombstoned by the user. Either way nothing is written.
+          if (existing) continue;
+          await db.runAsync(
+            `INSERT INTO workout_templates (id, owner_user_id, is_example, title, notes, created_at, updated_at, deleted_at)
+             VALUES (?, NULL, 1, ?, ?, ?, ?, NULL)`,
+            [template.id, template.title, template.notes, now, now],
+          );
+          for (const exercise of template.exercises) {
+            await db.runAsync(
+              `INSERT INTO workout_template_exercises (id, template_id, exercise_id, position, rest_seconds, notes, created_at, updated_at, deleted_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+              [
+                exercise.id,
+                template.id,
+                exercise.exerciseId,
+                exercise.position,
+                exercise.restSeconds,
+                exercise.notes,
+                now,
+                now,
+              ],
+            );
+            for (const set of exercise.sets) {
+              await db.runAsync(
+                `INSERT INTO workout_template_sets (id, template_exercise_id, position, weight_kg, reps, duration_seconds, distance_meters, created_at, updated_at, deleted_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+                [
+                  set.id,
+                  exercise.id,
+                  set.position,
+                  set.weightKg,
+                  set.reps,
+                  set.durationSeconds,
+                  set.distanceMeters,
+                  now,
+                  now,
+                ],
+              );
+            }
+          }
+          inserted += 1;
+        }
+      });
+      return inserted;
     },
 
     async count(ownerUserId) {

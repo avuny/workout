@@ -85,6 +85,13 @@ export interface WorkoutTemplateRepository {
     deletedAt: string,
   ): Promise<void>;
   count(ownerUserId: string | null): Promise<number>;
+  /**
+   * Inserts the shipped example templates (#158) if they are not already
+   * there, and returns how many templates it inserted. Idempotent: the rows
+   * carry deterministic ids and an existing id is left untouched, so a second
+   * launch writes nothing and never overwrites an edit.
+   */
+  ensureExamplesSeeded(now: string): Promise<number>;
 }
 
 export function createInMemoryWorkoutTemplateRepository(
@@ -234,6 +241,12 @@ export function createInMemoryWorkoutTemplateRepository(
         })),
       });
     },
+    async ensureExamplesSeeded() {
+      // The in-memory repository is a test double with hand-built rows; the
+      // shipped examples are the SQLite store's, so there is nothing to seed.
+      return 0;
+    },
+
     async count(ownerUserId) {
       // Examples never count toward the max-templates limit.
       return listWorkoutTemplates([...rows.values()], ownerUserId).filter(
