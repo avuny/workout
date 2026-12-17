@@ -1,4 +1,5 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../../ui/text';
 import { formatDuration, formatWeight } from '../../workouts';
 import type { HistoryEntry } from '../lib/history';
 import type { WeightUnit } from '../../workouts';

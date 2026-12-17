@@ -2,10 +2,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
+    TextInput,
   View,
 } from 'react-native';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
 import { setFieldsForExerciseType, type SetField } from '../lib/set-inputs';
 import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
 import { displayWeight, formatDuration } from '../lib/units';
@@ -91,6 +92,10 @@ function hintValue(
  * persisted timestamps plus the `now` prop.
  */
 export function WorkoutView(props: WorkoutViewProps) {
+  // The input's own text colour comes from the theme, like every other
+  // colour on this screen: a TextInput with no colour paints platform black
+  // whatever the scheme (issue 178).
+  const theme = useTheme();
   const { copy, detail } = props;
   if (props.loading) {
     return (
@@ -200,6 +205,8 @@ export function WorkoutView(props: WorkoutViewProps) {
                     <View key={field} style={styles.field}>
                       <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
                       <TextInput
+                      style={{ color: theme.color.foreground }}
+                      placeholderTextColor={theme.color.subtleForeground}
                         accessibilityLabel={`${entry.exercise.name} set ${setIndex + 1} ${fieldLabel(copy, field, props.weightUnit)}`}
                         keyboardType="decimal-pad"
                         onChangeText={(input) =>

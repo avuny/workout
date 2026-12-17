@@ -265,6 +265,44 @@ function headerBands(image) {
   return bands;
 }
 
+/**
+ * Content contrast, which neither the mean nor the light/dark comparison can
+ * see. At f717e12 the workout screen's text was black on a dark surface in dark
+ * mode - luminance 0 on 19, a ratio of essentially one to one - and every check
+ * above passed it: the frame was dark, the pair differed, and a person could not
+ * read the screen.
+ *
+ * The content region is everything between the header zone and the tab bar. The
+ * spread between its darkest and brightest parts is what "there is something
+ * readable here" means; a screen that paints its text in the surface colour has
+ * no spread at all. Measured on both legs, because unreadable is unreadable in
+ * either scheme.
+ */
+const CONTENT_TOP = 0.2;
+const CONTENT_BOTTOM = 0.88;
+const CONTENT_CONTRAST_FLOOR = 40;
+
+/** The 1st and 99th percentile luminance of the content region. */
+function contentContrast(image) {
+  const from = Math.floor(image.height * CONTENT_TOP);
+  const to = Math.floor(image.height * CONTENT_BOTTOM);
+  const values = [];
+  for (let y = from; y < to; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const at = (y * image.width + x) * image.channels;
+      values.push(0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2]);
+    }
+  }
+  if (!values.length) return null;
+  values.sort((a, b) => a - b);
+  // The extremes, not the quartiles: a screen's text is a fraction of a
+  // percent of its pixels, and a 1st/99th percentile pair reports "uniform" for
+  // a screen that plainly has words on it.
+  const low = values[Math.floor(values.length * 0.001)];
+  const high = values[Math.floor(values.length * 0.999)];
+  return { low, high, spread: high - low };
+}
+
 if (listScreens) {
   for (const screen of manifest.screens) {
     if (allowAuth && screen.requiresAuth) continue;
@@ -407,6 +445,16 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
           `${screen} ${locale}: the header stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, a drop of ${(lightBand.luminance - darkBand.luminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the top of the screen ignores the device scheme while the rest follows it`,
         );
         break;
+      }
+    }
+    // And the content itself, in both legs: text painted in the surface colour
+    // is unreadable whatever the scheme, and no check above sees it.
+    for (const [schemeName, image] of [['light', light], ['dark', dark]]) {
+      const contrast = contentContrast(image);
+      if (contrast && contrast.spread < CONTENT_CONTRAST_FLOOR) {
+        schemeFailed.push(
+          `${screen} ${locale} (${schemeName}): nothing in the content region contrasts with the surface (luminance ${contrast.low.toFixed(1)} to ${contrast.high.toFixed(1)}, a spread of ${contrast.spread.toFixed(1)} < ${CONTENT_CONTRAST_FLOOR}) - the text is painted in the surface colour`,
+        );
       }
     }
   }

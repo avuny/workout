@@ -2,10 +2,11 @@ import {
   FlatList,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
+    TextInput,
   View,
 } from 'react-native';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
 import type { Exercise } from '../types';
 import type { ExercisePickerCopy } from '@avuny/workout-contracts';
 
@@ -33,6 +34,10 @@ function label(value: string): string {
  * rows; this view reads and fetches nothing.
  */
 export function ExercisePickerView(props: ExercisePickerViewProps) {
+  // The input's own text colour comes from the theme, like every other
+  // colour on this screen: a TextInput with no colour paints platform black
+  // whatever the scheme (issue 178).
+  const theme = useTheme();
   const { copy } = props;
   const query = props.query.trim().toLowerCase();
   const visible = props.exercises.filter(
@@ -49,6 +54,8 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
         </Pressable>
       </View>
       <TextInput
+      style={{ color: theme.color.foreground }}
+      placeholderTextColor={theme.color.subtleForeground}
         accessibilityLabel={copy.searchPlaceholder}
         autoCapitalize="none"
         onChangeText={props.onQueryChange}
