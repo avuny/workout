@@ -193,7 +193,7 @@ guest_step() {
     return 0
   fi
   if printf '%s' "$2" | grep -q 'onboarding-'; then
-    echo "guest persistence: $1 -> onboarding (session kept, onboarding not yet completed)"
+    echo "guest persistence: $1 -> onboarding (session not yet proven)"
     return 0
   fi
   if printf '%s' "$2" | grep -q 'login-guest'; then
@@ -201,9 +201,13 @@ guest_step() {
     printf '%s' "$2" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -20 >&2 || true
     return 1
   fi
-  echo "guest persistence: $1 -> neither tabs, onboarding nor sign-in" >&2
+  # A screen this function does not recognise proves nothing about the session,
+  # so it fails the leg. Returning success here made the harness unable to fail
+  # for every screen in the manifest: an error screen or a blank build would
+  # have been recorded as fine (agent-002, 7817480296).
+  echo "guest persistence FAILED: $1 -> an unrecognised screen, so this step proves nothing" >&2
   printf '%s' "$2" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -20 >&2 || true
-  return 0
+  return 1
 }
 
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-1-entered-${LOCALE}-${SCHEME}.png"
