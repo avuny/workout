@@ -33,6 +33,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   terms.)
 
 ### Changed
+- Verify Email fits a small phone (#142): while the keyboard is open on a
+  short device the header compacts (brand tile drops, gaps tighten, column
+  top-aligns) so the code boxes and the primary sit in one frame above the
+  keyboard, and the full composition returns when it closes. The OTP row
+  also shrinks its boxes to a narrow container instead of clipping the
+  first box off a 320pt screen; tall devices keep 48pt boxes.
 - Onboarding screens held to the design standard: title, body and Skip
   now read their type roles, Skip keeps a 44pt touch target while staying
   a demoted text link clear of the navigation bar, and the actions

@@ -8,6 +8,10 @@ import { typeStyle } from '../type-scale';
 /**
  * Six-box OTP field (spec §6): 48x56 boxes, radius 12, `--muted` fill, the
  * focused box carrying a 1.5pt `--primary` border, the digit at 24/700.
+ * On a narrow screen the boxes shrink to the row's container instead of
+ * clipping: six 48pt boxes plus five 8pt gaps are 328pt, wider than a
+ * 320pt phone before its padding, so the first box ran off the edge
+ * (issue 142). Height, gap and digit stay; only the width gives.
  *
  * One input per box rather than one field of six characters: the spec draws
  * boxes, a screen reader needs one labelled control per box, and per-box
@@ -35,6 +39,9 @@ export function OtpField({
   const theme = useTheme();
   const refs = useRef<Array<TextInput | null>>([]);
   const [focused, setFocused] = useState<number | null>(null);
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  const boxWidth =
+    rowWidth === null ? 48 : Math.max(32, Math.min(48, Math.floor((rowWidth - 8 * (length - 1)) / length)));
   const digits = Array.from({ length }, (_, i) => value[i] ?? '');
 
   function commit(next: string[]) {
@@ -66,7 +73,12 @@ export function OtpField({
   }
 
   return (
-    <View accessibilityRole="none" testID={testID} style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+    <View
+      accessibilityRole="none"
+      testID={testID}
+      onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
+      style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', alignSelf: 'stretch' }}
+    >
       {digits.map((digit, index) => (
         // No pressable ancestor (issue 140). Measured on the empty Verify
         // captures: box one, the box the platform focuses on arrival, paints
@@ -102,7 +114,7 @@ export function OtpField({
               }
             }}
             style={{
-              width: 48,
+              width: boxWidth,
               height: 56,
               borderRadius: theme.radius.md,
               backgroundColor: theme.color.muted,
