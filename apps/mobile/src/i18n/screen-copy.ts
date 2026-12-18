@@ -297,6 +297,8 @@ export interface ExercisesScreenCopy {
     enumLabels: Record<string, string>;
   };
   loadError: string;
+  /** Shown in the form when the local write fails (#225). */
+  saveError: string;
   upgrade: { title: string; body: (cap: number) => string };
 }
 
@@ -378,6 +380,7 @@ export function exercisesCopy(t: Translator): ExercisesScreenCopy {
       enumLabels,
     },
     loadError: t('exercises.loadError'),
+    saveError: t('exercises.saveError'),
     upgrade: {
       title: t('exercises.upgrade.title'),
       body: (cap) => t('exercises.upgrade.body', { cap }),

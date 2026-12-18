@@ -244,6 +244,7 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'exercises.loading': 'جارٍ تحميل التمارين…',
   'exercises.custom': 'مخصص',
   'exercises.loadError': 'تعذّر تحميل التمارين من هذا الجهاز.',
+  'exercises.saveError': 'تعذّر حفظ التمرين على هذا الجهاز.',
   'exercises.upgrade.title': 'تم بلوغ حد التمارين المخصصة',
   'exercises.upgrade.body':
     'تسمح خطتك بـ {cap} تمارين مخصصة. قم بالترقية لإنشاء المزيد. تمارينك المخصصة الحالية تبقى متاحة.',

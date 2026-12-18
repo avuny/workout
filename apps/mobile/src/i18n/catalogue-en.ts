@@ -406,6 +406,7 @@ export const en = {
   'exercises.custom': 'Custom',
   'exercises.create': 'New custom exercise',
   'exercises.loadError': 'Exercises could not be loaded from this device.',
+  'exercises.saveError': 'Exercise could not be saved on this device.',
   'exercises.detail.back': 'Back to exercises',
   'exercises.detail.noImage': 'No image available offline',
   'exercises.form.namePlaceholder': 'Name',
