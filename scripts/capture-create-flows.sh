@@ -176,6 +176,55 @@ select_chip() {
   dump | grep -o 'text="[^"]*"' | head -40 >&2 || true
   return 1
 }
+# Type into the EditText identified by its own label, not by index. The picker
+# overlays the editor, and the editor's title field is still EditText #0 in the
+# tree - on run 50403792101 "Barbell" was appended to the workout title for
+# exactly that reason.
+type_into_labelled_edit() {
+  text="$1"; shift
+  escaped="${text// /%s}"
+  for _ in $(seq 1 10); do
+    tree="$(dump)"
+    b=""
+    for label in "$@"; do
+      b="$(printf '%s' "$tree" | tr '<' '\n' \
+        | grep -F "text=\"$label\"" \
+        | grep -F 'class="android.widget.EditText"' \
+        | head -1 \
+        | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
+      [ -n "$b" ] && break
+    done
+    if [ -n "$b" ]; then
+      tap_center "$b"; sleep 1
+      adb shell input text "$escaped" < /dev/null > /dev/null
+      sleep 1
+      adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+      sleep 2
+      return 0
+    fi
+    sleep 2
+  done
+  echo "capture-create-flows: no EditText labelled '$*' on screen" >&2
+  return 1
+}
+# The tap that follows the keyboard closing is consumed by the blur, so a tap
+# on "Add exercise" can land and do nothing. Verify the picker is actually
+# there before typing into it.
+open_picker() {
+  for attempt in 1 2 3; do
+    tap_text "Add exercise (attempt $attempt)" "Add exercise" "إضافة تمرين" || return 1
+    sleep 2
+    tree="$(dump)"
+    if printf '%s' "$tree" | grep -q 'Search exercises' || printf '%s' "$tree" | grep -q 'Barbell Squat'; then
+      echo "the exercise picker is open"
+      return 0
+    fi
+    echo "capture-create-flows: Add exercise did not open the picker (attempt $attempt)" >&2
+    sleep 2
+  done
+  echo "capture-create-flows: the exercise picker never opened" >&2
+  return 1
+}
 # Log-only, so it cannot gate on a guess: does the tree say Save is enabled once
 # every required field is filled? If a filled form still reports no, the defect
 # is in the app and the log says so rather than leaving the next reader to work
@@ -242,13 +291,11 @@ if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; t
   sleep "$SETTLE"
   shoot "create-workout-form"
   if type_into_edit 0 "$WORKOUT_NAME"; then
-    if tap_text "Add exercise" "Add exercise" "إضافة تمرين"; then
-      sleep "$SETTLE"
+    if open_picker; then
       # The picker is virtualised and a custom row now sits at the top of it, so
       # scrolling for "Barbell Squat" ran out of swipes on run 50396527916.
-      # Filter to it instead: the picker's search field is the only EditText on
-      # that screen.
-      type_into_edit 0 "Barbell" || true
+      # Filter to it instead, through the field that says it is the search box.
+      type_into_labelled_edit "Barbell" "Search exercises" "ابحث عن التمارين" || true
       sleep "$SETTLE"
       if tap_text_in_list "an exercise row" "Barbell Squat"; then
         sleep "$SETTLE"
