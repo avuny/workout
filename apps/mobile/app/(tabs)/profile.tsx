@@ -8,6 +8,7 @@ import {
   type LocalSession,
 } from '../../src/features/auth';
 import { useLocale, useTranslation } from '../../src/i18n';
+import { authErrorMessage } from '../../src/i18n/screen-copy';
 import { expoOnboardingStore, resetOnboarding } from '../../src/features/onboarding';
 import { DestructiveButton, OutlineButton } from '../../src/ui/kit';
 import { KitIcon } from '../../src/ui/kit/icon';
@@ -62,6 +63,8 @@ export default function ProfileScreen() {
     loading: t('profile.providers.loading'),
     loadError: t('profile.providers.loadError'),
     retry: t('profile.providers.retry'),
+    errorMessage: (result: { code: string; message: string }) =>
+      authErrorMessage(t, result),
     providers: {
       google: t('profile.providers.google'),
       facebook: t('profile.providers.facebook'),

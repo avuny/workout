@@ -132,6 +132,59 @@ export const en = {
   'auth.verify.verified': 'Email verified.',
   'auth.verify.resendCountdown': 'Resend Code ({countdown})',
 
+  // Auth error copy (#131): the code-keyed entries are the contracts
+  // `authErrorMessages` English carried across unchanged, so a raw
+  // server or client English message never reaches an Arabic-locale
+  // user. The client-only failures below them (network, malformed
+  // response, field validation) have no shipped Arabic yet and fall
+  // back to English visibly until copy is supplied.
+  'auth.errors.validation':
+    'Check the email, username and password and try again.',
+  'auth.errors.emailAlreadyRegistered':
+    'An account with this email already exists. Try signing in instead.',
+  'auth.errors.usernameAlreadyTaken':
+    'That username is already taken. Choose another.',
+  'auth.errors.invalidCredentials':
+    'Email, username or password is incorrect.',
+  'auth.errors.rateLimited': 'Too many attempts. Try again later.',
+  'auth.errors.unauthorized': 'Sign in to continue.',
+  'auth.errors.forbidden': 'You do not have permission to do that.',
+  'auth.errors.otpInvalid': 'The code is incorrect. Please try again.',
+  'auth.errors.otpExpired':
+    'This code has expired. Please request a new one.',
+  'auth.errors.otpAttemptsExceeded':
+    'Too many incorrect attempts. The code is no longer valid.',
+  'auth.errors.otpResendTooSoon': 'Please wait before requesting a new code.',
+  'auth.errors.otpRateLimited':
+    'Too many codes requested. Please try again later.',
+  'auth.errors.identityAlreadyLinked':
+    'That provider account is already linked to an account.',
+  'auth.errors.identityNotLinked':
+    'That provider is not linked to your account.',
+  'auth.errors.unlinkLastMethod':
+    'You cannot unlink your last remaining sign-in method. Add another way to sign in first.',
+  'auth.errors.providerNotConfigured': 'That provider is not available yet.',
+  'auth.errors.providerTokenInvalid':
+    'That provider sign-in could not be verified. Please try again.',
+  'auth.errors.providerEmailUnverified':
+    'That provider account does not have a verified email, so it cannot be linked.',
+  'auth.errors.network':
+    'Could not reach the server. Check your connection and try again.',
+  'auth.errors.networkLocal':
+    'Could not reach the server. You can keep using the app locally and retry later.',
+  'auth.errors.requestFailed': 'Request failed. Try again.',
+  'auth.errors.unexpectedResponse': 'Unexpected server response.',
+  'auth.errors.validationEmail': 'Enter a valid email address.',
+  'auth.errors.validationUsername':
+    'Username must be 3-30 letters, numbers or underscores.',
+  'auth.errors.validationPasswordShort':
+    'Password must be at least 8 characters.',
+  'auth.errors.validationPasswordLong':
+    'Password must be at most 128 characters.',
+  'auth.errors.validationCode': 'Enter the 6-digit code.',
+  'auth.errors.validationCodeAndPassword':
+    'Enter the 6-digit code and a new password.',
+
   'profile.title': 'Profile',
   'profile.verifyEmail': 'Verify email',
   'profile.hint': 'Signing out keeps your local data on this device.',

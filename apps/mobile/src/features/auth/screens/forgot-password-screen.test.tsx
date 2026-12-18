@@ -281,6 +281,27 @@ describe('forgot-password screen (#107)', () => {
     expect(screen.getByLabelText('Digit 1 of 6')).toBeTruthy();
   });
 
+  it('shows a rate-limited request in Arabic, not the raw English message (#131)', async () => {
+    h.locale = 'ar';
+    h.requestPasswordReset.mockResolvedValue({
+      ok: false,
+      code: 'OTP_RATE_LIMITED',
+      message: 'Too many codes requested. Please try again later.',
+    });
+    render(<ForgotPasswordScreen />);
+    fireEvent.change(screen.getByLabelText('Email or Username'), {
+      target: { value: 'a@b.co' },
+    });
+    fireEvent.click(screen.getByText('Send Reset Code'));
+
+    expect(
+      await screen.findByText('طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Too many codes requested. Please try again later.'),
+    ).toBeNull();
+  });
+
   it('mismatched confirm password never reaches the server', async () => {
     await toCodeState();
     fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '123456' } });

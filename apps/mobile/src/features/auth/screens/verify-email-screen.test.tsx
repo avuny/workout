@@ -320,7 +320,9 @@ describe('verify-email screen (#108)', () => {
     fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '482915' } });
     fireEvent.click(screen.getByTestId('verify-submit'));
 
-    expect(await screen.findByText('That code is not right.')).toBeTruthy();
+    expect(
+      await screen.findByText('The code is incorrect. Please try again.'),
+    ).toBeTruthy();
     '482915'.split('').forEach((digit, index) => {
       expect((screen.getByLabelText(`Digit ${index + 1} of 6`) as HTMLInputElement).value).toBe(
         digit,
@@ -352,7 +354,7 @@ describe('verify-email screen (#108)', () => {
     fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '482915' } });
     fireEvent.click(screen.getByTestId('verify-submit'));
 
-    expect(await screen.findByText(/That code has expired/)).toBeTruthy();
+    expect(await screen.findByText(/This code has expired/)).toBeTruthy();
     expect((screen.getByLabelText('Digit 1 of 6') as HTMLInputElement).value).toBe('4');
     expect((screen.getByLabelText('Digit 6 of 6') as HTMLInputElement).value).toBe('5');
     expect((screen.getByTestId('verify-continue') as HTMLButtonElement).disabled).toBe(true);

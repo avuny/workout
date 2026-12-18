@@ -12,6 +12,7 @@ import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { claimPendingGuestData } from '../api/claim';
 import { loadGuestOwnedRows, ownClaimedRows } from '../lib/guest-rows';
 import { rememberAccount } from '../lib/saved-accounts';
+import { authErrorMessage } from '../../../i18n/screen-copy';
 import { useTranslation } from '../../../i18n/use-translation';
 
 type Mode = 'login' | 'signup';
@@ -70,11 +71,11 @@ export default function SignUpScreen() {
     if (!result.ok) {
       setBusy(false);
       if (result.code === 'EMAIL_ALREADY_REGISTERED') {
-        setFieldErrors({ email: result.message });
+        setFieldErrors({ email: authErrorMessage(t, result) });
       } else if (result.code === 'USERNAME_ALREADY_TAKEN') {
-        setFieldErrors({ username: result.message });
+        setFieldErrors({ username: authErrorMessage(t, result) });
       } else {
-        setError(result.message);
+        setError(authErrorMessage(t, result));
       }
       return;
     }

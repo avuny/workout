@@ -11,6 +11,7 @@ import type {
   WorkoutTemplateUpdatePromptCopy,
 } from '@avuny/workout-contracts';
 
+import type { MessageKey } from './catalogue-en';
 import type { Translator } from './translate';
 
 /**
@@ -360,4 +361,77 @@ export function exercisesCopy(t: Translator): ExercisesScreenCopy {
       body: (cap) => t('exercises.upgrade.body', { cap }),
     },
   };
+}
+
+/**
+ * Auth failure copy (#131). The api layer returns a stable code plus an
+ * English message; screens used to render that message verbatim, so an
+ * Arabic-locale user read English on every auth failure (the client
+ * sends no Accept-Language, so the server message is English too).
+ * The code selects the catalogue entry — the contracts
+ * `authErrorMessages` copy carried across in both languages — and the
+ * message is only consulted to tell apart the client-only failures
+ * that share a code (the two network wordings, the field-validation
+ * strings, a malformed response). An unrecognised code or message
+ * resolves to the generic request-failed entry, never to the raw
+ * English. Log In still renders its own message; its owner can adopt
+ * this helper, and `auth.errors.invalidCredentials` waits for it.
+ */
+type AuthErrorKey =
+  | Extract<MessageKey, `auth.errors.${string}`>
+  | 'auth.forgot.enterEmailOrUsername';
+
+const AUTH_ERROR_KEYS: Record<string, AuthErrorKey> = {
+  VALIDATION: 'auth.errors.validation',
+  EMAIL_ALREADY_REGISTERED: 'auth.errors.emailAlreadyRegistered',
+  USERNAME_ALREADY_TAKEN: 'auth.errors.usernameAlreadyTaken',
+  INVALID_CREDENTIALS: 'auth.errors.invalidCredentials',
+  RATE_LIMITED: 'auth.errors.rateLimited',
+  UNAUTHORIZED: 'auth.errors.unauthorized',
+  FORBIDDEN: 'auth.errors.forbidden',
+  OTP_INVALID: 'auth.errors.otpInvalid',
+  OTP_EXPIRED: 'auth.errors.otpExpired',
+  OTP_ATTEMPTS_EXCEEDED: 'auth.errors.otpAttemptsExceeded',
+  OTP_RESEND_TOO_SOON: 'auth.errors.otpResendTooSoon',
+  OTP_RATE_LIMITED: 'auth.errors.otpRateLimited',
+  IDENTITY_ALREADY_LINKED: 'auth.errors.identityAlreadyLinked',
+  IDENTITY_NOT_LINKED: 'auth.errors.identityNotLinked',
+  UNLINK_LAST_METHOD: 'auth.errors.unlinkLastMethod',
+  PROVIDER_NOT_CONFIGURED: 'auth.errors.providerNotConfigured',
+  PROVIDER_TOKEN_INVALID: 'auth.errors.providerTokenInvalid',
+  PROVIDER_EMAIL_UNVERIFIED: 'auth.errors.providerEmailUnverified',
+  NETWORK: 'auth.errors.network',
+  UNKNOWN: 'auth.errors.requestFailed',
+};
+
+const AUTH_ERROR_MESSAGE_KEYS: Record<string, AuthErrorKey> = {
+  'Could not reach the server. You can keep using the app locally and retry later.':
+    'auth.errors.networkLocal',
+  'Unexpected server response.': 'auth.errors.unexpectedResponse',
+  'Enter your email or username.': 'auth.forgot.enterEmailOrUsername',
+  'Enter a valid email address.': 'auth.errors.validationEmail',
+  'Username must be 3-30 letters, numbers or underscores.':
+    'auth.errors.validationUsername',
+  'Password must be at least 8 characters.':
+    'auth.errors.validationPasswordShort',
+  'Password must be at most 128 characters.':
+    'auth.errors.validationPasswordLong',
+  'Enter the 6-digit code.': 'auth.errors.validationCode',
+  'Enter the 6-digit code and a new password.':
+    'auth.errors.validationCodeAndPassword',
+};
+
+export function authErrorMessage(
+  t: Translator,
+  result: { code: string; message: string },
+): string {
+  const byMessage =
+    result.code === 'NETWORK' ||
+    result.code === 'UNKNOWN' ||
+    result.code === 'VALIDATION'
+      ? AUTH_ERROR_MESSAGE_KEYS[result.message]
+      : undefined;
+  return t(
+    byMessage ?? AUTH_ERROR_KEYS[result.code] ?? 'auth.errors.requestFailed',
+  );
 }
