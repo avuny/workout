@@ -247,6 +247,8 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'exercises.upgrade.title': 'تم بلوغ حد التمارين المخصصة',
   'exercises.upgrade.body':
     'تسمح خطتك بـ {cap} تمارين مخصصة. قم بالترقية لإنشاء المزيد. تمارينك المخصصة الحالية تبقى متاحة.',
+  'templates.editor.exerciseFallback': 'تمرين',
+  'templates.defaultTitle': 'قالب تمرين',
   'templates.exerciseCount': { other: '{count} تمرين' },
   'templates.setCount': { other: '{count} مجموعة' },
 };

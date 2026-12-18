@@ -80,8 +80,13 @@ describe('screen copy from the catalogue (#131)', () => {
       ['ar', workoutTemplatesAr],
     ] as const) {
       const copy = templatesCopy(createTranslator(locale));
-      const { exerciseCount, setCount, exerciseFallback: listFallback, ...list } =
-        copy.list;
+      const {
+        exerciseCount,
+        setCount,
+        exerciseFallback: listFallback,
+        defaultTitle: listDefaultTitle,
+        ...list
+      } = copy.list;
       const {
         exerciseCount: shippedExerciseCount,
         setCount: shippedSetCount,
@@ -95,8 +100,12 @@ describe('screen copy from the catalogue (#131)', () => {
           shipped.editor.targetSets(count),
         );
       }
-      const { restSeconds, targetSets: _targetSets, exerciseFallback, ...editor } =
-        copy.editor;
+      const {
+        restSeconds,
+        targetSets: _targetSets,
+        exerciseFallback,
+        ...editor
+      } = copy.editor;
       const {
         restSeconds: shippedRest,
         targetSets: _shippedTargetSets,
@@ -104,11 +113,13 @@ describe('screen copy from the catalogue (#131)', () => {
       } = shipped.editor;
       expect(editor).toEqual(shippedEditor);
       expect(restSeconds(90)).toBe(shippedRest(90));
-      // The one editor string with no shipped Arabic: the unknown
-      // exercise name fallback, named rather than silent.
-      expect(exerciseFallback).toBe('Exercise');
-      // The list summary threads the same catalogue fallback (#131).
-      expect(listFallback).toBe('Exercise');
+      // #214: both keys now resolve in Arabic from shipped
+      // terminology; English keeps the source strings.
+      expect(exerciseFallback).toBe(locale === 'ar' ? 'تمرين' : 'Exercise');
+      expect(listFallback).toBe(exerciseFallback);
+      expect(listDefaultTitle).toBe(
+        locale === 'ar' ? 'قالب تمرين' : 'Workout template',
+      );
       const { title, ...updatePrompt } = copy.updatePrompt;
       const { title: shippedTitle, ...shippedPrompt } = shipped.updatePrompt;
       expect(updatePrompt).toEqual(shippedPrompt);
@@ -116,8 +127,8 @@ describe('screen copy from the catalogue (#131)', () => {
       const { defaultTitle: templateDefaultTitle, ...saveAsTemplate } =
         copy.saveAsTemplate;
       expect(saveAsTemplate).toEqual(shipped.saveAsTemplate);
-      // Generated default title, English-first with named Arabic
-      // fallback (#131).
+      // Stored default stays stable in every locale (#214 ruling);
+      // localisation happens at render via list.defaultTitle.
       expect(templateDefaultTitle).toBe('Workout template');
     }
   });
@@ -130,16 +141,9 @@ describe('screen copy from the catalogue (#131)', () => {
         key.startsWith('history.') ||
         key.startsWith('templates.')
       ) {
-        // exerciseFallback and templates.defaultTitle have no shipped
-        // Arabic; targetMinutes is the pre-existing #156 plural
-        // example, not wired to a screen yet, and likewise has no
-        // Arabic entry.
-        if (
-          key === 'templates.editor.exerciseFallback' ||
-          key === 'templates.defaultTitle' ||
-          key === 'workout.targetMinutes' ||
-          key === 'workout.defaultTitle'
-        ) {
+        // targetMinutes is the pre-existing #156 plural example,
+        // not wired to a screen yet, and has no Arabic entry.
+        if (key === 'workout.targetMinutes' || key === 'workout.defaultTitle') {
           expect(fallingBack, key).toContain(key);
         } else {
           expect(fallingBack, key).not.toContain(key);
