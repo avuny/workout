@@ -149,7 +149,20 @@ export function ExerciseListView(props: ExerciseListViewProps) {
             props.onModeChange('recent'),
           )}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Bleed to the screen edge, then inset the content by the
+          // screen's own padding (#65): without the content inset the
+          // last chip is cut mid-word by the edge it scrolls under,
+          // and without the bleed the first chip would sit double-
+          // indented against the title and search field above it.
+          style={{ marginHorizontal: -theme.spacing.lg }}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.lg,
+            gap: theme.spacing.sm,
+          }}
+        >
           <View style={chipRow}>
             {chip(
               'all-equipment',
@@ -167,7 +180,20 @@ export function ExerciseListView(props: ExerciseListViewProps) {
             )}
           </View>
         </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Bleed to the screen edge, then inset the content by the
+          // screen's own padding (#65): without the content inset the
+          // last chip is cut mid-word by the edge it scrolls under,
+          // and without the bleed the first chip would sit double-
+          // indented against the title and search field above it.
+          style={{ marginHorizontal: -theme.spacing.lg }}
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.lg,
+            gap: theme.spacing.sm,
+          }}
+        >
           <View style={chipRow}>
             {chip('all-muscles', copy.allMuscles, props.muscle === null, () =>
               props.onMuscleChange(null),

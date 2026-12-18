@@ -18,6 +18,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The tab screens no longer print their name twice, the Workout tab no
+  longer shows a "Quick start" heading with nothing of its own under it,
+  and the exercise filter chips no longer clip mid-word at the screen
+  edge (issue 65).
 - Dark-mode captures no longer carry a bright band across the auth forms
   (issue 175): the band was the emulator keyboard photographed open in the
   filled state (and on Verify Email, whose first code box auto-focuses, in

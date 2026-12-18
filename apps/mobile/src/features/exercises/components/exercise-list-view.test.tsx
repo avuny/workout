@@ -47,7 +47,15 @@ vi.mock('react-native', () => {
     Pressable: ({ style, children }: AnyProps) => (
       <button style={flatten(style)}>{children}</button>
     ),
-    ScrollView: ({ children }: AnyProps) => <div>{children}</div>,
+    ScrollView: ({ children, style, contentContainerStyle }: AnyProps) => (
+      <div
+        data-testid="chip-scroll"
+        data-style={JSON.stringify(flatten(style))}
+        data-content-style={JSON.stringify(flatten(contentContainerStyle))}
+      >
+        {children}
+      </div>
+    ),
     TextInput: ({
       accessibilityLabel,
       style,
@@ -140,5 +148,43 @@ describe('exercise list view dark scheme (#131 gate)', () => {
     expect(search.getAttribute('data-placeholder-colour')).toBe(
       darkPalette.subtleForeground,
     );
+  });
+});
+
+describe('exercise list chip rows (#65)', () => {
+  it('insets chip scroll content by the screen padding so no chip clips mid-word', () => {
+    render(
+      <ThemeProvider scheme="dark">
+        <ExerciseListView
+          copy={COPY}
+          exercises={[EXERCISE]}
+          query=""
+          mode="alphabetical"
+          equipment={null}
+          muscle={null}
+          loading={false}
+          error={null}
+          onQueryChange={() => undefined}
+          onModeChange={() => undefined}
+          onEquipmentChange={() => undefined}
+          onMuscleChange={() => undefined}
+          onSelect={() => undefined}
+          onCreate={() => undefined}
+        />
+      </ThemeProvider>,
+    );
+    const rows = screen.getAllByTestId('chip-scroll');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      // spacing.lg (16) is the screen inset the title/search use;
+      // spacing.sm (8) is the chip gap.
+      expect(JSON.parse(row.dataset.contentStyle ?? '{}')).toMatchObject({
+        paddingHorizontal: 16,
+        gap: 8,
+      });
+      expect(JSON.parse(row.dataset.style ?? '{}')).toMatchObject({
+        marginHorizontal: -16,
+      });
+    }
   });
 });

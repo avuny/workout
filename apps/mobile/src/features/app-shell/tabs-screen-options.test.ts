@@ -28,16 +28,10 @@ describe('the tab navigator follows the scheme', () => {
     expect(dark.tabBarStyle.borderTopColor).toBe(darkTheme.color.border);
   });
 
-  it('paints the header from the theme, so no light band sits above a dark scene', () => {
-    expect(tabsScreenOptions(darkTheme).headerStyle).toEqual({
-      backgroundColor: darkTheme.color.background,
-    });
-    expect(tabsScreenOptions(darkTheme).headerTintColor).toBe(
-      darkTheme.color.foreground,
-    );
-    expect(tabsScreenOptions(lightTheme).headerStyle).toEqual({
-      backgroundColor: lightTheme.color.background,
-    });
+  it('hides the navigator header, so no screen name prints twice (#65)', () => {
+    // Every tab screen renders its own title; the header repeated it.
+    expect(tabsScreenOptions(darkTheme).headerShown).toBe(false);
+    expect(tabsScreenOptions(lightTheme).headerShown).toBe(false);
   });
 
   it('keeps the approved light tints and does not carry them into dark', () => {

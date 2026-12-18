@@ -94,3 +94,23 @@ describe('template list view render without Intl.PluralRules (#131)', () => {
     },
   );
 });
+
+describe('template list view headings (#65)', () => {
+  it('does not render the Quick start heading; My Templates leads', () => {
+    render(
+      <WorkoutTemplateListView
+        canCreate
+        copy={templatesCopy(createTranslator('en')).list}
+        error={null}
+        exampleTemplates={[]}
+        loading={false}
+        onCreate={() => undefined}
+        onEdit={() => undefined}
+        onStart={() => undefined}
+        templates={[]}
+      />,
+    );
+    expect(screen.queryByText('Quick start')).toBeNull();
+    expect(screen.getByText('My Templates')).toBeTruthy();
+  });
+});

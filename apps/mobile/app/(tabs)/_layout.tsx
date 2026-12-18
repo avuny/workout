@@ -1,6 +1,7 @@
 import { Redirect, Tabs, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TabBarIcon } from '../../src/features/app-shell/tab-icon';
 import { tabsScreenOptions } from '../../src/features/app-shell/tabs-screen-options';
 import { TABS } from '../../src/features/app-shell/tabs';
@@ -32,6 +33,7 @@ import { useTheme } from '../../src/ui/theme';
 export default function TabsLayout() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { locale } = useLocale();
   const t = useTranslation();
   const [session, setSession] = useState<LocalSession | null | undefined>(
@@ -69,7 +71,16 @@ export default function TabsLayout() {
         detachInactiveScreens={false}
         // The scenes and the bar paint from the theme, not from the
         // platform's light default: the capture gate measures this (issue 153).
-        screenOptions={tabsScreenOptions(theme)}
+        screenOptions={{
+          ...tabsScreenOptions(theme),
+          // The navigator header is hidden (each screen titles itself,
+          // #65), so the scene takes the top safe-area inset the header
+          // used to occupy; without it content slides under the clock.
+          sceneStyle: {
+            backgroundColor: theme.color.background,
+            paddingTop: insets.top,
+          },
+        }}
       >
         {TABS.map((tab) => (
           <Tabs.Screen

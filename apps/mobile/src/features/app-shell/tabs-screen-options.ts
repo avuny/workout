@@ -26,9 +26,10 @@ export function tabsScreenOptions(theme: Theme) {
       backgroundColor: theme.color.background,
       borderTopColor: theme.color.border,
     },
-    // The header is a light band above the scenes on a dark device, which the
-    // gate's luminance check tolerates and a person does not. Same source.
-    headerStyle: { backgroundColor: theme.color.background },
-    headerTintColor: theme.color.foreground,
+    // No navigator header (#65): every tab screen renders its own title,
+    // so the header printed the screen's name a second time above it.
+    // The layout pads the scene by the top safe-area inset instead, so
+    // hiding the header does not slide content under the status bar.
+    headerShown: false,
   };
 }
