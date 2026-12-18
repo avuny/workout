@@ -106,6 +106,8 @@ describe('select', () => {
     inTheme(
       <ui.FormSelect
         label="Units"
+        placeholder="Choose"
+        closeLabel="Close"
         value="kg"
         options={[
           { value: 'kg', label: 'Kilograms' },
@@ -116,12 +118,13 @@ describe('select', () => {
     );
     expect(screen.getByText('Kilograms')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Units' }));
+    expect(screen.getByLabelText('Close')).toBeTruthy();
     fireEvent.click(screen.getByText('Pounds'));
     expect(onChange).toHaveBeenCalledWith('lb');
   });
 
   it('falls back to the placeholder when nothing is chosen', () => {
-    inTheme(<ui.FormSelect label="Units" value={null} options={[]} onChange={() => {}} placeholder="Choose units" />);
+    inTheme(<ui.FormSelect label="Units" value={null} options={[]} onChange={() => {}} placeholder="Choose units" closeLabel="Close" />);
     expect(screen.getByText('Choose units')).toBeTruthy();
   });
 });
@@ -168,7 +171,7 @@ describe('screen states', () => {
 
   it('ErrorStateView announces the failure and can retry', () => {
     const onRetry = vi.fn();
-    inTheme(<ui.ErrorStateView body="Network down" onRetry={onRetry} />);
+    inTheme(<ui.ErrorStateView title="Something went wrong" body="Network down" retryLabel="Try again" onRetry={onRetry} />);
     expect(screen.getByRole('alert')).toBeTruthy();
     screen.getByRole('button', { name: 'Try again' }).click();
     expect(onRetry).toHaveBeenCalledTimes(1);

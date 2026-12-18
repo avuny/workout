@@ -1,5 +1,5 @@
-import { EmptyState, EMPTY_STATES } from '../../src/features/app-shell/empty-state';
+import { MeasureEmptyState } from '../../src/features/app-shell';
 
 export default function Screen() {
-  return <EmptyState copy={EMPTY_STATES.measure} />;
+  return <MeasureEmptyState />;
 }
