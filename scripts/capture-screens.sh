@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Captures every pre-auth screen in each locale and scheme on a booted emulator.
+# Captures every manifest screen in each locale and scheme on a booted emulator.
+# Signed-in screens (#155) are reached by seeding a local guest session
+# through the app's own "Continue Without an Account" flow before the first
+# requiresAuth screen: no backend, no credentials, nothing production.
 #
 #   scripts/capture-screens.sh <locale> <scheme> [mode]
 #
@@ -42,6 +45,22 @@ FILL_SETTLE="${CAPTURE_FILL_SETTLE_SECONDS:-2}"
 # with a pause is the same keystroke stream a person produces. The test harness
 # sets 0.
 FILL_KEY_SETTLE="${CAPTURE_FILL_KEY_SETTLE_SECONDS:-0.35}"
+# The remaining fixed pauses, named so the stubbed-adb unit harness can zero
+# every one of them (coordinator ruling 7810853410: no larger test timeout).
+# The ui-mode and locale-reboot pauses are the MODE_SETTLE/REBOOT_SETTLE knobs
+# above; this one is the 2s after a swipe.
+SWIPE_SETTLE="${CAPTURE_SWIPE_SETTLE_SECONDS:-2}"
+# A zero settle is no pause at all, and must not spawn `sleep 0` to prove it:
+# the stubbed-adb unit harness zeroes every settle, and at a3f06230 the first
+# harness test still timed out at 5s on process spawns alone (a `sleep 0` per
+# settle and per typed character, two `cut` spawns per character checked).
+# Device defaults are all non-zero, so on a device nothing changes.
+settle() {
+  case "$1" in
+    0|0.0|0.00) ;;
+    *) sleep "$1" ;;
+  esac
+}
 # The app under capture. Until this script installed the APK, the emulator never
 # had it, every deep link resolved to nothing, and screencap photographed the
 # launcher sixteen times while the gate went green on sixteen correct filenames
@@ -74,7 +93,7 @@ for _ in $(seq 1 90); do
     booted=1
     break
   fi
-  sleep "$POLL"
+  settle "$POLL"
 done
 if [ "$booted" -ne 1 ]; then
   echo "capture: sys.boot_completed never became 1 within 180s" >&2
@@ -91,9 +110,9 @@ if [ "$LOCALE" = "ar" ]; then
   adb wait-for-device
   for _ in $(seq 1 60); do
     [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-    sleep "$POLL"
+    settle "$POLL"
   done
-  sleep "$REBOOT_SETTLE"
+  settle "$REBOOT_SETTLE"
 fi
 
 if [ "$SCHEME" = "dark" ]; then
@@ -101,7 +120,7 @@ if [ "$SCHEME" = "dark" ]; then
 else
   adb shell cmd uimode night no
 fi
-sleep "$MODE_SETTLE"
+settle "$MODE_SETTLE"
 
 mkdir -p "$OUT_DIR"
 
@@ -118,7 +137,11 @@ edit_texts() {
 # than accessibility label: Arabic translates the label, the tree order does not.
 field_bounds() {
   edit_texts "$1" | sed -n "$(( $2 + 1 ))p" \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' || true
+  # No match is a value (empty), not an exit: under `set -euo pipefail` a
+  # grep no-match here killed all four capture-small legs silently at
+  # eacf8bc2, before the swipe loop that exists for exactly that case
+  # (agent-026 diagnosis, PR #163 comment 7818041446).
 }
 # Did the typing reach the fields? Every character of the typed text has to
 # appear in a field node's own text. Two things about this are deliberate.
@@ -141,8 +164,8 @@ typed_landed() {
   # boxes holding one digit each both land in this string.
   fields="$(edit_texts "$tree" | grep -o 'text="[^"]*"' | sed 's/^text="//; s/"$//' | tr -d '\n')"
   while [ -n "$text" ]; do
-    char="$(printf '%s' "$text" | cut -c1)"
-    text="$(printf '%s' "$text" | cut -c2-)"
+    char="${text:0:1}"
+    text="${text:1}"
     case "$char" in
       ' ') continue ;;
     esac
@@ -154,7 +177,7 @@ typed_landed() {
   return 0
 }
 
-node scripts/check-captures.mjs "$OUT_DIR" --allow-auth --list-screens > /tmp/screens.txt
+node scripts/check-captures.mjs "$OUT_DIR" --list-screens > /tmp/screens.txt
 if [ ! -s /tmp/screens.txt ]; then
   echo "no screens listed from the manifest; refusing to upload an empty set" >&2
   exit 1
@@ -171,8 +194,128 @@ if ! install_out="$(adb install -r "$APK" 2>&1)"; then
 fi
 echo "$install_out"
 
-while IFS='|' read -r id deep_link fill_spec <&3; do
+
+# Seed a local guest session (#155). The tab guard admits a guest marker in
+# secure storage, which adb cannot write on a release build, so the seed goes
+# through the app itself: open sign-in, tap its guest action, and the app
+# writes the marker and lands on the tabs. Local only by construction - the
+# guest flow never talks to the backend and no credential exists to leak.
+# The node is found by testID where the tree carries it and by its label
+# otherwise; the label is the screen's own hardcoded copy today, and the
+# testID search is what keeps this working when it is translated. On a small
+# device the action sits below the fold, so scroll for it the way the
+# small-device proof does.
+guest_bounds() {
+  printf '%s' "$1" | tr '<' '\n' \
+    | grep -E 'resource-id="login-guest"|text="Continue Without an Account"' \
+    | head -1 \
+    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' || true
+  # No match is a value (empty), not an exit: under `set -euo pipefail` a
+  # grep no-match here killed all four capture-small legs silently at
+  # eacf8bc2, before the swipe loop that exists for exactly that case
+  # (agent-026 diagnosis, PR #163 comment 7818041446).
+}
+# The UI tree carries scroll-content nodes that are below the fold, with
+# bounds past the bottom of the screen. Presence in the tree is therefore
+# not reachability: on the small device the guest action is in the first
+# dump at an off-screen y, and tapping its centre taps outside the screen
+# and seeds nothing - which is how all four capture-small legs failed at
+# eacf8bc2 while the tall legs, where the action is on screen, went green.
+# Only bounds whose centre is inside the display count as reachable; the
+# caller scrolls and re-dumps until they are. When the display size cannot
+# be read, fall back to presence, the tall-device behaviour.
+guest_bounds_on_screen() {
+  bounds="$(guest_bounds "$1")"
+  [ -z "$bounds" ] && return 0
+  height="$(adb shell wm size < /dev/null 2>/dev/null | tr -d '\r' \
+    | sed -n 's/.*size: [0-9]*x\([0-9]*\).*/\1/p' | head -1)"
+  case "$height" in
+    ''|*[!0-9]*) printf '%s' "$bounds"; return 0 ;;
+  esac
+  read -r _gx1 gy1 _gx2 gy2 <<< "$bounds"
+  centre=$(( (gy1 + gy2) / 2 ))
+  if [ "$centre" -ge 0 ] && [ "$centre" -lt "$height" ]; then
+    printf '%s' "$bounds"
+  fi
+}
+seed_guest_session() {
+  echo "seeding a local guest session for the signed-in screens"
+  if ! seed_out="$(adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null 2>&1)"; then
+    echo "am start failed while seeding the guest session:" >&2
+    echo "$seed_out" >&2
+    exit 1
+  fi
+  settle "$SETTLE"
+  bounds=""
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    seed_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    bounds="$(guest_bounds_on_screen "$seed_tree")"
+    [ -n "$bounds" ] && break
+    echo "guest action not on screen yet, swiping up (attempt $attempt)"
+    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+    settle "$SWIPE_SETTLE"
+  done
+  if [ -z "$bounds" ]; then
+    echo "capture: no guest action in the sign-in UI tree, so no session was seeded and the signed-in screens would photograph sign-in" >&2
+    printf '%s' "${seed_tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+    exit 1
+  fi
+  read -r gx1 gy1 gx2 gy2 <<< "$bounds"
+  adb shell input tap "$(( (gx1 + gx2) / 2 ))" "$(( (gy1 + gy2) / 2 ))" < /dev/null > /dev/null
+  settle "$SETTLE"
+  # The tap has to have landed inside the tabs: if sign-in is still showing
+  # its guest action, the marker was never written and every signed-in
+  # capture after this would be sign-in under a tab's name.
+  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  seeded_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+  if [ -n "$(guest_bounds "$seeded_tree")" ]; then
+    echo "capture: guest seed did not take - sign-in is still in front after tapping its guest action" >&2
+    exit 1
+  fi
+  echo "guest session seeded; the tabs are reachable"
+}
+# Small-device proof (issue 112): the Log In sheet is taller than a 320x640
+# phone. Scroll to the bottom and require the guest action to be reachable, so a
+# layout that clips it fails here instead of shipping. It runs before the
+# capture loop, while the device is still signed out: after the guest seed
+# (#155) sign-in is no longer the signed-out screen this proof is about.
+if [ "$MODE" = "small" ]; then
+  echo "small-device proof: $(adb shell wm size | tr -d '\r')"
+  adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
+  settle "$SETTLE"
+  found=0
+  tree=""
+  for attempt in 1 2 3 4; do
+    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    # On-screen bounds, not text presence: the tree lists the guest action
+    # below the fold too, so a text grep passes a screen that clips it.
+    if [ -n "$(guest_bounds_on_screen "$tree")" ]; then
+      found=1
+      echo "small-device proof: guest action reachable after $((attempt - 1)) swipe(s)"
+      adb exec-out screencap -p < /dev/null > "$OUT_DIR/sign-in-${LOCALE}-${SCHEME}-scrolled.png"
+      break
+    fi
+    echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
+    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+    settle "$SWIPE_SETTLE"
+  done
+  if [ "$found" -ne 1 ]; then
+    echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
+    printf '%s' "${tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
+    exit 1
+  fi
+fi
+
+guest_seeded=0
+
+while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
   [ -z "$id" ] && continue
+  if [ "$auth_flag" = "auth" ] && [ "$guest_seeded" -ne 1 ]; then
+    seed_guest_session
+    guest_seeded=1
+  fi
   echo "capturing $id from $deep_link"
   # The launch result is printed, not discarded: an intent that resolves to
   # nothing is the failure this whole script has to make loud. stdin stays
@@ -187,7 +330,7 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
     echo "am start reported an error for $id ($deep_link)" >&2
     exit 1
   fi
-  sleep "$SETTLE"
+  settle "$SETTLE"
   # Which scheme did the app resolve? Read it from the app's own log line rather
   # than inferring it from the pixels, so a light/dark pair that looks identical
   # tells us immediately whether the app or the emulator is at fault.
@@ -217,6 +360,13 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       exit 1
     fi
   done
+  # A signed-in screen that bounced off the guard photographs sign-in under
+  # a tab's name, and the gate cannot tell: the image is distinct, dark when
+  # it should be, and wrong. The guest action in the tree is the tell.
+  if [ "$auth_flag" = "auth" ] && [ -n "$(guest_bounds "$ui_tree")" ]; then
+    echo "capture $id: the guard bounced this screen to sign-in, so the frame would not be the signed-in screen" >&2
+    exit 1
+  fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 
   # The live state, when the manifest asks for one (issue 133 follow-up). Until
@@ -243,7 +393,7 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
       fi
       read -r x1 y1 x2 y2 <<< "$bounds"
       adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
-      sleep "$FILL_SETTLE"
+      settle "$FILL_SETTLE"
       # Character by character, so a slow emulator cannot drop one of six
       # digits. `cut` rather than word splitting, because the value can hold
       # characters a shell would treat as syntax.
@@ -252,10 +402,10 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
         typed_char="$(printf '%s' "$typed_rest" | cut -c1)"
         typed_rest="$(printf '%s' "$typed_rest" | cut -c2-)"
         adb shell input text "$typed_char" < /dev/null > /dev/null
-        sleep "$FILL_KEY_SETTLE"
+        settle "$FILL_KEY_SETTLE"
       done
       typed_total="$typed_total$field_text"
-      sleep "$FILL_SETTLE"
+      settle "$FILL_SETTLE"
     done <<< "$(printf '%s' "$fill_spec" | tr ';' '\n' | grep . || true)"
     adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
     filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
@@ -276,7 +426,7 @@ while IFS='|' read -r id deep_link fill_spec <&3; do
     # how the small leg failed on 2026-12-16. ESC closes the IME without
     # navigating, which BACK would do.
     adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-    sleep "$FILL_SETTLE"
+    settle "$FILL_SETTLE"
   fi
 done 3< /tmp/screens.txt
 
@@ -292,35 +442,6 @@ fi
 if [ "$actual_filled" -lt "$expected_filled" ]; then
   echo "capture incomplete: $actual_filled of $expected_filled filled states. Refusing to upload a partial set." >&2
   exit 1
-fi
-
-# Small-device proof (issue 112): the Log In sheet is taller than a 320x640
-# phone. Scroll to the bottom and require the guest action to be reachable, so a
-# layout that clips it fails here instead of shipping.
-if [ "$MODE" = "small" ]; then
-  echo "small-device proof: $(adb shell wm size | tr -d '\r')"
-  adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
-  sleep "$SETTLE"
-  found=0
-  tree=""
-  for attempt in 1 2 3; do
-    adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
-    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
-    if printf '%s' "$tree" | grep -q 'Continue Without an Account'; then
-      found=1
-      echo "small-device proof: guest action reachable after $((attempt - 1)) swipe(s)"
-      adb exec-out screencap -p < /dev/null > "$OUT_DIR/sign-in-${LOCALE}-${SCHEME}-scrolled.png"
-      break
-    fi
-    echo "small-device proof: guest action not on screen yet, swiping up (attempt $attempt)"
-    adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
-    sleep "$POLL"
-  done
-  if [ "$found" -ne 1 ]; then
-    echo "small-device proof FAILED: 'Continue Without an Account' cannot be reached by scrolling on this device" >&2
-    printf '%s' "${tree:-<no ui tree>}" | grep -o 'text="[^"]*"' | head -30 >&2 || true
-    exit 1
-  fi
 fi
 
 ls -l "$OUT_DIR"

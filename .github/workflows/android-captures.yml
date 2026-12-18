@@ -220,8 +220,8 @@ jobs:
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
-          if [ "$count" -lt 10 ]; then
-            echo "the leg produced $count screen captures, expected 10 (eight pre-auth plus the two guest-path frames): the upload would carry a partial set" >&2
+          if [ "$count" -lt 12 ]; then
+            echo "the leg produced $count screen captures, expected 12 (eleven ordinary screens, signed-in included, plus the History guest-path frame; the Workout segment is the workout screen itself since #155): the upload would carry a partial set" >&2
             ls -la captures || true
             exit 1
           fi
@@ -290,7 +290,7 @@ jobs:
       - name: Assert the leg produced its images
         run: |
           set -euo pipefail
-          expected=$(node scripts/check-captures.mjs captures --allow-auth --list-screens | grep -c .)
+          expected=$(node scripts/check-captures.mjs captures --list-screens | grep -c .)
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "small-device captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count of $expected"
           if [ "$count" -lt "$expected" ]; then
@@ -340,7 +340,7 @@ jobs:
           find captures-raw -name '*.png' -exec cp {} captures/ \;
           ls captures | sort | head -40
       - name: Fail when a screen produced no capture
-        run: node scripts/check-captures.mjs captures --allow-auth --require-guest
+        run: node scripts/check-captures.mjs captures
       - uses: actions/upload-artifact@v4
         with:
           name: captures-all
@@ -361,7 +361,7 @@ jobs:
           find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
           ls captures-small | sort | head -40
       - name: Fail when a screen produced no small-device capture
-        run: node scripts/check-captures.mjs captures-small --allow-auth
+        run: node scripts/check-captures.mjs captures-small --skip-guest
       - uses: actions/upload-artifact@v4
         with:
           name: captures-small-all

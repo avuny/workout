@@ -1,5 +1,5 @@
 {
-  "$comment": "Screens the capture job must produce for every locale and scheme. deepLink is an Expo Router deep link served by the app scheme in app.json. Tab bar is three destinations, owner decision 2026-12-16 and ordered in issue 153: Profile, Exercises, Workout, with Templates and History under Workout and Measure out of this phase. requiresAuth entries need a signed-in state: guest entries are reached through the guest path by scripts/capture-signed-in.sh and are required of the tall legs; the rest still need a seeded session, which is the next increment (#155). fill is optional: it types into the screen before a second capture named <screen>-filled-<locale>-<scheme>.png, so a form can be photographed in its live state and not only its empty one. input is the zero-based index of the EditText nodes in the UI tree. Do not replace it with the field's accessibility label to make this read better: the label is translated per direction and the tree order is not, so a label selector breaks the Arabic leg only, which is the leg least likely to be looked at. text is typed into the field and never submitted: it is a capture-state value that puts the screen in the state being photographed, and no image on this set is evidence that a flow works end to end.",
+  "$comment": "Screens the capture job must produce for every locale and scheme. deepLink is an Expo Router deep link served by the app scheme in app.json. Tab bar is three destinations, owner decision 2026-12-16 and ordered in issue 153: Profile, Exercises, Workout, with Templates and History under Workout and Measure out of this phase. requiresAuth entries are captured behind a local guest session seeded through the app guest flow (#155) and gated like every other screen; the one marked guest is the History segment frame, produced only by scripts/capture-signed-in.sh on the tall legs, so the small-device gate skips it with --skip-guest and --list-screens never lists it for the ordinary loop. There is no separate tabs-workout entry: since #155 the workout entry is captured behind the seeded guest session on both device sets, and it is the same deep link with the Workout segment active, so a second name for it was one image wearing two names and the gate's duplicate check rightly failed it at 0af13ec5. fill is optional: it types into the screen before a second capture named <screen>-filled-<locale>-<scheme>.png, so a form can be photographed in its live state and not only its empty one. input is the zero-based index of the EditText nodes in the UI tree. Do not replace it with the field's accessibility label to make this read better: the label is translated per direction and the tree order is not, so a label selector breaks the Arabic leg only, which is the leg least likely to be looked at. text is typed into the field and never submitted: it is a capture-state value that puts the screen in the state being photographed, and no image on this set is evidence that a flow works end to end.",
   "locales": [
     "en",
     "ar"
@@ -79,18 +79,11 @@
       "requiresAuth": true
     },
     {
-      "id": "tabs-workout",
-      "deepLink": "workout://workout",
-      "requiresAuth": true,
-      "guest": true,
-      "note": "Reached through the guest path (scripts/capture-signed-in.sh): the leg taps the sign-in guest action first, then deep links here. Photographed with the Workout segment active. No credential and no production account - a guest session is a state the app offers on the sign-in screen."
-    },
-    {
       "id": "tabs-history",
       "deepLink": "workout://workout",
       "requiresAuth": true,
       "guest": true,
-      "note": "Same guest path, then the History segment is tapped. The script fails the leg when the two frames are byte-identical, so a tap that did nothing cannot pass as evidence."
+      "note": "Reached through the guest path (scripts/capture-signed-in.sh): the leg taps the sign-in guest action first, deep links to the Workout tab, then taps the History segment. The script fails the leg when this frame is byte-identical to the Workout-segment frame it captured just before the tap, so a tap that did nothing cannot pass as evidence. The Workout segment itself is the workout entry above, captured by the ordinary loop behind the same seeded session."
     }
   ]
 }

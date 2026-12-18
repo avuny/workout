@@ -79,12 +79,23 @@ describe('the capture workflow can actually be run', () => {
     // captures, each checked in its own directory with the same scope the
     // capture script listed with.
     expect(gateInvocations.length).toBe(2);
-    const scope = (line: string) => line.includes('--allow-auth');
-    for (const gate of gateInvocations) {
-      expect(scope(gate)).toBe(scope(listingInvocations[0]));
+    // No --allow-auth anywhere (#155): the signed-in screens are captured
+    // behind a seeded guest session and gated like the rest, so a scope flag
+    // creeping back into any invocation silently un-gates the tabs.
+    for (const line of [...gateInvocations, listingInvocations[0]]) {
+      expect(line).not.toContain('--allow-auth');
     }
-    expect(gateInvocations[0]).toContain('check-captures.mjs captures ');
-    expect(gateInvocations[1]).toContain('check-captures.mjs captures-small ');
+    // Assert the invocation and its argument, not the literal line
+    // (coordinator ruling 7809950713): pinning the exact string, down to a
+    // trailing space, broke on a correct edit and taught editing the test
+    // to match the code. What matters is which directory each gate checks.
+    expect(gateInvocations[0]).toMatch(/check-captures\.mjs\s+captures(\s|$)/);
+    expect(gateInvocations[1]).toMatch(/check-captures\.mjs\s+captures-small(\s|$)/);
+    // The guest segment frames are tall-only (#153): the tall gate expects
+    // them, the small gate skips only them. Swapping the flag would un-gate
+    // the segment frames where they exist and demand them where they cannot.
+    expect(gateInvocations[0]).not.toContain('--skip-guest');
+    expect(gateInvocations[1]).toContain('--skip-guest');
   });
 
   it('captures the small device in every locale and scheme (#136)', () => {

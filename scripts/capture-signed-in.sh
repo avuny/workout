@@ -6,8 +6,13 @@
 # production account is not something a capture job may use. A guest session is
 # a real state a person can reach from the sign-in screen with no account at
 # all, so this takes that path on the device: tap the guest action, deep link to
-# the Workout tab, photograph the bar, tap the History segment, photograph it
-# again. Two frames per locale and scheme, and the gate now requires them.
+# the Workout tab, tap the History segment, photograph it.
+# The Workout segment needs no frame of its own here: since #155 the ordinary
+# loop captures it as the `workout` screen behind the same seeded session, on
+# both device sets, and a second name for that image is what the gate's
+# duplicate check failed at 0af13ec5 (workout-en-light = tabs-workout-en-light).
+# This script still photographs the Workout segment before the tap, into a
+# temp file, so the History frame can be proven different from it.
 #
 # It fails loudly rather than uploading a frame of something else: if the guest
 # action or the segment control is not in the UI tree, the leg is red with the
@@ -123,8 +128,9 @@ if ! printf '%s' "$tree" | grep -q 'workout-segment'; then
   printf '%s' "$tree" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -40 >&2 || true
   exit 1
 fi
-adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png"
-echo "signed-in proof: captured the bar with the Workout segment active"
+workout_frame="$(mktemp)"
+adb exec-out screencap -p < /dev/null > "$workout_frame"
+echo "signed-in proof: Workout segment active; frame held for the History comparison, not uploaded under a second name"
 
 segment="$(bounds_of "$tree" "text=\"${history_label}\"")"
 if [ -z "$segment" ]; then
@@ -139,7 +145,7 @@ tree="$(dump_tree)"
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"
 echo "signed-in proof: captured the bar with the History segment active"
 
-for f in "tabs-workout-${LOCALE}-${SCHEME}.png" "tabs-history-${LOCALE}-${SCHEME}.png"; do
+for f in "tabs-history-${LOCALE}-${SCHEME}.png"; do
   if [ ! -s "$OUT_DIR/$f" ]; then
     echo "signed-in proof FAILED: $f was not written" >&2
     exit 1
@@ -240,8 +246,10 @@ adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-4-deeplink-${LOCALE}-${S
 
 # The two frames must differ: one has the Workout segment active and the other
 # History, and two byte-identical files would mean the tap did nothing.
-if cmp -s "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png" "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"; then
-  echo "signed-in proof FAILED: the two frames are byte-identical, so the segment tap did nothing" >&2
+if cmp -s "$workout_frame" "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"; then
+  echo "signed-in proof FAILED: the History frame is byte-identical to the Workout segment, so the segment tap did nothing" >&2
+  rm -f "$workout_frame"
   exit 1
 fi
-echo "signed-in proof: two distinct frames for ${LOCALE}/${SCHEME}"
+rm -f "$workout_frame"
+echo "signed-in proof: History frame distinct from the Workout segment for ${LOCALE}/${SCHEME}"
