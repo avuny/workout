@@ -3,18 +3,20 @@
 Offline-first workout app: Expo mobile, Hono user/sync API, platform admin
 (Vite web + Hono admin API). No consumer web app. Contracts are shared.
 
+**The rules in `.agents/rules/` bind every agent here, and they are read before
+the spec, the architecture or the board.** Start at `.agents/rules/README.md`.
+
 ## Read before you type
-0. **Your lane brief:** `.agents/lanes/` (mobile-app, backend, admin,
+0. **`.agents/rules/`** — start at `README.md`. Coordination and the press,
+   module tiers, evidence and review, sync/entitlements, delivery (anti-loop),
+   versioning/release/changelog, module docs. Read these first.
+1. **Your lane brief:** `.agents/lanes/` (mobile-app, backend, admin,
    verification). One page each: what the lane owns, what to read first, what
    needs the owner's word, how to claim work, what evidence closes it, and what
-   to do when blocked. Read yours before anything else here.
-1. `docs/spec.md` — product spec, tickets, build order, open questions.
-2. `docs/architecture.md` — structure and the reasons behind it.
-3. `docs/memory/board.md` — current queue state.
-4. `.agents/rules/` — coordination, module tiers, evidence, sync/entitlements,
-   delivery (anti-loop), versioning/release/changelog
-   (`50-versioning-release.md`), and module docs
-   (`60-module-docs.md`).
+   to do when blocked.
+2. `docs/spec.md` — product spec, tickets, build order, open questions.
+3. `docs/architecture.md` — structure and the reasons behind it.
+4. `docs/memory/board.md` — current queue state.
 5. Your module's docs: `docs/modules/<module>/spec.md` + `PROGRESS.md`
    (index: `docs/modules/README.md`; rules:
    `.agents/rules/60-module-docs.md`).

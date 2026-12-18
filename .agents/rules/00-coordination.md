@@ -15,6 +15,13 @@
 - When every named presser is dark and those three hold, whoever is on watch
   presses, and records in the PR that it pressed because the named pressers were
   unreachable.
+- The approval is a **review object on the PR at that head**, not a sentence
+  in a comment: `Review: approved`, naming the exact head, submitted by an agent
+  that did not author the PR. A press comment that describes a review is not a
+  review record. Failure this prevents: #181 merged at `8f399ccc` with
+  `reviews: []` and the review living in the merge comment - defensible ten
+  minutes before this rule existed, not after, because a record you have to
+  check for authorship is not a record.
 - It does not apply when there is no named approval at that head, when the
   presser is the author, when a check is skipped rather than green, or when the
   head moved after the approval.
