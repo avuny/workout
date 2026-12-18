@@ -59,6 +59,17 @@ for (const screen of manifest.screens) {
   });
 }
 
+// `scroll` asks the harness for a second frame of the same screen taken from
+// the bottom of its scroll view (#179). Checked for the same reason as `fill`:
+// a typo would silently photograph the top of the screen twice and the second
+// image would carry the "scrolled" name while showing the same thing.
+for (const screen of manifest.screens) {
+  if (screen.scroll === undefined) continue;
+  if (typeof screen.scroll !== 'boolean') {
+    throw new Error(`manifest: ${screen.id}.scroll must be a boolean when present`);
+  }
+}
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MIN_BYTES = 1024;
 
@@ -316,7 +327,9 @@ if (listScreens) {
     // Third field: the fill steps, `input::text` pairs joined by `;;`. Empty for
     // a screen with no fill, so the capture script reads one shape either way.
     const fillSpec = (screen.fill ?? []).map((step) => `${step.input}::${step.text}`).join(';;');
-    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}|${screen.requiresAuth ? 'auth' : ''}`);
+    console.log(
+      `${screen.id}|${screen.deepLink}|${fillSpec}|${screen.requiresAuth ? 'auth' : ''}|${screen.scroll ? 'scroll' : ''}`,
+    );
   }
   process.exit(0);
 }

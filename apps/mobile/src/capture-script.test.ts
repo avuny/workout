@@ -164,14 +164,20 @@ describe('the capture script captures every screen it lists', () => {
     // Derived from the manifest, so adding a screen cannot leave this asserting
     // yesterday's set. Signed-in screens are in the set since #155, reached
     // by seeding the guest session through sign-in's own guest action.
-    const screens: { id: string; fill?: unknown; guest?: boolean }[] = JSON.parse(
-      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    ).screens.filter((s: { guest?: boolean }) => !s.guest);
+    const screens: { id: string; fill?: unknown; scroll?: boolean; guest?: boolean }[] =
+      JSON.parse(
+        readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+      ).screens.filter((s: { guest?: boolean }) => !s.guest);
     // The guest segment frames are capture-signed-in.sh's, not this loop's:
     // listing them here would photograph the Workout segment as History.
-    const expected = screens.flatMap((s) => (s.fill === undefined
-      ? [`${s.id}-en-light.png`]
-      : [`${s.id}-en-light.png`, `${s.id}-filled-en-light.png`]));
+    // `scroll` adds a second frame from the bottom of the screen (#179), so
+    // the expected set is derived from the manifest rather than typed out.
+    const expected = screens.flatMap((s) => {
+      const files = [`${s.id}-en-light.png`];
+      if (s.fill !== undefined) files.push(`${s.id}-filled-en-light.png`);
+      if (s.scroll === true) files.push(`${s.id}-en-light-scrolled.png`);
+      return files;
+    });
     expect(readdirSync(out).sort()).toEqual(expected.sort());
     // The seed actually happened: a tap on the guest node's centre, which is
     // the only way the stub's tree stops being sign-in.

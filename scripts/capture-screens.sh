@@ -316,7 +316,7 @@ fi
 
 guest_seeded=0
 
-while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
+while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
   [ -z "$id" ] && continue
   if [ "$auth_flag" = "auth" ] && [ "$guest_seeded" -ne 1 ]; then
     seed_guest_session
@@ -374,6 +374,22 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
     exit 1
   fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
+
+  # A screen whose content is taller than the viewport photographs at scroll
+  # zero, which puts the row that matters under the tab bar and leaves the
+  # frame unable to say whether it is below the fold or clipped (#179). A
+  # manifest `scroll` asks for a second frame from the bottom of the same
+  # screen, so "below the fold" is a photographed fact rather than a reading
+  # of the layout code. Same swipe idiom and settle as the small-device guest
+  # proof above, which is the only other place this harness scrolls.
+  if [ "$scroll_flag" = "scroll" ]; then
+    for _scroll in 1 2 3; do
+      adb shell input swipe 160 520 160 140 300 < /dev/null > /dev/null 2>&1 || true
+      settle "$SWIPE_SETTLE"
+    done
+    adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}-scrolled.png"
+    echo "capture $id: scrolled frame from the bottom of the screen"
+  fi
 
   # The live state, when the manifest asks for one (issue 133 follow-up). Until
   # now the harness could only photograph an empty form, so a screen whose

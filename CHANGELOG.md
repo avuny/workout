@@ -8,6 +8,17 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Arabic Workout tab: the template and exercise rows lay out inside the
+  content column instead of running off the leading edge (issue 179). The
+  Quick start block now carries the same 16pt inset as the rest of the
+  Workout tab, the long exercise-name line is width-constrained so it
+  wraps rather than overflowing, and each piece of content takes its
+  writing direction from the content itself - English names lay out LTR
+  inside an Arabic screen, Arabic names lay out RTL inside an English one
+  (`i18n/content-direction.ts`). No copy changed, no chrome moved.
+
 ### Added
 
 - Workout, exercises, templates and history strings resolve through the
