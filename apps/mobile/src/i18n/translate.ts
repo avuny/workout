@@ -43,6 +43,30 @@ const catalogues: Record<Locale, Partial<Record<MessageKey, MessageEntry>>> = {
   ar,
 };
 
+/**
+ * CLDR cardinal plural category for the two locales the app ships.
+ *
+ * Deliberately not `Intl.PluralRules`: Hermes does not provide it, so
+ * `new Intl.PluralRules(locale)` threw `Cannot read property
+ * 'prototype' of undefined` on device rendering the first plural entry
+ * (TemplateRow on PR #181, logcat in comment 7825959041), while Node
+ * provided it and every unit test passed. The rules below are the CLDR
+ * cardinal rules for `en` and `ar`; a third locale adds its rule here
+ * rather than reaching for `Intl` again.
+ */
+function pluralCategory(locale: Locale, count: number): PluralCategory {
+  if (locale === 'ar') {
+    if (count === 0) return 'zero';
+    if (count === 1) return 'one';
+    if (count === 2) return 'two';
+    const mod100 = count % 100;
+    if (Number.isInteger(count) && mod100 >= 3 && mod100 <= 10) return 'few';
+    if (Number.isInteger(count) && mod100 >= 11 && mod100 <= 99) return 'many';
+    return 'other';
+  }
+  return count === 1 ? 'one' : 'other';
+}
+
 function entryText(
   locale: Locale,
   entry: MessageEntry,
@@ -54,8 +78,7 @@ function entryText(
   if (typeof count !== 'number') {
     throw new Error(`plural message "${key}" needs a numeric count param`);
   }
-  const category = new Intl.PluralRules(locale).select(count) as PluralCategory;
-  return entry[category] ?? entry.other;
+  return entry[pluralCategory(locale, count)] ?? entry.other;
 }
 
 function interpolate(
