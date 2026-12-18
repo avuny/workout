@@ -204,7 +204,12 @@ export default function ForgotPasswordScreen() {
             ) : null}
           </View>
 
-          <OtpField value={code} onChange={setCode} testID="forgot-code" />
+          <OtpField
+          value={code}
+          digitLabel={(digit, total) => t('common.otpDigit', { digit, total })}
+          onChange={setCode}
+          testID="forgot-code"
+        />
 
           <TextField
             label={t('auth.forgot.newPassword')}
@@ -214,6 +219,8 @@ export default function ForgotPasswordScreen() {
             passwordToggle={{
               showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
               hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
+              showLabel: t('common.showPassword'),
+              hideLabel: t('common.hidePassword'),
             }}
             placeholder={t('auth.forgot.newPasswordPlaceholder')}
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}
@@ -229,6 +236,8 @@ export default function ForgotPasswordScreen() {
             passwordToggle={{
               showIcon: <Feather name="eye" size={18} color={theme.color.mutedForeground} />,
               hideIcon: <Feather name="eye-off" size={18} color={theme.color.mutedForeground} />,
+              showLabel: t('common.showPassword'),
+              hideLabel: t('common.hidePassword'),
             }}
             placeholder={t('auth.forgot.confirmPlaceholder')}
             leadingIcon={<Feather name="lock" size={18} color={theme.color.mutedForeground} />}

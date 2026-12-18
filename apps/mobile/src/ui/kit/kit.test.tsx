@@ -196,7 +196,7 @@ describe('design kit', () => {
   });
 
   it('renders one OTP box per digit', () => {
-    render(<OtpField value="730528" onChange={() => {}} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="730528" onChange={() => {}} />);
     expect(screen.getAllByLabelText(/Digit \d of 6/)).toHaveLength(6);
   });
 
@@ -205,7 +205,7 @@ describe('design kit', () => {
     // fill from a profile, and the platform's suggestion bar sits over the
     // keyboard on this screen. Both mechanisms are named because on Android
     // they are separate ones.
-    render(<OtpField value="" onChange={() => {}} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={() => {}} />);
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
       expect(input.getAttribute('importantForAutofill')).toBe('no');
       expect(input.getAttribute('autoComplete')).toBe('off');
@@ -217,7 +217,7 @@ describe('design kit', () => {
     // transparent input, autofill exclusion, a one-point input and a
     // non-focusable pressable. The input fills the box, so there is no
     // pressable at all; the plain wrapper only clips to the radius.
-    const { container } = render(<OtpField value="" onChange={() => {}} />);
+    const { container } = render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={() => {}} />);
     expect(container.querySelectorAll('button')).toHaveLength(0);
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
       expect((input.parentElement as HTMLElement).dataset.style).toContain('"overflow":"hidden"');
@@ -228,7 +228,7 @@ describe('design kit', () => {
     // Six 48pt boxes plus five 8pt gaps are 328pt: on a 320pt phone the
     // first box ran off the left edge. At a 272pt row each box is
     // floor((272 - 40) / 6) = 38pt, so the row is 268pt and fits.
-    const { container } = render(<OtpField value="" onChange={() => {}} testID="otp" />);
+    const { container } = render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={() => {}} testID="otp" />);
     const width = () =>
       JSON.parse(screen.getByLabelText('Digit 1 of 6').dataset.style as string).width as number;
     expect(width()).toBe(48);
@@ -238,7 +238,7 @@ describe('design kit', () => {
   });
 
   it('focuses box one on arrival in both directions (168)', () => {
-    render(<OtpField value="" onChange={() => {}} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={() => {}} />);
     const inputs = screen.getAllByLabelText(/Digit \d of 6/);
     expect(inputs[0].getAttribute('data-autofocus')).toBe('true');
     for (const input of inputs.slice(1)) {
@@ -249,7 +249,7 @@ describe('design kit', () => {
   it('spreads a pasted code across the boxes instead of truncating it', () => {
     const onChange = vi.fn();
     const onComplete = vi.fn();
-    render(<OtpField value="" onChange={onChange} onComplete={onComplete} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={onChange} onComplete={onComplete} />);
     fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '482915' } });
     expect(onChange).toHaveBeenCalledWith('482915');
     expect(onComplete).toHaveBeenCalledWith('482915');
@@ -257,13 +257,13 @@ describe('design kit', () => {
 
   it('does not call onComplete until every box is filled', () => {
     const onComplete = vi.fn();
-    render(<OtpField value="48291" onChange={() => {}} onComplete={onComplete} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="48291" onChange={() => {}} onComplete={onComplete} />);
     fireEvent.change(screen.getByLabelText('Digit 1 of 6'), { target: { value: '48291' } });
     expect(onComplete).not.toHaveBeenCalled();
   });
 
   it('rings only the focused box and leaves the rest hairline', () => {
-    render(<OtpField value="48" onChange={() => {}} />);
+    render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="48" onChange={() => {}} />);
     fireEvent.focus(screen.getByLabelText('Digit 3 of 6'));
     const border = (label: string) =>
       JSON.parse(screen.getByLabelText(label).dataset.style as string).borderWidth as number;

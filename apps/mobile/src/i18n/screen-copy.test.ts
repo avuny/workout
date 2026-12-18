@@ -33,7 +33,13 @@ describe('screen copy from the catalogue (#131)', () => {
       ['ar', workoutsAr],
     ] as const) {
       const copy = workoutCopy(createTranslator(locale));
-      expect(copy.workout).toEqual(shipped.workout);
+      const { setFieldLabel, ...workout } = copy.workout;
+      expect(workout).toEqual(shipped.workout);
+      // The set-field accessibility label is catalogue-only (#131);
+      // no Arabic copy supplied yet, so ar renders the English form.
+      expect(setFieldLabel('Barbell Squat', 1, 'Weight (kg)')).toBe(
+        'Barbell Squat set 1 Weight (kg)',
+      );
       expect(copy.picker).toEqual(shipped.picker);
       expect(copy.bar).toEqual(shipped.bar);
       const { exerciseLimit, ...errors } = copy.errors;
@@ -44,8 +50,17 @@ describe('screen copy from the catalogue (#131)', () => {
   });
 
   it('history copy matches the shipped contracts copy in en and ar', () => {
-    expect(historyCopy(createTranslator('en'))).toEqual(historyEn);
-    expect(historyCopy(createTranslator('ar'))).toEqual(historyAr);
+    for (const [locale, shipped] of [
+      ['en', historyEn],
+      ['ar', historyAr],
+    ] as const) {
+      const copy = historyCopy(createTranslator(locale));
+      const { setFieldLabel, ...detail } = copy.detail;
+      expect({ ...copy, detail }).toEqual(shipped);
+      expect(setFieldLabel('Barbell Squat', 2, 'Reps')).toBe(
+        'Barbell Squat set 2 Reps',
+      );
+    }
   });
 
   it('template copy matches the shipped contracts copy in en and ar', () => {

@@ -31,7 +31,9 @@ import type { Translator } from './translate';
  * and pulling expo-sqlite into a container breaks its unit suite.
  */
 export interface WorkoutScreenCopy {
-  workout: WorkoutCopy;
+  workout: WorkoutCopy & {
+    setFieldLabel: (exercise: string, set: number, field: string) => string;
+  };
   picker: ExercisePickerCopy;
   bar: MinimizedWorkoutBarCopy;
   errors: WorkoutErrorCopy;
@@ -64,6 +66,8 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
       reps: t('workout.reps'),
       durationSeconds: t('workout.durationSeconds'),
       distanceMeters: t('workout.distanceMeters'),
+      setFieldLabel: (exercise, set, field) =>
+        t('common.setFieldLabel', { exercise, set, field }),
     },
     picker: {
       title: t('workout.picker.title'),
@@ -101,7 +105,9 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
 
 export interface HistoryScreenCopy {
   list: HistoryListCopy;
-  detail: HistoryDetailCopy;
+  detail: HistoryDetailCopy & {
+    setFieldLabel: (exercise: string, set: number, field: string) => string;
+  };
   errors: { loadError: string };
 }
 
@@ -129,6 +135,8 @@ export function historyCopy(t: Translator): HistoryScreenCopy {
       reps: t('history.detail.reps'),
       durationSeconds: t('history.detail.durationSeconds'),
       distanceMeters: t('history.detail.distanceMeters'),
+      setFieldLabel: (exercise, set, field) =>
+        t('common.setFieldLabel', { exercise, set, field }),
     },
     errors: {
       loadError: t('history.errors.loadError'),

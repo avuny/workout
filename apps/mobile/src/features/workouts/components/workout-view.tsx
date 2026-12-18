@@ -22,7 +22,9 @@ import type { WorkoutCopy } from '@avuny/workout-contracts';
 export type { WorkoutCopy };
 
 export interface WorkoutViewProps {
-  copy: WorkoutCopy;
+  copy: WorkoutCopy & {
+    setFieldLabel: (exercise: string, set: number, field: string) => string;
+  };
   detail: WorkoutDetail | null;
   loading: boolean;
   error: string | null;
@@ -207,7 +209,11 @@ export function WorkoutView(props: WorkoutViewProps) {
                       <TextInput
                       style={{ color: theme.color.foreground }}
                       placeholderTextColor={theme.color.subtleForeground}
-                        accessibilityLabel={`${entry.exercise.name} set ${setIndex + 1} ${fieldLabel(copy, field, props.weightUnit)}`}
+                        accessibilityLabel={copy.setFieldLabel(
+                          entry.exercise.name,
+                          setIndex + 1,
+                          fieldLabel(copy, field, props.weightUnit),
+                        )}
                         keyboardType="decimal-pad"
                         onChangeText={(input) =>
                           props.onSetFieldChange(set.id, field, input)

@@ -23,6 +23,8 @@ import { KitIcon } from './icon';
  */
 export function AuthInput({
   icon,
+  showPasswordLabel,
+  hidePasswordLabel,
   error = null,
   disabled = false,
   secure = false,
@@ -32,6 +34,8 @@ export function AuthInput({
   ...rest
 }: TextInputProps & {
   icon?: ReactNode;
+  showPasswordLabel: string;
+  hidePasswordLabel: string;
   error?: string | null;
   disabled?: boolean;
   secure?: boolean;
@@ -86,7 +90,7 @@ export function AuthInput({
         {secure ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            accessibilityLabel={revealed ? hidePasswordLabel : showPasswordLabel}
             hitSlop={12}
             onPress={() => setRevealed((value) => !value)}
             testID={testID ? `${testID}-reveal` : undefined}
