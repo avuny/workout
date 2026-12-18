@@ -213,16 +213,21 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
         sleep "$SETTLE"
         shoot "create-exercise"
         tree="$(dump)"
-        # The form holds the typed name in its own EditText, so grepping the
-        # tree for the name passes on the form itself - which is how run
-        # 50360727765 reported a create that never happened. The form has to be
-        # gone before the name means anything.
-        if printf '%s' "$tree" | grep -q 'text="New custom exercise"'; then
+        # Three states look alike in the tree, and each one fooled an earlier
+        # version of this check:
+        #   the form holds the typed name in its own EditText (run 50360727765
+        #   reported a create that never happened because the name was there);
+        #   the list carries its own "New custom exercise" button (run
+        #   50396527916 reported the form still open after a save that worked);
+        #   the list's search field is left holding the name after a save.
+        # So the form is identified by the Cancel button it alone has, and the
+        # row by the "(Custom)" suffix the list alone renders.
+        if printf '%s' "$tree" | grep -q 'text="Cancel"'; then
           echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
-        elif ! printf '%s' "$tree" | grep -q "text=\"$EXERCISE_NAME\""; then
-          echo "capture-create-flows: '$EXERCISE_NAME' is not in the list after Save" >&2
+        elif ! printf '%s' "$tree" | grep -q "text=\"$EXERCISE_NAME (Custom)\""; then
+          echo "capture-create-flows: '$EXERCISE_NAME (Custom)' is not a row in the list after Save" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
         fi
@@ -238,6 +243,12 @@ if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; t
   shoot "create-workout-form"
   if type_into_edit 0 "$WORKOUT_NAME"; then
     if tap_text "Add exercise" "Add exercise" "إضافة تمرين"; then
+      sleep "$SETTLE"
+      # The picker is virtualised and a custom row now sits at the top of it, so
+      # scrolling for "Barbell Squat" ran out of swipes on run 50396527916.
+      # Filter to it instead: the picker's search field is the only EditText on
+      # that screen.
+      type_into_edit 0 "Barbell" || true
       sleep "$SETTLE"
       if tap_text_in_list "an exercise row" "Barbell Squat"; then
         sleep "$SETTLE"
