@@ -41,6 +41,40 @@ jobs:
       - name: Assemble release APK
         working-directory: apps/mobile/android
         run: ./gradlew assembleRelease --no-daemon
+      # The same guard the captures job has had since a29d545, on the workflow
+      # that builds the APK a person actually installs. It was missing here
+      # because the fix went where the failure was seen - the capture APK - and
+      # nobody asked whether the guard covered the artefact that matters. It
+      # reads the built bundle inside the APK rather than the build log,
+      # because the failure mode is a value absent from the bundle, not an
+      # error in the log.
+      - name: Assert the bundle carries the API base URL, not localhost
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ inputs.api_url || 'https://workout-server.khaledeveloper.workers.dev' }}
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          [ -n "$APK" ] || { echo "no release APK was produced" >&2; exit 1; }
+          rm -rf /tmp/bundle && mkdir -p /tmp/bundle
+          BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
+          if [ -z "$BUNDLE" ]; then
+            echo "no assets/index.android.bundle in $APK: the JS bundle is not embedded" >&2
+            exit 1
+          fi
+          unzip -o -q "$APK" "$BUNDLE" -d /tmp/bundle
+          if grep -a -q 'localhost:8787' "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle still points at http://localhost:8787 - EXPO_PUBLIC_API_URL was not inlined" >&2
+            exit 1
+          fi
+          host="${EXPO_PUBLIC_API_URL#https://}"
+          host="${host%%/*}"
+          if ! grep -a -q "$host" "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle does not contain the configured host $host" >&2
+            exit 1
+          fi
+          echo "bundle carries $host and no localhost fallback"
+
       - uses: actions/upload-artifact@v4
         with:
           name: workout-dev-apk
