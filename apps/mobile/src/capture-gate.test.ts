@@ -75,7 +75,10 @@ function png(
       // can differ in bytes while being identical where the gate looks.
       // `band` paints a block inside the area the gate looks at, so a fixture
       // can move some pixels without changing the surface underneath.
-      const text = !flat && y >= 12 && y < 16 ? [255 - r, 255 - g, 255 - b] : null;
+      // Partial width, as words are: a full-width strip of the opposite colour
+      // is a bright neutral band in the dark leg, which the full-frame band
+      // check (issue 175) rightly calls a surface that stayed light.
+      const text = !flat && y >= 12 && y < 16 && x >= 4 && x < 12 ? [255 - r, 255 - g, 255 - b] : null;
       const [cr, cg, cb] = top && y < 3
         ? top
         : band && y >= band.from && y < band.to
@@ -138,6 +141,20 @@ function dirWith(builder: (screen: string, locale: string, scheme: string) => Bu
     }
   }
   return dir;
+}
+
+/** The IME sidecar the harness writes beside a frame (issue 175). */
+function writeIme(dir: string, imeTop: number | null): void {
+  for (const screen of CAPTURE_NAMES) {
+    for (const locale of LOCALES) {
+      for (const scheme of SCHEMES) {
+        writeFileSync(
+          join(dir, `${screen}-${locale}-${scheme}.png.ime.json`),
+          JSON.stringify({ imeTop }),
+        );
+      }
+    }
+  }
 }
 
 function gate(dir: string, ...args: string[]): { ok: boolean; out: string } {
@@ -207,7 +224,74 @@ describe('the capture gate checks content, not just filenames', () => {
       dirWith((s, l, c) => (c === 'dark' ? png(shade(s, l, c), LIGHT) : png(shade(s, l, c)))),
     );
     expect(ok).toBe(false);
-    expect(out).toContain('the header stayed light in the dark capture');
+    expect(out).toContain('a band stayed light in the dark capture');
+  });
+
+  it('fails when a band below the header stays light in the dark capture', () => {
+    // The issue 175 case: the bright band sat at rows 1430-1624 of 2400, far
+    // below the header zone the band check used to cover, so the widened
+    // full-frame check is the only thing that catches it. The fixture paints
+    // the same white block low in the frame in both schemes - a surface, or
+    // a keyboard, that ignores the scheme - while the rest of the dark leg
+    // is properly dark and the frame mean drops as it should.
+    const { ok, out } = gate(
+      dirWith((s, l, c) =>
+        png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+      ),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('a band stayed light in the dark capture');
+  });
+
+  it('excludes a measured keyboard below the recorded IME top, and names the scanned region', () => {
+    // Run 50315602262: the keyboard sat at rows 1499-2303 of 2400 in both
+    // schemes while the app surface above it followed the scheme, and the
+    // full-frame band check called the keyboard a light band. With the IME
+    // top recorded at capture time the same bright block below it is the
+    // keyboard, not the app, and the gate says which rows it scanned.
+    const dir = dirWith((s, l, c) =>
+      png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+    );
+    writeIme(dir, 20);
+    const { ok, out } = gate(dir);
+    expect(out).toContain('rows 1-20 of 32 (IME below row 20 excluded');
+    expect(ok).toBe(true);
+  });
+
+  it('still fails when the bright band sits above the recorded IME top', () => {
+    // The exclusion is the measured keyboard rows and nothing above them:
+    // a surface that stays light inside the app region is red wherever the
+    // keyboard starts below it. This is the deliberately broken surface
+    // the widened gate has to be seen failing on.
+    const dir = dirWith((s, l, c) =>
+      png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+    );
+    writeIme(dir, 28);
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('a band stayed light in the dark capture');
+    expect(out).toContain('scanned rows 1-28');
+  });
+
+  it('names a missing sidecar as missing, and a recorded null as recorded', () => {
+    // Run 50327952003: every sidecar arrived recording null and the gate
+    // said "no IME recorded", which read as a normal state. The three
+    // states are different facts and the log says which one it is.
+    const noSidecars = gate(dirWith((s, l, c) => png(shade(s, l, c))));
+    expect(noSidecars.out).toContain('full frame, no IME sidecar arrived for 2 of the pair');
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    writeIme(dir, null);
+    const recordedNull = gate(dir);
+    expect(recordedNull.out).toContain('full frame, sidecars recorded no IME');
+    expect(recordedNull.ok).toBe(true);
+  });
+
+  it('fails on a malformed IME sidecar instead of guessing the region', () => {
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    writeFileSync(join(dir, 'sign-in-en-dark.png.ime.json'), '{"imeTop":4}');
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('sign-in-en-dark.png.ime.json records imeTop 4');
   });
 
   it('fails when the text is painted in the surface colour', () => {
