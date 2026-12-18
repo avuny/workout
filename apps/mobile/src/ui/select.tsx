@@ -13,7 +13,9 @@ export interface SelectOption<T extends string = string> {
  * Select field (#65 slice 2). A pressable field that opens a sheet of
  * options, which is how the books app does it and what a native picker
  * cannot give us in two languages with RTL. Presentational only: it
- * reports the chosen value and nothing else.
+ * reports the chosen value and nothing else. Copy is required, never
+ * defaulted (#131): the container passes already-translated strings
+ * (the extracted defaults live in the catalogue as `common.*`).
  */
 export function FormSelect<T extends string = string>({
   label,
@@ -21,14 +23,17 @@ export function FormSelect<T extends string = string>({
   options,
   onChange,
   error = null,
-  placeholder = 'Choose',
+  placeholder,
+  closeLabel,
 }: {
   label: string;
   value: T | null;
   options: SelectOption<T>[];
   onChange: (value: T) => void;
   error?: string | null;
-  placeholder?: string;
+  placeholder: string;
+  /** Accessible label for the backdrop that dismisses the sheet. */
+  closeLabel: string;
 }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
@@ -54,7 +59,7 @@ export function FormSelect<T extends string = string>({
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
-          accessibilityLabel="Close"
+          accessibilityLabel={closeLabel}
           onPress={() => setOpen(false)}
           style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.overlay }}
         >
