@@ -18,6 +18,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The template editor now sits on the app's themed background with its
+  first field clear of the status bar, in light and dark mode and in the
+  loading and error states too (issue 220). The editor view was styled
+  earlier; the route around it still showed the platform light sheet in
+  dark mode.
 - Dark-mode captures no longer carry a bright band across the auth forms
   (issue 175): the band was the emulator keyboard photographed open in the
   filled state (and on Verify Email, whose first code box auto-focuses, in
