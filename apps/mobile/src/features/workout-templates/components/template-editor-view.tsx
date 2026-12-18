@@ -6,7 +6,7 @@ import type { WorkoutTemplateEditorCopy } from '@avuny/workout-contracts';
 export type { WorkoutTemplateEditorCopy };
 
 export interface WorkoutTemplateEditorViewProps {
-  copy: WorkoutTemplateEditorCopy;
+  copy: WorkoutTemplateEditorCopy & { exerciseFallback: string };
   draft: WorkoutTemplateDraft;
   exerciseNamesById: Readonly<Record<string, string>>;
   exerciseTypesById: Readonly<Record<string, ExerciseType>>;
@@ -59,7 +59,8 @@ export default function WorkoutTemplateEditorView(
         return (
           <View key={`${exercise.exerciseId}-${index}`}>
             <Text>
-              {props.exerciseNamesById[exercise.exerciseId] ?? 'Exercise'}
+              {props.exerciseNamesById[exercise.exerciseId] ??
+                copy.exerciseFallback}
             </Text>
             <Text>
               {copy.targetSets(exercise.sets.length)} ·{' '}

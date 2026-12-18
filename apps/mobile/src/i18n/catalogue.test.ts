@@ -13,7 +13,9 @@ describe('string catalogue (#131)', () => {
     const t = createTranslator('en');
     expect(t('onboarding.train.title')).toBe('Train Your Way');
     expect(t('auth.signUp.title')).toBe('Create Your Account');
-    expect(t('auth.forgot.emailOrUsernamePlaceholder')).toBe('Enter email or username');
+    expect(t('auth.forgot.emailOrUsernamePlaceholder')).toBe(
+      'Enter email or username',
+    );
   });
 
   it('has no empty English entry', () => {
@@ -39,21 +41,35 @@ describe('string catalogue (#131)', () => {
   });
 
   it('selects plural categories by count, with interpolation', () => {
-    expect(translate('en', 'templates.exerciseCount', { count: 1 })).toBe('1 exercise');
-    expect(translate('en', 'templates.exerciseCount', { count: 3 })).toBe('3 exercises');
-    expect(translate('en', 'workout.targetMinutes', { count: 45 })).toBe('45 min target');
-    // No Arabic plural entry shipped in the app catalogue, so Arabic
-    // renders the English entry under English plural rules until a
-    // translator supplies the Arabic categories.
-    expect(translate('ar', 'templates.exerciseCount', { count: 1 })).toBe('1 exercise');
-    expect(fallbackKeys('ar')).toContain('templates.exerciseCount');
+    expect(translate('en', 'templates.exerciseCount', { count: 1 })).toBe(
+      '1 exercise',
+    );
+    expect(translate('en', 'templates.exerciseCount', { count: 3 })).toBe(
+      '3 exercises',
+    );
+    expect(translate('en', 'workout.targetMinutes', { count: 45 })).toBe(
+      '45 min target',
+    );
+    // The Arabic plural entries are the single shipped form from the
+    // contracts template copy, carried across as the `other` category
+    // until a translator supplies the remaining Arabic categories.
+    expect(translate('ar', 'templates.exerciseCount', { count: 1 })).toBe(
+      '1 تمرين',
+    );
+    expect(translate('ar', 'templates.exerciseCount', { count: 3 })).toBe(
+      '3 تمرين',
+    );
+    expect(fallbackKeys('ar')).not.toContain('templates.exerciseCount');
+    expect(fallbackKeys('ar')).not.toContain('templates.setCount');
   });
 
   it('interpolates named placeholders', () => {
-    expect(translate('en', 'onboarding.stepOf', { step: 2, total: 3 })).toBe('Step 2 of 3');
-    expect(translate('en', 'onboarding.illustration', { title: 'Train Your Way' })).toBe(
-      'Train Your Way illustration',
+    expect(translate('en', 'onboarding.stepOf', { step: 2, total: 3 })).toBe(
+      'Step 2 of 3',
     );
+    expect(
+      translate('en', 'onboarding.illustration', { title: 'Train Your Way' }),
+    ).toBe('Train Your Way illustration');
   });
 
   it('throws naming the key when a placeholder param is missing', () => {
@@ -76,7 +92,9 @@ describe('string catalogue (#131)', () => {
     expect(t('auth.verify.codeSentTo', { email: 'a@b.co' })).toBe(
       'We sent a 6-digit verification code to a@b.co',
     );
-    expect(t('auth.verify.resendCountdown', { countdown: '00:30' })).toBe('Resend Code (00:30)');
+    expect(t('auth.verify.resendCountdown', { countdown: '00:30' })).toBe(
+      'Resend Code (00:30)',
+    );
     // No Arabic auth copy has been supplied, so every adopted auth key
     // is named in the visible fallback rather than silently English.
     const fallingBack = fallbackKeys('ar');
@@ -87,7 +105,9 @@ describe('string catalogue (#131)', () => {
 
   it('carries the shipped Arabic Profile copy, with only the onboarding label falling back', () => {
     expect(translate('ar', 'profile.signOut')).toBe('تسجيل الخروج');
-    expect(translate('ar', 'profile.providers.title')).toBe('وسائل تسجيل الدخول');
+    expect(translate('ar', 'profile.providers.title')).toBe(
+      'وسائل تسجيل الدخول',
+    );
     const fallingBack = fallbackKeys('ar');
     for (const key of Object.keys(en).filter((k) => k.startsWith('profile.'))) {
       if (key === 'profile.showOnboardingAgain') {

@@ -31,6 +31,38 @@ RELAUNCH_SETTLE="${CAPTURE_RELAUNCH_SETTLE_SECONDS:-3}"
 
 mkdir -p "$OUT_DIR"
 
+APP_ID="com.avuny.workout"
+
+# Device evidence for the failure this script cannot classify from the UI
+# tree alone (#181): at head a915c6d8 all four tall legs tapped the guest
+# action and the next tree was the launcher's app drawer, so the app had
+# left the foreground - crashed, or handed off out of the app, and the tree
+# cannot tell those apart. Logcat can. Dump the crash buffer, the full
+# buffer since the sign-in screen opened, the focused window and the app's
+# process state to a file on the artifact path, and echo the focus line and
+# the crash buffer to the job log so the answer is readable even where the
+# artifact is not. The EXIT trap covers every early exit, not only the
+# guest-path failure, and preserves the script's exit code.
+dump_diagnostics() {
+  local file="$OUT_DIR/logcat-${LOCALE}-${SCHEME}.txt"
+  {
+    echo "== focused window =="
+    adb shell dumpsys window windows < /dev/null 2>&1 \
+      | grep -E 'mCurrentFocus|mFocusedApp' || true
+    echo "== $APP_ID processes =="
+    adb shell dumpsys activity processes < /dev/null 2>&1 \
+      | grep -i "$APP_ID" || true
+    echo "== logcat -b crash =="
+    adb logcat -b crash -d < /dev/null 2>&1 || true
+    echo "== logcat =="
+    adb logcat -d < /dev/null 2>&1 || true
+  } > "$file" 2>/dev/null || true
+  echo "signed-in proof: device diagnostics written to $file" >&2
+  grep -A2 '== focused window ==' "$file" >&2 2>/dev/null || true
+  sed -n '/== logcat -b crash ==/,/== logcat ==/p' "$file" >&2 2>/dev/null || true
+}
+trap 'rc=$?; dump_diagnostics; exit $rc' EXIT
+
 # The labels come from the app's own catalogue, not from a second copy of the
 # strings: if a translation changes, the capture follows it.
 case "$LOCALE" in
@@ -57,6 +89,9 @@ tap_bounds() {
 }
 
 echo "signed-in proof: opening the sign-in screen for ${LOCALE}/${SCHEME}"
+# Clear first, so the diagnostics dump holds this leg's device log from the
+# sign-in screen onward, not the whole boot.
+adb logcat -c < /dev/null > /dev/null 2>&1 || true
 adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
 sleep "$SETTLE"
 
@@ -189,7 +224,6 @@ fi
 # store's implementation. The marker lives in expo-secure-store, which is
 # persistent, so a loss here would be a real defect in guest mode rather than
 # a capture problem.
-APP_ID="com.avuny.workout"
 LAUNCH="$APP_ID/.MainActivity"
 # What a step landed on, classified rather than assumed. The first cold start
 # after a guest entry goes to onboarding when onboarding has never been

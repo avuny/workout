@@ -9,6 +9,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ## [Unreleased]
 
 ### Added
+
+- Workout, exercises, templates and history strings resolve through the
+  string catalogue (issue 131): containers build their copy with `t()`
+  instead of picking a contracts locale object, and the exercises
+  screen's inline English is extracted. Arabic entries are the shipped
+  contracts strings carried across unchanged; exercises keys with no
+  shipped Arabic fall back to English visibly, named in tests. No
+  visual change in English; Log In adoption still waits for its owner.
 - Auth restyle stage 2 (issue 150, spec `docs/modules/design-system/auth-restyle.md`):
   the four components the restyle composes screens from, each with its states and
   a test per state - `AuthHeader` (28% hero, radial glow, brand lockup, title and
@@ -33,6 +41,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   terms.)
 
 ### Changed
+
 - Verify Email fits a small phone (#142): while the keyboard is open on a
   short device the header compacts (brand tile drops, gaps tighten, column
   top-aligns) so the code boxes and the primary sit in one frame above the
@@ -87,6 +96,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   behaviour change.
 
 ### Fixed
+
 - CI capture gate no longer skips silently (issue 182): emulator packages
   are provisioned with a bounded retry before the emulator action runs, and
   the `gate` job runs on `!cancelled()` and fails naming the leg when a
@@ -108,6 +118,7 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   unreachable instead of only reporting it down.
 
 ### Added
+
 - Mobile sync transport (#16 transport swap): the app now runs one
   background sync pass on launch/foreground through the generated
   API client — push of the durable outbox, pull since the stored

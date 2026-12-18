@@ -12,16 +12,35 @@ afterEach(cleanup);
  * cached file URI and must never wait on the network, so with no cached file it
  * has to show the placeholder copy and no image at all.
  */
-vi.mock('react-native', () => ({
-  View: 'div',
-  Text: 'span',
-  Pressable: 'button',
-  StyleSheet: { create: (styles: unknown) => styles },
-  // react-native's Image takes { uri }, so probe the prop rather than the DOM src.
-  Image: (props: { source?: { uri?: string }; accessibilityLabel?: string }) => (
-    <span data-testid="exercise-image" data-uri={props.source?.uri ?? ''} data-label={props.accessibilityLabel ?? ''} />
-  ),
-}));
+vi.mock('react-native', () => {
+  // The views read the themed Text from src/ui, which passes a style
+  // array; a host 'span' cannot take it, so flatten the style the way
+  // src/ui/primitives.test.tsx does.
+  const flattenStyle = (style: unknown): Record<string, unknown> =>
+    Array.isArray(style)
+      ? Object.assign({}, ...style.map(flattenStyle))
+      : ((style ?? {}) as Record<string, unknown>);
+  const MockText = (props: { style?: unknown; children?: React.ReactNode }) => (
+    <span style={flattenStyle(props.style)}>{props.children}</span>
+  );
+  return {
+    View: 'div',
+    Text: MockText,
+    Pressable: 'button',
+    StyleSheet: { create: (styles: unknown) => styles },
+    // react-native's Image takes { uri }, so probe the prop rather than the DOM src.
+    Image: (props: {
+      source?: { uri?: string };
+      accessibilityLabel?: string;
+    }) => (
+      <span
+        data-testid="exercise-image"
+        data-uri={props.source?.uri ?? ''}
+        data-label={props.accessibilityLabel ?? ''}
+      />
+    ),
+  };
+});
 
 const { ExerciseDetailView } = await import('./exercise-detail-view');
 
@@ -33,6 +52,7 @@ const COPY = {
   type: 'Type',
   noImage: 'No image saved on this device yet',
   custom: 'custom',
+  enumLabels: {},
 };
 
 const EXERCISE = {
@@ -54,7 +74,12 @@ const EXERCISE = {
 describe('exercise detail view offline (#11)', () => {
   it('shows the placeholder and no image when nothing is cached locally', () => {
     render(
-      <ExerciseDetailView copy={COPY} exercise={EXERCISE} imageUri={null} onBack={() => undefined} />,
+      <ExerciseDetailView
+        copy={COPY}
+        exercise={EXERCISE}
+        imageUri={null}
+        onBack={() => undefined}
+      />,
     );
     expect(screen.getByText(COPY.noImage)).toBeTruthy();
     expect(screen.queryByTestId('exercise-image')).toBeNull();
@@ -69,7 +94,9 @@ describe('exercise detail view offline (#11)', () => {
         onBack={() => undefined}
       />,
     );
-    expect(screen.getByTestId('exercise-image').getAttribute('data-uri')).toBe('file:///cache/exercises/bench.png');
+    expect(screen.getByTestId('exercise-image').getAttribute('data-uri')).toBe(
+      'file:///cache/exercises/bench.png',
+    );
     expect(screen.queryByText(COPY.noImage)).toBeNull();
   });
 

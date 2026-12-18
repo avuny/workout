@@ -284,14 +284,27 @@ jobs:
             ls -la captures || true
             exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      # always(), because the leg that fails is the leg whose evidence is
+      # needed: capture-signed-in.sh writes its logcat/focus diagnostics to
+      # captures/logcat-<locale>-<scheme>.txt from an EXIT trap (#181, where
+      # the app left the foreground after the guest tap and the UI tree alone
+      # could not say whether it crashed). Without always() a red capture
+      # step skipped this upload and threw that file away. The gate collects
+      # only *.png from these artifacts, so the text file rides along without
+      # entering the image set. warn, not error: on a leg that already
+      # failed, an empty upload must not add a second, misleading red; the
+      # assert step above still guards the image count on the success path.
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
           # The path was missing here, which is why four legs produced images,
           # threw them away, and failed at the upload with "Input required and
           # not supplied: path" instead of naming the real cause.
-          path: captures/*.png
-          if-no-files-found: error
+          path: |
+            captures/*.png
+            captures/*.txt
+          if-no-files-found: warn
 
   # The small-device proof. The matrix above runs on a tall phone, because the
   # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
