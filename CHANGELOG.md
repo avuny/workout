@@ -23,6 +23,17 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   loading and error states too (issue 220). The editor view was styled
   earlier; the route around it still showed the platform light sheet in
   dark mode.
+- Dark-mode captures no longer carry a bright band across the auth forms
+  (issue 175): the band was the emulator keyboard photographed open in the
+  filled state (and on Verify Email, whose first code box auto-focuses, in
+  the empty state too), not the fields, which were already dark. The capture
+  harness records where the keyboard sat in each frame and the gate scans
+  the app surface above it, naming the region it scanned; the gate's band
+  check now covers that whole surface instead of only the header zone -
+  measuring each band's bright neutral share, so a primary button that is
+  the same green in both schemes is not called a light band - and the kit
+  inputs ask the platform for a keyboard in the resolved scheme where the
+  platform lets the app say so.
 - `SegmentedTabs` no longer crashes with one option or divides by zero with
   zero options (issue 167): the sliding indicator renders only at two or
   more options, one option renders its segment without an indicator, and
@@ -34,9 +45,6 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   like a new page and back no longer walks through every toggle. `/sign-in`
   and `/sign-up` remain entry points landing on their own state; Forgot
   Password and Verify Email stay separate routes with no segmented control.
-
-### Fixed
-
 - Arabic Workout tab: the template and exercise rows lay out inside the
   content column instead of running off the leading edge (issue 179). The
   Quick start block now carries the same 16pt inset as the rest of the

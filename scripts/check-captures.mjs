@@ -179,12 +179,12 @@ function statusBarRows(image) {
  * light and a dark leg of the same screen must differ by far more than this
  * threshold; identical legs measure 0.00.
  */
-function meanAbsDifference(a, b) {
+function meanAbsDifference(a, b, scanTo = a.height) {
   if (a.width !== b.width || a.height !== b.height) return null;
   const top = statusBarRows(a);
   let total = 0;
   let count = 0;
-  for (let y = top; y < a.height; y++) {
+  for (let y = top; y < scanTo; y++) {
     for (let x = 0; x < a.width; x++) {
       const ia = (y * a.width + x) * a.channels;
       const ib = (y * b.width + x) * b.channels;
@@ -202,11 +202,11 @@ function meanAbsDifference(a, b) {
  * measured on. This is the number that says which way round the scheme went: a
  * dark capture has to be darker than its light twin, not merely different.
  */
-function meanLuminance(image) {
+function meanLuminance(image, scanTo = image.height) {
   const top = statusBarRows(image);
   let total = 0;
   let count = 0;
-  for (let y = top; y < image.height; y++) {
+  for (let y = top; y < scanTo; y++) {
     for (let x = 0; x < image.width; x++) {
       const at = (y * image.width + x) * image.channels;
       total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
@@ -229,53 +229,104 @@ const SCHEME_MAD_FLOOR = 2;
 const SCHEME_LUMINANCE_DROP = 40;
 
 /**
- * The header band, checked on its own, and the reason it exists: a frame is
- * measured as a whole, so one bright band can hide inside a dark screen. At
- * cc20ee1 the tab header was still white on a dark device - 255 in both
- * schemes, rows 72-288 - and the frame passed, because the scenes below it were
- * dark enough to carry the mean. It sat inside the top tenth of the frame,
- * which the gate used to skip entirely as "the status bar".
+ * Every band of the frame, checked on its own, and the reason it exists: a
+ * frame is measured as a whole, so one bright band can hide inside a dark
+ * screen. At cc20ee1 the tab header was still white on a dark device - 255 in
+ * both schemes, rows 72-288 - and the frame passed, because the scenes below
+ * it were dark enough to carry the mean. It sat inside the top tenth of the
+ * frame, which the gate used to skip entirely as "the status bar", so the
+ * first version of this check measured the header zone (status bar to 20%).
  *
- * So the band between the status bar and the top of the content is measured the
- * same way the frame is: it has to be darker in the dark capture by the same
- * drop. A screen whose header follows the scheme passes; a screen whose header
- * does not, does not.
+ * Issue 175 is that check widened to the whole frame. The bands that forced
+ * it sat at rows 1430-1624 of 2400, below the header zone: the filled
+ * verify-email and forgot-password captures kept a bright band in dark mode
+ * (luminance 184.5 and 216.6 in dark against 193.8 and 216.6 in light, drops
+ * of 9.3 and 0.0). Opening those frames (run 50294371964, head 4613e1dc)
+ * showed the fields themselves dark - `card`/`muted` fills on a dark
+ * background - and the bright band was the emulator keyboard, photographed
+ * open in the filled state and, on verify-email, in the empty state too
+ * (box one auto-focuses). ESC was tried as a dismissal and run 50315602262
+ * photographed the keyboard still up in both states, so the harness instead
+ * records the IME window's top row from `dumpsys window` beside each frame
+ * (`<frame>.png.ime.json`) and this check scans the app surface above it,
+ * naming the scanned region in its output. A frame with no sidecar, or a
+ * sidecar recording no IME, is scanned over the full frame: the exclusion
+ * exists only where a keyboard was measured, never by assumption, so a
+ * field or any other app surface that stays light is red wherever it sits
+ * above the keyboard, and a keyboard the harness failed to measure is red
+ * rather than silently excluded.
+ *
+ * The band rule is not the frame's mean-luminance drop applied per band.
+ * Measured on the run 50294371964 set, that rule fails screens that are
+ * right: a primary button is the same saturated green in both schemes, and
+ * the band it fills measures 189.9 light / 156.8 dark on sign-in-rnr (drop
+ * 33.1) and 178.9 / 168.9 on sign-up. What a scheme-ignoring surface and a
+ * keyboard have in common, and a primary button does not, is that they are
+ * bright and near-neutral: white, light grey, a light field fill. So each
+ * band reports the share of its pixels that are bright (luminance over 170)
+ * and near-neutral (channel spread under 45), and a band fails when that
+ * share is large in the dark capture and barely smaller than in its light
+ * twin. On the same set the keyboard bands measure 0.93-1.00 in both
+ * schemes; no other band on any screen, tall or small, en or ar, exceeds
+ * 0.29 in dark with a light twin within 0.25 of it. The thresholds sit
+ * between those two populations, not on either edge.
  */
-const HEADER_BAND_END = 0.2;
-const HEADER_BAND_COUNT = 8;
-/**
- * A band this dark is already a dark band, and asking it for a 40-point drop
- * would fail a screen that got it right: the sign-in header measures 39.6 in
- * dark against 68.1 in light, which is 28.5 of drop and no light band at all.
- * The check is about a bright band that did not change, not about a dark one
- * that could not get much darker.
- */
-const SCHEME_HEADER_BRIGHT = 120;
+const FRAME_BAND_COUNT = 24;
+const BAND_BRIGHT_LUMINANCE = 170;
+const BAND_NEUTRAL_SPREAD = 45;
+const BAND_BRIGHT_SHARE = 0.35;
+const BAND_SHARE_DROP = 0.25;
 
 /**
- * The header zone, cut into bands so one bright strip cannot be averaged away
- * by the dark content underneath it. The zone is the part of the frame a screen
- * header occupies, and each band inside it is measured the same way the frame
- * is.
+ * The frame below the status bar, cut into bands so one bright strip cannot
+ * be averaged away by the dark content around it. Each band is measured the
+ * same way in both schemes and compared against its light twin.
  */
-function headerBands(image) {
+function frameBands(image, scanTo = image.height) {
   const from = statusBarRows(image);
-  const to = Math.floor(image.height * HEADER_BAND_END);
+  const to = scanTo;
+  // Band height is the full frame's, not the scanned region's: re-cutting
+  // 24 bands over the surface above a keyboard makes each band thinner,
+  // and on the small set (run 50315602262, scan to row 431 of 800) a 17-row
+  // band landed on the white title text of the dark forgot-password frame
+  // and called the title a light band. The grid stays where the full-frame
+  // check put it; the band the keyboard cuts is measured over its rows
+  // above the IME top, merged into its neighbour when that slice is under
+  // half a band so a sliver cannot fail on its own.
+  const bandHeight = Math.ceil((image.height - from) / FRAME_BAND_COUNT);
+  const ranges = [];
+  for (let start = from; start < to; start += bandHeight) {
+    ranges.push([start, Math.min(start + bandHeight, to)]);
+  }
+  if (ranges.length > 1 && ranges[ranges.length - 1][1] - ranges[ranges.length - 1][0] < bandHeight / 2) {
+    ranges[ranges.length - 2][1] = ranges[ranges.length - 1][1];
+    ranges.pop();
+  }
   const bands = [];
-  for (let index = 0; index < HEADER_BAND_COUNT; index++) {
-    const start = from + Math.floor(((to - from) * index) / HEADER_BAND_COUNT);
-    const end = from + Math.floor(((to - from) * (index + 1)) / HEADER_BAND_COUNT);
+  for (const [start, end] of ranges) {
     if (end <= start) continue;
     let total = 0;
+    let brightNeutral = 0;
     let count = 0;
     for (let y = start; y < end; y++) {
       for (let x = 0; x < image.width; x++) {
         const at = (y * image.width + x) * image.channels;
-        total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
+        const [r, g, b] = [image.data[at], image.data[at + 1], image.data[at + 2]];
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        total += luminance;
+        if (luminance > BAND_BRIGHT_LUMINANCE
+          && Math.max(r, g, b) - Math.min(r, g, b) < BAND_NEUTRAL_SPREAD) brightNeutral++;
         count++;
       }
     }
-    if (count) bands.push({ from: start, to: end, luminance: total / count });
+    if (count) {
+      bands.push({
+        from: start,
+        to: end,
+        luminance: total / count,
+        brightNeutralShare: brightNeutral / count,
+      });
+    }
   }
   return bands;
 }
@@ -298,9 +349,9 @@ const CONTENT_BOTTOM = 0.88;
 const CONTENT_CONTRAST_FLOOR = 40;
 
 /** The 1st and 99th percentile luminance of the content region. */
-function contentContrast(image) {
+function contentContrast(image, scanTo = image.height) {
   const from = Math.floor(image.height * CONTENT_TOP);
-  const to = Math.floor(image.height * CONTENT_BOTTOM);
+  const to = Math.min(Math.floor(image.height * CONTENT_BOTTOM), scanTo);
   const values = [];
   for (let y = from; y < to; y++) {
     for (let x = 0; x < image.width; x++) {
@@ -316,6 +367,36 @@ function contentContrast(image) {
   const low = values[Math.floor(values.length * 0.001)];
   const high = values[Math.floor(values.length * 0.999)];
   return { low, high, spread: high - low };
+}
+
+/**
+ * The IME top row recorded beside a frame by the capture harness, or null
+ * when no keyboard was measured for it. A malformed sidecar is an error the
+ * caller reports, not a silent full-frame scan: a sidecar that cannot be
+ * read means the harness and the gate disagree about what was photographed.
+ * An IME top in the top third of the frame is likewise refused - a keyboard
+ * does not cover two thirds of a phone (measured tops: row 1499 of 2400
+ * tall, 431 of 800 small, run 50315602262), and accepting one would let a
+ * bad measurement hide most of the app surface from every check above.
+ */
+function imeTopFor(file, image) {
+  const sidecar = join(dir, `${file}.ime.json`);
+  if (!existsSync(sidecar)) return { imeTop: null, recorded: false };
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(sidecar, 'utf8'));
+  } catch (error) {
+    return { error: `${file}.ime.json is not readable JSON (${error.message})` };
+  }
+  if (parsed.imeTop === null || parsed.imeTop === undefined) return { imeTop: null, recorded: true };
+  if (!Number.isInteger(parsed.imeTop)
+    || parsed.imeTop <= image.height / 3
+    || parsed.imeTop >= image.height) {
+    return {
+      error: `${file}.ime.json records imeTop ${JSON.stringify(parsed.imeTop)} for a ${image.height}-row frame, which is not a keyboard top`,
+    };
+  }
+  return { imeTop: parsed.imeTop, recorded: true };
 }
 
 if (listScreens) {
@@ -422,13 +503,38 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     const lightFile = `${screen}-${locale}-light.png`;
     const darkFile = `${screen}-${locale}-dark.png`;
     if (!manifest.schemes.includes('light') || !manifest.schemes.includes('dark')) continue;
-    let mad = null;
-    let light = null;
-    let dark = null;
+    let mad;
+    let light;
+    let dark;
+    let scanTo;
     try {
       light = decodePng(readFileSync(join(dir, lightFile)));
       dark = decodePng(readFileSync(join(dir, darkFile)));
-      mad = meanAbsDifference(light, dark);
+      const lightIme = imeTopFor(lightFile, light);
+      const darkIme = imeTopFor(darkFile, dark);
+      if (lightIme.error || darkIme.error) {
+        schemeFailed.push(`${screen} ${locale}: ${lightIme.error ?? darkIme.error}`);
+        continue;
+      }
+      // One scanned region for the pair, the smaller of the two app
+      // surfaces, so light and dark are measured over the same rows. The
+      // region is printed for every pair: a red band means nothing until
+      // the reader knows whether the rows it sat in were the app's.
+      scanTo = Math.min(light.height, lightIme.imeTop ?? light.height, darkIme.imeTop ?? dark.height);
+      // Three states, named as three: a measured keyboard excluded, a
+      // sidecar that recorded no keyboard (full frame is the app), and a
+      // sidecar that never arrived (full frame, and the reader is told
+      // the measurement is missing rather than that there was none).
+      const missing = [lightIme, darkIme].filter((ime) => !ime.recorded).length;
+      console.log(
+        `scheme scan ${screen} ${locale}: rows ${statusBarRows(dark)}-${scanTo} of ${dark.height}`
+        + (scanTo < dark.height
+          ? ` (IME below row ${scanTo} excluded, measured at capture time)`
+          : missing
+            ? ` (full frame, no IME sidecar arrived for ${missing} of the pair)`
+            : ' (full frame, sidecars recorded no IME)'),
+      );
+      mad = meanAbsDifference(light, dark, scanTo);
     } catch (error) {
       schemeFailed.push(`${screen} ${locale}: could not compare (${error.message})`);
       continue;
@@ -443,26 +549,27 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       );
       continue;
     }
-    const lightLuminance = meanLuminance(light);
-    const darkLuminance = meanLuminance(dark);
+    const lightLuminance = meanLuminance(light, scanTo);
+    const darkLuminance = meanLuminance(dark, scanTo);
     if (lightLuminance !== null && darkLuminance !== null
       && lightLuminance - darkLuminance < SCHEME_LUMINANCE_DROP) {
       schemeFailed.push(
         `${screen} ${locale}: the dark capture is not darker (luminance ${darkLuminance.toFixed(1)} against ${lightLuminance.toFixed(1)} in light, a drop of ${(lightLuminance - darkLuminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the surface ignores the device scheme even though the text moved`,
       );
     }
-    // And the header zone band by band, because the mean can hide one bright
-    // band inside it: at cc20ee1 the white header sat in the top 216 rows and
-    // the dark content under it carried the zone's average.
-    const lightHeaderBands = headerBands(light);
-    const darkHeaderBands = headerBands(dark);
-    for (let index = 0; index < Math.min(lightHeaderBands.length, darkHeaderBands.length); index++) {
-      const lightBand = lightHeaderBands[index];
-      const darkBand = darkHeaderBands[index];
-      if (darkBand.luminance > SCHEME_HEADER_BRIGHT
-        && lightBand.luminance - darkBand.luminance < SCHEME_LUMINANCE_DROP) {
+    // And every band of the frame, because the mean can hide one bright band
+    // anywhere in it: at cc20ee1 the white header sat in the top 216 rows and
+    // the dark content under it carried the average, and at 4613e1dc the
+    // keyboard sat below row 1430 doing the same (issue 175).
+    const lightBands = frameBands(light, scanTo);
+    const darkBands = frameBands(dark, scanTo);
+    for (let index = 0; index < Math.min(lightBands.length, darkBands.length); index++) {
+      const lightBand = lightBands[index];
+      const darkBand = darkBands[index];
+      if (darkBand.brightNeutralShare >= BAND_BRIGHT_SHARE
+        && lightBand.brightNeutralShare - darkBand.brightNeutralShare < BAND_SHARE_DROP) {
         schemeFailed.push(
-          `${screen} ${locale}: the header stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, a drop of ${(lightBand.luminance - darkBand.luminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the top of the screen ignores the device scheme while the rest follows it`,
+          `${screen} ${locale}: a band stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}, scanned rows ${statusBarRows(dark)}-${scanTo}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, bright neutral share ${darkBand.brightNeutralShare.toFixed(2)} against ${lightBand.brightNeutralShare.toFixed(2)}) - part of the screen ignores the device scheme while the rest follows it`,
         );
         break;
       }
@@ -470,7 +577,7 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     // And the content itself, in both legs: text painted in the surface colour
     // is unreadable whatever the scheme, and no check above sees it.
     for (const [schemeName, image] of [['light', light], ['dark', dark]]) {
-      const contrast = contentContrast(image);
+      const contrast = contentContrast(image, scanTo);
       if (contrast && contrast.spread < CONTENT_CONTRAST_FLOOR) {
         schemeFailed.push(
           `${screen} ${locale} (${schemeName}): nothing in the content region contrasts with the surface (luminance ${contrast.low.toFixed(1)} to ${contrast.high.toFixed(1)}, a spread of ${contrast.spread.toFixed(1)} < ${CONTENT_CONTRAST_FLOOR}) - the text is painted in the surface colour`,

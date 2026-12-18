@@ -139,6 +139,53 @@ note.
 
 - 17 Dec 2026, `feat/auth-restyle-components` rebased onto `dev` `229cd85f` (PR #151 merged): stage 2 of issue 150 lands the four components with no screen changes. `AuthHeader` measures its band from `useWindowDimensions` and the token's 0.28 ratio (224pt on the mocked 800pt window, asserted), paints the glow as a real radial gradient through `react-native-svg` (vitest aliases the package to a stub, the same shape as the icon-font alias, because the real one does not parse under vitest), `SegmentedTabs` animates its indicator with `Animated` rather than Reanimated - the recorded departure - and respects Reduce Motion, `AuthInput` pins 52pt/16 radius from `restyleSize`/`restyleRadius` with the error colour and 50% disabled opacity asserted, `SocialButton` takes the brand mark as a slot because the official marks are licensed artwork and an approximation from memory is not one. 13 new tests, kit suite 29 green, typecheck and lint clean locally.
 
+- 18 Dec 2026, issue 175 (agent-026): the bright band on the dark filled
+  auth captures was measured and opened - it is the emulator keyboard
+  photographed open (rows 1499-2303 of 2400, luminance 217-238 in both
+  schemes, run 50294371964), not the fields, whose fills are already dark.
+  ESC before those captures did not dismiss the keyboard (run 50315602262
+  photographed it still up, gate red on the keyboard bands), so the harness
+  records the IME window's top row from `dumpsys window` beside each frame
+  and the gate scans the app surface above it, printing the scanned region;
+  a frame with no measured IME is scanned over the full frame. The gate's
+  band check covers that surface by bright neutral
+  share per band (a saturated primary button is the same green in both
+  schemes and must not read as a light band), and kit inputs set
+  `keyboardAppearance` from the resolved scheme. The widened gate run
+  against the run 50294371964 frames is red on exactly forgot-password-filled
+  and verify-email / verify-email-filled, en and ar, tall and small.
+  Run 50327952003 then showed the first IME parser never fired on the
+  emulator: every sidecar arrived recording null (the dump's indented
+  `Window{... InputMethod}` header and `isVisible=` are not the shape the
+  parser - and its stub - assumed), so the gate scanned the keyboard and
+  stayed red at the same numbers. The parser now reads the real shape
+  (the `type=ime` insets frame first, then the IME window's `visible=`
+  frame), logs the IME lines it matched when it finds nothing, and the
+  gate names a missing sidecar as missing rather than as no keyboard.
+  Exact-head captures at the PR head are the remaining evidence; this note
+  does not claim them.
+  Run 50342463801 at 5a239d6 repeated the nulls: sidecars arrived beside
+  every frame (quoted from the downloaded artifacts, all `{"imeTop":null}`),
+  the gate stayed red on rows 1527-1624 (217.4/216.6 both schemes), and the
+  capture log's diagnostic matched only the InputMethod window header - no
+  `ty=INPUT_METHOD` or bracket-form `type=ime` line exists in that dump.
+  The sidecar writer now lives in `scripts/ime-region.sh`, sourced by both
+  capture scripts (tabs-history previously had no sidecar at all), reads
+  the insets source from the `windows` and `displays` dumps in bracket and
+  `Rect(...)` forms and the IME section's `visible=`/`content=`/`frame=`/
+  `mFrame=` rects, rejects only an explicitly hidden IME, and prints the
+  whole InputMethod section on a miss. Locally the gate is red on the
+  run 50342463801 tall set as downloaded and green with the keyboard
+  frames' sidecars at the measured top (1499 tall, 431 small). Run
+  50355975190 at 5f93b8e then delivered that evidence: downloaded sidecars
+  record `{"imeTop":1499}` on the keyboard frames and `{"imeTop":null}`
+  elsewhere (tabs-history included), the gate went green distinguishing
+  IME-excluded from full-frame scans, and agent-021 approved at that exact
+  head (review 6416223041). `dev` then moved (#217, #218, #222), so this
+  branch merged `dev` `e389812f` up, resolving the changelog/progress
+  overlap keeping both entries; the gate must re-run green at the merged
+  head and be re-approved there before merge.
+
 Update (SegmentedTabs guard, #167, agent-025): the indicator renders only at
 two or more options and `segmentWidth` short-circuits below two, so one
 option renders its segment with no indicator and zero options renders the

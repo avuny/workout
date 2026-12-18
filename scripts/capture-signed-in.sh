@@ -31,6 +31,13 @@ RELAUNCH_SETTLE="${CAPTURE_RELAUNCH_SETTLE_SECONDS:-3}"
 
 mkdir -p "$OUT_DIR"
 
+# Every frame this script uploads carries its IME sidecar, measured the
+# same way as the ordinary capture loop (issue 175): tabs-history had no
+# sidecar at all on run 50342463801, so the gate could only name it
+# missing. Sourced, not copied, so the parser cannot drift between scripts.
+# shellcheck source=scripts/ime-region.sh
+. "$(dirname "$0")/ime-region.sh"
+
 APP_ID="com.avuny.workout"
 
 # Device evidence for the failure this script cannot classify from the UI
@@ -178,6 +185,7 @@ tap_bounds "$segment"
 sleep "$SETTLE"
 tree="$(dump_tree)"
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"
 echo "signed-in proof: captured the bar with the History segment active"
 
 for f in "tabs-history-${LOCALE}-${SCHEME}.png"; do
@@ -206,6 +214,7 @@ if [ -n "$profile_node" ]; then
     tap_bounds "$workout_node"
     sleep "$SETTLE"
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-history-return-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/tabs-history-return-${LOCALE}-${SCHEME}.png"
     echo "signed-in proof: captured the return frame"
   else
     echo "signed-in proof: '${workout_tab}' tab not addressable from the bar, no return frame" >&2
@@ -256,6 +265,7 @@ guest_step() {
 }
 
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-1-entered-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/guest-1-entered-${LOCALE}-${SCHEME}.png"
 echo "guest persistence: backgrounding the app"
 adb shell input keyevent 3 < /dev/null > /dev/null 2>&1 || true
 sleep "$RELAUNCH_SETTLE"
@@ -263,6 +273,7 @@ adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
 sleep "$SETTLE"
 guest_step "background then foreground" "$(dump_tree)" || exit 1
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-2-foreground-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/guest-2-foreground-${LOCALE}-${SCHEME}.png"
 
 echo "guest persistence: force-stopping and relaunching"
 adb shell am force-stop "$APP_ID" < /dev/null > /dev/null 2>&1 || true
@@ -271,12 +282,14 @@ adb shell am start -W -n "$LAUNCH" < /dev/null > /dev/null 2>&1 || true
 sleep "$SETTLE"
 guest_step "kill and reopen" "$(dump_tree)" || exit 1
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-3-relaunch-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/guest-3-relaunch-${LOCALE}-${SCHEME}.png"
 
 echo "guest persistence: deep linking back in"
 adb shell am start -W -a android.intent.action.VIEW -d "workout://workout" < /dev/null > /dev/null 2>&1 || true
 sleep "$SETTLE"
 guest_step "deep link after relaunch" "$(dump_tree)" || exit 1
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-4-deeplink-${LOCALE}-${SCHEME}.png"
+record_ime_region "$OUT_DIR/guest-4-deeplink-${LOCALE}-${SCHEME}.png"
 
 # The two frames must differ: one has the Workout segment active and the other
 # History, and two byte-identical files would mean the tap did nothing.

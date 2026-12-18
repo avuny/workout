@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { Text } from '../text';
-import { useTheme } from '../theme';
+import { useResolvedScheme, useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
 
 /**
@@ -39,6 +39,7 @@ export function OtpField({
   testID?: string;
 }) {
   const theme = useTheme();
+  const scheme = useResolvedScheme();
   const refs = useRef<Array<TextInput | null>>([]);
   const [focused, setFocused] = useState<number | null>(null);
   const [rowWidth, setRowWidth] = useState<number | null>(null);
@@ -104,6 +105,9 @@ export function OtpField({
             // empty frame before any tap, so that was arrival focus.
             autoFocus={index === 0}
             keyboardType="number-pad"
+            // As TextField: the keyboard follows the resolved scheme where
+            // the platform lets the app say so (issue 175).
+            keyboardAppearance={scheme}
             maxLength={length}
             value={digit}
             // A one-time code is not something to remember or to fill from a

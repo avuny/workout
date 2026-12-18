@@ -183,6 +183,11 @@ typed_landed() {
   return 0
 }
 
+# The IME sidecar writer lives in ime-region.sh, shared with
+# capture-signed-in.sh so every uploaded frame carries one (issue 175).
+# shellcheck source=scripts/ime-region.sh
+. "$(dirname "$0")/ime-region.sh"
+
 node scripts/check-captures.mjs "$OUT_DIR" --list-screens > /tmp/screens.txt
 if [ ! -s /tmp/screens.txt ]; then
   echo "no screens listed from the manifest; refusing to upload an empty set" >&2
@@ -374,6 +379,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
     exit 1
   fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
+  record_ime_region "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 
   # A screen whose content is taller than the viewport photographs at scroll
   # zero, which puts the row that matters under the tab bar and leaves the
@@ -388,6 +394,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
       settle "$SWIPE_SETTLE"
     done
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}-scrolled.png"
+    record_ime_region "$OUT_DIR/${id}-${LOCALE}-${SCHEME}-scrolled.png"
     echo "capture $id: scrolled frame from the bottom of the screen"
   fi
 
@@ -456,7 +463,13 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
       printf '%s' "$filled_tree" | grep -o 'text="[^"]*"' | head -30 >&2 || true
       exit 1
     fi
+    # The filled frame is taken with the keyboard where it is (issue 175):
+    # ESC before it was tried and run 50315602262 photographed the keyboard
+    # still up, so the IME region is recorded beside the frame instead and
+    # the gate excludes exactly those rows. The typed text stays in the
+    # field nodes, which the check above has already verified.
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
+    record_ime_region "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
     if cmp -s "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png" "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"; then
       echo "capture $id: the filled capture is byte-identical to the empty one" >&2
       exit 1
