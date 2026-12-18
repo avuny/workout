@@ -40,7 +40,7 @@ export function AuthInput({
   disabled?: boolean;
   secure?: boolean;
 }): ReactNode {
-  const { palette, radius, size, type, spacing } = useRestyle();
+  const { palette, radius, size, type, spacing, scheme } = useRestyle();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const borderColor = error ? palette.error : focused ? palette.accentTo : palette.fieldBorder;
@@ -76,6 +76,9 @@ export function AuthInput({
           testID={testID}
           editable={!disabled}
           secureTextEntry={secure && !revealed}
+          // As TextField: the keyboard follows the resolved scheme where
+          // the platform lets the app say so (issue 175).
+          keyboardAppearance={scheme}
           placeholderTextColor={palette.muted}
           onFocus={(event) => {
             setFocused(true);

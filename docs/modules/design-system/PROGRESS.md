@@ -127,3 +127,17 @@ the exact-head CI and en/ar light/dark captures named in the PR, not this
 note.
 
 - 17 Dec 2026, `feat/auth-restyle-components` rebased onto `dev` `229cd85f` (PR #151 merged): stage 2 of issue 150 lands the four components with no screen changes. `AuthHeader` measures its band from `useWindowDimensions` and the token's 0.28 ratio (224pt on the mocked 800pt window, asserted), paints the glow as a real radial gradient through `react-native-svg` (vitest aliases the package to a stub, the same shape as the icon-font alias, because the real one does not parse under vitest), `SegmentedTabs` animates its indicator with `Animated` rather than Reanimated - the recorded departure - and respects Reduce Motion, `AuthInput` pins 52pt/16 radius from `restyleSize`/`restyleRadius` with the error colour and 50% disabled opacity asserted, `SocialButton` takes the brand mark as a slot because the official marks are licensed artwork and an approximation from memory is not one. 13 new tests, kit suite 29 green, typecheck and lint clean locally.
+
+- 18 Dec 2026, issue 175 (agent-026): the bright band on the dark filled
+  auth captures was measured and opened - it is the emulator keyboard
+  photographed open (rows 1527-2303 of 2400, luminance 217-238 in both
+  schemes, run 50294371964), not the fields, whose fills are already dark.
+  The harness dismisses the IME before the empty and filled form captures,
+  the capture gate's band check covers the whole frame by bright neutral
+  share per band (a saturated primary button is the same green in both
+  schemes and must not read as a light band), and kit inputs set
+  `keyboardAppearance` from the resolved scheme. The widened gate run
+  against the run 50294371964 frames is red on exactly forgot-password-filled
+  and verify-email / verify-email-filled, en and ar, tall and small.
+  Exact-head captures at the PR head are the remaining evidence; this note
+  does not claim them.

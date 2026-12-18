@@ -373,6 +373,19 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
     echo "capture $id: the guard bounced this screen to sign-in, so the frame would not be the signed-in screen" >&2
     exit 1
   fi
+  # A form screen can arrive with the keyboard already open - verify-email
+  # auto-focuses box one (issue 168) - and the emulator keyboard is a bright
+  # neutral surface in both schemes, so photographing it puts a light band
+  # across the dark frame that is not the app's (issue 175, measured at rows
+  # 1527-2303 of the tall frame, luminance 217-238 in light and dark alike).
+  # ESC closes the IME without navigating, which BACK would do; the focus and
+  # its ring stay. Only fill screens are sent it: they are the screens that
+  # can arrive focused, and a key sent to a screen with no keyboard is a
+  # behaviour nobody has measured.
+  if [ -n "$fill_spec" ]; then
+    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    settle "$FILL_SETTLE"
+  fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 
   # A screen whose content is taller than the viewport photographs at scroll
@@ -456,6 +469,13 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
       printf '%s' "$filled_tree" | grep -o 'text="[^"]*"' | head -30 >&2 || true
       exit 1
     fi
+    # Dismiss the keyboard before the filled frame, not after it (issue 175):
+    # the filled state being evidenced is the form - typed text, enabled
+    # primary - and the keyboard covers the primary while adding a bright
+    # band the dark frame then has to explain. The typed text stays in the
+    # field nodes, which the check above has already verified.
+    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    settle "$FILL_SETTLE"
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
     if cmp -s "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png" "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"; then
       echo "capture $id: the filled capture is byte-identical to the empty one" >&2

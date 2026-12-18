@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 
 import { Text } from '../text';
-import { useTheme } from '../theme';
+import { useResolvedScheme, useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
 
 /**
@@ -52,6 +52,7 @@ export function TextField({
   testID?: string;
 }) {
   const theme = useTheme();
+  const scheme = useResolvedScheme();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const helperColour =
@@ -79,6 +80,10 @@ export function TextField({
             setFocused(false);
             rest.onBlur?.(event);
           }}
+          // The keyboard is a surface too (issue 175): left to the platform it
+          // can stay light over a dark screen. iOS reads this; Android's IME
+          // follows the system, so there it is a no-op rather than a claim.
+          keyboardAppearance={scheme}
           placeholderTextColor={theme.color.subtleForeground}
           style={{
             height: 44,

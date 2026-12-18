@@ -229,53 +229,82 @@ const SCHEME_MAD_FLOOR = 2;
 const SCHEME_LUMINANCE_DROP = 40;
 
 /**
- * The header band, checked on its own, and the reason it exists: a frame is
- * measured as a whole, so one bright band can hide inside a dark screen. At
- * cc20ee1 the tab header was still white on a dark device - 255 in both
- * schemes, rows 72-288 - and the frame passed, because the scenes below it were
- * dark enough to carry the mean. It sat inside the top tenth of the frame,
- * which the gate used to skip entirely as "the status bar".
+ * Every band of the frame, checked on its own, and the reason it exists: a
+ * frame is measured as a whole, so one bright band can hide inside a dark
+ * screen. At cc20ee1 the tab header was still white on a dark device - 255 in
+ * both schemes, rows 72-288 - and the frame passed, because the scenes below
+ * it were dark enough to carry the mean. It sat inside the top tenth of the
+ * frame, which the gate used to skip entirely as "the status bar", so the
+ * first version of this check measured the header zone (status bar to 20%).
  *
- * So the band between the status bar and the top of the content is measured the
- * same way the frame is: it has to be darker in the dark capture by the same
- * drop. A screen whose header follows the scheme passes; a screen whose header
- * does not, does not.
+ * Issue 175 is that check widened to the whole frame. The bands that forced
+ * it sat at rows 1430-1624 of 2400, below the header zone: the filled
+ * verify-email and forgot-password captures kept a bright band in dark mode
+ * (luminance 184.5 and 216.6 in dark against 193.8 and 216.6 in light, drops
+ * of 9.3 and 0.0). Opening those frames (run 50294371964, head 4613e1dc)
+ * showed the fields themselves dark - `card`/`muted` fills on a dark
+ * background - and the bright band was the emulator keyboard, photographed
+ * open in the filled state and, on verify-email, in the empty state too
+ * (box one auto-focuses). The harness now dismisses the IME before those
+ * captures, and this check covers every band so a keyboard, a field or any
+ * other surface that stays light is red wherever it sits.
+ *
+ * The band rule is not the frame's mean-luminance drop applied per band.
+ * Measured on the run 50294371964 set, that rule fails screens that are
+ * right: a primary button is the same saturated green in both schemes, and
+ * the band it fills measures 189.9 light / 156.8 dark on sign-in-rnr (drop
+ * 33.1) and 178.9 / 168.9 on sign-up. What a scheme-ignoring surface and a
+ * keyboard have in common, and a primary button does not, is that they are
+ * bright and near-neutral: white, light grey, a light field fill. So each
+ * band reports the share of its pixels that are bright (luminance over 170)
+ * and near-neutral (channel spread under 45), and a band fails when that
+ * share is large in the dark capture and barely smaller than in its light
+ * twin. On the same set the keyboard bands measure 0.93-1.00 in both
+ * schemes; no other band on any screen, tall or small, en or ar, exceeds
+ * 0.29 in dark with a light twin within 0.25 of it. The thresholds sit
+ * between those two populations, not on either edge.
  */
-const HEADER_BAND_END = 0.2;
-const HEADER_BAND_COUNT = 8;
-/**
- * A band this dark is already a dark band, and asking it for a 40-point drop
- * would fail a screen that got it right: the sign-in header measures 39.6 in
- * dark against 68.1 in light, which is 28.5 of drop and no light band at all.
- * The check is about a bright band that did not change, not about a dark one
- * that could not get much darker.
- */
-const SCHEME_HEADER_BRIGHT = 120;
+const FRAME_BAND_COUNT = 24;
+const BAND_BRIGHT_LUMINANCE = 170;
+const BAND_NEUTRAL_SPREAD = 45;
+const BAND_BRIGHT_SHARE = 0.35;
+const BAND_SHARE_DROP = 0.25;
 
 /**
- * The header zone, cut into bands so one bright strip cannot be averaged away
- * by the dark content underneath it. The zone is the part of the frame a screen
- * header occupies, and each band inside it is measured the same way the frame
- * is.
+ * The frame below the status bar, cut into bands so one bright strip cannot
+ * be averaged away by the dark content around it. Each band is measured the
+ * same way in both schemes and compared against its light twin.
  */
-function headerBands(image) {
+function frameBands(image) {
   const from = statusBarRows(image);
-  const to = Math.floor(image.height * HEADER_BAND_END);
+  const to = image.height;
   const bands = [];
-  for (let index = 0; index < HEADER_BAND_COUNT; index++) {
-    const start = from + Math.floor(((to - from) * index) / HEADER_BAND_COUNT);
-    const end = from + Math.floor(((to - from) * (index + 1)) / HEADER_BAND_COUNT);
+  for (let index = 0; index < FRAME_BAND_COUNT; index++) {
+    const start = from + Math.floor(((to - from) * index) / FRAME_BAND_COUNT);
+    const end = from + Math.floor(((to - from) * (index + 1)) / FRAME_BAND_COUNT);
     if (end <= start) continue;
     let total = 0;
+    let brightNeutral = 0;
     let count = 0;
     for (let y = start; y < end; y++) {
       for (let x = 0; x < image.width; x++) {
         const at = (y * image.width + x) * image.channels;
-        total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
+        const [r, g, b] = [image.data[at], image.data[at + 1], image.data[at + 2]];
+        const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        total += luminance;
+        if (luminance > BAND_BRIGHT_LUMINANCE
+          && Math.max(r, g, b) - Math.min(r, g, b) < BAND_NEUTRAL_SPREAD) brightNeutral++;
         count++;
       }
     }
-    if (count) bands.push({ from: start, to: end, luminance: total / count });
+    if (count) {
+      bands.push({
+        from: start,
+        to: end,
+        luminance: total / count,
+        brightNeutralShare: brightNeutral / count,
+      });
+    }
   }
   return bands;
 }
@@ -451,18 +480,19 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
         `${screen} ${locale}: the dark capture is not darker (luminance ${darkLuminance.toFixed(1)} against ${lightLuminance.toFixed(1)} in light, a drop of ${(lightLuminance - darkLuminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the surface ignores the device scheme even though the text moved`,
       );
     }
-    // And the header zone band by band, because the mean can hide one bright
-    // band inside it: at cc20ee1 the white header sat in the top 216 rows and
-    // the dark content under it carried the zone's average.
-    const lightHeaderBands = headerBands(light);
-    const darkHeaderBands = headerBands(dark);
-    for (let index = 0; index < Math.min(lightHeaderBands.length, darkHeaderBands.length); index++) {
-      const lightBand = lightHeaderBands[index];
-      const darkBand = darkHeaderBands[index];
-      if (darkBand.luminance > SCHEME_HEADER_BRIGHT
-        && lightBand.luminance - darkBand.luminance < SCHEME_LUMINANCE_DROP) {
+    // And every band of the frame, because the mean can hide one bright band
+    // anywhere in it: at cc20ee1 the white header sat in the top 216 rows and
+    // the dark content under it carried the average, and at 4613e1dc the
+    // keyboard sat below row 1430 doing the same (issue 175).
+    const lightBands = frameBands(light);
+    const darkBands = frameBands(dark);
+    for (let index = 0; index < Math.min(lightBands.length, darkBands.length); index++) {
+      const lightBand = lightBands[index];
+      const darkBand = darkBands[index];
+      if (darkBand.brightNeutralShare >= BAND_BRIGHT_SHARE
+        && lightBand.brightNeutralShare - darkBand.brightNeutralShare < BAND_SHARE_DROP) {
         schemeFailed.push(
-          `${screen} ${locale}: the header stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, a drop of ${(lightBand.luminance - darkBand.luminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the top of the screen ignores the device scheme while the rest follows it`,
+          `${screen} ${locale}: a band stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, bright neutral share ${darkBand.brightNeutralShare.toFixed(2)} against ${lightBand.brightNeutralShare.toFixed(2)}) - part of the screen ignores the device scheme while the rest follows it`,
         );
         break;
       }

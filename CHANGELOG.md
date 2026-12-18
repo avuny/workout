@@ -10,6 +10,17 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- Dark-mode captures no longer carry a bright band across the auth forms
+  (issue 175): the band was the emulator keyboard photographed open in the
+  filled state (and on Verify Email, whose first code box auto-focuses, in
+  the empty state too), not the fields, which were already dark. The capture
+  harness dismisses the keyboard before those frames, the capture gate's
+  band check now covers the whole frame instead of only the header zone -
+  measuring each band's bright neutral share, so a primary button that is
+  the same green in both schemes is not called a light band - and the kit
+  inputs ask the platform for a keyboard in the resolved scheme where the
+  platform lets the app say so.
+
 - Arabic Workout tab: the template and exercise rows lay out inside the
   content column instead of running off the leading edge (issue 179). The
   Quick start block now carries the same 16pt inset as the rest of the

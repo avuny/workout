@@ -75,7 +75,10 @@ function png(
       // can differ in bytes while being identical where the gate looks.
       // `band` paints a block inside the area the gate looks at, so a fixture
       // can move some pixels without changing the surface underneath.
-      const text = !flat && y >= 12 && y < 16 ? [255 - r, 255 - g, 255 - b] : null;
+      // Partial width, as words are: a full-width strip of the opposite colour
+      // is a bright neutral band in the dark leg, which the full-frame band
+      // check (issue 175) rightly calls a surface that stayed light.
+      const text = !flat && y >= 12 && y < 16 && x >= 4 && x < 12 ? [255 - r, 255 - g, 255 - b] : null;
       const [cr, cg, cb] = top && y < 3
         ? top
         : band && y >= band.from && y < band.to
@@ -207,7 +210,23 @@ describe('the capture gate checks content, not just filenames', () => {
       dirWith((s, l, c) => (c === 'dark' ? png(shade(s, l, c), LIGHT) : png(shade(s, l, c)))),
     );
     expect(ok).toBe(false);
-    expect(out).toContain('the header stayed light in the dark capture');
+    expect(out).toContain('a band stayed light in the dark capture');
+  });
+
+  it('fails when a band below the header stays light in the dark capture', () => {
+    // The issue 175 case: the bright band sat at rows 1430-1624 of 2400, far
+    // below the header zone the band check used to cover, so the widened
+    // full-frame check is the only thing that catches it. The fixture paints
+    // the same white block low in the frame in both schemes - a surface, or
+    // a keyboard, that ignores the scheme - while the rest of the dark leg
+    // is properly dark and the frame mean drops as it should.
+    const { ok, out } = gate(
+      dirWith((s, l, c) =>
+        png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+      ),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('a band stayed light in the dark capture');
   });
 
   it('fails when the text is painted in the surface colour', () => {
