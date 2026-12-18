@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 // Themed Text, not react-native's (platform black in both schemes; see
 // exercise-list-view.tsx and comment 7827228938).
+import { GhostButton, PrimaryButton, TextField } from '../../../ui/kit';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
 import {
   validateCustomExercise,
   type CustomExerciseInput,
@@ -63,6 +59,8 @@ export function CustomExerciseFormView({
   });
   const valid = validateCustomExercise(input).length === 0;
 
+  // Enum options are chips, never underlined text: the selected chip
+  // takes the primary tint surface, the rest sit on the card surface.
   function chips<T extends string>(
     label: string,
     options: readonly T[],
@@ -70,22 +68,49 @@ export function CustomExerciseFormView({
     onPress: (option: T) => void,
   ) {
     return (
-      <View style={styles.section}>
-        <Text style={styles.label}>{label}</Text>
+      <View style={{ gap: theme.spacing.sm }}>
+        <Text
+          accessibilityRole="header"
+          style={{ ...typeStyle('label'), color: theme.color.foreground }}
+        >
+          {label}
+        </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={styles.row}>
-            {options.map((option) => (
-              <Pressable
-                key={option}
-                accessibilityRole="button"
-                accessibilityState={{ selected: selected(option) }}
-                onPress={() => onPress(option)}
-              >
-                <Text style={selected(option) ? styles.selected : undefined}>
-                  {copy.enumLabels[option] ?? enumLabel(option)}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+            {options.map((option) => {
+              const isSelected = selected(option);
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => onPress(option)}
+                  style={{
+                    borderRadius: theme.radius.pill,
+                    borderWidth: theme.border.hairline,
+                    borderColor: isSelected
+                      ? theme.color.primaryBorder
+                      : theme.color.border,
+                    backgroundColor: isSelected
+                      ? theme.color.primaryTint
+                      : theme.color.card,
+                    paddingHorizontal: theme.spacing.md,
+                    paddingVertical: theme.spacing.sm,
+                  }}
+                >
+                  <Text
+                    style={{
+                      ...typeStyle('chip'),
+                      color: isSelected
+                        ? theme.color.primaryTintForeground
+                        : theme.color.mutedForeground,
+                    }}
+                  >
+                    {copy.enumLabels[option] ?? enumLabel(option)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         </ScrollView>
       </View>
@@ -93,15 +118,28 @@ export function CustomExerciseFormView({
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{copy.title}</Text>
-      {error ? <Text>{error}</Text> : null}
-      <TextInput
+    <ScrollView
+      contentContainerStyle={{
+        gap: theme.spacing.lg,
+        padding: theme.spacing.lg,
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        style={{ ...typeStyle('title'), color: theme.color.foreground }}
+      >
+        {copy.title}
+      </Text>
+      {error ? (
+        <Text style={{ ...typeStyle('body'), color: theme.color.destructive }}>
+          {error}
+        </Text>
+      ) : null}
+      <TextField
         accessibilityLabel={copy.namePlaceholder}
+        label={copy.namePlaceholder}
         onChangeText={(name) => setInput((current) => ({ ...current, name }))}
         placeholder={copy.namePlaceholder}
-        placeholderTextColor={theme.color.subtleForeground}
-        style={{ color: theme.color.foreground }}
         value={input.name}
       />
       {chips(
@@ -135,29 +173,14 @@ export function CustomExerciseFormView({
         (o) => input.exerciseType === o,
         (exerciseType) => setInput((current) => ({ ...current, exerciseType })),
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !valid }}
-        disabled={!valid}
-        onPress={() => onSave(input)}
-      >
-        <Text style={valid ? styles.selected : styles.disabled}>
-          {copy.save}
-        </Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={onCancel}>
-        <Text>{copy.cancel}</Text>
-      </Pressable>
+      <View style={{ gap: theme.spacing.md }}>
+        <PrimaryButton
+          disabled={!valid}
+          onPress={() => onSave(input)}
+          title={copy.save}
+        />
+        <GhostButton onPress={onCancel} title={copy.cancel} />
+      </View>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { gap: 16, padding: 16 },
-  title: { fontSize: 24, fontWeight: '700' },
-  section: { gap: 8 },
-  label: { fontWeight: '600' },
-  row: { flexDirection: 'row', gap: 16 },
-  selected: { fontWeight: '700', textDecorationLine: 'underline' },
-  disabled: { opacity: 0.4 },
-});

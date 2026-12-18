@@ -8,6 +8,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Workout and Exercises, including creating a workout and creating an
+  exercise, now use the app's design system: clear headings, grouped
+  sections, cards for templates and exercises, proper buttons for Start,
+  Edit, Create and Save, and filter chips that show what is selected.
+  The same screens read correctly in light and dark mode and in Arabic.
+
 ### Fixed
 
 - Dark-mode captures no longer carry a bright band across the auth forms
@@ -21,6 +29,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   the same green in both schemes is not called a light band - and the kit
   inputs ask the platform for a keyboard in the resolved scheme where the
   platform lets the app say so.
+- `SegmentedTabs` no longer crashes with one option or divides by zero with
+  zero options (issue 167): the sliding indicator renders only at two or
+  more options, one option renders its segment without an indicator, and
+  zero options renders the empty track. No current caller passes fewer than
+  two options, so no screen changes.
 - Switching between Log In and Sign Up swaps the segment in place instead of
   pushing a new route (issue 211): the hero band, sheet and segmented control
   stay mounted and only the form below changes, so the switch no longer feels

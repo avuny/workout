@@ -22,12 +22,21 @@ vi.mock('react-native', () => {
     children?: ReactNode;
     style?: unknown;
   };
+  // Kit buttons pass style as a function of the pressed state; resolve
+  // it unpressed the way react-native would before flattening.
   const flatten = (style: unknown): CSSProperties =>
-    (Array.isArray(style)
-      ? Object.assign({}, ...style.map(flatten))
-      : (style ?? {})) as CSSProperties;
+    (typeof style === 'function'
+      ? flatten(
+          (style as (state: { pressed: boolean }) => unknown)({
+            pressed: false,
+          }),
+        )
+      : Array.isArray(style)
+        ? Object.assign({}, ...style.map(flatten))
+        : (style ?? {})) as CSSProperties;
   return {
     StyleSheet: { create: (styles: unknown) => styles },
+    ActivityIndicator: () => null,
     useColorScheme: () => 'dark',
     View: ({ style, children }: AnyProps) => (
       <div style={flatten(style)}>{children}</div>

@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-17                                   |
+| Last updated  | 2026-12-18                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Restyle stage 1 (tokens + Inter) in review    |
@@ -17,6 +17,17 @@ and the RTL flip list. It is a spec, not a build, and it is the file to read
 before any UI work in #65.
 
 ## Landed here
+
+- Four-screen styling pass (issue 65, agent-021 fallback lane, 2026-12-18):
+  Workout list, workout create/edit, Exercises list and create-exercise form
+  move onto the existing type scale (`type-scale.ts` roles), theme colour
+  tokens and kit buttons/`TextField`. Template and exercise rows are cards,
+  Start/Edit/Create/Save are real buttons, filter and enum options are
+  selected-state chips instead of underlined text, and every input carries
+  foreground + placeholder colours in both schemes. Styling only, on the
+  current structure; the sheet is a separate piece and final frames follow
+  it. Exact-head captures en/ar x light/dark are owed on the PR, not claimed
+  here.
 
 - Restyle stage 1 (issue 150): `apps/mobile/src/ui/fonts.ts` loads the four Inter
   weights from the bundled package files and `FontGate` holds the first render
@@ -165,5 +176,25 @@ note.
   `mFrame=` rects, rejects only an explicitly hidden IME, and prints the
   whole InputMethod section on a miss. Locally the gate is red on the
   run 50342463801 tall set as downloaded and green with the keyboard
-  frames' sidecars at the measured top (1499 tall, 431 small); exact-head
-  CI sidecars quoting a real top remain the evidence owed.
+  frames' sidecars at the measured top (1499 tall, 431 small). Run
+  50355975190 at 5f93b8e then delivered that evidence: downloaded sidecars
+  record `{"imeTop":1499}` on the keyboard frames and `{"imeTop":null}`
+  elsewhere (tabs-history included), the gate went green distinguishing
+  IME-excluded from full-frame scans, and agent-021 approved at that exact
+  head (review 6416223041). `dev` then moved (#217, #218, #222), so this
+  branch merged `dev` `e389812f` up, resolving the changelog/progress
+  overlap keeping both entries; the gate must re-run green at the merged
+  head and be re-approved there before merge.
+
+Update (SegmentedTabs guard, #167, agent-025): the indicator renders only at
+two or more options and `segmentWidth` short-circuits below two, so one
+option renders its segment with no indicator and zero options renders the
+empty track instead of a one-element/empty `interpolate` range crashing at
+render or a divide-by-zero width. Caller contract recorded in the component
+header: both counts are reachable and neither throws; whether an empty
+control belongs on screen stays the caller's call. Tests simulate the
+measured layout (the mock now carries `onLayout` and keeps React Native's
+at-least-two-values interpolate contract), so the indicator path is reached
+in tests and both new cases fail against the pre-fix component. Evidence is
+the exact-head CI and the quoted local runs in the PR, not this note; no
+screen changes, so no new captures.

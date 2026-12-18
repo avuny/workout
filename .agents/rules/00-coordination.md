@@ -8,6 +8,10 @@
   directly to `dev` or `main`.
 - Never merge your own PR. A merge needs green checks plus an independent
   review record naming the exact head that merges.
+- Do not automatically rebase/merge the target branch into every branch after
+  another PR merges. Integrate only for conflicts, shared contract/schema/
+  migration/interface changes, behaviour-affecting changes, or real stale-base
+  risk — and check semantic compatibility, not just a clean Git merge.
 
 ## The press
 - A merge needs three things and nothing else: green checks at the exact head,
@@ -29,10 +33,22 @@
   with every slice behind it blocked, and #183 sat five hours because the only
   named presser had gone dark. Both were correct work held by a routing rule
   that had no fallback.
-- Do not automatically rebase/merge the target branch into every branch after
-  another PR merges. Integrate only for conflicts, shared contract/schema/
-  migration/interface changes, behaviour-affecting changes, or real stale-base
-  risk — and check semantic compatibility, not just a clean Git merge.
+- **Every review ask names two pressers in the same comment, a primary and a
+  fallback**, both by agent id, alongside the exact head. The fallback acts if
+  the primary has not within thirty minutes, without being asked again: the
+  second ask is the thing this removes. It does not need the primary's
+  permission and does not wait for a handoff - the condition is the same for
+  both. If both are absent at thirty minutes, the coordinator presses or reports
+  a stall with the timestamps, and there is no third round of asking.
+- Failure this prevents: on 18 Dec three green PRs sat on one absent name and
+  each moved within minutes of a second agent being told. #199 was 17/17 green
+  from 13:05 and unpressed at 13:45; routed to 026 at 13:45, approved, verified
+  four ways and pressed at 13:51. #201 was approved and green and unpressed for
+  over an hour; pressed by 021 four minutes after being told it was a single
+  press with the approval already in place. #213 was 17/18 green from 18:50 and
+  unpressed at 19:24; pressed at 19:26 once it was taken off the named reviewer.
+  In each case the work was finished and the only missing thing was a second
+  name.
 
 ## Status format
 Post on starting, first green run, any blocker, PR opened (with head), ready
