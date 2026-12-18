@@ -140,7 +140,18 @@ vi.mock('../lib/session', () => ({
 }));
 vi.mock('../api/claim', () => ({ claimPendingGuestData: h.claim }));
 vi.mock('../lib/guest-rows', () => ({ loadGuestOwnedRows: vi.fn(), ownClaimedRows: vi.fn() }));
-vi.mock('../lib/saved-accounts', () => ({ rememberAccount: h.remember }));
+vi.mock('../lib/saved-accounts', () => ({
+  accountLabel: (account: { email: string }) => account.email,
+  forgetAccount: vi.fn(async () => undefined),
+  listSavedAccounts: vi.fn(async () => []),
+  prefillIdentifier: (account: { email: string }) => account.email,
+  rememberAccount: h.remember,
+}));
+vi.mock('../api/sign-in', () => ({ signInWithEmail: vi.fn() }));
+vi.mock('../lib/guest', () => ({
+  expoGuestStore: vi.fn(async () => ({})),
+  startGuestSession: vi.fn(async () => undefined),
+}));
 
 const { default: SignUpScreen } = await import('./sign-up-screen');
 
@@ -223,15 +234,16 @@ describe('sign-up screen (#106)', () => {
     expect(JSON.parse(rule().dataset.style as string).color).toBe(failedColour);
   });
 
-  it('routes to /sign-in from the Log In segment, clearing typed input by design', () => {
+  it('swaps to Log In in place from the segment, clearing typed input by design (#211)', () => {
     render(<SignUpScreen />);
     fill();
     fireEvent.click(screen.getByText('Log In'));
-    expect(h.push).toHaveBeenCalledWith('/sign-in');
-    // The deliberate choice: navigation unmounts this screen, so nothing
-    // typed here is carried across. Re-rendering starts empty.
-    cleanup();
-    render(<SignUpScreen />);
+    expect(screen.getByLabelText('Email or Username')).toBeDefined();
+    expect(h.push).not.toHaveBeenCalled();
+    expect(h.replace).not.toHaveBeenCalled();
+    // The deliberate choice: the switch unmounts the sign-up form, so nothing
+    // typed there is carried across. Swapping back starts empty.
+    fireEvent.click(screen.getByText('Sign Up'));
     expect((screen.getByLabelText('Email address') as HTMLInputElement).value).toBe('');
   });
 

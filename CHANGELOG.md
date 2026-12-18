@@ -21,7 +21,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   the same green in both schemes is not called a light band - and the kit
   inputs ask the platform for a keyboard in the resolved scheme where the
   platform lets the app say so.
-
+- Switching between Log In and Sign Up swaps the segment in place instead of
+  pushing a new route (issue 211): the hero band, sheet and segmented control
+  stay mounted and only the form below changes, so the switch no longer feels
+  like a new page and back no longer walks through every toggle. `/sign-in`
+  and `/sign-up` remain entry points landing on their own state; Forgot
+  Password and Verify Email stay separate routes with no segmented control.
 - Arabic Workout tab: the template and exercise rows lay out inside the
   content column instead of running off the leading edge (issue 179). The
   Quick start block now carries the same 16pt inset as the rest of the

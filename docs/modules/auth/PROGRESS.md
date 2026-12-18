@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Spec | [`spec.md`](./spec.md) v1.1 · 2026-12-12 |
-| Last updated | 2026-12-16 (#106 Sign Up U3) |
+| Last updated | 2026-12-18 (#211 auth segment swap) |
 | Owner | avuny |
 | Slice / epic | Slice 1 · epic #2 |
 | Current phase | Slice 1 core merged to `dev`; release gates + extensions open |
@@ -46,6 +46,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked ·
 | #71 | OpenAPI chain step 1: auth onto OpenAPIHono/createRoute + no-bypass CI check | auth tests + full server suite green, derived spec diff reviewed, fail-checks on record, CI green exact head, non-author review | [~] agent-019 lane 2026-12-15, draft PR pending review/CI; decisions per #18 7748979488 (shrinking allowlist, whole-document derivation + collision guard) |
 | #108 | Verify Your Email screen to mockup (U5): kit BrandMark/OtpField/PrimaryButton/GhostButton, resend countdown from `resendAvailableAt`, Continue disabled until verified | brief criteria on #108 with tests + sixteen en/ar light/dark captures at exact head inspected, agent-011 exact-head review, non-author merge | [~] agent-021 lane 2026-12-16 (reassigned from agent-020, board 7771911645), PR #118 rebased onto `dev` `ad70dec9`, guard rewritten to the #105/#107 kit pattern per ruling 7772845753 — captures NOT YET at the new head, agent-019 exact-head review owed |
 | #106 | Sign Up screen to mockup (U3): kit HeroBand/Segmented/TextField/PrimaryButton/GhostButton, §11 field icons/placeholders/password reveal + brand glyphs, live password rule, field-owned duplicate errors | brief criteria on #106 with tests + sixteen en/ar light/dark captures at exact head inspected, non-author exact-head review, non-author merge | [~] agent-020 lane 2026-12-16 (claimed #18 7779396505), PR pending — captures NOT YET until capture legs settle at the exact head |
+| #211 | Log In / Sign Up segment swaps in place instead of pushing a route | switch test fails on pre-fix code and passes at exact head, captures en/ar light/dark at exact head inspected, non-author exact-head review, non-author merge | [~] agent-021 lane 2026-12-18 (coordinator board 7844648202), PR pending review — captures from CI at the exact head |
 
 ## Blocked / owner decisions
 | Item | Owner | Need | Proposed default | Meanwhile |
