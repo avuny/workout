@@ -33,9 +33,10 @@ import type { Translator } from './translate';
 export interface WorkoutScreenCopy {
   workout: WorkoutCopy & {
     setFieldLabel: (exercise: string, set: number, field: string) => string;
+    defaultTitle: (date: string) => string;
   };
   picker: ExercisePickerCopy;
-  bar: MinimizedWorkoutBarCopy;
+  bar: MinimizedWorkoutBarCopy & { defaultTitle: (date: string) => string };
   errors: WorkoutErrorCopy;
 }
 
@@ -68,6 +69,7 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
       distanceMeters: t('workout.distanceMeters'),
       setFieldLabel: (exercise, set, field) =>
         t('common.setFieldLabel', { exercise, set, field }),
+      defaultTitle: (date) => t('workout.defaultTitle', { date }),
     },
     picker: {
       title: t('workout.picker.title'),
@@ -80,6 +82,7 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
     bar: {
       inProgress: t('workout.bar.inProgress'),
       rest: t('workout.bar.rest'),
+      defaultTitle: (date) => t('workout.defaultTitle', { date }),
     },
     errors: {
       'active-workout-exists': t('workout.errors.active-workout-exists'),
@@ -104,7 +107,7 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
 }
 
 export interface HistoryScreenCopy {
-  list: HistoryListCopy;
+  list: HistoryListCopy & { weightKg: string; weightLb: string };
   detail: HistoryDetailCopy & {
     setFieldLabel: (exercise: string, set: number, field: string) => string;
   };
@@ -120,6 +123,8 @@ export function historyCopy(t: Translator): HistoryScreenCopy {
       exercises: t('history.list.exercises'),
       sets: t('history.list.sets'),
       volume: t('history.list.volume'),
+      weightKg: t('history.detail.weightKg'),
+      weightLb: t('history.detail.weightLb'),
     },
     detail: {
       back: t('history.detail.back'),

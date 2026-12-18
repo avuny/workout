@@ -25,6 +25,8 @@ export const en = {
   'common.hidePassword': 'Hide password',
   'common.otpDigit': 'Digit {digit} of {total}',
   'common.setFieldLabel': '{exercise} set {set} {field}',
+  'common.distanceKm': '{value} km',
+  'common.distanceM': '{value} m',
 
   'measure.emptyTitle': 'Nothing measured yet',
   'measure.emptyBody': 'Body measures land here once the Measure slice is scoped.',
@@ -229,6 +231,7 @@ export const en = {
   'profile.providers.apple': 'Apple',
 
   'workout.title': 'Workout',
+  'workout.defaultTitle': 'Workout {date}',
   'workout.loading': 'Loading workout…',
   'workout.empty': 'No workout in progress.',
   'workout.start': 'Start workout',

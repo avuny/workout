@@ -98,7 +98,11 @@ export default function HistoryScreen({
     };
   }, [copy.errors.loadError, reload]);
 
-  const entries = historyEntries(details, new Date());
+  const entries = historyEntries(
+    details,
+    new Date(),
+    workoutCopy(t).workout.defaultTitle,
+  );
   const selected: HistoryEntry | null =
     entries.find((entry) => entry.detail.workout.id === selectedId) ?? null;
 

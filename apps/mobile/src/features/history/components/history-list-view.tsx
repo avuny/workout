@@ -6,7 +6,7 @@ import type { WeightUnit } from '../../workouts';
 import type { HistoryListCopy } from '@avuny/workout-contracts';
 
 export interface HistoryListViewProps {
-  copy: HistoryListCopy;
+  copy: HistoryListCopy & { weightKg: string; weightLb: string };
   entries: readonly HistoryEntry[];
   loading: boolean;
   error: string | null;
@@ -48,7 +48,7 @@ export function HistoryListView(props: HistoryListViewProps) {
               {item.summary.completedSetCount}/{item.summary.totalSetCount}{' '}
               {copy.sets}
               {item.summary.volumeKg > 0
-                ? ` · ${copy.volume} ${formatWeight(item.summary.volumeKg, props.weightUnit)}`
+                ? ` · ${copy.volume} ${formatWeight(item.summary.volumeKg, props.weightUnit, copy)}`
                 : ''}
             </Text>
           </Pressable>

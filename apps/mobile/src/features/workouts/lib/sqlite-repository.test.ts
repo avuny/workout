@@ -210,6 +210,7 @@ describe('workouts SQLite store (migration v5, allocated on #18)', () => {
       const entries = historyEntries(
         await repo.listHistory(null),
         new Date('2026-12-12T09:00:00.000Z'),
+        (date) => `Workout ${date}`,
       );
       expect(entries).toHaveLength(1);
       expect(entries[0].title).toBe('Push day');
@@ -909,6 +910,7 @@ describe('title/notes normalisation (SQLite store)', () => {
     const entries = historyEntries(
       await repo.listHistory(null),
       new Date('2026-12-12T09:00:00.000Z'),
+        (date) => `Workout ${date}`,
     );
     expect(entries[0].title).toBe('Workout 2026-12-12');
     db.close();
