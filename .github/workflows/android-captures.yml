@@ -190,7 +190,10 @@ jobs:
       # Android Emulator SDK package, then "could not connect to TCP port
       # 5554", before any app code ran; the same heads passed on re-run.
       # The action exposes no retry input, so the smallest wrapper is to
-      # install the same packages first: sdkmanager is a no-op when they
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
       # are present, and a transient download failure here is retried
       # (three attempts, backoff) rather than losing the leg. If all
       # attempts fail the step fails and the gate below reports it.
@@ -220,7 +223,7 @@ jobs:
             # SIGPIPE when sdkmanager stops reading, and pipefail would
             # read that as a provisioning failure on a good install.
             # Packages are positional; no --install flag.
-            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;google_apis;x86_64" > /tmp/sdkmanager.log 2>&1
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
             status="${PIPESTATUS[1]}"
             if [ "$status" -eq 0 ]; then
               echo "emulator packages provisioned on attempt $attempt"
@@ -329,7 +332,10 @@ jobs:
       # Android Emulator SDK package, then "could not connect to TCP port
       # 5554", before any app code ran; the same heads passed on re-run.
       # The action exposes no retry input, so the smallest wrapper is to
-      # install the same packages first: sdkmanager is a no-op when they
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
       # are present, and a transient download failure here is retried
       # (three attempts, backoff) rather than losing the leg. If all
       # attempts fail the step fails and the gate below reports it.
@@ -359,7 +365,7 @@ jobs:
             # SIGPIPE when sdkmanager stops reading, and pipefail would
             # read that as a provisioning failure on a good install.
             # Packages are positional; no --install flag.
-            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;google_apis;x86_64" > /tmp/sdkmanager.log 2>&1
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
             status="${PIPESTATUS[1]}"
             if [ "$status" -eq 0 ]; then
               echo "emulator packages provisioned on attempt $attempt"
