@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -23,7 +23,7 @@ vi.mock('react-native', () => {
         testID,
         onPress,
         secureTextEntry,
-        onLayout: _onLayout,
+        onLayout,
         onChangeText: _onChangeText,
         ...domRest
       } = rest as Record<string, unknown>;
@@ -47,6 +47,14 @@ vi.mock('react-native', () => {
             (accessibilityState as { disabled?: boolean } | undefined)?.disabled
           }
           onClick={onPress as (() => void) | undefined}
+          // jsdom has no layout, so the host element carries the component's
+          // own onLayout for a test to fire with a measured width (issue 167:
+          // without it the indicator path is never reached in a test).
+          ref={(el: HTMLElement | null) => {
+            if (el) {
+              (el as HTMLElement & { __onLayout?: unknown }).__onLayout = onLayout;
+            }
+          }}
           {...(domRest as object)}
         >
           {children as never}
@@ -69,7 +77,19 @@ vi.mock('react-native', () => {
         setValue(next: number) {
           this.value = next;
         }
-        interpolate({ outputRange }: { outputRange: number[] }) {
+        interpolate({
+          inputRange,
+          outputRange,
+        }: {
+          inputRange: number[];
+          outputRange: number[];
+        }) {
+          // React Native rejects an interpolation range with fewer than two
+          // values at render (issue 167); the stub keeps that contract so a
+          // one-option control fails here the way it fails on device.
+          if (inputRange.length < 2) {
+            throw new Error('interpolate: inputRange must contain at least two values');
+          }
           return outputRange[0];
         }
       },
@@ -144,13 +164,45 @@ describe('SegmentedTabs (issue 150 stage 2)', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  // Fire the component's own onLayout with a measured track width, the way
+  // the platform does after first layout; until then segmentWidth is 0 and
+  // the indicator path is unreachable in a test.
+  const measure = (testID: string, width = 200) => {
+    const el = screen.getByTestId(testID) as HTMLElement & {
+      __onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
+    };
+    act(() => {
+      el.__onLayout?.({ nativeEvent: { layout: { width } } });
+    });
+  };
+
   it('renders the sliding indicator once the track has been measured', () => {
     wrap(<SegmentedTabs options={options} value="login" onChange={() => {}} testID="tabs" />);
     expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
-    fireEvent(screen.getByTestId('tabs'), new Event('layout'));
-    // jsdom has no layout; the component's own onLayout is what sets the width,
-    // so this asserts the guard rather than pretending a width arrived.
+    measure('tabs');
+    expect(screen.getByTestId('segmented-tabs-indicator')).toBeTruthy();
+  });
+
+  it('renders with one option without throwing and without an indicator (issue 167)', () => {
+    wrap(
+      <SegmentedTabs
+        options={[{ value: 'login' as const, label: 'Log In' }]}
+        value="login"
+        onChange={() => {}}
+        testID="tabs"
+      />,
+    );
+    measure('tabs');
+    expect(screen.getByText('Log In')).toBeTruthy();
+    expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
+  });
+
+  it('renders with zero options without throwing and without an indicator (issue 167)', () => {
+    wrap(<SegmentedTabs options={[]} value="" onChange={() => {}} testID="tabs" />);
+    measure('tabs');
     expect(screen.getByTestId('tabs')).toBeTruthy();
+    expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 });
 

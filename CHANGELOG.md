@@ -10,6 +10,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- `SegmentedTabs` no longer crashes with one option or divides by zero with
+  zero options (issue 167): the sliding indicator renders only at two or
+  more options, one option renders its segment without an indicator, and
+  zero options renders the empty track. No current caller passes fewer than
+  two options, so no screen changes.
 - Switching between Log In and Sign Up swaps the segment in place instead of
   pushing a new route (issue 211): the hero band, sheet and segmented control
   stay mounted and only the form below changes, so the switch no longer feels
