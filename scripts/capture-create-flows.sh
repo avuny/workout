@@ -144,6 +144,34 @@ text_in_view() {
   tree="$(dump)"
   printf '%s' "$tree" | grep -q "text=\"$1\""
 }
+# A chip press that does not register looks exactly like a chip press that did:
+# the form simply keeps rendering. Count the tree's selected nodes so a tap that
+# changed nothing is retried instead of carried into the Save.
+count_selected() {
+  dump | tr '<' '\n' | grep -c 'selected="true"' || true
+}
+has_selected_attr() {
+  if dump | tr '<' '\n' | grep -q 'selected="'; then echo yes; else echo no; fi
+}
+select_chip() {
+  name="$1"; shift
+  verify="$HAS_SELECTED"
+  before="$(count_selected)"
+  for label in "$@"; do
+    for attempt in 1 2 3; do
+      tap_text "$name ($label, attempt $attempt)" "$label" || continue
+      sleep 2
+      after="$(count_selected)"
+      if [ "$verify" = "no" ] || [ "$after" -gt "$before" ]; then
+        echo "selected $name: $after selected node(s) in the tree"
+        return 0
+      fi
+    done
+  done
+  echo "capture-create-flows: could not select '$name' - selected nodes still $before" >&2
+  dump | grep -o 'text="[^"]*"' | head -40 >&2 || true
+  return 1
+}
 shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null > /dev/null 2>&1 || true; sleep "$SETTLE"; }
 # Each path starts from a cold app: a form left open by the previous path stays
@@ -153,25 +181,31 @@ cold_start() { adb shell am force-stop com.avuny.workout < /dev/null > /dev/null
 
 fail=0
 
-echo "create-exercise ($LOCALE/$SCHEME)"
 cold_start "workout://exercises"
+HAS_SELECTED="$(has_selected_attr)"
+echo "capture-create-flows: selected attribute in the tree: $HAS_SELECTED"
 shoot "exercises-before"
 if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص جديد"; then
   sleep "$SETTLE"
   shoot "create-exercise-form"
   if type_into_edit 0 "$EXERCISE_NAME"; then
-    if tap_text "equipment $EXERCISE_EQUIPMENT" "$EXERCISE_EQUIPMENT" \
-      && sleep 1 \
-      && tap_text "primary muscle $EXERCISE_MUSCLE" "$EXERCISE_MUSCLE" \
-      && sleep 1 \
-      && tap_text "type $EXERCISE_TYPE" "$EXERCISE_TYPE"; then
-      sleep 2
+    if select_chip "equipment" "$EXERCISE_EQUIPMENT" "Barbell" \
+      && select_chip "primary muscle" "$EXERCISE_MUSCLE" \
+      && select_chip "type" "$EXERCISE_TYPE"; then
       shoot "create-exercise-filled"
       if tap_text "Save" "Save" "حفظ"; then
         sleep "$SETTLE"
         shoot "create-exercise"
         tree="$(dump)"
-        if ! printf '%s' "$tree" | grep -q "text=\"$EXERCISE_NAME\""; then
+        # The form holds the typed name in its own EditText, so grepping the
+        # tree for the name passes on the form itself - which is how run
+        # 50360727765 reported a create that never happened. The form has to be
+        # gone before the name means anything.
+        if printf '%s' "$tree" | grep -q 'text="New custom exercise"'; then
+          echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
+          printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+          fail=1
+        elif ! printf '%s' "$tree" | grep -q "text=\"$EXERCISE_NAME\""; then
           echo "capture-create-flows: '$EXERCISE_NAME' is not in the list after Save" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
