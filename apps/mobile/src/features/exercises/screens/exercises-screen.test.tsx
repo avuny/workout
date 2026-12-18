@@ -157,4 +157,39 @@ describe('exercises screen entitlement gate (#15 slice 3)', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(await repo.list(null)).toHaveLength(1);
   });
+
+  it('a save that fails says so and keeps the form open instead of dropping the rejection (#225)', async () => {
+    const repo = createSeedExerciseRepository([]);
+    const createCustom = vi.fn(async () => {
+      throw new Error('crypto.randomUUID is not a function');
+    });
+    render(
+      <ExercisesScreen
+        repository={{ ...repo, createCustom }}
+        ownerUserId={null}
+        entitlements={null}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'New custom exercise' }),
+    );
+    fireEvent.change(screen.getByPlaceholderText('Name'), {
+      target: { value: 'Sled Push' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Other' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Quadriceps' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Weight distance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    // Before #225 this assertion could not pass: `void onCreateCustom(input)`
+    // dropped the rejection, so the form re-rendered identically to a press
+    // that had not happened and nothing on screen changed.
+    expect(
+      await screen.findByText('Exercise could not be saved on this device.'),
+    ).toBeTruthy();
+    expect(createCustom).toHaveBeenCalledTimes(1);
+    // The work stays on screen: the form is still open with its fields filled.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.getByPlaceholderText('Name')).toBeTruthy();
+  });
 });

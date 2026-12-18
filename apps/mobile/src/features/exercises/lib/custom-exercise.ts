@@ -60,3 +60,22 @@ export function createCustomExercise(
     catalogVersion: 0,
   };
 }
+
+/**
+ * Id for a new local row.
+ *
+ * `crypto.randomUUID` is not in Hermes: Node and Jest have it, the release
+ * build on the device does not (#186). It is therefore called only when it is
+ * there, and the fallback keeps the v4 shape the table expects. The workout
+ * template editor carries this guard locally as `newLocalId`; this is the
+ * shared one so the next screen does not have to remember. #225 is what an
+ * unguarded call costs: a save that throws inside a dropped promise.
+ */
+export function newLocalId(): string {
+  const c = globalThis.crypto as Crypto | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
