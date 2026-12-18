@@ -99,6 +99,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- A merge can no longer land unreviewed in silence (issue 198): the new
+  `approval-at-head` check fails unless a non-author `APPROVED` review's
+  `commit_id` equals the PR's current head, re-running on review
+  submitted/dismissed/edited as well as on push; draft PRs are exempt
+  and say so. Without branch protection it makes a bad merge visible
+  and attributable rather than impossible.
 - CI capture legs no longer queue for hours or hang for six (issue 195):
   both capture matrices cap at `max-parallel: 2` (at most four emulator
   jobs per run, inside the account-wide concurrency plateau shared with
