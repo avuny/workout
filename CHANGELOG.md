@@ -8,6 +8,14 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ## [Unreleased]
 
+### Changed
+
+- Workout and Exercises, including creating a workout and creating an
+  exercise, now use the app's design system: clear headings, grouped
+  sections, cards for templates and exercises, proper buttons for Start,
+  Edit, Create and Save, and filter chips that show what is selected.
+  The same screens read correctly in light and dark mode and in Arabic.
+
 ### Fixed
 
 - `SegmentedTabs` no longer crashes with one option or divides by zero with

@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-17                                   |
+| Last updated  | 2026-12-18                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Restyle stage 1 (tokens + Inter) in review    |
@@ -17,6 +17,17 @@ and the RTL flip list. It is a spec, not a build, and it is the file to read
 before any UI work in #65.
 
 ## Landed here
+
+- Four-screen styling pass (issue 65, agent-021 fallback lane, 2026-12-18):
+  Workout list, workout create/edit, Exercises list and create-exercise form
+  move onto the existing type scale (`type-scale.ts` roles), theme colour
+  tokens and kit buttons/`TextField`. Template and exercise rows are cards,
+  Start/Edit/Create/Save are real buttons, filter and enum options are
+  selected-state chips instead of underlined text, and every input carries
+  foreground + placeholder colours in both schemes. Styling only, on the
+  current structure; the sheet is a separate piece and final frames follow
+  it. Exact-head captures en/ar x light/dark are owed on the PR, not claimed
+  here.
 
 - Restyle stage 1 (issue 150): `apps/mobile/src/ui/fonts.ts` loads the four Inter
   weights from the bundled package files and `FontGate` holds the first render

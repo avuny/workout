@@ -8,9 +8,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 afterEach(cleanup);
 
 vi.mock('react-native', () => ({
-  View: 'div',
-  Text: 'span',
-  Pressable: 'button',
+  // Host elements that drop style: the themed Text passes a style array and
+  // the kit buttons a style function, neither of which react-dom can set.
+  View: ({ children }: { children?: unknown }) => <div>{children as never}</div>,
+  Text: ({ children }: { children?: unknown }) => <span>{children as never}</span>,
+  Pressable: ({
+    onPress,
+    disabled,
+    children,
+  }: {
+    onPress?: () => void;
+    disabled?: boolean;
+    children?: unknown;
+  }) => (
+    <button disabled={disabled} onClick={onPress}>
+      {children as never}
+    </button>
+  ),
+  ActivityIndicator: () => <span />,
+  TextInput: 'input',
+  StyleSheet: { create: (styles: unknown) => styles },
+  useColorScheme: () => 'light',
 }));
 
 const { default: WorkoutTemplateListView } = await import(

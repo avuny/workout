@@ -7,24 +7,48 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 afterEach(cleanup);
 
 // The row's direction is a style on the Text, so the mock keeps it where a
-// test can read it: a span carrying the writing direction it was given.
+// test can read it: a span carrying the writing direction it was given. The
+// themed Text wraps the caller's style in an array, so flatten before reading.
 vi.mock('react-native', async () => {
   const React = await import('react');
+  type Style = { writingDirection?: string };
+  const flatten = (style?: Style | Style[]): Style =>
+    Array.isArray(style)
+      ? Object.assign({}, ...style.map((entry) => flatten(entry)))
+      : (style ?? {});
   return {
-    View: 'div',
-    Pressable: 'button',
+    View: ({ children }: { children?: unknown }) =>
+      React.createElement('div', null, children as never),
+    Pressable: ({
+      onPress,
+      disabled,
+      children,
+    }: {
+      onPress?: () => void;
+      disabled?: boolean;
+      children?: unknown;
+    }) =>
+      React.createElement(
+        'button',
+        { disabled, onClick: onPress },
+        children as never,
+      ),
     Text: ({
       style,
       children,
     }: {
-      style?: { writingDirection?: string };
+      style?: Style | Style[];
       children?: unknown;
     }) =>
       React.createElement(
         'span',
-        { 'data-direction': style?.writingDirection ?? null },
+        { 'data-direction': flatten(style).writingDirection ?? null },
         children as never,
       ),
+    ActivityIndicator: () => React.createElement('span'),
+    TextInput: 'input',
+    StyleSheet: { create: (styles: unknown) => styles },
+    useColorScheme: () => 'light',
   };
 });
 
