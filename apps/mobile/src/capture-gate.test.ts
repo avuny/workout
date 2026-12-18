@@ -113,15 +113,16 @@ function shade(name: string, locale: string, scheme: string): [number, number, n
 // screen this gate must expect, and a hardcoded list silently stopped testing
 // the new ones the moment onboarding joined (#109).
 const MANIFEST = JSON.parse(readFileSync(join(REPO, 'apps/mobile/captures/manifest.json'), 'utf8'));
-const SCREENS: string[] = MANIFEST.screens
-  .filter((s: { requiresAuth?: boolean }) => !s.requiresAuth)
-  .map((s: { id: string }) => s.id);
+// Signed-in screens are expected too (#155): the capture script seeds a
+// local guest session, so filtering them out here would let a missing tab
+// frame pass the very gate that exists to catch it.
+const SCREENS: string[] = MANIFEST.screens.map((s: { id: string }) => s.id);
 // A screen whose entry carries `fill` owes a second capture per locale and
 // scheme: the same screen in its live state. The gate holds it to the same
 // content rules, and the fixture has to produce it or every case here would
 // pass against an incomplete set for the wrong reason.
 const FILLED: string[] = MANIFEST.screens
-  .filter((s: { requiresAuth?: boolean; fill?: unknown }) => !s.requiresAuth && s.fill !== undefined)
+  .filter((s: { fill?: unknown }) => s.fill !== undefined)
   .map((s: { id: string }) => s.id);
 const CAPTURE_NAMES = SCREENS.flatMap((id) => (FILLED.includes(id) ? [id, `${id}-filled`] : [id]));
 const LOCALES = ['en', 'ar'];
@@ -139,9 +140,9 @@ function dirWith(builder: (screen: string, locale: string, scheme: string) => Bu
   return dir;
 }
 
-function gate(dir: string): { ok: boolean; out: string } {
+function gate(dir: string, ...args: string[]): { ok: boolean; out: string } {
   try {
-    const out = execFileSync('node', ['scripts/check-captures.mjs', dir, '--allow-auth'], {
+    const out = execFileSync('node', ['scripts/check-captures.mjs', dir, ...args], {
       cwd: REPO,
       stdio: 'pipe',
       encoding: 'utf8',
@@ -224,6 +225,37 @@ describe('the capture gate checks content, not just filenames', () => {
     const { ok, out } = gate(dir);
     expect(ok).toBe(false);
     expect(out).toContain('MISSING 1 capture');
+  });
+
+  it('fails when a signed-in capture is missing', () => {
+    // The #155 hole: workout/exercises/profile were filtered out of the
+    // expected set, so their absence was green. A missing tab frame is red.
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    rmSync(join(dir, 'workout-en-light.png'));
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('MISSING 1 capture');
+    expect(out).toContain('workout-en-light.png');
+  });
+
+  it('skips only the guest segment frames under --skip-guest', () => {
+    // The small-device set has no tabs-history frame: the segment tap that
+    // produces it runs on the tall legs alone (#153). There is no
+    // tabs-workout frame to skip: the workout screen is that image (#155).
+    // Without the flag their absence is red; with it, the same directory
+    // passes and a missing signed-in tab is still red.
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    for (const screen of ['tabs-history']) {
+      for (const locale of LOCALES) {
+        for (const scheme of SCHEMES) rmSync(join(dir, `${screen}-${locale}-${scheme}.png`));
+      }
+    }
+    expect(gate(dir).ok).toBe(false);
+    expect(gate(dir, '--skip-guest').ok).toBe(true);
+    rmSync(join(dir, 'profile-en-light.png'));
+    const skipped = gate(dir, '--skip-guest');
+    expect(skipped.ok).toBe(false);
+    expect(skipped.out).toContain('profile-en-light.png');
   });
 
   it('fails when a filled capture is missing', () => {
