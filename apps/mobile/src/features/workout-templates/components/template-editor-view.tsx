@@ -1,4 +1,14 @@
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import {
+  DestructiveButton,
+  GhostButton,
+  OutlineButton,
+  PrimaryButton,
+  TextField,
+} from '../../../ui/kit';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
 import { TARGET_FIELDS, type TargetField } from '../lib/template';
 import type { ExerciseType, WorkoutTemplateDraft } from '../types';
 import type { WorkoutTemplateEditorCopy } from '@avuny/workout-contracts';
@@ -37,103 +47,170 @@ export interface WorkoutTemplateEditorViewProps {
 export default function WorkoutTemplateEditorView(
   props: WorkoutTemplateEditorViewProps,
 ) {
+  const theme = useTheme();
   const { copy, draft } = props;
   return (
-    <View>
-      <TextInput
-        accessibilityLabel={copy.titleLabel}
+    <View style={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
+      <TextField
+        label={copy.titleLabel}
         onChangeText={props.onChangeTitle}
         placeholder={copy.titleLabel}
         value={draft.title}
       />
-      <TextInput
-        accessibilityLabel={copy.notesLabel}
+      <TextField
+        label={copy.notesLabel}
         onChangeText={props.onChangeNotes}
         placeholder={copy.notesLabel}
         value={draft.notes ?? ''}
       />
-      {draft.exercises.length === 0 ? <Text>{copy.emptyExercises}</Text> : null}
+      {draft.exercises.length === 0 ? (
+        <Text
+          style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}
+        >
+          {copy.emptyExercises}
+        </Text>
+      ) : null}
       {draft.exercises.map((exercise, index) => {
         const type = props.exerciseTypesById[exercise.exerciseId];
         const fields = type ? TARGET_FIELDS[type] : [];
         return (
-          <View key={`${exercise.exerciseId}-${index}`}>
-            <Text>
+          <View
+            key={`${exercise.exerciseId}-${index}`}
+            style={{
+              backgroundColor: theme.color.card,
+              borderColor: theme.color.border,
+              borderWidth: theme.border.hairline,
+              borderRadius: theme.radius.lg,
+              padding: theme.spacing.lg,
+              gap: theme.spacing.sm,
+            }}
+          >
+            <Text
+              style={{
+                ...typeStyle('rowTitle'),
+                color: theme.color.cardForeground,
+              }}
+            >
               {props.exerciseNamesById[exercise.exerciseId] ??
                 copy.exerciseFallback}
             </Text>
-            <Text>
+            <Text
+              style={{
+                ...typeStyle('meta'),
+                color: theme.color.mutedForeground,
+              }}
+            >
               {copy.targetSets(exercise.sets.length)} ·{' '}
               {copy.restSeconds(exercise.restSeconds)}
             </Text>
-            {exercise.notes ? <Text>{exercise.notes}</Text> : null}
+            {exercise.notes ? (
+              <Text
+                style={{
+                  ...typeStyle('body'),
+                  color: theme.color.mutedForeground,
+                }}
+              >
+                {exercise.notes}
+              </Text>
+            ) : null}
             {exercise.sets.map((set, setIndex) => (
-              <View key={set.id ?? setIndex}>
-                {fields.map((field) => (
-                  <TextInput
-                    accessibilityLabel={copy.targetField[field]}
-                    keyboardType="decimal-pad"
-                    key={field}
-                    onChangeText={(input) =>
-                      props.onChangeSet(index, setIndex, field, input)
-                    }
-                    placeholder={copy.targetField[field]}
-                    value={set[field]?.toString() ?? ''}
-                  />
-                ))}
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => props.onRemoveSet(index, setIndex)}
+              <View
+                key={set.id ?? setIndex}
+                style={{ gap: theme.spacing.sm, marginTop: theme.spacing.sm }}
+              >
+                <View
+                  style={{ flexDirection: 'row', gap: theme.spacing.md }}
                 >
-                  <Text>{copy.removeSet}</Text>
-                </Pressable>
+                  {fields.map((field) => (
+                    <TextInput
+                      accessibilityLabel={copy.targetField[field]}
+                      keyboardType="decimal-pad"
+                      key={field}
+                      onChangeText={(input) =>
+                        props.onChangeSet(index, setIndex, field, input)
+                      }
+                      placeholder={copy.targetField[field]}
+                      placeholderTextColor={theme.color.subtleForeground}
+                      style={{
+                        flex: 1,
+                        height: 44,
+                        borderRadius: theme.radius.md,
+                        paddingHorizontal: theme.spacing.md,
+                        backgroundColor: theme.color.card,
+                        borderWidth: theme.border.hairline,
+                        borderColor: theme.color.inputBorder,
+                        color: theme.color.foreground,
+                        ...typeStyle('body'),
+                      }}
+                      value={set[field]?.toString() ?? ''}
+                    />
+                  ))}
+                </View>
+                <DestructiveButton
+                  title={copy.removeSet}
+                  onPress={() => props.onRemoveSet(index, setIndex)}
+                />
               </View>
             ))}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => props.onAddSet(index)}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: theme.spacing.md,
+                marginTop: theme.spacing.sm,
+              }}
             >
-              <Text>{copy.addSet}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => props.onMoveExercise(index, -1)}
-            >
-              <Text>{copy.moveUp}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => props.onMoveExercise(index, 1)}
-            >
-              <Text>{copy.moveDown}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => props.onRemoveExercise(index)}
-            >
-              <Text>{copy.removeExercise}</Text>
-            </Pressable>
+              <View style={{ flex: 1 }}>
+                <OutlineButton
+                  height={48}
+                  title={copy.addSet}
+                  onPress={() => props.onAddSet(index)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <OutlineButton
+                  height={48}
+                  title={copy.moveUp}
+                  onPress={() => props.onMoveExercise(index, -1)}
+                />
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <OutlineButton
+                  height={48}
+                  title={copy.moveDown}
+                  onPress={() => props.onMoveExercise(index, 1)}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <DestructiveButton
+                  title={copy.removeExercise}
+                  onPress={() => props.onRemoveExercise(index)}
+                />
+              </View>
+            </View>
           </View>
         );
       })}
-      <Pressable accessibilityRole="button" onPress={props.onAddExercise}>
-        <Text>{copy.addExercise}</Text>
-      </Pressable>
+      <OutlineButton title={copy.addExercise} onPress={props.onAddExercise} />
       {props.errors.map((error) => (
-        <Text accessibilityRole="alert" key={error}>
+        <Text
+          accessibilityRole="alert"
+          key={error}
+          style={{ ...typeStyle('body'), color: theme.color.destructive }}
+        >
           {error}
         </Text>
       ))}
-      <Pressable
-        accessibilityRole="button"
-        disabled={props.saving}
-        onPress={props.onSave}
-      >
-        <Text>{copy.save}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={props.onCancel}>
-        <Text>{copy.cancel}</Text>
-      </Pressable>
+      <View style={{ gap: theme.spacing.md }}>
+        <PrimaryButton
+          title={copy.save}
+          disabled={props.saving}
+          loading={props.saving}
+          onPress={props.onSave}
+        />
+        <GhostButton title={copy.cancel} onPress={props.onCancel} />
+      </View>
     </View>
   );
 }

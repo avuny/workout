@@ -1,15 +1,11 @@
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { contentDirection } from '../../../i18n/content-direction';
+import { OutlineButton, PrimaryButton } from '../../../ui/kit';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
+import { typeStyle } from '../../../ui/type-scale';
 import type { WorkoutTemplateSummary } from '../lib/template';
 import type { WorkoutTemplateListCopy } from '@avuny/workout-contracts';
-
-/**
- * Inset for the Quick start block. The Workout tab's own container pads by
- * 16 (`workout-view.tsx`), and these rows sit under it: without the same
- * inset the rows start at the screen edge and a long exercise list runs off
- * the leading edge in Arabic (#179).
- */
-const INSET = 16;
 
 export type { WorkoutTemplateListCopy };
 
@@ -34,41 +30,73 @@ function TemplateRow(props: {
   onStart: (templateId: string) => void;
   onEdit: (templateId: string) => void;
 }) {
+  const theme = useTheme();
   const { copy, template } = props;
   // The row's content is data, not chrome: its direction comes from the
   // text itself, so English names lay out LTR inside an Arabic screen and
   // Arabic names lay out RTL inside an English one (#179).
   const names = template.exerciseNames.join(', ');
   return (
-    <View style={{ gap: 4 }}>
-      <Text style={{ writingDirection: contentDirection(template.title) }}>
+    <View
+      style={{
+        backgroundColor: theme.color.card,
+        borderColor: theme.color.border,
+        borderWidth: theme.border.hairline,
+        borderRadius: theme.radius.lg,
+        padding: theme.spacing.lg,
+        gap: theme.spacing.sm,
+      }}
+    >
+      <Text
+        style={{
+          ...typeStyle('rowTitle'),
+          color: theme.color.cardForeground,
+          writingDirection: contentDirection(template.title),
+        }}
+      >
         {template.title}
       </Text>
-      <Text>
+      <Text
+        style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}
+      >
         {copy.exerciseCount(template.exerciseCount)} ·{' '}
         {copy.setCount(template.setCount)}
       </Text>
       {names.length > 0 ? (
         <Text
-          style={{ flexShrink: 1, writingDirection: contentDirection(names) }}
+          style={{
+            ...typeStyle('body'),
+            color: theme.color.mutedForeground,
+            flexShrink: 1,
+            writingDirection: contentDirection(names),
+          }}
         >
           {names}
         </Text>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => props.onStart(template.id)}
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: theme.spacing.md,
+          marginTop: theme.spacing.sm,
+        }}
       >
-        <Text>{copy.start}</Text>
-      </Pressable>
-      {props.editable ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => props.onEdit(template.id)}
-        >
-          <Text>{copy.edit}</Text>
-        </Pressable>
-      ) : null}
+        <View style={{ flex: 1 }}>
+          <PrimaryButton
+            title={copy.start}
+            onPress={() => props.onStart(template.id)}
+          />
+        </View>
+        {props.editable ? (
+          <View style={{ flex: 1 }}>
+            <OutlineButton
+              height={48}
+              title={copy.edit}
+              onPress={() => props.onEdit(template.id)}
+            />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -84,53 +112,132 @@ function TemplateRow(props: {
 export default function WorkoutTemplateListView(
   props: WorkoutTemplateListViewProps,
 ) {
+  const theme = useTheme();
   const { copy } = props;
   const ready = !props.loading && !props.error;
+  const sectionHeading = {
+    ...typeStyle('label'),
+    color: theme.color.mutedForeground,
+  } as const;
   return (
-    <View style={{ gap: 4, paddingHorizontal: INSET }}>
-      <Text>{copy.quickStart}</Text>
-      {props.loading ? <Text>{copy.loading}</Text> : null}
+    // Inset for the Quick start block. The Workout tab's own container pads
+    // by the same amount (`workout-view.tsx`), and these rows sit under it:
+    // without the same inset the rows start at the screen edge and a long
+    // exercise list runs off the leading edge in Arabic (#179).
+    <View
+      style={{
+        gap: theme.spacing.xl,
+        // The Workout tab's own container pads by 16 and these rows sit
+        // under it: without the same inset the rows start at the screen
+        // edge and a long exercise list runs off the leading edge in
+        // Arabic (#179). spacing.lg is that 16.
+        paddingHorizontal: theme.spacing.lg,
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        style={{ ...typeStyle('section'), color: theme.color.foreground }}
+      >
+        {copy.quickStart}
+      </Text>
+      {props.loading ? (
+        <Text
+          style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}
+        >
+          {copy.loading}
+        </Text>
+      ) : null}
       {props.error ? (
-        <Text accessibilityRole="alert">{props.error}</Text>
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typeStyle('body'), color: theme.color.destructive }}
+        >
+          {props.error}
+        </Text>
       ) : null}
-      <Text>{copy.myTemplates}</Text>
-      {ready && props.templates.length === 0 ? (
-        <View>
-          <Text>{copy.emptyTitle}</Text>
-          <Text>{copy.emptyBody}</Text>
+      <View style={{ gap: theme.spacing.sm }}>
+        <Text accessibilityRole="header" style={sectionHeading}>
+          {copy.myTemplates}
+        </Text>
+        <View style={{ gap: theme.spacing.md }}>
+          {ready && props.templates.length === 0 ? (
+            <View
+              style={{
+                backgroundColor: theme.color.muted,
+                borderRadius: theme.radius.lg,
+                padding: theme.spacing.lg,
+                gap: theme.spacing.sm,
+              }}
+            >
+              <Text
+                style={{
+                  ...typeStyle('rowTitle'),
+                  color: theme.color.foreground,
+                }}
+              >
+                {copy.emptyTitle}
+              </Text>
+              <Text
+                style={{
+                  ...typeStyle('body'),
+                  color: theme.color.mutedForeground,
+                }}
+              >
+                {copy.emptyBody}
+              </Text>
+            </View>
+          ) : null}
+          {props.templates.map((template) => (
+            <TemplateRow
+              copy={copy}
+              editable
+              key={template.id}
+              onEdit={props.onEdit}
+              onStart={props.onStart}
+              template={template}
+            />
+          ))}
+          {props.canCreate ? (
+            <OutlineButton title={copy.create} onPress={props.onCreate} />
+          ) : (
+            <Text
+              style={{
+                ...typeStyle('meta'),
+                color: theme.color.mutedForeground,
+              }}
+            >
+              {copy.limitReached}
+            </Text>
+          )}
         </View>
-      ) : null}
-      {props.templates.map((template) => (
-        <TemplateRow
-          copy={copy}
-          editable
-          key={template.id}
-          onEdit={props.onEdit}
-          onStart={props.onStart}
-          template={template}
-        />
-      ))}
-      {props.canCreate ? (
-        <Pressable accessibilityRole="button" onPress={props.onCreate}>
-          <Text>{copy.create}</Text>
-        </Pressable>
-      ) : (
-        <Text>{copy.limitReached}</Text>
-      )}
-      <Text>{copy.exampleTemplates}</Text>
-      {ready && props.exampleTemplates.length === 0 ? (
-        <Text>{copy.examplesEmpty}</Text>
-      ) : null}
-      {props.exampleTemplates.map((template) => (
-        <TemplateRow
-          copy={copy}
-          editable={false}
-          key={template.id}
-          onEdit={props.onEdit}
-          onStart={props.onStart}
-          template={template}
-        />
-      ))}
+      </View>
+      <View style={{ gap: theme.spacing.sm }}>
+        <Text accessibilityRole="header" style={sectionHeading}>
+          {copy.exampleTemplates}
+        </Text>
+        <View style={{ gap: theme.spacing.md }}>
+          {ready && props.exampleTemplates.length === 0 ? (
+            <Text
+              style={{
+                ...typeStyle('body'),
+                color: theme.color.mutedForeground,
+              }}
+            >
+              {copy.examplesEmpty}
+            </Text>
+          ) : null}
+          {props.exampleTemplates.map((template) => (
+            <TemplateRow
+              copy={copy}
+              editable={false}
+              key={template.id}
+              onEdit={props.onEdit}
+              onStart={props.onStart}
+              template={template}
+            />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }
