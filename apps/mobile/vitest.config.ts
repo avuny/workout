@@ -24,6 +24,17 @@ export default defineConfig({
       'react-native-svg': fileURLToPath(
         new URL('./src/test/react-native-svg-stub.tsx', import.meta.url),
       ),
+      // `react-native-safe-area-context` ships sources vitest cannot parse
+      // (`Unexpected token 'typeof'` at import, #65): the tabs layout and
+      // `src/ui/screen-inset.ts` read insets, so suites rendering them died
+      // at import. Zero insets in jsdom; a suite pinning a specific inset
+      // still mocks the package with its own values.
+      'react-native-safe-area-context': fileURLToPath(
+        new URL(
+          './src/test/react-native-safe-area-context-stub.tsx',
+          import.meta.url,
+        ),
+      ),
     },
   },
 });
