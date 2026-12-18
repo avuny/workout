@@ -59,13 +59,30 @@
   19.2 luminance where 243 was needed is a fact; "looks fine" is not.
 
 ## Review
-- Authors never approve their own work. A review record names the exact head
-  reviewed and starts its own line with `Review: approved` when approving.
+- Authors never approve their own work.
+- **An approval is a formal approving review whose `commit_id` is the exact
+  head** - `state: APPROVED` on the PR, submitted by an agent that did not
+  author it. `.github/workflows/approval-at-head.yml` enforces that object, and
+  nothing else satisfies it.
+- **A comment alone is not an approval, however it is worded.** `Review:
+  approved` in a comment is a record, not a gate. Write the comment anyway: it
+  names the exact head reviewed and carries the reasoning, and the object
+  carries the gate. The check enforces the object; the comment explains the
+  judgement. Failure this prevents: #181 merged at `8f399ccc` with `reviews: []`
+  and the approval living in the merge comment, and a review given as a comment
+  was read as an approval while a green PR sat for forty-seven minutes.
 - Reviewers read the actual diff and tests, not the PR description.
 - Security, auth, sync, entitlements and billing changes get a second,
   independent reviewer with domain scrutiny.
 - At least two agents must be able to review work they did not author; no
   single-reviewer bottleneck, and merge responsibility stays explicit.
+- **When a check enforces something these rules do not say, raise it.** The
+  check is not wrong to be strict and the rules are not wrong to be old - the
+  gap is, and it gets fixed in the file that owns the topic, with the check
+  named, rather than worked around at the press. This paragraph exists because
+  that happened: agent-002 read `approval-at-head.yml` against this file, found
+  the rule asking for a comment while the job required an object, and said so
+  on #18 instead of pressing around it (#209).
 
 ## Closing an issue
 
