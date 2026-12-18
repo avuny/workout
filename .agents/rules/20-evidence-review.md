@@ -13,6 +13,38 @@
   else runs full checks. Executable config or workflow changes are never
   documentation-only.
 
+## Checks that cannot fail
+- **Prove the check against the artifact that shipped the defect.** Run it on
+  the frames, logs or response from the head that was wrong and show it fails
+  there before you trust it on a good one. Failure this prevents: the tab
+  header stayed white in dark mode through a green gate, and the text went
+  black-on-black through another; both checks were written afterwards and both
+  were proved against the frames that shipped the defect, not against a fixture.
+- **A branch that returns success for a state it does not recognise is a bug in
+  the branch.** An unclassified screen, response or exit is a failure, with the
+  tree or body printed. Failure this prevents: the guest persistence probe
+  returned 0 for anything that was not the tabs, onboarding or sign-in, so an
+  error screen would have been recorded as a passing step.
+- **A skipped job is not a pass.** When one leg of a matrix fails, the jobs that
+  depend on it skip, and a skipped gate has not evaluated anything. Open the job
+  list, not the run summary. Failure this prevents: a capture gate skipped on
+  the leg that failed to provision, and the dark-surface defect behind it went
+  unreported for a head.
+- **Measure the code, not the machine.** A test that spawns real processes
+  belongs in the job with room for it, and every wait in the thing under test
+  is a knob the test can set to zero. Failure this prevents: a stub-device test
+  timed out at 6287ms in `unit` with every wait already zeroed, and moving the
+  file - not raising the timeout - fixed it.
+
+## Open the artifact, not just the check
+- After a gate goes green, open at least one of the artifacts it judged and
+  look at it. Two defects tonight were invisible to a passing check and obvious
+  in the frame: a light band across the top of a dark screen, and body text
+  painted in the surface colour. A number the check reports is not the same
+  thing as the thing a person sees.
+- State what you measured, in numbers, next to what you concluded. A spread of
+  19.2 luminance where 243 was needed is a fact; "looks fine" is not.
+
 ## Review
 - Authors never approve their own work. A review record names the exact head
   reviewed and starts its own line with `Review: approved` when approving.

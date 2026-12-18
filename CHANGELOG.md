@@ -97,6 +97,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- CI capture gate no longer skips silently (issue 182): emulator packages
+  are provisioned with a bounded retry before the emulator action runs, and
+  the `gate` job runs on `!cancelled()` and fails naming the leg when a
+  capture leg did not provision, instead of being skipped with no verdict.
 - A returning guest is no longer sent back to onboarding on every cold start
   (issue 171): the entry guard gave onboarding priority even when a session or a
   guest already existed, so a guest who entered from the sign-in screen - and so

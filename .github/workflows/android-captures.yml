@@ -184,6 +184,57 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Provision the emulator packages here, with a bounded retry, instead
+      # of leaving it to the emulator action's preparation step (#182).
+      # Three legs died there on 17 Dec with "Premature EOF" preparing the
+      # Android Emulator SDK package, then "could not connect to TCP port
+      # 5554", before any app code ran; the same heads passed on re-run.
+      # The action exposes no retry input, so the smallest wrapper is to
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
+      # are present, and a transient download failure here is retried
+      # (three attempts, backoff) rather than losing the leg. If all
+      # attempts fail the step fails and the gate below reports it.
+      - name: Provision emulator packages (bounded retry, #182)
+        run: |
+          # set +e first: the runner default is `bash -eo pipefail`, which
+          # killed this step on the first failed pipeline at 080338c -
+          # all 8 legs red in ~60s, no retry ever ran (#182).
+          set +e
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for candidate in \
+              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          echo "sdkmanager: ${SDKMANAGER:-not found} (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset})"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "no sdkmanager on this runner; the emulator action provisions as before" >&2
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            # PIPESTATUS[1], not the pipeline status: `yes` dies with
+            # SIGPIPE when sdkmanager stops reading, and pipefail would
+            # read that as a provisioning failure on a good install.
+            # Packages are positional; no --install flag.
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
+            status="${PIPESTATUS[1]}"
+            if [ "$status" -eq 0 ]; then
+              echo "emulator packages provisioned on attempt $attempt"
+              exit 0
+            fi
+            echo "provisioning attempt $attempt failed (sdkmanager exit $status):" >&2
+            tail -30 /tmp/sdkmanager.log >&2
+            sleep $((attempt * 15))
+          done
+          echo "emulator provisioning failed after 3 attempts (#182)" >&2
+          exit 1
       - name: Capture ${{ matrix.locale }} ${{ matrix.scheme }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -288,6 +339,57 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Provision the emulator packages here, with a bounded retry, instead
+      # of leaving it to the emulator action's preparation step (#182).
+      # Three legs died there on 17 Dec with "Premature EOF" preparing the
+      # Android Emulator SDK package, then "could not connect to TCP port
+      # 5554", before any app code ran; the same heads passed on re-run.
+      # The action exposes no retry input, so the smallest wrapper is to
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
+      # are present, and a transient download failure here is retried
+      # (three attempts, backoff) rather than losing the leg. If all
+      # attempts fail the step fails and the gate below reports it.
+      - name: Provision emulator packages (bounded retry, #182)
+        run: |
+          # set +e first: the runner default is `bash -eo pipefail`, which
+          # killed this step on the first failed pipeline at 080338c -
+          # all 8 legs red in ~60s, no retry ever ran (#182).
+          set +e
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for candidate in \
+              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          echo "sdkmanager: ${SDKMANAGER:-not found} (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset})"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "no sdkmanager on this runner; the emulator action provisions as before" >&2
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            # PIPESTATUS[1], not the pipeline status: `yes` dies with
+            # SIGPIPE when sdkmanager stops reading, and pipefail would
+            # read that as a provisioning failure on a good install.
+            # Packages are positional; no --install flag.
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
+            status="${PIPESTATUS[1]}"
+            if [ "$status" -eq 0 ]; then
+              echo "emulator packages provisioned on attempt $attempt"
+              exit 0
+            fi
+            echo "provisioning attempt $attempt failed (sdkmanager exit $status):" >&2
+            tail -30 /tmp/sdkmanager.log >&2
+            sleep $((attempt * 15))
+          done
+          echo "emulator provisioning failed after 3 attempts (#182)" >&2
+          exit 1
       - name: Capture small device (${{ matrix.locale }}, ${{ matrix.scheme }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -340,8 +442,20 @@ jobs:
         run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts
   gate:
     needs: [capture, capture-small]
+    # Run even when a leg failed (#182). Without this, one leg dying in
+    # emulator provisioning skipped the gate entirely and the run had no
+    # gate verdict at all - at a27b615f that hid a real defect for a head.
+    # A skipped gate is not a pass: the first step below fails, naming
+    # the leg that did not provision/succeed, so the head reads red.
+    # Cancelled runs stay cancelled.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      - name: Fail when a capture leg did not provision (#182)
+        if: ${{ needs.capture.result != 'success' || needs.capture-small.result != 'success' }}
+        run: |
+          echo "::error::gate could not run: capture=${{ needs.capture.result }} capture-small=${{ needs.capture-small.result }} - a capture leg did not provision/succeed, so there is no gate verdict. This is a failure, not a skip (#182); re-run the failed leg." >&2
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
