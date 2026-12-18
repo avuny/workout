@@ -145,32 +145,45 @@ text_in_view() {
   printf '%s' "$tree" | grep -q "text=\"$1\""
 }
 # A chip press that does not register looks exactly like a chip press that did:
-# the form simply keeps rendering. Count the tree's selected nodes so a tap that
-# changed nothing is retried instead of carried into the Save.
-count_selected() {
-  dump | tr '<' '\n' | grep -c 'selected="true"' || true
-}
-has_selected_attr() {
-  if dump | tr '<' '\n' | grep -q 'selected="'; then echo yes; else echo no; fi
+# the form simply keeps rendering. On run 50366266468 the Equipment press did
+# nothing while Abdominals and Weight reps took theirs, and the form sat with
+# three of four required fields filled and a dead Save - so each chip is checked
+# by its own node, not by a count of selected nodes somewhere in the tree. The
+# count moved on that run (0 -> 1) for a reason that was not the chip.
+#
+# uiautomator nests the label's Text under the Pressable that carries
+# accessibilityState, so a selected chip is a node with selected="true" whose
+# child is the label.
+chip_selected() {
+  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
+    { if (index($0, lab) > 0 && index(prev, "selected=\"true\"") > 0) found = 1; prev = $0 }
+    END { exit(found ? 0 : 1) }'
 }
 select_chip() {
   name="$1"; shift
-  verify="$HAS_SELECTED"
-  before="$(count_selected)"
   for label in "$@"; do
     for attempt in 1 2 3; do
       tap_text "$name ($label, attempt $attempt)" "$label" || continue
       sleep 2
-      after="$(count_selected)"
-      if [ "$verify" = "no" ] || [ "$after" -gt "$before" ]; then
-        echo "selected $name: $after selected node(s) in the tree"
+      if chip_selected "$label"; then
+        echo "selected $name: $label is selected"
         return 0
       fi
+      echo "capture-create-flows: $label did not take the press (attempt $attempt)" >&2
     done
   done
-  echo "capture-create-flows: could not select '$name' - selected nodes still $before" >&2
+  echo "capture-create-flows: could not select '$name'; labels tried: $*" >&2
   dump | grep -o 'text="[^"]*"' | head -40 >&2 || true
   return 1
+}
+# Log-only, so it cannot gate on a guess: does the tree say Save is enabled once
+# every required field is filled? If a filled form still reports no, the defect
+# is in the app and the log says so rather than leaving the next reader to work
+# it out from a screenshot.
+label_enabled() {
+  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
+    { if (index($0, lab) > 0 && index(prev, "enabled=\"true\"") > 0) found = 1; prev = $0 }
+    END { exit(found ? 0 : 1) }'
 }
 shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null > /dev/null 2>&1 || true; sleep "$SETTLE"; }
@@ -182,8 +195,6 @@ cold_start() { adb shell am force-stop com.avuny.workout < /dev/null > /dev/null
 fail=0
 
 cold_start "workout://exercises"
-HAS_SELECTED="$(has_selected_attr)"
-echo "capture-create-flows: selected attribute in the tree: $HAS_SELECTED"
 shoot "exercises-before"
 if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص جديد"; then
   sleep "$SETTLE"
@@ -193,6 +204,11 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
       && select_chip "primary muscle" "$EXERCISE_MUSCLE" \
       && select_chip "type" "$EXERCISE_TYPE"; then
       shoot "create-exercise-filled"
+      if label_enabled "Save"; then
+        echo "capture-create-flows: the tree reports Save enabled with all four required fields filled"
+      else
+        echo "capture-create-flows: the tree reports Save NOT enabled although name, equipment, primary muscle and type are all selected" >&2
+      fi
       if tap_text "Save" "Save" "حفظ"; then
         sleep "$SETTLE"
         shoot "create-exercise"
