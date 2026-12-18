@@ -18,6 +18,7 @@ import { syncExerciseCatalog } from '../api/catalog-sync';
 import { getLocalExerciseRepository } from '../lib/local-repository';
 import {
   createCustomExercise,
+  newLocalId,
   type CustomExerciseInput,
 } from '../lib/custom-exercise';
 import type { ExerciseRepository } from '../lib/repository';
@@ -171,7 +172,7 @@ export default function ExercisesScreen({
     setCreateError(null);
     const exercise = createCustomExercise(
       input,
-      globalThis.crypto.randomUUID(),
+      newLocalId(),
       new Date().toISOString(),
       ownerUserId,
     );
@@ -191,7 +192,17 @@ export default function ExercisesScreen({
           setCreating(false);
           setCreateError(null);
         }}
-        onSave={(input) => void onCreateCustom(input)}
+        onSave={(input) =>
+          void onCreateCustom(input).catch((cause: unknown) => {
+            // `void` used to drop this rejection, so a save that threw and a
+            // save nobody had pressed yet were the same picture on screen:
+            // the form stayed open, the fields stayed filled, and nothing
+            // said why (#225). Say it, and keep the form open so the work
+            // is not lost.
+            setCreateError(copy.saveError);
+            console.error('exercises: custom exercise save failed', cause);
+          })
+        }
       />
     );
   }
