@@ -41,6 +41,8 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   terms.)
 
 ### Changed
+- OTP arrival focus is box one in Arabic too (#168): the first box
+  auto-focuses, so RTL no longer lands the first keystroke in box six.
 
 - Verify Email fits a small phone (#142): while the keyboard is open on a
   short device the header compacts (brand tile drops, gaps tighten, column

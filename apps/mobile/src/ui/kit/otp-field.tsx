@@ -95,6 +95,12 @@ export function OtpField({
               refs.current[index] = node;
             }}
             accessibilityLabel={`Digit ${index + 1} of ${length}`}
+            // Arrival focus is box one in both directions (issue 168).
+            // Without this the platform focuses the leftmost box, which in
+            // RTL is box six: the Arabic empty frame showed the green ring
+            // there before anything was typed, and the capture takes the
+            // empty frame before any tap, so that was arrival focus.
+            autoFocus={index === 0}
             keyboardType="number-pad"
             maxLength={length}
             value={digit}
