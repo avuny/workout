@@ -247,6 +247,7 @@ describe('Slice 6 acceptance scenario (spec §10)', () => {
       workout: exampleWorkout,
       repository: repo,
       ownerUserId: OWNER,
+      defaultTitle: 'Workout template',
       newId,
       now: T2,
     });

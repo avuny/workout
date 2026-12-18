@@ -375,6 +375,10 @@ export const en = {
     'This workout differed from the template. Update the template to match?',
   'templates.updatePrompt.update': 'Update template',
   'templates.updatePrompt.keep': 'Keep template',
+  // Generated default title when a finished workout with no title is
+  // saved as a template; English-first, Arabic copy not yet supplied
+  // (named fallback, #131).
+  'templates.defaultTitle': 'Workout template',
   'templates.saveAsTemplate.title': 'Save as template?',
   'templates.saveAsTemplate.body':
     'Save this workout as a template you can start again from Quick start.',

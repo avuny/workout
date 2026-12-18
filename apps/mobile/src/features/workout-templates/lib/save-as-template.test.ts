@@ -69,6 +69,7 @@ describe('save workout as template (spec R2, one tap)', () => {
       workout: finished(example),
       repository,
       ownerUserId: 'user-a',
+      defaultTitle: 'Workout template',
       newId: ids(),
       now: NOW,
     });
@@ -87,6 +88,7 @@ describe('save workout as template (spec R2, one tap)', () => {
     const base = {
       repository,
       ownerUserId: 'user-a',
+      defaultTitle: 'Workout template',
       newId: ids(),
       now: NOW,
     };
@@ -121,6 +123,7 @@ describe('save workout as template (spec R2, one tap)', () => {
       workout: finished(example),
       repository,
       ownerUserId: 'user-a',
+      defaultTitle: 'Workout template',
       limits: { 'max-templates': 0 },
       newId: ids(),
       now: NOW,
@@ -130,6 +133,7 @@ describe('save workout as template (spec R2, one tap)', () => {
       workout: finished(example),
       repository,
       ownerUserId: 'user-a',
+      defaultTitle: 'Workout template',
       limits: { 'max-templates': 1 },
       newId: ids(),
       now: NOW,
@@ -147,6 +151,7 @@ describe('save-as-template single-flight (finish-flow double tap)', () => {
       workout: finished(example),
       repository,
       ownerUserId: 'user-a',
+      defaultTitle: 'Workout template',
       newId: ids(),
       now: NOW,
     };
