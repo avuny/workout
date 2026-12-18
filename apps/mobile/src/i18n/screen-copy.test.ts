@@ -80,7 +80,8 @@ describe('screen copy from the catalogue (#131)', () => {
       ['ar', workoutTemplatesAr],
     ] as const) {
       const copy = templatesCopy(createTranslator(locale));
-      const { exerciseCount, setCount, ...list } = copy.list;
+      const { exerciseCount, setCount, exerciseFallback: listFallback, ...list } =
+        copy.list;
       const {
         exerciseCount: shippedExerciseCount,
         setCount: shippedSetCount,
@@ -106,11 +107,18 @@ describe('screen copy from the catalogue (#131)', () => {
       // The one editor string with no shipped Arabic: the unknown
       // exercise name fallback, named rather than silent.
       expect(exerciseFallback).toBe('Exercise');
+      // The list summary threads the same catalogue fallback (#131).
+      expect(listFallback).toBe('Exercise');
       const { title, ...updatePrompt } = copy.updatePrompt;
       const { title: shippedTitle, ...shippedPrompt } = shipped.updatePrompt;
       expect(updatePrompt).toEqual(shippedPrompt);
       expect(title('Push')).toBe(shippedTitle('Push'));
-      expect(copy.saveAsTemplate).toEqual(shipped.saveAsTemplate);
+      const { defaultTitle: templateDefaultTitle, ...saveAsTemplate } =
+        copy.saveAsTemplate;
+      expect(saveAsTemplate).toEqual(shipped.saveAsTemplate);
+      // Generated default title, English-first with named Arabic
+      // fallback (#131).
+      expect(templateDefaultTitle).toBe('Workout template');
     }
   });
 
@@ -122,11 +130,13 @@ describe('screen copy from the catalogue (#131)', () => {
         key.startsWith('history.') ||
         key.startsWith('templates.')
       ) {
-        // exerciseFallback has no shipped Arabic; targetMinutes is
-        // the pre-existing #156 plural example, not wired to a screen
-        // yet, and likewise has no Arabic entry.
+        // exerciseFallback and templates.defaultTitle have no shipped
+        // Arabic; targetMinutes is the pre-existing #156 plural
+        // example, not wired to a screen yet, and likewise has no
+        // Arabic entry.
         if (
           key === 'templates.editor.exerciseFallback' ||
+          key === 'templates.defaultTitle' ||
           key === 'workout.targetMinutes' ||
           key === 'workout.defaultTitle'
         ) {

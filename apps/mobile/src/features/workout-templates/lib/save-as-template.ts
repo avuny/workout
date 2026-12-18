@@ -28,6 +28,8 @@ export async function saveWorkoutAsTemplate(input: {
   ownerUserId: string | null;
   limits?: Readonly<Partial<Record<string, number | null>>>;
   title?: string;
+  /** Catalogue-resolved generated title (#131). */
+  defaultTitle: string;
   newId: () => string;
   now: string;
 }): Promise<SaveWorkoutAsTemplateResult> {
@@ -52,6 +54,7 @@ export async function saveWorkoutAsTemplate(input: {
     workout,
     { newId: input.newId, now: input.now, ownerUserId: input.ownerUserId },
     input.title,
+    input.defaultTitle,
   );
   return { ok: true, template: await input.repository.save(template) };
 }

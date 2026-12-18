@@ -333,7 +333,9 @@ describe('template acceptance flow (pure logic)', () => {
     const ctx = context();
     const template = draftToWorkoutTemplate(draft(), ctx);
     const workout = workoutTemplateToStartedWorkout(template, ctx);
-    expect(() => workoutToWorkoutTemplate(workout, ctx)).toThrow('finished');
+    expect(() =>
+      workoutToWorkoutTemplate(workout, ctx, undefined, 'Workout template'),
+    ).toThrow('finished');
     const finished: WorkoutShape = {
       ...workout,
       status: 'finished',
@@ -346,9 +348,24 @@ describe('template acceptance flow (pure logic)', () => {
         })),
       })),
     };
-    const saved = workoutToWorkoutTemplate(finished, ctx, 'Copy of leg day');
+    const saved = workoutToWorkoutTemplate(
+      finished,
+      ctx,
+      'Copy of leg day',
+      'Workout template',
+    );
     expect(saved.id).not.toBe(template.id);
     expect(saved.title).toBe('Copy of leg day');
+    // No title and an empty workout title take the caller-supplied
+    // catalogue default, never a hardcoded string (#131).
+    expect(
+      workoutToWorkoutTemplate(
+        { ...finished, title: '' },
+        ctx,
+        undefined,
+        'Generated title',
+      ).title,
+    ).toBe('Generated title');
     expect(saved.exercises).toHaveLength(2);
     expect(saved.exercises[1]?.sets[0]?.durationSeconds).toBe(60);
     expect(saved.notes).toBe('Heavy');
@@ -370,7 +387,11 @@ describe('template list', () => {
       ),
     ).toEqual(['Second', 'Leg day']);
     expect(
-      summarizeWorkoutTemplate(first, { [SQUAT]: 'Squat', [PLANK]: 'Plank' }),
+      summarizeWorkoutTemplate(
+        first,
+        { [SQUAT]: 'Squat', [PLANK]: 'Plank' },
+        'Exercise',
+      ),
     ).toEqual({
       id: first.id,
       title: 'Leg day',
@@ -419,9 +440,14 @@ describe('agent-020 draft-review findings', () => {
     const workout = workoutTemplateToStartedWorkout(withTombstones, context());
     expect(workout.exercises).toHaveLength(1);
     expect(workout.exercises[0]?.sets).toHaveLength(1);
-    expect(summarizeWorkoutTemplate(withTombstones, {})).toMatchObject({
+    expect(
+      summarizeWorkoutTemplate(withTombstones, {}, 'Missing exercise'),
+    ).toMatchObject({
       exerciseCount: 1,
       setCount: 1,
+      // Missing name takes the caller-supplied catalogue fallback,
+      // never a hardcoded string (#131).
+      exerciseNames: ['Missing exercise'],
     });
   });
 
@@ -481,10 +507,20 @@ describe('agent-020 draft-review findings', () => {
       ),
     ).toThrow('deleted');
     expect(() =>
-      workoutToWorkoutTemplate({ ...finished, deletedAt: NOW }, ctx),
+      workoutToWorkoutTemplate(
+        { ...finished, deletedAt: NOW },
+        ctx,
+        undefined,
+        'Workout template',
+      ),
     ).toThrow('deleted');
     expect(() =>
-      workoutToWorkoutTemplate(finished, { ...ctx, ownerUserId: 'u2' }),
+      workoutToWorkoutTemplate(
+        finished,
+        { ...ctx, ownerUserId: 'u2' },
+        undefined,
+        'Workout template',
+      ),
     ).toThrow('owner');
     // A workout with no live exercises can neither update nor become a
     // template: the exercises-required rule holds on every write path.
@@ -492,7 +528,9 @@ describe('agent-020 draft-review findings', () => {
     expect(() =>
       updateWorkoutTemplateFromWorkout(template, emptied, true, ctx),
     ).toThrow('at least one exercise');
-    expect(() => workoutToWorkoutTemplate(emptied, ctx)).toThrow(
+    expect(() =>
+      workoutToWorkoutTemplate(emptied, ctx, undefined, 'Workout template'),
+    ).toThrow(
       'at least one exercise',
     );
     // Editing an existing template is owner-only too: the repository
@@ -523,7 +561,8 @@ describe('agent-020 draft-review findings', () => {
       })),
     };
     expect(
-      workoutToWorkoutTemplate(partial, ctx).exercises[0]?.sets,
+      workoutToWorkoutTemplate(partial, ctx, undefined, 'Workout template')
+        .exercises[0]?.sets,
     ).toHaveLength(1);
   });
 
@@ -677,13 +716,18 @@ describe('example templates (Quick start, Example Templates)', () => {
     expect(
       workoutTemplateToStartWorkoutInput(example, 'u1').sourceTemplateId,
     ).toBe(example.id);
-    expect(summarizeWorkoutTemplate(example, {}).isExample).toBe(true);
+    expect(summarizeWorkoutTemplate(example, {}, 'Exercise').isExample).toBe(true);
     const finished = { ...workout, status: 'finished' as const };
     expect(() =>
       updateWorkoutTemplateFromWorkout(example, finished, true, ctx),
     ).toThrow('read-only');
     // Save-as-template from an example-started workout makes a mine copy.
-    const mine = workoutToWorkoutTemplate(finished, ctx);
+    const mine = workoutToWorkoutTemplate(
+      finished,
+      ctx,
+      undefined,
+      'Workout template',
+    );
     expect(mine.isExample).toBe(false);
     expect(mine.ownerUserId).toBe('u1');
     const repo = createInMemoryWorkoutTemplateRepository([example]);

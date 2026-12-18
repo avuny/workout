@@ -132,6 +132,7 @@ export default function WorkoutTemplateFinishFlowScreen(props: {
             workout,
             repository,
             ownerUserId,
+            defaultTitle: copy.saveAsTemplate.defaultTitle,
             // Slice 7 (#15): save-as-template is new creation, so
             // it gates on the cached entitlements (default path).
             limits:
