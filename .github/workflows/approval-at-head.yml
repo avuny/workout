@@ -1,0 +1,70 @@
+name: Approval at exact head
+
+# A merge to dev must not go through without a non-author APPROVED review
+# whose commit_id is the PR's current head (issue 198; two merges on
+# 2026-12-18 landed with reviews: []). A push after an approval moves the
+# head and this check goes red again.
+#
+# pull_request_review is in the triggers because pull_request alone does
+# not fire when a review is submitted or dismissed: without it the check
+# would go red at the right moment and then never go green when the
+# approval arrives, or stay green after a dismissal.
+#
+# Without branch protection a red check does not stop a merge; it makes a
+# bad merge visible and attributable. The day protection is enabled on
+# dev, this is the check that gets marked required.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed, edited]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: approval-at-head-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  approval-at-head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require an APPROVED review at the exact head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/${REPO}/pulls/${PR_NUMBER}")
+          draft=$(printf '%s' "$pr" | jq -r '.draft')
+          author=$(printf '%s' "$pr" | jq -r '.user.login')
+          head=$(printf '%s' "$pr" | jq -r '.head.sha')
+          if [ "$draft" = "true" ]; then
+            echo "::notice::draft PR #${PR_NUMBER} is exempt from the approval-at-exact-head check until it is marked ready for review"
+            exit 0
+          fi
+          reviews=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/reviews?per_page=100" | jq -s 'add // []')
+          # Effective approval only: per reviewer, the latest decisive
+          # review (APPROVED / CHANGES_REQUESTED / DISMISSED) is the one
+          # that counts, so a later changes-requested supersedes that
+          # reviewer's earlier approval and a dismissed approval counts
+          # for nothing. The approval must be non-author and its
+          # commit_id must equal the current head.
+          approvers=$(printf '%s' "$reviews" | jq -r \
+            --arg head "$head" --arg author "$author" '
+            [ .[] | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED") ]
+            | sort_by(.user.login, .submitted_at, .id)
+            | group_by(.user.login)
+            | map(last)
+            | map(select(.state == "APPROVED" and .commit_id == $head and .user.login != $author))
+            | map(.user.login)
+            | join(", ")')
+          if [ -n "$approvers" ]; then
+            echo "APPROVED review at ${head} by ${approvers}"
+            exit 0
+          fi
+          echo "::error::no APPROVED review at ${head} - .agents/rules/20-evidence-review.md requires a non-author approval naming the exact head before a press."
+          exit 1
