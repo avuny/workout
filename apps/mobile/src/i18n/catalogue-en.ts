@@ -21,6 +21,10 @@ export const en = {
   'common.retry': 'Try again',
   'common.choose': 'Choose',
   'common.close': 'Close',
+  'common.showPassword': 'Show password',
+  'common.hidePassword': 'Hide password',
+  'common.otpDigit': 'Digit {digit} of {total}',
+  'common.setFieldLabel': '{exercise} set {set} {field}',
 
   'measure.emptyTitle': 'Nothing measured yet',
   'measure.emptyBody': 'Body measures land here once the Measure slice is scoped.',

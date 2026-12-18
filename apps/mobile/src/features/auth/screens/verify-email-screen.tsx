@@ -202,7 +202,12 @@ export default function VerifyEmailScreen() {
           : t('auth.verify.deliveryNotConfigured')}
       </Text>
 
-      <OtpField value={code} onChange={setCode} testID="verify-otp" />
+      <OtpField
+        value={code}
+        digitLabel={(digit, total) => t('common.otpDigit', { digit, total })}
+        onChange={setCode}
+        testID="verify-otp"
+      />
 
       {error ? (
         <Text

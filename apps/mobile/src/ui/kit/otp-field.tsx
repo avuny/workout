@@ -25,12 +25,14 @@ import { typeStyle } from '../type-scale';
  */
 export function OtpField({
   value,
+  digitLabel,
   onChange,
   onComplete,
   length = 6,
   testID,
 }: {
   value: string;
+  digitLabel: (digit: number, total: number) => string;
   onChange: (next: string) => void;
   onComplete?: (code: string) => void;
   length?: number;
@@ -94,7 +96,7 @@ export function OtpField({
             ref={(node) => {
               refs.current[index] = node;
             }}
-            accessibilityLabel={`Digit ${index + 1} of ${length}`}
+            accessibilityLabel={digitLabel(index + 1, length)}
             // Arrival focus is box one in both directions (issue 168).
             // Without this the platform focuses the leftmost box, which in
             // RTL is box six: the Arabic empty frame showed the green ring

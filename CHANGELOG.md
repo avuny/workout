@@ -21,6 +21,12 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Added
 
+- Accessibility labels resolve through the string catalogue (issue
+  131): password reveal (Show/Hide), OTP digit boxes and workout/history
+  set-field labels are catalogue keys passed to the kit as copy props.
+  No Arabic copy has been supplied for them yet, so they fall back to
+  English visibly, named in tests. Log In and its avatar chip labels
+  still wait for that screen's owner.
 - Workout, exercises, templates and history strings resolve through the
   string catalogue (issue 131): containers build their copy with `t()`
   instead of picking a contracts locale object, and the exercises

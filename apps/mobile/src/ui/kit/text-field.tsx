@@ -43,7 +43,12 @@ export function TextField({
   error?: string | null;
   required?: boolean;
   leadingIcon?: ReactNode;
-  passwordToggle?: { showIcon: ReactNode; hideIcon: ReactNode };
+  passwordToggle?: {
+    showIcon: ReactNode;
+    hideIcon: ReactNode;
+    showLabel: string;
+    hideLabel: string;
+  };
   testID?: string;
 }) {
   const theme = useTheme();
@@ -104,7 +109,7 @@ export function TextField({
         {passwordToggle ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+            accessibilityLabel={revealed ? passwordToggle.hideLabel : passwordToggle.showLabel}
             accessibilityState={{ selected: revealed }}
             onPress={() => setRevealed((current) => !current)}
             testID={testID ? `${testID}-reveal` : undefined}

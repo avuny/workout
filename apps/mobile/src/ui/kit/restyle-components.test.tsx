@@ -156,21 +156,21 @@ describe('SegmentedTabs (issue 150 stage 2)', () => {
 
 describe('AuthInput (issue 150 stage 2)', () => {
   it('carries the field geometry from the token set', () => {
-    wrap(<AuthInput placeholder="Email" testID="email" />);
+    wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />);
     const field = screen.getByTestId('email').parentElement;
     expect(styleOf(field).height).toBe(52);
     expect(styleOf(field).borderRadius).toBe(16);
   });
 
   it('turns the border red and shows the message in error', () => {
-    wrap(<AuthInput placeholder="Email" error="Enter a valid email" testID="email" />);
+    wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" error="Enter a valid email" testID="email" />);
     const field = screen.getByTestId('email').parentElement;
     expect(styleOf(field).borderColor).toBe(restylePalette.light.error);
     expect(screen.getByTestId('email-error').textContent).toBe('Enter a valid email');
   });
 
   it('reveals and re-masks a password, and says which state it is in', () => {
-    wrap(<AuthInput placeholder="Password" secure testID="password" />);
+    wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Password" secure testID="password" />);
     const input = screen.getByTestId('password');
     expect(input.getAttribute('data-secure')).toBe('true');
     fireEvent.click(screen.getByLabelText('Show password'));
@@ -179,7 +179,7 @@ describe('AuthInput (issue 150 stage 2)', () => {
   });
 
   it('dims to 50% and stops taking input when disabled', () => {
-    wrap(<AuthInput placeholder="Email" disabled testID="email" />);
+    wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" disabled testID="email" />);
     // The visible state the spec names is the 50% opacity; `editable={false}`
     // is a react-native prop with no DOM attribute, so the style is what a
     // render test can actually hold the component to.
@@ -217,7 +217,7 @@ describe('the restyle set follows the scheme the provider resolved (#161)', () =
   it('paints the dark palette inside a dark ThemeProvider, not the light one', () => {
     render(
       <ThemeProvider scheme="dark">
-        <AuthInput placeholder="Email" testID="email" />
+        <AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />
       </ThemeProvider>,
     );
     const field = styleOf(screen.getByTestId('email').parentElement);
@@ -228,7 +228,7 @@ describe('the restyle set follows the scheme the provider resolved (#161)', () =
   it('paints the light palette inside a light ThemeProvider', () => {
     render(
       <ThemeProvider scheme="light">
-        <AuthInput placeholder="Email" testID="email" />
+        <AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />
       </ThemeProvider>,
     );
     expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
@@ -237,7 +237,7 @@ describe('the restyle set follows the scheme the provider resolved (#161)', () =
   });
 
   it('falls back to the light palette when there is no provider at all', () => {
-    render(<AuthInput placeholder="Email" testID="email" />);
+    render(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />);
     expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
       restylePalette.light.field,
     );

@@ -173,6 +173,8 @@ export default function SignUpScreen() {
           passwordToggle={{
             showIcon: <KitIcon name="eye-outline" size={20} color={iconColour} />,
             hideIcon: <KitIcon name="eye-off-outline" size={20} color={iconColour} />,
+            showLabel: t('common.showPassword'),
+            hideLabel: t('common.hidePassword'),
           }}
           helper={t('auth.signUp.passwordHelper')}
           helperState={ruleState}

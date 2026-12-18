@@ -175,4 +175,32 @@ describe('string catalogue (#131)', () => {
       }
     }
   });
+
+  it('carries the accessibility labels, falling back visibly in ar (#131)', () => {
+    const t = createTranslator('en');
+    expect(t('common.showPassword')).toBe('Show password');
+    expect(t('common.hidePassword')).toBe('Hide password');
+    expect(t('common.otpDigit', { digit: 2, total: 6 })).toBe('Digit 2 of 6');
+    expect(
+      t('common.setFieldLabel', {
+        exercise: 'Barbell Squat',
+        set: 1,
+        field: 'Weight (kg)',
+      }),
+    ).toBe('Barbell Squat set 1 Weight (kg)');
+    // No Arabic copy has been supplied for these labels, so each is
+    // named in the visible fallback rather than silently English.
+    const fallingBack = fallbackKeys('ar');
+    for (const key of [
+      'common.showPassword',
+      'common.hidePassword',
+      'common.otpDigit',
+      'common.setFieldLabel',
+    ] as const) {
+      expect(fallingBack, key).toContain(key);
+    }
+    expect(translate('ar', 'common.otpDigit', { digit: 2, total: 6 })).toBe(
+      'Digit 2 of 6',
+    );
+  });
 });

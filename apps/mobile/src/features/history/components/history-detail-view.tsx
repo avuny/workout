@@ -18,7 +18,9 @@ import type { HistoryEntry } from '../lib/history';
 import type { HistoryDetailCopy } from '@avuny/workout-contracts';
 
 export interface HistoryDetailViewProps {
-  copy: HistoryDetailCopy;
+  copy: HistoryDetailCopy & {
+    setFieldLabel: (exercise: string, set: number, field: string) => string;
+  };
   entry: HistoryEntry;
   weightUnit: WeightUnit;
   titleDraft: string;
@@ -118,7 +120,11 @@ export function HistoryDetailView(props: HistoryDetailViewProps) {
                     <TextInput
                     style={{ color: theme.color.foreground }}
                     placeholderTextColor={theme.color.subtleForeground}
-                      accessibilityLabel={`${exerciseEntry.exercise.name} set ${setIndex + 1} ${fieldLabel(copy, field, props.weightUnit)}`}
+                      accessibilityLabel={copy.setFieldLabel(
+                        exerciseEntry.exercise.name,
+                        setIndex + 1,
+                        fieldLabel(copy, field, props.weightUnit),
+                      )}
                       keyboardType="decimal-pad"
                       onChangeText={(input) =>
                         props.onSetFieldChange(set.id, field, input)
