@@ -199,6 +199,13 @@ jobs:
       # attempts fail the step fails and the gate below reports it.
       - name: Provision emulator packages (bounded retry, #182)
         run: |
+          # THROWAWAY induced failure (#182 proof, do not merge): break
+          # provisioning on exactly one leg so the gate must report
+          # failure instead of skipping.
+          if [ "${{ matrix.locale }}-${{ matrix.scheme }}" = "en-light" ]; then
+            echo "induced provisioning failure on capture (en, light) for #182 gate proof" >&2
+            exit 1
+          fi
           # set +e first: the runner default is `bash -eo pipefail`, which
           # killed this step on the first failed pipeline at 080338c -
           # all 8 legs red in ~60s, no retry ever ran (#182).
