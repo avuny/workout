@@ -130,10 +130,14 @@ note.
 
 - 18 Dec 2026, issue 175 (agent-026): the bright band on the dark filled
   auth captures was measured and opened - it is the emulator keyboard
-  photographed open (rows 1527-2303 of 2400, luminance 217-238 in both
+  photographed open (rows 1499-2303 of 2400, luminance 217-238 in both
   schemes, run 50294371964), not the fields, whose fills are already dark.
-  The harness dismisses the IME before the empty and filled form captures,
-  the capture gate's band check covers the whole frame by bright neutral
+  ESC before those captures did not dismiss the keyboard (run 50315602262
+  photographed it still up, gate red on the keyboard bands), so the harness
+  records the IME window's top row from `dumpsys window` beside each frame
+  and the gate scans the app surface above it, printing the scanned region;
+  a frame with no measured IME is scanned over the full frame. The gate's
+  band check covers that surface by bright neutral
   share per band (a saturated primary button is the same green in both
   schemes and must not read as a light band), and kit inputs set
   `keyboardAppearance` from the resolved scheme. The widened gate run

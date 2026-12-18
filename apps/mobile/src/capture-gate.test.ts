@@ -143,6 +143,20 @@ function dirWith(builder: (screen: string, locale: string, scheme: string) => Bu
   return dir;
 }
 
+/** The IME sidecar the harness writes beside a frame (issue 175). */
+function writeIme(dir: string, imeTop: number | null): void {
+  for (const screen of CAPTURE_NAMES) {
+    for (const locale of LOCALES) {
+      for (const scheme of SCHEMES) {
+        writeFileSync(
+          join(dir, `${screen}-${locale}-${scheme}.png.ime.json`),
+          JSON.stringify({ imeTop }),
+        );
+      }
+    }
+  }
+}
+
 function gate(dir: string, ...args: string[]): { ok: boolean; out: string } {
   try {
     const out = execFileSync('node', ['scripts/check-captures.mjs', dir, ...args], {
@@ -227,6 +241,44 @@ describe('the capture gate checks content, not just filenames', () => {
     );
     expect(ok).toBe(false);
     expect(out).toContain('a band stayed light in the dark capture');
+  });
+
+  it('excludes a measured keyboard below the recorded IME top, and names the scanned region', () => {
+    // Run 50315602262: the keyboard sat at rows 1499-2303 of 2400 in both
+    // schemes while the app surface above it followed the scheme, and the
+    // full-frame band check called the keyboard a light band. With the IME
+    // top recorded at capture time the same bright block below it is the
+    // keyboard, not the app, and the gate says which rows it scanned.
+    const dir = dirWith((s, l, c) =>
+      png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+    );
+    writeIme(dir, 20);
+    const { ok, out } = gate(dir);
+    expect(out).toContain('rows 1-20 of 32 (IME below row 20 excluded');
+    expect(ok).toBe(true);
+  });
+
+  it('still fails when the bright band sits above the recorded IME top', () => {
+    // The exclusion is the measured keyboard rows and nothing above them:
+    // a surface that stays light inside the app region is red wherever the
+    // keyboard starts below it. This is the deliberately broken surface
+    // the widened gate has to be seen failing on.
+    const dir = dirWith((s, l, c) =>
+      png(shade(s, l, c), undefined, { from: 20, to: 24, color: [240, 240, 240] }),
+    );
+    writeIme(dir, 28);
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('a band stayed light in the dark capture');
+    expect(out).toContain('scanned rows 1-28');
+  });
+
+  it('fails on a malformed IME sidecar instead of guessing the region', () => {
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    writeFileSync(join(dir, 'sign-in-en-dark.png.ime.json'), '{"imeTop":4}');
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('sign-in-en-dark.png.ime.json records imeTop 4');
   });
 
   it('fails when the text is painted in the surface colour', () => {

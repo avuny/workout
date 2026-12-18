@@ -14,8 +14,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
   (issue 175): the band was the emulator keyboard photographed open in the
   filled state (and on Verify Email, whose first code box auto-focuses, in
   the empty state too), not the fields, which were already dark. The capture
-  harness dismisses the keyboard before those frames, the capture gate's
-  band check now covers the whole frame instead of only the header zone -
+  harness records where the keyboard sat in each frame and the gate scans
+  the app surface above it, naming the region it scanned; the gate's band
+  check now covers that whole surface instead of only the header zone -
   measuring each band's bright neutral share, so a primary button that is
   the same green in both schemes is not called a light band - and the kit
   inputs ask the platform for a keyboard in the resolved scheme where the

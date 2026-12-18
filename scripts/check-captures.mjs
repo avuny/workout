@@ -179,12 +179,12 @@ function statusBarRows(image) {
  * light and a dark leg of the same screen must differ by far more than this
  * threshold; identical legs measure 0.00.
  */
-function meanAbsDifference(a, b) {
+function meanAbsDifference(a, b, scanTo = a.height) {
   if (a.width !== b.width || a.height !== b.height) return null;
   const top = statusBarRows(a);
   let total = 0;
   let count = 0;
-  for (let y = top; y < a.height; y++) {
+  for (let y = top; y < scanTo; y++) {
     for (let x = 0; x < a.width; x++) {
       const ia = (y * a.width + x) * a.channels;
       const ib = (y * b.width + x) * b.channels;
@@ -202,11 +202,11 @@ function meanAbsDifference(a, b) {
  * measured on. This is the number that says which way round the scheme went: a
  * dark capture has to be darker than its light twin, not merely different.
  */
-function meanLuminance(image) {
+function meanLuminance(image, scanTo = image.height) {
   const top = statusBarRows(image);
   let total = 0;
   let count = 0;
-  for (let y = top; y < image.height; y++) {
+  for (let y = top; y < scanTo; y++) {
     for (let x = 0; x < image.width; x++) {
       const at = (y * image.width + x) * image.channels;
       total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
@@ -245,9 +245,16 @@ const SCHEME_LUMINANCE_DROP = 40;
  * showed the fields themselves dark - `card`/`muted` fills on a dark
  * background - and the bright band was the emulator keyboard, photographed
  * open in the filled state and, on verify-email, in the empty state too
- * (box one auto-focuses). The harness now dismisses the IME before those
- * captures, and this check covers every band so a keyboard, a field or any
- * other surface that stays light is red wherever it sits.
+ * (box one auto-focuses). ESC was tried as a dismissal and run 50315602262
+ * photographed the keyboard still up in both states, so the harness instead
+ * records the IME window's top row from `dumpsys window` beside each frame
+ * (`<frame>.png.ime.json`) and this check scans the app surface above it,
+ * naming the scanned region in its output. A frame with no sidecar, or a
+ * sidecar recording no IME, is scanned over the full frame: the exclusion
+ * exists only where a keyboard was measured, never by assumption, so a
+ * field or any other app surface that stays light is red wherever it sits
+ * above the keyboard, and a keyboard the harness failed to measure is red
+ * rather than silently excluded.
  *
  * The band rule is not the frame's mean-luminance drop applied per band.
  * Measured on the run 50294371964 set, that rule fails screens that are
@@ -275,13 +282,28 @@ const BAND_SHARE_DROP = 0.25;
  * be averaged away by the dark content around it. Each band is measured the
  * same way in both schemes and compared against its light twin.
  */
-function frameBands(image) {
+function frameBands(image, scanTo = image.height) {
   const from = statusBarRows(image);
-  const to = image.height;
+  const to = scanTo;
+  // Band height is the full frame's, not the scanned region's: re-cutting
+  // 24 bands over the surface above a keyboard makes each band thinner,
+  // and on the small set (run 50315602262, scan to row 431 of 800) a 17-row
+  // band landed on the white title text of the dark forgot-password frame
+  // and called the title a light band. The grid stays where the full-frame
+  // check put it; the band the keyboard cuts is measured over its rows
+  // above the IME top, merged into its neighbour when that slice is under
+  // half a band so a sliver cannot fail on its own.
+  const bandHeight = Math.ceil((image.height - from) / FRAME_BAND_COUNT);
+  const ranges = [];
+  for (let start = from; start < to; start += bandHeight) {
+    ranges.push([start, Math.min(start + bandHeight, to)]);
+  }
+  if (ranges.length > 1 && ranges[ranges.length - 1][1] - ranges[ranges.length - 1][0] < bandHeight / 2) {
+    ranges[ranges.length - 2][1] = ranges[ranges.length - 1][1];
+    ranges.pop();
+  }
   const bands = [];
-  for (let index = 0; index < FRAME_BAND_COUNT; index++) {
-    const start = from + Math.floor(((to - from) * index) / FRAME_BAND_COUNT);
-    const end = from + Math.floor(((to - from) * (index + 1)) / FRAME_BAND_COUNT);
+  for (const [start, end] of ranges) {
     if (end <= start) continue;
     let total = 0;
     let brightNeutral = 0;
@@ -327,9 +349,9 @@ const CONTENT_BOTTOM = 0.88;
 const CONTENT_CONTRAST_FLOOR = 40;
 
 /** The 1st and 99th percentile luminance of the content region. */
-function contentContrast(image) {
+function contentContrast(image, scanTo = image.height) {
   const from = Math.floor(image.height * CONTENT_TOP);
-  const to = Math.floor(image.height * CONTENT_BOTTOM);
+  const to = Math.min(Math.floor(image.height * CONTENT_BOTTOM), scanTo);
   const values = [];
   for (let y = from; y < to; y++) {
     for (let x = 0; x < image.width; x++) {
@@ -345,6 +367,36 @@ function contentContrast(image) {
   const low = values[Math.floor(values.length * 0.001)];
   const high = values[Math.floor(values.length * 0.999)];
   return { low, high, spread: high - low };
+}
+
+/**
+ * The IME top row recorded beside a frame by the capture harness, or null
+ * when no keyboard was measured for it. A malformed sidecar is an error the
+ * caller reports, not a silent full-frame scan: a sidecar that cannot be
+ * read means the harness and the gate disagree about what was photographed.
+ * An IME top in the top third of the frame is likewise refused - a keyboard
+ * does not cover two thirds of a phone (measured tops: row 1499 of 2400
+ * tall, 431 of 800 small, run 50315602262), and accepting one would let a
+ * bad measurement hide most of the app surface from every check above.
+ */
+function imeTopFor(file, image) {
+  const sidecar = join(dir, `${file}.ime.json`);
+  if (!existsSync(sidecar)) return { imeTop: null };
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(sidecar, 'utf8'));
+  } catch (error) {
+    return { error: `${file}.ime.json is not readable JSON (${error.message})` };
+  }
+  if (parsed.imeTop === null || parsed.imeTop === undefined) return { imeTop: null };
+  if (!Number.isInteger(parsed.imeTop)
+    || parsed.imeTop <= image.height / 3
+    || parsed.imeTop >= image.height) {
+    return {
+      error: `${file}.ime.json records imeTop ${JSON.stringify(parsed.imeTop)} for a ${image.height}-row frame, which is not a keyboard top`,
+    };
+  }
+  return { imeTop: parsed.imeTop };
 }
 
 if (listScreens) {
@@ -451,13 +503,31 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     const lightFile = `${screen}-${locale}-light.png`;
     const darkFile = `${screen}-${locale}-dark.png`;
     if (!manifest.schemes.includes('light') || !manifest.schemes.includes('dark')) continue;
-    let mad = null;
-    let light = null;
-    let dark = null;
+    let mad;
+    let light;
+    let dark;
+    let scanTo;
     try {
       light = decodePng(readFileSync(join(dir, lightFile)));
       dark = decodePng(readFileSync(join(dir, darkFile)));
-      mad = meanAbsDifference(light, dark);
+      const lightIme = imeTopFor(lightFile, light);
+      const darkIme = imeTopFor(darkFile, dark);
+      if (lightIme.error || darkIme.error) {
+        schemeFailed.push(`${screen} ${locale}: ${lightIme.error ?? darkIme.error}`);
+        continue;
+      }
+      // One scanned region for the pair, the smaller of the two app
+      // surfaces, so light and dark are measured over the same rows. The
+      // region is printed for every pair: a red band means nothing until
+      // the reader knows whether the rows it sat in were the app's.
+      scanTo = Math.min(light.height, lightIme.imeTop ?? light.height, darkIme.imeTop ?? dark.height);
+      console.log(
+        `scheme scan ${screen} ${locale}: rows ${statusBarRows(dark)}-${scanTo} of ${dark.height}`
+        + (scanTo < dark.height
+          ? ` (IME below row ${scanTo} excluded, measured at capture time)`
+          : ' (full frame, no IME recorded)'),
+      );
+      mad = meanAbsDifference(light, dark, scanTo);
     } catch (error) {
       schemeFailed.push(`${screen} ${locale}: could not compare (${error.message})`);
       continue;
@@ -472,8 +542,8 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       );
       continue;
     }
-    const lightLuminance = meanLuminance(light);
-    const darkLuminance = meanLuminance(dark);
+    const lightLuminance = meanLuminance(light, scanTo);
+    const darkLuminance = meanLuminance(dark, scanTo);
     if (lightLuminance !== null && darkLuminance !== null
       && lightLuminance - darkLuminance < SCHEME_LUMINANCE_DROP) {
       schemeFailed.push(
@@ -484,15 +554,15 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     // anywhere in it: at cc20ee1 the white header sat in the top 216 rows and
     // the dark content under it carried the average, and at 4613e1dc the
     // keyboard sat below row 1430 doing the same (issue 175).
-    const lightBands = frameBands(light);
-    const darkBands = frameBands(dark);
+    const lightBands = frameBands(light, scanTo);
+    const darkBands = frameBands(dark, scanTo);
     for (let index = 0; index < Math.min(lightBands.length, darkBands.length); index++) {
       const lightBand = lightBands[index];
       const darkBand = darkBands[index];
       if (darkBand.brightNeutralShare >= BAND_BRIGHT_SHARE
         && lightBand.brightNeutralShare - darkBand.brightNeutralShare < BAND_SHARE_DROP) {
         schemeFailed.push(
-          `${screen} ${locale}: a band stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, bright neutral share ${darkBand.brightNeutralShare.toFixed(2)} against ${lightBand.brightNeutralShare.toFixed(2)}) - part of the screen ignores the device scheme while the rest follows it`,
+          `${screen} ${locale}: a band stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}, scanned rows ${statusBarRows(dark)}-${scanTo}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, bright neutral share ${darkBand.brightNeutralShare.toFixed(2)} against ${lightBand.brightNeutralShare.toFixed(2)}) - part of the screen ignores the device scheme while the rest follows it`,
         );
         break;
       }
@@ -500,7 +570,7 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
     // And the content itself, in both legs: text painted in the surface colour
     // is unreadable whatever the scheme, and no check above sees it.
     for (const [schemeName, image] of [['light', light], ['dark', dark]]) {
-      const contrast = contentContrast(image);
+      const contrast = contentContrast(image, scanTo);
       if (contrast && contrast.spread < CONTENT_CONTRAST_FLOOR) {
         schemeFailed.push(
           `${screen} ${locale} (${schemeName}): nothing in the content region contrasts with the surface (luminance ${contrast.low.toFixed(1)} to ${contrast.high.toFixed(1)}, a spread of ${contrast.spread.toFixed(1)} < ${CONTENT_CONTRAST_FLOOR}) - the text is painted in the surface colour`,

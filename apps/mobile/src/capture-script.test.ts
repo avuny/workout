@@ -31,6 +31,10 @@ type StubOptions = {
   // The screen auto-focuses its first field on arrival (Verify Email,
   // issue 168), so the fill field is already focused when the fill starts.
   fieldFocused?: boolean;
+  // The keyboard is up in every frame, as it is on the form screens: the
+  // IME window the harness must measure and record beside each capture
+  // (issue 175, run 50315602262: rows 1499-2303 of 2400).
+  imeTop?: number;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -79,6 +83,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
 case "$*" in
   *install*) ${options.installFails ? 'echo "Failure [INSTALL_FAILED_INVALID_APK]" >&2; exit 1' : `touch '${marker}'; echo Success`} ;;
   *"am start"*) rm -f '${typedFile}'; ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
+  *"dumpsys window"*) ${options.imeTop === undefined ? 'echo "Window #0 WindowStateAnimator{abc com.avuny.workout/.MainActivity}:"; echo "  mViewVisibility=0x0"; echo "  mFrame=[0,0][1080,2400]"' : `echo "Window #0 WindowStateAnimator{abc com.avuny.workout/.MainActivity}:"; echo "  mViewVisibility=0x0"; echo "  mFrame=[0,0][1080,2400]"; echo "Window #1 WindowStateAnimator{def InputMethod}:"; echo "  mViewVisibility=0x0 mHaveFrame=true"; echo "  mFrame=[0,${options.imeTop}][1080,2304] last=[0,${options.imeTop}][1080,2304]"`} ;;
   *dumpsys*) echo "    mResumedActivity: ActivityRecord{t12 u0 ${foreground} t12}" ;;
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
@@ -178,7 +183,14 @@ describe('the capture script captures every screen it lists', () => {
       if (s.scroll === true) files.push(`${s.id}-en-light-scrolled.png`);
       return files;
     });
-    expect(readdirSync(out).sort()).toEqual(expected.sort());
+    expect(readdirSync(out).filter((f) => f.endsWith('.png')).sort()).toEqual(expected.sort());
+    // Every frame carries its IME sidecar (issue 175); the stub has no
+    // keyboard up, so each records null and the gate scans the full frame.
+    for (const file of expected) {
+      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+        imeTop: null,
+      });
+    }
     // The seed actually happened: a tap on the guest node's centre, which is
     // the only way the stub's tree stops being sign-in.
     expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
@@ -220,6 +232,20 @@ describe('the capture script captures every screen it lists', () => {
     exec();
     expect(readFileSync(taps, 'utf8')).not.toContain('input tap 320 340');
     expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toContain('123456');
+  });
+
+  it('records the measured IME top beside each frame when the keyboard is up', () => {
+    // Issue 175: ESC did not dismiss the keyboard on run 50315602262, so
+    // the harness records where the IME window sat and the gate excludes
+    // exactly those rows. The stub's window dump is the shape `dumpsys
+    // window windows` prints on the emulator.
+    const { exec, out } = run('en', 'dark', { imeTop: 1499 });
+    exec();
+    for (const file of ['verify-email-en-dark.png', 'verify-email-filled-en-dark.png']) {
+      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+        imeTop: 1499,
+      });
+    }
   });
 
   it('refuses to save a filled capture when the typing did not land', () => {

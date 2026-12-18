@@ -183,6 +183,50 @@ typed_landed() {
   return 0
 }
 
+# Record where the keyboard sits in a frame just taken, beside the frame as
+# `<frame>.png.ime.json` (issue 175). Verify Email auto-focuses box one and
+# the filled forms are typed into, so those frames carry the emulator
+# keyboard: a bright neutral surface in both schemes that is not the app's,
+# measured at rows 1499-2303 of the tall frame and 431-800 of the small one
+# on run 50315602262. ESC was sent before those captures in the first version
+# of this fix and that run photographed the keyboard still up, so dismissal
+# is not assumed here - the IME window's frame is read from `dumpsys window`
+# at capture time and the gate scans the app surface above it, naming the
+# region it scanned. No visible IME window records `imeTop: null`, and the
+# gate then scans the full frame; a keyboard this parser fails to see makes
+# the gate red on the keyboard band, never silently green.
+record_ime_region() {
+  local frame="$1"
+  local top
+  top="$(adb shell dumpsys window windows < /dev/null 2>/dev/null | tr -d '\r' | awk '
+    function flush() {
+      if (in_ime && visible && frame_top > 0 && frame_bottom > frame_top) {
+        if (best == "" || frame_top < best) best = frame_top
+      }
+      in_ime = 0; visible = 0; frame_top = 0; frame_bottom = 0
+    }
+    /^Window #[0-9]+ / { flush(); if ($0 ~ /[Ii]nput[Mm]ethod|inputmethod/) in_ime = 1; next }
+    in_ime && /mViewVisibility=0x0/ { visible = 1 }
+    in_ime && match($0, /mFrame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/) {
+      frame = substr($0, RSTART, RLENGTH)
+      gsub(/mFrame=\[|\]\[|\]/, " ", frame)
+      split(frame, parts, /[ ,]+/)
+      frame_top = parts[3]; frame_bottom = parts[5]
+    }
+    END { flush(); if (best != "") print best }
+  ' || true)"
+  case "$top" in
+    ''|*[!0-9]*)
+      printf '{"imeTop":null}\n' > "$frame.ime.json"
+      echo "capture: no IME window measured for $frame, gate scans the full frame"
+      ;;
+    *)
+      printf '{"imeTop":%s}\n' "$top" > "$frame.ime.json"
+      echo "capture: IME top at row $top for $frame, gate scans the app surface above it"
+      ;;
+  esac
+}
+
 node scripts/check-captures.mjs "$OUT_DIR" --list-screens > /tmp/screens.txt
 if [ ! -s /tmp/screens.txt ]; then
   echo "no screens listed from the manifest; refusing to upload an empty set" >&2
@@ -373,20 +417,8 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
     echo "capture $id: the guard bounced this screen to sign-in, so the frame would not be the signed-in screen" >&2
     exit 1
   fi
-  # A form screen can arrive with the keyboard already open - verify-email
-  # auto-focuses box one (issue 168) - and the emulator keyboard is a bright
-  # neutral surface in both schemes, so photographing it puts a light band
-  # across the dark frame that is not the app's (issue 175, measured at rows
-  # 1527-2303 of the tall frame, luminance 217-238 in light and dark alike).
-  # ESC closes the IME without navigating, which BACK would do; the focus and
-  # its ring stay. Only fill screens are sent it: they are the screens that
-  # can arrive focused, and a key sent to a screen with no keyboard is a
-  # behaviour nobody has measured.
-  if [ -n "$fill_spec" ]; then
-    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-    settle "$FILL_SETTLE"
-  fi
   adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
+  record_ime_region "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png"
 
   # A screen whose content is taller than the viewport photographs at scroll
   # zero, which puts the row that matters under the tab bar and leaves the
@@ -401,6 +433,7 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
       settle "$SWIPE_SETTLE"
     done
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-${LOCALE}-${SCHEME}-scrolled.png"
+    record_ime_region "$OUT_DIR/${id}-${LOCALE}-${SCHEME}-scrolled.png"
     echo "capture $id: scrolled frame from the bottom of the screen"
   fi
 
@@ -469,14 +502,13 @@ while IFS='|' read -r id deep_link fill_spec auth_flag scroll_flag <&3; do
       printf '%s' "$filled_tree" | grep -o 'text="[^"]*"' | head -30 >&2 || true
       exit 1
     fi
-    # Dismiss the keyboard before the filled frame, not after it (issue 175):
-    # the filled state being evidenced is the form - typed text, enabled
-    # primary - and the keyboard covers the primary while adding a bright
-    # band the dark frame then has to explain. The typed text stays in the
+    # The filled frame is taken with the keyboard where it is (issue 175):
+    # ESC before it was tried and run 50315602262 photographed the keyboard
+    # still up, so the IME region is recorded beside the frame instead and
+    # the gate excludes exactly those rows. The typed text stays in the
     # field nodes, which the check above has already verified.
-    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-    settle "$FILL_SETTLE"
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
+    record_ime_region "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
     if cmp -s "$OUT_DIR/${id}-${LOCALE}-${SCHEME}.png" "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"; then
       echo "capture $id: the filled capture is byte-identical to the empty one" >&2
       exit 1

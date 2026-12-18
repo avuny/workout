@@ -309,8 +309,13 @@ jobs:
           # The path was missing here, which is why four legs produced images,
           # threw them away, and failed at the upload with "Input required and
           # not supplied: path" instead of naming the real cause.
+          # The .ime.json sidecars record where the keyboard sat in each
+          # frame (issue 175); the gate scans the app surface above that
+          # row and a frame whose sidecar never arrives is scanned over
+          # the full frame, keyboard included, so they ride with the pngs.
           path: |
             captures/*.png
+            captures/*.png.ime.json
             captures/*.txt
           if-no-files-found: warn
 
@@ -437,7 +442,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: small-device-${{ matrix.locale }}-${{ matrix.scheme }}
-          path: captures/*.png
+          path: |
+            captures/*.png
+            captures/*.png.ime.json
           if-no-files-found: error
 
   capture-harness:
@@ -481,13 +488,16 @@ jobs:
         run: |
           mkdir -p captures
           find captures-raw -name '*.png' -exec cp {} captures/ \;
+          find captures-raw -name '*.png.ime.json' -exec cp {} captures/ \;
           ls captures | sort | head -40
       - name: Fail when a screen produced no capture
         run: node scripts/check-captures.mjs captures
       - uses: actions/upload-artifact@v4
         with:
           name: captures-all
-          path: captures/*.png
+          path: |
+            captures/*.png
+            captures/*.png.ime.json
           if-no-files-found: error
       # The small-device set gets the same gate, in its own directory so its
       # files cannot overwrite the tall ones (#136). The expected list comes
@@ -502,12 +512,15 @@ jobs:
         run: |
           mkdir -p captures-small
           find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
+          find captures-small-raw -name '*.png.ime.json' -exec cp {} captures-small/ \;
           ls captures-small | sort | head -40
       - name: Fail when a screen produced no small-device capture
         run: node scripts/check-captures.mjs captures-small --skip-guest
       - uses: actions/upload-artifact@v4
         with:
           name: captures-small-all
-          path: captures-small/*.png
+          path: |
+            captures-small/*.png
+            captures-small/*.png.ime.json
           if-no-files-found: error
 
