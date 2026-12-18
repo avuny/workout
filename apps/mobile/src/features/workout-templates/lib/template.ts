@@ -667,16 +667,27 @@ export interface WorkoutTemplateSummary {
   exerciseNames: string[];
 }
 
+/** Stable stored default title (#214): locale applies at render. */
+export const DEFAULT_WORKOUT_TEMPLATE_TITLE = 'Workout template';
+
 export function summarizeWorkoutTemplate(
   template: WorkoutTemplate,
   exerciseNamesById: Readonly<Record<string, string>>,
   /** Catalogue-resolved fallback for a missing name (#131). */
   exerciseFallback: string,
+  /** Catalogue-resolved render-time default title (#214). */
+  defaultTitle: string,
 ): WorkoutTemplateSummary {
   const exercises = liveExercises(template.exercises).sort(byPosition);
   return {
     id: template.id,
-    title: template.title,
+    // A template stored with the stable default (including rows
+    // created before #214) renders in the active locale without
+    // being rewritten; a user-chosen title is never substituted.
+    title:
+      template.title === DEFAULT_WORKOUT_TEMPLATE_TITLE
+        ? defaultTitle
+        : template.title,
     isExample: template.isExample,
     exerciseCount: exercises.length,
     setCount: exercises.reduce(

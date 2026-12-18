@@ -11,7 +11,7 @@ import type {
   WorkoutTemplateUpdatePromptCopy,
 } from '@avuny/workout-contracts';
 
-import type { MessageKey } from './catalogue-en';
+import { en, type MessageKey } from './catalogue-en';
 import type { Translator } from './translate';
 
 /**
@@ -150,7 +150,10 @@ export function historyCopy(t: Translator): HistoryScreenCopy {
 }
 
 export interface TemplatesScreenCopy {
-  list: WorkoutTemplateListCopy & { exerciseFallback: string };
+  list: WorkoutTemplateListCopy & {
+    exerciseFallback: string;
+    defaultTitle: string;
+  };
   editor: WorkoutTemplateEditorCopy & { exerciseFallback: string };
   updatePrompt: WorkoutTemplateUpdatePromptCopy;
   saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy & { defaultTitle: string };
@@ -173,6 +176,7 @@ export function templatesCopy(t: Translator): TemplatesScreenCopy {
       loadError: t('templates.list.loadError'),
       startError: t('templates.list.startError'),
       exerciseFallback: t('templates.editor.exerciseFallback'),
+      defaultTitle: t('templates.defaultTitle'),
       exerciseCount: (count) => t('templates.exerciseCount', { count }),
       setCount: (count) => t('templates.setCount', { count }),
     },
@@ -227,7 +231,10 @@ export function templatesCopy(t: Translator): TemplatesScreenCopy {
       keep: t('templates.updatePrompt.keep'),
     },
     saveAsTemplate: {
-      defaultTitle: t('templates.defaultTitle'),
+      // Stored title stays stable in every locale (#214 ruling):
+      // the localised default is substituted at render, so creation
+      // always stores the English source value.
+      defaultTitle: en['templates.defaultTitle'],
       title: t('templates.saveAsTemplate.title'),
       body: t('templates.saveAsTemplate.body'),
       save: t('templates.saveAsTemplate.save'),

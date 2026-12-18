@@ -216,9 +216,11 @@ describe('entitlement limit', () => {
       count: 99,
     });
     // Slice 7 (#15): null limit from entitlements = unlimited.
-    expect(
-      canCreateWorkoutTemplate(99, { 'max-templates': null }),
-    ).toEqual({ allowed: true, limit: null, count: 99 });
+    expect(canCreateWorkoutTemplate(99, { 'max-templates': null })).toEqual({
+      allowed: true,
+      limit: null,
+      count: 99,
+    });
   });
 
   it('blocks only new creation beyond a supplied max-templates limit', () => {
@@ -391,6 +393,7 @@ describe('template list', () => {
         first,
         { [SQUAT]: 'Squat', [PLANK]: 'Plank' },
         'Exercise',
+        'Workout template',
       ),
     ).toEqual({
       id: first.id,
@@ -400,6 +403,25 @@ describe('template list', () => {
       setCount: 3,
       exerciseNames: ['Squat', 'Plank'],
     });
+  });
+});
+
+describe('render-time default title (#214)', () => {
+  it('renders a pre-existing stable stored default in the active locale, unrewritten', () => {
+    const stored = draftToWorkoutTemplate(
+      { ...draft(), title: 'Workout template' },
+      context(),
+    );
+    const summary = summarizeWorkoutTemplate(stored, {}, 'تمرين', 'قالب تمرين');
+    expect(summary.title).toBe('قالب تمرين');
+    expect(stored.title).toBe('Workout template');
+  });
+
+  it('never substitutes a user-chosen title', () => {
+    const mine = draftToWorkoutTemplate(draft(), context());
+    expect(
+      summarizeWorkoutTemplate(mine, {}, 'تمرين', 'قالب تمرين').title,
+    ).toBe('Leg day');
   });
 });
 
@@ -441,7 +463,12 @@ describe('agent-020 draft-review findings', () => {
     expect(workout.exercises).toHaveLength(1);
     expect(workout.exercises[0]?.sets).toHaveLength(1);
     expect(
-      summarizeWorkoutTemplate(withTombstones, {}, 'Missing exercise'),
+      summarizeWorkoutTemplate(
+        withTombstones,
+        {},
+        'Missing exercise',
+        'Workout template',
+      ),
     ).toMatchObject({
       exerciseCount: 1,
       setCount: 1,
@@ -530,9 +557,7 @@ describe('agent-020 draft-review findings', () => {
     ).toThrow('at least one exercise');
     expect(() =>
       workoutToWorkoutTemplate(emptied, ctx, undefined, 'Workout template'),
-    ).toThrow(
-      'at least one exercise',
-    );
+    ).toThrow('at least one exercise');
     // Editing an existing template is owner-only too: the repository
     // save check compares template vs stored owner, so the draft
     // builder must reject a foreign editor before that.
@@ -716,7 +741,10 @@ describe('example templates (Quick start, Example Templates)', () => {
     expect(
       workoutTemplateToStartWorkoutInput(example, 'u1').sourceTemplateId,
     ).toBe(example.id);
-    expect(summarizeWorkoutTemplate(example, {}, 'Exercise').isExample).toBe(true);
+    expect(
+      summarizeWorkoutTemplate(example, {}, 'Exercise', 'Workout template')
+        .isExample,
+    ).toBe(true);
     const finished = { ...workout, status: 'finished' as const };
     expect(() =>
       updateWorkoutTemplateFromWorkout(example, finished, true, ctx),
