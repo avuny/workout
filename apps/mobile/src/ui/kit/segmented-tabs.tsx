@@ -22,6 +22,16 @@ import { Text } from '../text';
  *
  * Selection haptic per the spec, and `Reduce Motion` is respected: with it on,
  * the pill moves instantly instead of springing.
+ *
+ * **Caller contract for fewer than two options (issue 167): both counts are
+ * reachable and neither throws.** One option renders that segment with no
+ * sliding indicator — there is nowhere for it to slide, and a one-element
+ * `interpolate` range is what React Native rejects at render. Zero options
+ * renders the empty track with no indicator and no tabs, so a caller whose
+ * options come from a list that can be empty degrades to an empty control
+ * rather than a crash; deciding whether an empty control should be on screen
+ * at all stays the caller's call, which is why this renders instead of
+ * throwing a contract error.
  */
 export function SegmentedTabs<T extends string>({
   options,
@@ -58,7 +68,10 @@ export function SegmentedTabs<T extends string>({
   }, [index, position, reduceMotion, trackWidth]);
 
   const padding = spacing.unit;
-  const segmentWidth = trackWidth > 0 ? (trackWidth - padding * 2) / options.length : 0;
+  // Short-circuit below two options (issue 167): zero options would divide
+  // by zero, and one option has no indicator to size.
+  const segmentWidth =
+    trackWidth > 0 && options.length > 1 ? (trackWidth - padding * 2) / options.length : 0;
 
   return (
     <View
@@ -74,7 +87,7 @@ export function SegmentedTabs<T extends string>({
         alignItems: 'center',
       }}
     >
-      {segmentWidth > 0 ? (
+      {options.length > 1 && segmentWidth > 0 ? (
         <Animated.View
           testID="segmented-tabs-indicator"
           pointerEvents="none"

@@ -127,3 +127,16 @@ the exact-head CI and en/ar light/dark captures named in the PR, not this
 note.
 
 - 17 Dec 2026, `feat/auth-restyle-components` rebased onto `dev` `229cd85f` (PR #151 merged): stage 2 of issue 150 lands the four components with no screen changes. `AuthHeader` measures its band from `useWindowDimensions` and the token's 0.28 ratio (224pt on the mocked 800pt window, asserted), paints the glow as a real radial gradient through `react-native-svg` (vitest aliases the package to a stub, the same shape as the icon-font alias, because the real one does not parse under vitest), `SegmentedTabs` animates its indicator with `Animated` rather than Reanimated - the recorded departure - and respects Reduce Motion, `AuthInput` pins 52pt/16 radius from `restyleSize`/`restyleRadius` with the error colour and 50% disabled opacity asserted, `SocialButton` takes the brand mark as a slot because the official marks are licensed artwork and an approximation from memory is not one. 13 new tests, kit suite 29 green, typecheck and lint clean locally.
+
+Update (SegmentedTabs guard, #167, agent-025): the indicator renders only at
+two or more options and `segmentWidth` short-circuits below two, so one
+option renders its segment with no indicator and zero options renders the
+empty track instead of a one-element/empty `interpolate` range crashing at
+render or a divide-by-zero width. Caller contract recorded in the component
+header: both counts are reachable and neither throws; whether an empty
+control belongs on screen stays the caller's call. Tests simulate the
+measured layout (the mock now carries `onLayout` and keeps React Native's
+at-least-two-values interpolate contract), so the indicator path is reached
+in tests and both new cases fail against the pre-fix component. Evidence is
+the exact-head CI and the quoted local runs in the PR, not this note; no
+screen changes, so no new captures.
