@@ -225,6 +225,18 @@ open_picker() {
   echo "capture-create-flows: the exercise picker never opened" >&2
   return 1
 }
+# Is the created exercise a row in the list? The row's own text carries a
+# locale-dependent suffix ("(Custom)" in English, Arabic in the Arabic
+# catalogue), and the list's search field is left holding the name after a
+# save - so match the name as a prefix on any node that is not an EditText.
+# Locale-blind on purpose: run 50403792101 passed in English and failed in
+# Arabic on the suffix alone.
+exercise_row_present() {
+  dump | tr '<' '\n' \
+    | grep -F "text=\"$EXERCISE_NAME" \
+    | grep -v 'class="android.widget.EditText"' \
+    | grep -q .
+}
 # Log-only, so it cannot gate on a guess: does the tree say Save is enabled once
 # every required field is filled? If a filled form still reports no, the defect
 # is in the app and the log says so rather than leaving the next reader to work
@@ -275,8 +287,8 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
           echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
-        elif ! printf '%s' "$tree" | grep -q "text=\"$EXERCISE_NAME (Custom)\""; then
-          echo "capture-create-flows: '$EXERCISE_NAME (Custom)' is not a row in the list after Save" >&2
+        elif ! exercise_row_present; then
+          echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
         fi
