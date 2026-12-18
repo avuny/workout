@@ -16,9 +16,10 @@ export function historyEntryFor(
   details: readonly WorkoutDetail[],
   workoutId: string,
   now: Date,
+  defaultTitle: (date: string) => string,
 ): HistoryEntry | null {
   return (
-    historyEntries(details, now).find(
+    historyEntries(details, now, defaultTitle).find(
       (entry) => entry.detail.workout.id === workoutId,
     ) ?? null
   );

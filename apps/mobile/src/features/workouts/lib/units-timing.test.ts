@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { elapsedSeconds, restRemainingSeconds } from './timing';
 import {
+  formatDistance,
   formatDuration,
   formatWeight,
   kgToLb,
@@ -12,9 +13,22 @@ describe('kg storage with kg/lb display', () => {
   it('converts both ways without drifting the stored kg value', () => {
     expect(kgToLb(100)).toBeCloseTo(220.462, 3);
     expect(lbToKg(kgToLb(62.5))).toBeCloseTo(62.5, 10);
-    expect(formatWeight(100, 'kg')).toBe('100 kg');
-    expect(formatWeight(100, 'lb')).toBe('220.5 lb');
-    expect(formatWeight(null, 'kg')).toBe('');
+    const labels = { weightKg: 'kg', weightLb: 'lb' };
+    expect(formatWeight(100, 'kg', labels)).toBe('100 kg');
+    expect(formatWeight(100, 'lb', labels)).toBe('220.5 lb');
+    expect(formatWeight(null, 'kg', labels)).toBe('');
+    // Shipped Arabic unit labels reach the formatter (#131): the raw
+    // 'kg'/'lb' symbols used to bypass the catalogue entirely.
+    expect(
+      formatWeight(100, 'kg', { weightKg: 'كغ', weightLb: 'رطل' }),
+    ).toBe('100 كغ');
+    const distance = {
+      kilometres: (value: string) => `${value} km`,
+      metres: (value: string) => `${value} m`,
+    };
+    expect(formatDistance(1500, distance)).toBe('1.5 km');
+    expect(formatDistance(400, distance)).toBe('400 m');
+    expect(formatDistance(null, distance)).toBe('');
   });
 
   it('parses display-unit input back into stored kg', () => {

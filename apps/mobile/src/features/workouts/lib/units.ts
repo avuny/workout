@@ -24,9 +24,11 @@ function trimNumber(value: number, maxDecimals: number): string {
 export function formatWeight(
   weightKg: number | null,
   unit: WeightUnit,
+  labels: { weightKg: string; weightLb: string },
 ): string {
   if (weightKg === null) return '';
-  return `${trimNumber(displayWeight(weightKg, unit), 1)} ${unit}`;
+  const label = unit === 'lb' ? labels.weightLb : labels.weightKg;
+  return `${trimNumber(displayWeight(weightKg, unit), 1)} ${label}`;
 }
 
 /**
@@ -45,11 +47,17 @@ export function parseWeightInput(
   return { ok: true, weightKg: unit === 'lb' ? lbToKg(value) : value };
 }
 
-export function formatDistance(distanceMeters: number | null): string {
+export function formatDistance(
+  distanceMeters: number | null,
+  labels: {
+    kilometres: (value: string) => string;
+    metres: (value: string) => string;
+  },
+): string {
   if (distanceMeters === null) return '';
   if (distanceMeters >= 1000)
-    return `${trimNumber(distanceMeters / 1000, 2)} km`;
-  return `${trimNumber(distanceMeters, 0)} m`;
+    return labels.kilometres(trimNumber(distanceMeters / 1000, 2));
+  return labels.metres(trimNumber(distanceMeters, 0));
 }
 
 /** `m:ss` under an hour, `h:mm:ss` from an hour up. */
