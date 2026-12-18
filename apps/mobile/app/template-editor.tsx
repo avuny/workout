@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
 import { loadLocalSession } from '../src/features/auth';
 import {
   getLocalWorkoutTemplateRepository,
@@ -16,6 +16,9 @@ import {
 import { useLocale } from '../src/i18n';
 import { templatesCopy } from '../src/i18n/screen-copy';
 import { createTranslator } from '../src/i18n/translate';
+import { useTopInsetPadding } from '../src/ui/screen-inset';
+import { Text } from '../src/ui/text';
+import { useTheme } from '../src/ui/theme';
 
 /**
  * Template editor route (thin, spec R1): loads the template being
@@ -23,12 +26,28 @@ import { createTranslator } from '../src/i18n/translate';
  * picker/name/type join, then hands both to the editor container.
  * Save and cancel return to the Workout tab; the unsaved-changes
  * confirm lives in the container. Local DB only.
+ *
+ * The route sits outside the tabs group, so no navigator scene paints
+ * behind it: the shell here owns the theme background and the top
+ * safe-area inset in every state (#220). Without them the dark scheme
+ * showed the platform light sheet and the first field sat under the
+ * status bar, even after the editor view itself was styled (#218).
  */
 export default function Screen() {
   const { locale } = useLocale();
   const router = useRouter();
   const params = useLocalSearchParams<{ templateId?: string }>();
   const copy = templatesCopy(createTranslator(locale));
+  const theme = useTheme();
+  const topPadding = useTopInsetPadding();
+  // The editor view pads itself by spacing.lg; the shell contributes the
+  // rest of the inset-plus-xl top clearance the auth screens take whole.
+  const shell = {
+    style: { flex: 1, backgroundColor: theme.color.background },
+    contentContainerStyle: {
+      paddingTop: topPadding.paddingTop - theme.spacing.lg,
+    },
+  } as const;
   const [ready, setReady] = useState<{
     existing?: WorkoutTemplate;
     exercises: Exercise[];
@@ -68,20 +87,28 @@ export default function Screen() {
 
   if (failed) {
     return (
-      <ScrollView>
-        <Text accessibilityRole="alert">{copy.list.loadError}</Text>
+      <ScrollView {...shell}>
+        <Text
+          accessibilityRole="alert"
+          tone="danger"
+          style={{ padding: theme.spacing.lg }}
+        >
+          {copy.list.loadError}
+        </Text>
       </ScrollView>
     );
   }
   if (!ready) {
     return (
-      <ScrollView>
-        <Text>{copy.list.loading}</Text>
+      <ScrollView {...shell}>
+        <Text tone="muted" style={{ padding: theme.spacing.lg }}>
+          {copy.list.loading}
+        </Text>
       </ScrollView>
     );
   }
   return (
-    <ScrollView>
+    <ScrollView {...shell}>
       <WorkoutTemplateEditorScreen
         exerciseNamesById={Object.fromEntries(
           ready.exercises.map((exercise) => [exercise.id, exercise.name]),

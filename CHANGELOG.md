@@ -18,6 +18,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The template editor now sits on the app's themed background with its
+  first field clear of the status bar, in light and dark mode and in the
+  loading and error states too (issue 220). The editor view was styled
+  earlier; the route around it still showed the platform light sheet in
+  dark mode.
 - `SegmentedTabs` no longer crashes with one option or divides by zero with
   zero options (issue 167): the sliding indicator renders only at two or
   more options, one option renders its segment without an indicator, and
