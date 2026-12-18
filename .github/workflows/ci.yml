@@ -40,7 +40,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: pnpm install --no-frozen-lockfile
-      - run: pnpm test
+      # The capture scripts' own harness is not here any more. Each of its tests
+      # spawns a real `bash scripts/capture-screens.sh` process per screen, which
+      # is seconds of process spawns on a loaded runner - 6287ms for one test at
+      # 52e35244 against this job's 5s default, with every wait in the script
+      # already set to zero. That is a cost no knob and no timeout fixes, so the
+      # file runs in the capture workflow, which is where the scripts it drives
+      # belong (capture-harness job). Everything else in apps/mobile/src still
+      # runs here, including capture-gate.test.ts, which reads pixels from
+      # fixtures and spawns nothing.
+      - run: pnpm test -- --exclude '**/capture-script.test.ts'
   lint:
     needs: change-tier
     if: needs.change-tier.outputs.docs-only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')

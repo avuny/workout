@@ -25,6 +25,9 @@ type StubOptions = {
   startError?: boolean;
   installFails?: boolean;
   uiTree?: string;
+  // The small device: the guest action is below the fold and absent from
+  // the UI tree until a swipe brings it on screen.
+  guestBelowFold?: boolean;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -36,7 +39,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // they carry no text until something is typed: an empty form is what the
   // screen looks like before the fill, and a stub whose fields were already
   // "filled" could not tell a landed fill from a missing one.
-  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" text="Use without an account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
+  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
   const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
   // What `input text` typed, so the next dump can show it and so the test can
@@ -47,6 +50,17 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // cleared on each launch the way a fresh screen clears its fields, and the
   // assertion needs the whole run rather than the last screen's state.
   const typedLog = join(dir, 'typed.log');
+  // The guest seed (#155): tapping the guest action writes the marker the
+  // real app writes to secure storage, and from then on the tree is the
+  // tabs, not sign-in. Only a tap on the guest node's centre counts, so the
+  // fill taps on fields cannot seed a session by accident.
+  const guestMarker = join(dir, 'guest.marker');
+  const tapLog = join(dir, 'tap.log');
+  const tabsXmlPath = join(dir, 'tabs.xml');
+  writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
+  const scrolledMarker = join(dir, 'scrolled.marker');
+  const belowFoldXmlPath = join(dir, 'below-fold.xml');
+  writeFileSync(belowFoldXmlPath, tree('').replace(/<node index="3"[^>]*\/>/, ''));
   const filledXmlPath = join(dir, 'filled.xml');
   const emptyXmlPath = join(dir, 'empty.xml');
   writeFileSync(emptyXmlPath, uiXml);
@@ -66,8 +80,11 @@ case "$*" in
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     typed="$(cat '${typedFile}' 2>/dev/null || true)"
-    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+    if [ -n "$typed" ]; then sed "s/@TYPED@/$typed/g" '${filledXmlPath}'; elif [ -f '${guestMarker}' ]; then cat '${tabsXmlPath}'; elif ${options.guestBelowFold ? `[ ! -f '${scrolledMarker}' ]` : 'false'}; then cat '${belowFoldXmlPath}'; else cat '${emptyXmlPath}'; fi ;;
+  *"wm size"*) echo "Physical size: 320x640" ;;
+  *"input swipe"*) touch '${scrolledMarker}' ;;
   *"input text "*) ${recordTyping} ;;
+  *"input tap"*) echo "$*" >> '${tapLog}'; case "$*" in *"320 630"*) touch '${guestMarker}' ;; esac ;;
   *getprop*) echo 1 ;;
   *screencap*) { printf '\\x89PNG\\r\\n\\x1a\\n'; head -c 2048 /dev/zero; cat '${typedFile}' 2>/dev/null || true; } ;;
   # Every other call eats stdin, the way a real adb shell does.
@@ -94,7 +111,7 @@ function run(
   locale: string,
   scheme: string,
   options: StubOptions = {},
-  { withApk = true } = {},
+  { withApk = true, mode }: { withApk?: boolean; mode?: string } = {},
 ) {
   const { bin, out, apk } = workspace();
   const marker = stubAdb(bin, options);
@@ -105,10 +122,13 @@ function run(
     CAPTURE_SETTLE_SECONDS: '0',
     CAPTURE_FILL_SETTLE_SECONDS: '0',
     CAPTURE_FILL_KEY_SETTLE_SECONDS: '0',
-    // Every wait in the script is a knob, so a test against a stub device
-    // spends no wall clock. Before this, three of these tests sat close to
-    // vitest's 5s default locally and past it on a busy CI runner, which is a
-    // test that measures the machine rather than the script (#154).
+    // Every pause the script takes is zeroed. This is coordinator ruling
+    // 7810853410, option 2: the spawn is stubbed (the adb above is a fake on
+    // PATH, no device is ever touched) and the assertions are on what the
+    // script does with it. The timeouts at 33a998dc were fixed sleeps plus
+    // process spawns under load, not a device; the fix is removing
+    // wall-clock from the harness, never a larger timeout, a retry or a skip.
+    CAPTURE_SWIPE_SETTLE_SECONDS: '0',
     CAPTURE_POLL_SECONDS: '0',
     CAPTURE_MODE_SETTLE_SECONDS: '0',
     CAPTURE_REBOOT_SETTLE_SECONDS: '0',
@@ -117,14 +137,15 @@ function run(
   if (withApk) env.APK_PATH = apk;
   else delete env.APK_PATH;
   const typed = join(bin, 'typed.log');
+  const taps = join(bin, 'tap.log');
   const exec = () =>
-    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme], {
+    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])], {
       cwd: REPO,
       env,
       stdio: 'pipe',
       encoding: 'utf8',
     });
-  return { exec, out, marker, typed };
+  return { exec, out, marker, typed, taps };
 }
 
 describe('the capture script captures every screen it lists', () => {
@@ -134,18 +155,24 @@ describe('the capture script captures every screen it lists', () => {
     expect(existsSync(marker)).toBe(true);
   });
 
-  it('produces one file per pre-auth screen, not one per cell', () => {
-    const { exec, out } = run('en', 'light');
+  it('produces one file per manifest screen, signed-in included, not one per cell', () => {
+    const { exec, out, taps } = run('en', 'light');
     exec();
     // Derived from the manifest, so adding a screen cannot leave this asserting
-    // yesterday's set. One file per pre-auth screen, in this locale and scheme.
-    const preAuth: { id: string; fill?: unknown }[] = JSON.parse(
+    // yesterday's set. Signed-in screens are in the set since #155, reached
+    // by seeding the guest session through sign-in's own guest action.
+    const screens: { id: string; fill?: unknown; guest?: boolean }[] = JSON.parse(
       readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    ).screens.filter((s: { requiresAuth?: boolean }) => !s.requiresAuth);
-    const expected = preAuth.flatMap((s) => (s.fill === undefined
+    ).screens.filter((s: { guest?: boolean }) => !s.guest);
+    // The guest segment frames are capture-signed-in.sh's, not this loop's:
+    // listing them here would photograph the Workout segment as History.
+    const expected = screens.flatMap((s) => (s.fill === undefined
       ? [`${s.id}-en-light.png`]
       : [`${s.id}-en-light.png`, `${s.id}-filled-en-light.png`]));
     expect(readdirSync(out).sort()).toEqual(expected.sort());
+    // The seed actually happened: a tap on the guest node's centre, which is
+    // the only way the stub's tree stops being sign-in.
+    expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
   });
 
   it('types into the field and saves the filled state beside the empty one', () => {
@@ -204,6 +231,19 @@ describe('the capture script captures every screen it lists', () => {
     expect(exec).toThrow(/adb install failed/);
   });
 
+  it('small mode scrolls the below-fold guest action on screen before tapping it', () => {
+    // At eacf8bc2 all four capture-small legs failed while the tall legs
+    // went green (agent-026, PR #163 comment 7818041446): below the fold
+    // the guest action is absent from the tree, grep exits 1, and under
+    // `set -euo pipefail` that killed the seed silently before its swipe
+    // loop. No-match must be a value, and the script must scroll until the
+    // action is on screen, for the seed and the small-device proof both.
+    const { exec, out, taps } = run('en', 'light', { guestBelowFold: true }, { mode: 'small' });
+    exec();
+    expect(readdirSync(out)).toContain('sign-in-en-light-scrolled.png');
+    expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
+  });
+
   it('fails when the screen shows the React Native bundle error instead of the app', () => {
     // A debug APK with no bundle renders "Unable to load script" and still puts
     // the app in front, so the foreground check alone passed it. This is the
@@ -222,7 +262,7 @@ describe('the capture script captures every screen it lists', () => {
  */
 function stubSignedInAdb(
   dir: string,
-  options: { unknownAfterHome?: boolean } = {},
+  options: { unknownAfterHome?: boolean; guestTapLeavesApp?: boolean } = {},
 ) {
   const path = join(dir, 'adb');
   const tapped = join(dir, 'guest.tapped');
@@ -236,10 +276,14 @@ function stubSignedInAdb(
   // What a crash or a failed bundle looks like: in front, and none of the three
   // states the probe knows how to classify.
   const unknownTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" resource-id="error-boundary" text="Something went wrong" class="android.widget.TextView" bounds="[40,600][900,680]" /></node></hierarchy>`;
+  // What #181's four tall legs actually saw one step after the guest tap:
+  // the launcher's app drawer, because the app had left the foreground.
+  const launcherTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" resource-id="com.android.launcher3:id/apps_view" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" text="Workout" class="android.widget.TextView" bounds="[40,600][400,680]" /></node></hierarchy>`;
   for (const [name, xml] of [
     ['signin.xml', signInTree],
     ['tabs.xml', tabsTree],
     ['unknown.xml', unknownTree],
+    ['launcher.xml', launcherTree],
   ] as const) {
     writeFileSync(join(dir, name), xml);
   }
@@ -257,8 +301,11 @@ case "$*" in
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     if [ -f '${home}' ] && [ '${options.unknownAfterHome ? 'yes' : 'no'}' = yes ]; then cat '${dir}/unknown.xml'
+    elif [ -f '${tapped}' ] && [ '${options.guestTapLeavesApp ? 'yes' : 'no'}' = yes ]; then cat '${dir}/launcher.xml'
     elif [ -f '${tapped}' ]; then cat '${dir}/tabs.xml'
     else cat '${dir}/signin.xml'; fi ;;
+  *logcat*) echo "FATAL EXCEPTION: main" ; echo "Process: com.avuny.workout, PID: 4242" ;;
+  *dumpsys*) echo "mCurrentFocus=Window{0 u0 com.android.launcher3/com.android.launcher3.Launcher}" ; echo "com.avuny.workout" ;;
   *"am start"*) echo "Status: ok" ;;
   # The frames carry the tap count, so the segment tap has to produce a frame
   # that differs from the one before it, the way a real device does.
@@ -273,7 +320,7 @@ esac
 function runSignedIn(
   locale: string,
   scheme: string,
-  options: { unknownAfterHome?: boolean } = {},
+  options: { unknownAfterHome?: boolean; guestTapLeavesApp?: boolean } = {},
 ) {
   const { bin, out } = workspace();
   stubSignedInAdb(bin, options);
@@ -304,11 +351,31 @@ describe('the signed-in capture script', () => {
     expect(exec).toThrow(/unrecognised screen/);
   });
 
+  it('writes the logcat diagnostics when the guest tap leaves the app', () => {
+    // #181: the tree after the tap was the launcher, which proves the app
+    // left the foreground and nothing about why. The leg must still fail,
+    // and the crash buffer and focused window must be on disk beside the
+    // failure frame, or the next person is back to reading code.
+    const { exec, out } = runSignedIn('en', 'light', {
+      guestTapLeavesApp: true,
+    });
+    expect(exec).toThrow(/signed-in proof FAILED/);
+    const diagnostics = readFileSync(join(out, 'logcat-en-light.txt'), 'utf8');
+    expect(diagnostics).toContain('FATAL EXCEPTION');
+    expect(diagnostics).toContain('mCurrentFocus');
+    expect(diagnostics).toContain('com.avuny.workout');
+  });
+
   it('passes when every guest step lands back on the tabs', () => {
     // The guard above must not be passing because the script dies earlier for
     // an unrelated reason: this run walks the same path and completes.
     const { exec, out } = runSignedIn('en', 'light');
     exec();
     expect(existsSync(join(out, 'guest-3-relaunch-en-light.png'))).toBe(true);
+    // The History segment is this script's frame; the Workout segment is the
+    // ordinary loop's `workout` screen since #155, so writing it again under
+    // a tabs-workout name is the duplicate the gate failed at 0af13ec5.
+    expect(existsSync(join(out, 'tabs-history-en-light.png'))).toBe(true);
+    expect(existsSync(join(out, 'tabs-workout-en-light.png'))).toBe(false);
   });
 });

@@ -6,8 +6,13 @@
 # production account is not something a capture job may use. A guest session is
 # a real state a person can reach from the sign-in screen with no account at
 # all, so this takes that path on the device: tap the guest action, deep link to
-# the Workout tab, photograph the bar, tap the History segment, photograph it
-# again. Two frames per locale and scheme, and the gate now requires them.
+# the Workout tab, tap the History segment, photograph it.
+# The Workout segment needs no frame of its own here: since #155 the ordinary
+# loop captures it as the `workout` screen behind the same seeded session, on
+# both device sets, and a second name for that image is what the gate's
+# duplicate check failed at 0af13ec5 (workout-en-light = tabs-workout-en-light).
+# This script still photographs the Workout segment before the tap, into a
+# temp file, so the History frame can be proven different from it.
 #
 # It fails loudly rather than uploading a frame of something else: if the guest
 # action or the segment control is not in the UI tree, the leg is red with the
@@ -25,6 +30,38 @@ POLL="${CAPTURE_POLL_SECONDS:-2}"
 RELAUNCH_SETTLE="${CAPTURE_RELAUNCH_SETTLE_SECONDS:-3}"
 
 mkdir -p "$OUT_DIR"
+
+APP_ID="com.avuny.workout"
+
+# Device evidence for the failure this script cannot classify from the UI
+# tree alone (#181): at head a915c6d8 all four tall legs tapped the guest
+# action and the next tree was the launcher's app drawer, so the app had
+# left the foreground - crashed, or handed off out of the app, and the tree
+# cannot tell those apart. Logcat can. Dump the crash buffer, the full
+# buffer since the sign-in screen opened, the focused window and the app's
+# process state to a file on the artifact path, and echo the focus line and
+# the crash buffer to the job log so the answer is readable even where the
+# artifact is not. The EXIT trap covers every early exit, not only the
+# guest-path failure, and preserves the script's exit code.
+dump_diagnostics() {
+  local file="$OUT_DIR/logcat-${LOCALE}-${SCHEME}.txt"
+  {
+    echo "== focused window =="
+    adb shell dumpsys window windows < /dev/null 2>&1 \
+      | grep -E 'mCurrentFocus|mFocusedApp' || true
+    echo "== $APP_ID processes =="
+    adb shell dumpsys activity processes < /dev/null 2>&1 \
+      | grep -i "$APP_ID" || true
+    echo "== logcat -b crash =="
+    adb logcat -b crash -d < /dev/null 2>&1 || true
+    echo "== logcat =="
+    adb logcat -d < /dev/null 2>&1 || true
+  } > "$file" 2>/dev/null || true
+  echo "signed-in proof: device diagnostics written to $file" >&2
+  grep -A2 '== focused window ==' "$file" >&2 2>/dev/null || true
+  sed -n '/== logcat -b crash ==/,/== logcat ==/p' "$file" >&2 2>/dev/null || true
+}
+trap 'rc=$?; dump_diagnostics; exit $rc' EXIT
 
 # The labels come from the app's own catalogue, not from a second copy of the
 # strings: if a translation changes, the capture follows it.
@@ -52,6 +89,9 @@ tap_bounds() {
 }
 
 echo "signed-in proof: opening the sign-in screen for ${LOCALE}/${SCHEME}"
+# Clear first, so the diagnostics dump holds this leg's device log from the
+# sign-in screen onward, not the whole boot.
+adb logcat -c < /dev/null > /dev/null 2>&1 || true
 adb shell am start -W -a android.intent.action.VIEW -d "workout://sign-in" < /dev/null > /dev/null
 sleep "$SETTLE"
 
@@ -123,8 +163,9 @@ if ! printf '%s' "$tree" | grep -q 'workout-segment'; then
   printf '%s' "$tree" | grep -oE '(resource-id|text)="[^"]*"' | grep -v '=""' | head -40 >&2 || true
   exit 1
 fi
-adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png"
-echo "signed-in proof: captured the bar with the Workout segment active"
+workout_frame="$(mktemp)"
+adb exec-out screencap -p < /dev/null > "$workout_frame"
+echo "signed-in proof: Workout segment active; frame held for the History comparison, not uploaded under a second name"
 
 segment="$(bounds_of "$tree" "text=\"${history_label}\"")"
 if [ -z "$segment" ]; then
@@ -139,7 +180,7 @@ tree="$(dump_tree)"
 adb exec-out screencap -p < /dev/null > "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"
 echo "signed-in proof: captured the bar with the History segment active"
 
-for f in "tabs-workout-${LOCALE}-${SCHEME}.png" "tabs-history-${LOCALE}-${SCHEME}.png"; do
+for f in "tabs-history-${LOCALE}-${SCHEME}.png"; do
   if [ ! -s "$OUT_DIR/$f" ]; then
     echo "signed-in proof FAILED: $f was not written" >&2
     exit 1
@@ -183,7 +224,6 @@ fi
 # store's implementation. The marker lives in expo-secure-store, which is
 # persistent, so a loss here would be a real defect in guest mode rather than
 # a capture problem.
-APP_ID="com.avuny.workout"
 LAUNCH="$APP_ID/.MainActivity"
 # What a step landed on, classified rather than assumed. The first cold start
 # after a guest entry goes to onboarding when onboarding has never been
@@ -240,8 +280,10 @@ adb exec-out screencap -p < /dev/null > "$OUT_DIR/guest-4-deeplink-${LOCALE}-${S
 
 # The two frames must differ: one has the Workout segment active and the other
 # History, and two byte-identical files would mean the tap did nothing.
-if cmp -s "$OUT_DIR/tabs-workout-${LOCALE}-${SCHEME}.png" "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"; then
-  echo "signed-in proof FAILED: the two frames are byte-identical, so the segment tap did nothing" >&2
+if cmp -s "$workout_frame" "$OUT_DIR/tabs-history-${LOCALE}-${SCHEME}.png"; then
+  echo "signed-in proof FAILED: the History frame is byte-identical to the Workout segment, so the segment tap did nothing" >&2
+  rm -f "$workout_frame"
   exit 1
 fi
-echo "signed-in proof: two distinct frames for ${LOCALE}/${SCHEME}"
+rm -f "$workout_frame"
+echo "signed-in proof: History frame distinct from the Workout segment for ${LOCALE}/${SCHEME}"

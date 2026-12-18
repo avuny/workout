@@ -6,32 +6,44 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
 
-vi.mock('react-native', () => ({
-  View: 'div',
-  Text: 'span',
-  ScrollView: 'div',
-  TextInput: (props: {
-    placeholder?: string;
-    value?: string;
-    onChangeText?: (value: string) => void;
-  }) => (
-    <input
-      placeholder={props.placeholder}
-      value={props.value}
-      onChange={(event) => props.onChangeText?.(event.target.value)}
-    />
-  ),
-  Pressable: (props: {
-    children?: React.ReactNode;
-    disabled?: boolean;
-    onPress?: () => void;
-  }) => (
-    <button disabled={props.disabled} onClick={props.onPress}>
-      {props.children}
-    </button>
-  ),
-  StyleSheet: { create: (styles: unknown) => styles },
-}));
+vi.mock('react-native', () => {
+  // The views read the themed Text from src/ui, which passes a style
+  // array; a host 'span' cannot take it, so flatten the style the way
+  // src/ui/primitives.test.tsx does.
+  const flattenStyle = (style: unknown): Record<string, unknown> =>
+    Array.isArray(style)
+      ? Object.assign({}, ...style.map(flattenStyle))
+      : ((style ?? {}) as Record<string, unknown>);
+  const MockText = (props: { style?: unknown; children?: React.ReactNode }) => (
+    <span style={flattenStyle(props.style)}>{props.children}</span>
+  );
+  return {
+    View: 'div',
+    Text: MockText,
+    ScrollView: 'div',
+    TextInput: (props: {
+      placeholder?: string;
+      value?: string;
+      onChangeText?: (value: string) => void;
+    }) => (
+      <input
+        placeholder={props.placeholder}
+        value={props.value}
+        onChange={(event) => props.onChangeText?.(event.target.value)}
+      />
+    ),
+    Pressable: (props: {
+      children?: React.ReactNode;
+      disabled?: boolean;
+      onPress?: () => void;
+    }) => (
+      <button disabled={props.disabled} onClick={props.onPress}>
+        {props.children}
+      </button>
+    ),
+    StyleSheet: { create: (styles: unknown) => styles },
+  };
+});
 
 const { CustomExerciseFormView } = await import('./custom-exercise-form-view');
 
@@ -44,6 +56,7 @@ const copy = {
   type: 'Type',
   save: 'Save',
   cancel: 'Cancel',
+  enumLabels: {},
 };
 
 describe('CustomExerciseFormView (#12)', () => {

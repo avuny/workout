@@ -4,8 +4,9 @@ import {
   checkCreation,
   defaultEntitlements,
   loadEffectiveEntitlements,
-  upgradePromptEn,
 } from '../../../entitlements';
+import { exercisesCopy } from '../../../i18n/screen-copy';
+import { useTranslation } from '../../../i18n/use-translation';
 import { CustomExerciseFormView } from '../components/custom-exercise-form-view';
 import { ExerciseDetailView } from '../components/exercise-detail-view';
 import { ExerciseListView } from '../components/exercise-list-view';
@@ -44,6 +45,12 @@ export default function ExercisesScreen({
    */
   entitlements?: Entitlements | null;
 }) {
+  // Copy resolves through the string catalogue (#131). It was inline
+  // English, so most keys fall back to English in Arabic visibly
+  // (named in catalogue.test.ts) until Arabic copy is supplied; the
+  // title, search, loading, custom label, load error and upgrade
+  // prompt reuse Arabic that already shipped for the same strings.
+  const copy = exercisesCopy(useTranslation());
   const [repository, setRepository] = useState<ExerciseRepository | null>(
     injectedRepository ?? null,
   );
@@ -102,8 +109,7 @@ export default function ExercisesScreen({
           }
         }
       } catch {
-        if (!cancelled)
-          setError('Exercises could not be loaded from this device.');
+        if (!cancelled) setError(copy.loadError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -111,7 +117,7 @@ export default function ExercisesScreen({
     return () => {
       cancelled = true;
     };
-  }, [injectedRepository, injectedOwnerUserId]);
+  }, [copy.loadError, injectedRepository, injectedOwnerUserId]);
 
   const visible = useMemo(
     () =>
@@ -157,7 +163,7 @@ export default function ExercisesScreen({
         customCount,
       );
       if (!decision.allowed) {
-        const prompt = upgradePromptEn['max-custom-exercises'];
+        const prompt = copy.upgrade;
         setCreateError(`${prompt.title}. ${prompt.body(decision.cap)}`);
         return;
       }
@@ -179,16 +185,7 @@ export default function ExercisesScreen({
   if (creating) {
     return (
       <CustomExerciseFormView
-        copy={{
-          title: 'New custom exercise',
-          namePlaceholder: 'Name',
-          equipment: 'Equipment',
-          primaryMuscle: 'Primary muscle',
-          secondaryMuscles: 'Secondary muscles',
-          type: 'Type',
-          save: 'Save',
-          cancel: 'Cancel',
-        }}
+        copy={copy.form}
         error={createError}
         onCancel={() => {
           setCreating(false);
@@ -202,15 +199,7 @@ export default function ExercisesScreen({
   if (selected) {
     return (
       <ExerciseDetailView
-        copy={{
-          back: 'Back to exercises',
-          equipment: 'Equipment',
-          primaryMuscle: 'Primary muscle',
-          secondaryMuscles: 'Secondary muscles',
-          type: 'Type',
-          noImage: 'No image available offline',
-          custom: 'Custom',
-        }}
+        copy={copy.detail}
         exercise={selected}
         imageUri={selectedImageUri}
         onBack={() => setSelected(null)}
@@ -220,18 +209,7 @@ export default function ExercisesScreen({
 
   return (
     <ExerciseListView
-      copy={{
-        title: 'Exercises',
-        searchPlaceholder: 'Search exercises',
-        alphabetical: 'Alphabetical',
-        recent: 'Recent',
-        allEquipment: 'All equipment',
-        allMuscles: 'All muscles',
-        loading: 'Loading exercises…',
-        empty: 'No exercises match. Try a different search or filter.',
-        custom: 'Custom',
-        create: 'New custom exercise',
-      }}
+      copy={copy.list}
       equipment={equipment}
       error={error}
       exercises={visible}

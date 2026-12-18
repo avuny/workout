@@ -184,6 +184,57 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Provision the emulator packages here, with a bounded retry, instead
+      # of leaving it to the emulator action's preparation step (#182).
+      # Three legs died there on 17 Dec with "Premature EOF" preparing the
+      # Android Emulator SDK package, then "could not connect to TCP port
+      # 5554", before any app code ran; the same heads passed on re-run.
+      # The action exposes no retry input, so the smallest wrapper is to
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
+      # are present, and a transient download failure here is retried
+      # (three attempts, backoff) rather than losing the leg. If all
+      # attempts fail the step fails and the gate below reports it.
+      - name: Provision emulator packages (bounded retry, #182)
+        run: |
+          # set +e first: the runner default is `bash -eo pipefail`, which
+          # killed this step on the first failed pipeline at 080338c -
+          # all 8 legs red in ~60s, no retry ever ran (#182).
+          set +e
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for candidate in \
+              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          echo "sdkmanager: ${SDKMANAGER:-not found} (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset})"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "no sdkmanager on this runner; the emulator action provisions as before" >&2
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            # PIPESTATUS[1], not the pipeline status: `yes` dies with
+            # SIGPIPE when sdkmanager stops reading, and pipefail would
+            # read that as a provisioning failure on a good install.
+            # Packages are positional; no --install flag.
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
+            status="${PIPESTATUS[1]}"
+            if [ "$status" -eq 0 ]; then
+              echo "emulator packages provisioned on attempt $attempt"
+              exit 0
+            fi
+            echo "provisioning attempt $attempt failed (sdkmanager exit $status):" >&2
+            tail -30 /tmp/sdkmanager.log >&2
+            sleep $((attempt * 15))
+          done
+          echo "emulator provisioning failed after 3 attempts (#182)" >&2
+          exit 1
       - name: Capture ${{ matrix.locale }} ${{ matrix.scheme }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -220,8 +271,8 @@ jobs:
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' ! -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           filled=$(find captures -name '*-filled-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count screens, $filled filled states"
-          if [ "$count" -lt 10 ]; then
-            echo "the leg produced $count screen captures, expected 10 (eight pre-auth plus the two guest-path frames): the upload would carry a partial set" >&2
+          if [ "$count" -lt 12 ]; then
+            echo "the leg produced $count screen captures, expected 12 (eleven ordinary screens, signed-in included, plus the History guest-path frame; the Workout segment is the workout screen itself since #155): the upload would carry a partial set" >&2
             ls -la captures || true
             exit 1
           fi
@@ -233,14 +284,27 @@ jobs:
             ls -la captures || true
             exit 1
           fi
-      - uses: actions/upload-artifact@v4
+      # always(), because the leg that fails is the leg whose evidence is
+      # needed: capture-signed-in.sh writes its logcat/focus diagnostics to
+      # captures/logcat-<locale>-<scheme>.txt from an EXIT trap (#181, where
+      # the app left the foreground after the guest tap and the UI tree alone
+      # could not say whether it crashed). Without always() a red capture
+      # step skipped this upload and threw that file away. The gate collects
+      # only *.png from these artifacts, so the text file rides along without
+      # entering the image set. warn, not error: on a leg that already
+      # failed, an empty upload must not add a second, misleading red; the
+      # assert step above still guards the image count on the success path.
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: captures-${{ matrix.locale }}-${{ matrix.scheme }}
           # The path was missing here, which is why four legs produced images,
           # threw them away, and failed at the upload with "Input required and
           # not supplied: path" instead of naming the real cause.
-          path: captures/*.png
-          if-no-files-found: error
+          path: |
+            captures/*.png
+            captures/*.txt
+          if-no-files-found: warn
 
   # The small-device proof. The matrix above runs on a tall phone, because the
   # mockups were drawn at 610x1280 and the default 320x640 profile could not fit
@@ -275,6 +339,57 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Provision the emulator packages here, with a bounded retry, instead
+      # of leaving it to the emulator action's preparation step (#182).
+      # Three legs died there on 17 Dec with "Premature EOF" preparing the
+      # Android Emulator SDK package, then "could not connect to TCP port
+      # 5554", before any app code ran; the same heads passed on re-run.
+      # The action exposes no retry input, so the smallest wrapper is to
+      # install the same packages first (the AVD sets no target, so it boots
+      # the `default` system image - installing google_apis would leave
+      # the action downloading the image it actually needs): sdkmanager
+      # is a no-op when they
+      # are present, and a transient download failure here is retried
+      # (three attempts, backoff) rather than losing the leg. If all
+      # attempts fail the step fails and the gate below reports it.
+      - name: Provision emulator packages (bounded retry, #182)
+        run: |
+          # set +e first: the runner default is `bash -eo pipefail`, which
+          # killed this step on the first failed pipeline at 080338c -
+          # all 8 legs red in ~60s, no retry ever ran (#182).
+          set +e
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for candidate in \
+              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          echo "sdkmanager: ${SDKMANAGER:-not found} (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset})"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "no sdkmanager on this runner; the emulator action provisions as before" >&2
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            # PIPESTATUS[1], not the pipeline status: `yes` dies with
+            # SIGPIPE when sdkmanager stops reading, and pipefail would
+            # read that as a provisioning failure on a good install.
+            # Packages are positional; no --install flag.
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
+            status="${PIPESTATUS[1]}"
+            if [ "$status" -eq 0 ]; then
+              echo "emulator packages provisioned on attempt $attempt"
+              exit 0
+            fi
+            echo "provisioning attempt $attempt failed (sdkmanager exit $status):" >&2
+            tail -30 /tmp/sdkmanager.log >&2
+            sleep $((attempt * 15))
+          done
+          echo "emulator provisioning failed after 3 attempts (#182)" >&2
+          exit 1
       - name: Capture small device (${{ matrix.locale }}, ${{ matrix.scheme }})
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -290,7 +405,7 @@ jobs:
       - name: Assert the leg produced its images
         run: |
           set -euo pipefail
-          expected=$(node scripts/check-captures.mjs captures --allow-auth --list-screens | grep -c .)
+          expected=$(node scripts/check-captures.mjs captures --list-screens | grep -c .)
           count=$(find captures -name '*-${{ matrix.locale }}-${{ matrix.scheme }}.png' | wc -l | tr -d ' ')
           echo "small-device captures on disk for ${{ matrix.locale }}/${{ matrix.scheme }}: $count of $expected"
           if [ "$count" -lt "$expected" ]; then
@@ -309,10 +424,38 @@ jobs:
           path: captures/*.png
           if-no-files-found: error
 
-  gate:
-    needs: [capture, capture-small]
+  capture-harness:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pnpm install --no-frozen-lockfile
+      # The capture scripts' own harness, moved here from `unit` on the owner's
+      # ruling: each test spawns a real bash script per screen, so on a loaded
+      # runner one of them took 6287ms against unit's 5s default with every wait
+      # in the scripts already zeroed. It needs no device - the scripts are
+      # driven against a PATH-stubbed `adb` - but it belongs with the scripts it
+      # asserts rather than in the job that runs everything else.
+      - name: The capture scripts' own tests
+        run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts
+  gate:
+    needs: [capture, capture-small]
+    # Run even when a leg failed (#182). Without this, one leg dying in
+    # emulator provisioning skipped the gate entirely and the run had no
+    # gate verdict at all - at a27b615f that hid a real defect for a head.
+    # A skipped gate is not a pass: the first step below fails, naming
+    # the leg that did not provision/succeed, so the head reads red.
+    # Cancelled runs stay cancelled.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a capture leg did not provision (#182)
+        if: ${{ needs.capture.result != 'success' || needs.capture-small.result != 'success' }}
+        run: |
+          echo "::error::gate could not run: capture=${{ needs.capture.result }} capture-small=${{ needs.capture-small.result }} - a capture leg did not provision/succeed, so there is no gate verdict. This is a failure, not a skip (#182); re-run the failed leg." >&2
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -324,7 +467,7 @@ jobs:
           find captures-raw -name '*.png' -exec cp {} captures/ \;
           ls captures | sort | head -40
       - name: Fail when a screen produced no capture
-        run: node scripts/check-captures.mjs captures --allow-auth --require-guest
+        run: node scripts/check-captures.mjs captures
       - uses: actions/upload-artifact@v4
         with:
           name: captures-all
@@ -345,7 +488,7 @@ jobs:
           find captures-small-raw -name '*.png' -exec cp {} captures-small/ \;
           ls captures-small | sort | head -40
       - name: Fail when a screen produced no small-device capture
-        run: node scripts/check-captures.mjs captures-small --allow-auth
+        run: node scripts/check-captures.mjs captures-small --skip-guest
       - uses: actions/upload-artifact@v4
         with:
           name: captures-small-all

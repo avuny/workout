@@ -20,7 +20,8 @@ import {
   type SaveWorkoutAsTemplateErrorCode,
 } from '../lib/save-as-template';
 import { resolveUpdateWorkoutTemplatePrompt } from '../lib/update-prompt';
-import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
+import { templatesCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 
 function newLocalId(): string {
   const c = globalThis.crypto as Crypto | undefined;
@@ -47,7 +48,7 @@ export default function WorkoutTemplateFinishFlowScreen(props: {
   locale?: 'en' | 'ar';
   onDone: () => void;
 }) {
-  const copy = props.locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn;
+  const copy = templatesCopy(createTranslator(props.locale ?? 'en'));
   const [prompt, setPrompt] = useState<FinishFlowPrompt | null>(null);
   const [saveError, setSaveError] =
     useState<SaveWorkoutAsTemplateErrorCode | null>(null);

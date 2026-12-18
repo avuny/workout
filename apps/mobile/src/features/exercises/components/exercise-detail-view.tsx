@@ -1,4 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+// Themed Text, not react-native's (platform black in both schemes; see
+// exercise-list-view.tsx and comment 7827228938).
+import { Text } from '../../../ui/text';
 import type { LocalExercise } from '../types';
 import { enumLabel } from '../lib/enums';
 
@@ -10,6 +13,8 @@ export interface ExerciseDetailCopy {
   type: string;
   noImage: string;
   custom: string;
+  /** Catalogue labels for equipment/muscle/type enum values (#131). */
+  enumLabels: Record<string, string>;
 }
 
 export interface ExerciseDetailViewProps {
@@ -49,19 +54,26 @@ export function ExerciseDetailView({
         </View>
       )}
       <Text>
-        {copy.equipment}: {enumLabel(exercise.equipment)}
+        {copy.equipment}:{' '}
+        {copy.enumLabels[exercise.equipment] ?? enumLabel(exercise.equipment)}
       </Text>
       <Text>
-        {copy.primaryMuscle}: {enumLabel(exercise.primaryMuscle)}
+        {copy.primaryMuscle}:{' '}
+        {copy.enumLabels[exercise.primaryMuscle] ??
+          enumLabel(exercise.primaryMuscle)}
       </Text>
       {exercise.secondaryMuscles.length > 0 ? (
         <Text>
           {copy.secondaryMuscles}:{' '}
-          {exercise.secondaryMuscles.map(enumLabel).join(', ')}
+          {exercise.secondaryMuscles
+            .map((muscle) => copy.enumLabels[muscle] ?? enumLabel(muscle))
+            .join(', ')}
         </Text>
       ) : null}
       <Text>
-        {copy.type}: {enumLabel(exercise.exerciseType)}
+        {copy.type}:{' '}
+        {copy.enumLabels[exercise.exerciseType] ??
+          enumLabel(exercise.exerciseType)}
       </Text>
     </View>
   );

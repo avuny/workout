@@ -2,13 +2,16 @@
 /**
  * Fails when a screen in the manifest has no capture for a locale and scheme.
  *
- *   node scripts/check-captures.mjs <captures-dir> [--allow-auth]
+ *   node scripts/check-captures.mjs <captures-dir>
  *
  * The capture job uploads `captures/<screen>-<locale>-<scheme>.png` per matrix
  * cell. This check is the gate that makes a missing capture red instead of
  * silent: it reads the manifest, lists what is absent, and exits non-zero.
- * `--allow-auth` skips screens marked `requiresAuth`, for the increment where
- * the job can only reach the pre-auth screens.
+ * Screens marked `requiresAuth` are expected like any other (#155): the
+ * capture script seeds a local guest session through the app's own guest
+ * flow before the first of them, so a missing signed-in frame is red here
+ * rather than skipped. `--skip-guest` is the one scope flag left, and it
+ * drops only the tall-only guest segment frame for the small-device set.
  *
  * Presence is not the same as evidence. A run where the app never launched
  * produced sixteen files of the emulator's launcher, each with a correct name,
@@ -23,11 +26,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = resolve(process.argv[2] ?? 'captures');
-const allowAuth = process.argv.includes('--allow-auth');
-// `--require-guest` expects the screens reached through the guest path even
-// though they are `requiresAuth` (#153). The tall legs produce them, the small
-// legs do not, so the two gate calls differ on purpose rather than by accident.
-const requireGuest = process.argv.includes('--require-guest');
+// `--skip-guest` drops only the `guest: true` segment frames
+// (tabs-history): scripts/capture-signed-in.sh produces it on
+// the tall legs alone, so the small-device gate call carries the flag and the
+// tall call does not. Every other screen, signed-in included, is expected by
+// both calls (#155) - there is no flag that un-gates a tab.
+const skipGuest = process.argv.includes('--skip-guest');
 const listScreens = process.argv.includes('--list-screens');
 // Resolved from this script, not the caller's cwd: the workflow and the README
 // both run from the repo root, and a gate that silently reads nothing is worse
@@ -141,13 +145,32 @@ function decodePng(buffer) {
 }
 
 /**
- * Mean absolute difference between two captures, ignoring the top band where
- * the status bar clock lives. A light and a dark leg of the same screen must
- * differ by far more than this threshold; identical legs measure 0.00.
+ * The band the checks skip, because the status-bar clock differs between two
+ * legs of the same screen and nothing else there does. It is the status bar, not
+ * a tenth of the frame: at 10% of a 2400px capture this ignored 240 rows, which
+ * is the status bar plus the whole screen header. That is how a white header
+ * strip passed a dark-screen check at cc20ee1 - the defect sat inside the part
+ * of the frame the gate had decided not to look at.
+ */
+const STATUS_BAR_FRACTION = 0.03;
+
+/**
+ * Rows to skip, with a floor of one so a small fixture still has a status bar
+ * to differ in: the gate's own test fixtures are 32px tall, and a fraction of a
+ * row there would mean no band is skipped at all.
+ */
+function statusBarRows(image) {
+  return Math.max(1, Math.round(image.height * STATUS_BAR_FRACTION));
+}
+
+/**
+ * Mean absolute difference between two captures, ignoring the status bar. A
+ * light and a dark leg of the same screen must differ by far more than this
+ * threshold; identical legs measure 0.00.
  */
 function meanAbsDifference(a, b) {
   if (a.width !== b.width || a.height !== b.height) return null;
-  const top = Math.floor(a.height * 0.1);
+  const top = statusBarRows(a);
   let total = 0;
   let count = 0;
   for (let y = top; y < a.height; y++) {
@@ -169,7 +192,7 @@ function meanAbsDifference(a, b) {
  * dark capture has to be darker than its light twin, not merely different.
  */
 function meanLuminance(image) {
-  const top = Math.floor(image.height * 0.1);
+  const top = statusBarRows(image);
   let total = 0;
   let count = 0;
   for (let y = top; y < image.height; y++) {
@@ -194,20 +217,113 @@ function meanLuminance(image) {
 const SCHEME_MAD_FLOOR = 2;
 const SCHEME_LUMINANCE_DROP = 40;
 
+/**
+ * The header band, checked on its own, and the reason it exists: a frame is
+ * measured as a whole, so one bright band can hide inside a dark screen. At
+ * cc20ee1 the tab header was still white on a dark device - 255 in both
+ * schemes, rows 72-288 - and the frame passed, because the scenes below it were
+ * dark enough to carry the mean. It sat inside the top tenth of the frame,
+ * which the gate used to skip entirely as "the status bar".
+ *
+ * So the band between the status bar and the top of the content is measured the
+ * same way the frame is: it has to be darker in the dark capture by the same
+ * drop. A screen whose header follows the scheme passes; a screen whose header
+ * does not, does not.
+ */
+const HEADER_BAND_END = 0.2;
+const HEADER_BAND_COUNT = 8;
+/**
+ * A band this dark is already a dark band, and asking it for a 40-point drop
+ * would fail a screen that got it right: the sign-in header measures 39.6 in
+ * dark against 68.1 in light, which is 28.5 of drop and no light band at all.
+ * The check is about a bright band that did not change, not about a dark one
+ * that could not get much darker.
+ */
+const SCHEME_HEADER_BRIGHT = 120;
+
+/**
+ * The header zone, cut into bands so one bright strip cannot be averaged away
+ * by the dark content underneath it. The zone is the part of the frame a screen
+ * header occupies, and each band inside it is measured the same way the frame
+ * is.
+ */
+function headerBands(image) {
+  const from = statusBarRows(image);
+  const to = Math.floor(image.height * HEADER_BAND_END);
+  const bands = [];
+  for (let index = 0; index < HEADER_BAND_COUNT; index++) {
+    const start = from + Math.floor(((to - from) * index) / HEADER_BAND_COUNT);
+    const end = from + Math.floor(((to - from) * (index + 1)) / HEADER_BAND_COUNT);
+    if (end <= start) continue;
+    let total = 0;
+    let count = 0;
+    for (let y = start; y < end; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const at = (y * image.width + x) * image.channels;
+        total += 0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2];
+        count++;
+      }
+    }
+    if (count) bands.push({ from: start, to: end, luminance: total / count });
+  }
+  return bands;
+}
+
+/**
+ * Content contrast, which neither the mean nor the light/dark comparison can
+ * see. At f717e12 the workout screen's text was black on a dark surface in dark
+ * mode - luminance 0 on 19, a ratio of essentially one to one - and every check
+ * above passed it: the frame was dark, the pair differed, and a person could not
+ * read the screen.
+ *
+ * The content region is everything between the header zone and the tab bar. The
+ * spread between its darkest and brightest parts is what "there is something
+ * readable here" means; a screen that paints its text in the surface colour has
+ * no spread at all. Measured on both legs, because unreadable is unreadable in
+ * either scheme.
+ */
+const CONTENT_TOP = 0.2;
+const CONTENT_BOTTOM = 0.88;
+const CONTENT_CONTRAST_FLOOR = 40;
+
+/** The 1st and 99th percentile luminance of the content region. */
+function contentContrast(image) {
+  const from = Math.floor(image.height * CONTENT_TOP);
+  const to = Math.floor(image.height * CONTENT_BOTTOM);
+  const values = [];
+  for (let y = from; y < to; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const at = (y * image.width + x) * image.channels;
+      values.push(0.2126 * image.data[at] + 0.7152 * image.data[at + 1] + 0.0722 * image.data[at + 2]);
+    }
+  }
+  if (!values.length) return null;
+  values.sort((a, b) => a - b);
+  // The extremes, not the quartiles: a screen's text is a fraction of a
+  // percent of its pixels, and a 1st/99th percentile pair reports "uniform" for
+  // a screen that plainly has words on it.
+  const low = values[Math.floor(values.length * 0.001)];
+  const high = values[Math.floor(values.length * 0.999)];
+  return { low, high, spread: high - low };
+}
+
 if (listScreens) {
   for (const screen of manifest.screens) {
-    if (allowAuth && screen.requiresAuth) continue;
+    // The guest segment frames are not deep-link captures: the History frame
+    // needs a segment tap, so scripts/capture-signed-in.sh owns them and the
+    // ordinary loop must not photograph the Workout segment under its name.
+    if (screen.guest) continue;
     // Third field: the fill steps, `input::text` pairs joined by `;;`. Empty for
     // a screen with no fill, so the capture script reads one shape either way.
     const fillSpec = (screen.fill ?? []).map((step) => `${step.input}::${step.text}`).join(';;');
-    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}`);
+    console.log(`${screen.id}|${screen.deepLink}|${fillSpec}|${screen.requiresAuth ? 'auth' : ''}`);
   }
   process.exit(0);
 }
 
 const wanted = [];
 for (const screen of manifest.screens) {
-  if (allowAuth && screen.requiresAuth && !(requireGuest && screen.guest)) continue;
+  if (skipGuest && screen.guest) continue;
   for (const locale of manifest.locales) {
     for (const scheme of manifest.schemes) {
       wanted.push({ file: `${screen.id}-${locale}-${scheme}.png`, screen: screen.id, locale, scheme });
@@ -232,13 +348,13 @@ const missing = wanted
   .map((w) => ({ ...w, problem: captureProblem(join(dir, w.file)) }))
   .filter((w) => w.problem !== null);
 const skipped = manifest.screens
-  .filter((s) => allowAuth && s.requiresAuth && !(requireGuest && s.guest))
+  .filter((s) => skipGuest && s.guest)
   .map((s) => s.id);
 
 console.log(`captures dir: ${dir}`);
 console.log(`expected: ${wanted.length} (${manifest.locales.join('/')} x ${manifest.schemes.join('/')})`);
 console.log(`present: ${wanted.length - missing.length}`);
-if (skipped.length) console.log(`skipped (requiresAuth): ${skipped.join(', ')}`);
+if (skipped.length) console.log(`skipped (guest segment frames, tall only): ${skipped.join(', ')}`);
 
 if (missing.length) {
   console.error(`\nMISSING ${missing.length} capture(s):`);
@@ -321,6 +437,32 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       schemeFailed.push(
         `${screen} ${locale}: the dark capture is not darker (luminance ${darkLuminance.toFixed(1)} against ${lightLuminance.toFixed(1)} in light, a drop of ${(lightLuminance - darkLuminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the surface ignores the device scheme even though the text moved`,
       );
+    }
+    // And the header zone band by band, because the mean can hide one bright
+    // band inside it: at cc20ee1 the white header sat in the top 216 rows and
+    // the dark content under it carried the zone's average.
+    const lightHeaderBands = headerBands(light);
+    const darkHeaderBands = headerBands(dark);
+    for (let index = 0; index < Math.min(lightHeaderBands.length, darkHeaderBands.length); index++) {
+      const lightBand = lightHeaderBands[index];
+      const darkBand = darkHeaderBands[index];
+      if (darkBand.luminance > SCHEME_HEADER_BRIGHT
+        && lightBand.luminance - darkBand.luminance < SCHEME_LUMINANCE_DROP) {
+        schemeFailed.push(
+          `${screen} ${locale}: the header stayed light in the dark capture (rows ${darkBand.from}-${darkBand.to} of ${dark.height}: luminance ${darkBand.luminance.toFixed(1)} against ${lightBand.luminance.toFixed(1)} in light, a drop of ${(lightBand.luminance - darkBand.luminance).toFixed(1)} < ${SCHEME_LUMINANCE_DROP}) - the top of the screen ignores the device scheme while the rest follows it`,
+        );
+        break;
+      }
+    }
+    // And the content itself, in both legs: text painted in the surface colour
+    // is unreadable whatever the scheme, and no check above sees it.
+    for (const [schemeName, image] of [['light', light], ['dark', dark]]) {
+      const contrast = contentContrast(image);
+      if (contrast && contrast.spread < CONTENT_CONTRAST_FLOOR) {
+        schemeFailed.push(
+          `${screen} ${locale} (${schemeName}): nothing in the content region contrasts with the surface (luminance ${contrast.low.toFixed(1)} to ${contrast.high.toFixed(1)}, a spread of ${contrast.spread.toFixed(1)} < ${CONTENT_CONTRAST_FLOOR}) - the text is painted in the surface colour`,
+        );
+      }
     }
   }
 }

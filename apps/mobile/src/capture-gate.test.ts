@@ -47,6 +47,11 @@ function png(
   [r, g, b]: [number, number, number],
   top?: [number, number, number],
   band?: { from: number; to: number; color: [number, number, number] },
+  // A real capture has words on it, so the fixture does too: a strip of the
+  // opposite colour inside the content region. Without it every fixture is a
+  // flat rectangle, which the content-contrast check correctly calls
+  // unreadable. `flat` turns the strip off for the test that needs that.
+  flat = false,
 ): Buffer {
   const width = 32;
   const height = 32;
@@ -70,7 +75,12 @@ function png(
       // can differ in bytes while being identical where the gate looks.
       // `band` paints a block inside the area the gate looks at, so a fixture
       // can move some pixels without changing the surface underneath.
-      const [cr, cg, cb] = top && y < 3 ? top : band && y >= band.from && y < band.to ? band.color : [r, g, b];
+      const text = !flat && y >= 12 && y < 16 ? [255 - r, 255 - g, 255 - b] : null;
+      const [cr, cg, cb] = top && y < 3
+        ? top
+        : band && y >= band.from && y < band.to
+          ? band.color
+          : (text as [number, number, number]) ?? [r, g, b];
       rows[at] = Math.max(0, Math.min(255, cr + next() - 3));
       rows[at + 1] = Math.max(0, Math.min(255, cg + next() - 3));
       rows[at + 2] = Math.max(0, Math.min(255, cb + next() - 3));
@@ -103,15 +113,16 @@ function shade(name: string, locale: string, scheme: string): [number, number, n
 // screen this gate must expect, and a hardcoded list silently stopped testing
 // the new ones the moment onboarding joined (#109).
 const MANIFEST = JSON.parse(readFileSync(join(REPO, 'apps/mobile/captures/manifest.json'), 'utf8'));
-const SCREENS: string[] = MANIFEST.screens
-  .filter((s: { requiresAuth?: boolean }) => !s.requiresAuth)
-  .map((s: { id: string }) => s.id);
+// Signed-in screens are expected too (#155): the capture script seeds a
+// local guest session, so filtering them out here would let a missing tab
+// frame pass the very gate that exists to catch it.
+const SCREENS: string[] = MANIFEST.screens.map((s: { id: string }) => s.id);
 // A screen whose entry carries `fill` owes a second capture per locale and
 // scheme: the same screen in its live state. The gate holds it to the same
 // content rules, and the fixture has to produce it or every case here would
 // pass against an incomplete set for the wrong reason.
 const FILLED: string[] = MANIFEST.screens
-  .filter((s: { requiresAuth?: boolean; fill?: unknown }) => !s.requiresAuth && s.fill !== undefined)
+  .filter((s: { fill?: unknown }) => s.fill !== undefined)
   .map((s: { id: string }) => s.id);
 const CAPTURE_NAMES = SCREENS.flatMap((id) => (FILLED.includes(id) ? [id, `${id}-filled`] : [id]));
 const LOCALES = ['en', 'ar'];
@@ -129,9 +140,9 @@ function dirWith(builder: (screen: string, locale: string, scheme: string) => Bu
   return dir;
 }
 
-function gate(dir: string): { ok: boolean; out: string } {
+function gate(dir: string, ...args: string[]): { ok: boolean; out: string } {
   try {
-    const out = execFileSync('node', ['scripts/check-captures.mjs', dir, '--allow-auth'], {
+    const out = execFileSync('node', ['scripts/check-captures.mjs', dir, ...args], {
       cwd: REPO,
       stdio: 'pipe',
       encoding: 'utf8',
@@ -174,12 +185,38 @@ describe('the capture gate checks content, not just filenames', () => {
       dirWith((s, l, c) =>
         // Same pixels below the status bar, different clock in it: the bytes
         // differ, so the hash check passes and only the pixel check catches it.
-        c === 'dark' ? png(shade(s, l, 'light'), [200, 10, 10]) : png(shade(s, l, c)),
+        // The clock differs in the status bar (the one row the gate skips) and
+        // nothing below it does.
+        c === 'dark'
+          ? png(shade(s, l, 'light'), undefined, { from: 0, to: 1, color: [200, 10, 10] })
+          : png(shade(s, l, c)),
       ),
     );
     expect(ok).toBe(false);
     expect(out).toContain('SCHEME NOT APPLIED');
     expect(out).toContain('light and dark are the same pixels');
+  });
+
+  it('fails when the header stays light in the dark capture', () => {
+    // The cc20ee1 case: the tab header was still white on a dark device, 255 in
+    // both schemes, while the scenes below it went dark. The frame's mean drops
+    // far enough to pass the surface check, and the band sat inside the top
+    // tenth the gate used to skip as "the status bar", so only a header-zone
+    // check catches it.
+    const { ok, out } = gate(
+      dirWith((s, l, c) => (c === 'dark' ? png(shade(s, l, c), LIGHT) : png(shade(s, l, c)))),
+    );
+    expect(ok).toBe(false);
+    expect(out).toContain('the header stayed light in the dark capture');
+  });
+
+  it('fails when the text is painted in the surface colour', () => {
+    // The f717e12 case: the workout screen's text was black on a dark surface
+    // in dark mode, 0 on 19, and every other check passed it because the frame
+    // was dark and the pair differed. A flat capture is exactly that screen.
+    const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c), undefined, undefined, true)));
+    expect(ok).toBe(false);
+    expect(out).toContain('nothing in the content region contrasts with the surface');
   });
 
   it('still fails when a file is missing', () => {
@@ -188,6 +225,37 @@ describe('the capture gate checks content, not just filenames', () => {
     const { ok, out } = gate(dir);
     expect(ok).toBe(false);
     expect(out).toContain('MISSING 1 capture');
+  });
+
+  it('fails when a signed-in capture is missing', () => {
+    // The #155 hole: workout/exercises/profile were filtered out of the
+    // expected set, so their absence was green. A missing tab frame is red.
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    rmSync(join(dir, 'workout-en-light.png'));
+    const { ok, out } = gate(dir);
+    expect(ok).toBe(false);
+    expect(out).toContain('MISSING 1 capture');
+    expect(out).toContain('workout-en-light.png');
+  });
+
+  it('skips only the guest segment frames under --skip-guest', () => {
+    // The small-device set has no tabs-history frame: the segment tap that
+    // produces it runs on the tall legs alone (#153). There is no
+    // tabs-workout frame to skip: the workout screen is that image (#155).
+    // Without the flag their absence is red; with it, the same directory
+    // passes and a missing signed-in tab is still red.
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    for (const screen of ['tabs-history']) {
+      for (const locale of LOCALES) {
+        for (const scheme of SCHEMES) rmSync(join(dir, `${screen}-${locale}-${scheme}.png`));
+      }
+    }
+    expect(gate(dir).ok).toBe(false);
+    expect(gate(dir, '--skip-guest').ok).toBe(true);
+    rmSync(join(dir, 'profile-en-light.png'));
+    const skipped = gate(dir, '--skip-guest');
+    expect(skipped.ok).toBe(false);
+    expect(skipped.out).toContain('profile-en-light.png');
   });
 
   it('fails when a filled capture is missing', () => {

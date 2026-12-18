@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../../ui/text';
 import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
 import { formatDuration } from '../lib/units';
 import { workoutTitle } from '../lib/workout-logic';

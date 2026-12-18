@@ -2,10 +2,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
+    TextInput,
   View,
 } from 'react-native';
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
 import {
   displayWeight,
   formatDuration,
@@ -57,6 +58,10 @@ function fieldLabel(
  * which the container signals by leaving this view.
  */
 export function HistoryDetailView(props: HistoryDetailViewProps) {
+  // The input's own text colour comes from the theme, like every other
+  // colour on this screen: a TextInput with no colour paints platform black
+  // whatever the scheme (issue 178).
+  const theme = useTheme();
   const { copy, entry } = props;
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -74,6 +79,8 @@ export function HistoryDetailView(props: HistoryDetailViewProps) {
       <View style={styles.field}>
         <Text>{copy.titleLabel}</Text>
         <TextInput
+        style={{ color: theme.color.foreground }}
+        placeholderTextColor={theme.color.subtleForeground}
           accessibilityLabel={copy.titleLabel}
           onChangeText={props.onTitleDraftChange}
           value={props.titleDraft}
@@ -109,6 +116,8 @@ export function HistoryDetailView(props: HistoryDetailViewProps) {
                   <View key={field} style={styles.field}>
                     <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
                     <TextInput
+                    style={{ color: theme.color.foreground }}
+                    placeholderTextColor={theme.color.subtleForeground}
                       accessibilityLabel={`${exerciseEntry.exercise.name} set ${setIndex + 1} ${fieldLabel(copy, field, props.weightUnit)}`}
                       keyboardType="decimal-pad"
                       onChangeText={(input) =>

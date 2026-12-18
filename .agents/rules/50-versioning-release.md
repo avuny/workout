@@ -67,3 +67,10 @@ adopts the convention from the start (Khaled, 2026-12-12).
 ## What counts as shipped
 Only a tagged release on `main`. Merged to `dev`, green CI, or a demo
 capture is progress, not a release, and status reports must say so.
+
+## Build artefacts
+- APKs, screenshots and other build output go to the run's artifacts or the PR,
+  never to a public file host. A link anyone can open and that may not be
+  deletable is the owner's decision, not an agent's. Failure this prevents: an
+  agent offering a transfer link for the owner's own build, which he had not
+  asked for and could not have withdrawn.
