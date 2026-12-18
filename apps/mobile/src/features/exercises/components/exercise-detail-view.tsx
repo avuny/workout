@@ -1,4 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+// Themed Text, not react-native's (platform black in both schemes; see
+// exercise-list-view.tsx and comment 7827228938).
+import { Text } from '../../../ui/text';
 import type { LocalExercise } from '../types';
 import { enumLabel } from '../lib/enums';
 

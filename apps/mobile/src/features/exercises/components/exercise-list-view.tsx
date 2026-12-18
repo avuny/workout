@@ -3,10 +3,14 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+// Themed Text, not react-native's: RN Text paints platform black in both
+// schemes, which is invisible on the dark surface (gate: exercises ar
+// (dark) spread 19.2 < 40 at 1a10b302, comment 7827228938).
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
 import type { ExerciseListMode, LocalExercise } from '../types';
 import {
   enumLabel,
@@ -54,6 +58,7 @@ export interface ExerciseListViewProps {
  * Reads nothing and fetches nothing; the container owns local data.
  */
 export function ExerciseListView(props: ExerciseListViewProps) {
+  const theme = useTheme();
   const { copy } = props;
   return (
     <View style={styles.container}>
@@ -66,6 +71,8 @@ export function ExerciseListView(props: ExerciseListViewProps) {
         autoCapitalize="none"
         onChangeText={props.onQueryChange}
         placeholder={copy.searchPlaceholder}
+        placeholderTextColor={theme.color.subtleForeground}
+        style={{ color: theme.color.foreground }}
         value={props.query}
       />
       <View style={styles.row}>

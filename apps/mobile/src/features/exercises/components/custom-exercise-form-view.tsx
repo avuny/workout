@@ -3,10 +3,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+// Themed Text, not react-native's (platform black in both schemes; see
+// exercise-list-view.tsx and comment 7827228938).
+import { Text } from '../../../ui/text';
+import { useTheme } from '../../../ui/theme';
 import {
   validateCustomExercise,
   type CustomExerciseInput,
@@ -50,6 +53,7 @@ export function CustomExerciseFormView({
   onSave: (input: CustomExerciseInput) => void;
   onCancel: () => void;
 }) {
+  const theme = useTheme();
   const [input, setInput] = useState<CustomExerciseInput>({
     name: '',
     equipment: null,
@@ -96,6 +100,8 @@ export function CustomExerciseFormView({
         accessibilityLabel={copy.namePlaceholder}
         onChangeText={(name) => setInput((current) => ({ ...current, name }))}
         placeholder={copy.namePlaceholder}
+        placeholderTextColor={theme.color.subtleForeground}
+        style={{ color: theme.color.foreground }}
         value={input.name}
       />
       {chips(
