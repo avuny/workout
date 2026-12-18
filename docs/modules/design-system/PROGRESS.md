@@ -143,5 +143,13 @@ note.
   `keyboardAppearance` from the resolved scheme. The widened gate run
   against the run 50294371964 frames is red on exactly forgot-password-filled
   and verify-email / verify-email-filled, en and ar, tall and small.
+  Run 50327952003 then showed the first IME parser never fired on the
+  emulator: every sidecar arrived recording null (the dump's indented
+  `Window{... InputMethod}` header and `isVisible=` are not the shape the
+  parser - and its stub - assumed), so the gate scanned the keyboard and
+  stayed red at the same numbers. The parser now reads the real shape
+  (the `type=ime` insets frame first, then the IME window's `visible=`
+  frame), logs the IME lines it matched when it finds nothing, and the
+  gate names a missing sidecar as missing rather than as no keyboard.
   Exact-head captures at the PR head are the remaining evidence; this note
   does not claim them.

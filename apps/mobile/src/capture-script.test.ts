@@ -83,7 +83,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
 case "$*" in
   *install*) ${options.installFails ? 'echo "Failure [INSTALL_FAILED_INVALID_APK]" >&2; exit 1' : `touch '${marker}'; echo Success`} ;;
   *"am start"*) rm -f '${typedFile}'; ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
-  *"dumpsys window"*) ${options.imeTop === undefined ? 'echo "Window #0 WindowStateAnimator{abc com.avuny.workout/.MainActivity}:"; echo "  mViewVisibility=0x0"; echo "  mFrame=[0,0][1080,2400]"' : `echo "Window #0 WindowStateAnimator{abc com.avuny.workout/.MainActivity}:"; echo "  mViewVisibility=0x0"; echo "  mFrame=[0,0][1080,2400]"; echo "Window #1 WindowStateAnimator{def InputMethod}:"; echo "  mViewVisibility=0x0 mHaveFrame=true"; echo "  mFrame=[0,${options.imeTop}][1080,2304] last=[0,${options.imeTop}][1080,2304]"`} ;;
+  *"dumpsys window"*) ${options.imeTop === undefined ? 'echo "  Window #0 Window{abc u0 com.avuny.workout/.MainActivity}:"; echo "      mFrame=[0,0][1080,2400] last=[0,0][1080,2400]"; echo "      isVisible=true"; echo "          type=ime frame=[0, 2400][1080, 2400] visible=false"; echo "  Window #1 Window{def u0 InputMethod}:"; echo "      mAttrs={(0,0)(fillxfill) gr=BOTTOM ty=INPUT_METHOD fmt=TRANSPARENT}"; echo "      Frames: containing=[0,0][1080,2400] parent=[0,0][1080,2400]"; echo "              content=[0,0][1080,2400] visible=[0,0][1080,2400]"; echo "      mFrame=[0,0][1080,2400] last=[0,0][1080,2400]"; echo "      isVisible=false"' : `echo "  Window #0 Window{abc u0 com.avuny.workout/.MainActivity}:"; echo "      mFrame=[0,0][1080,2400] last=[0,0][1080,2400]"; echo "      isVisible=true"; echo "          type=ime frame=[0, ${options.imeTop}][1080, 2400] visible=true"; echo "  Window #1 Window{def u0 InputMethod}:"; echo "      mAttrs={(0,0)(fillxfill) gr=BOTTOM ty=INPUT_METHOD fmt=TRANSPARENT}"; echo "      Frames: containing=[0,0][1080,2400] parent=[0,0][1080,2400]"; echo "              content=[0,${options.imeTop}][1080,2304] visible=[0,${options.imeTop}][1080,2304]"; echo "      mFrame=[0,0][1080,2400] last=[0,0][1080,2400]"; echo "      isVisible=true"`} ;;
   *dumpsys*) echo "    mResumedActivity: ActivityRecord{t12 u0 ${foreground} t12}" ;;
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
@@ -236,9 +236,13 @@ describe('the capture script captures every screen it lists', () => {
 
   it('records the measured IME top beside each frame when the keyboard is up', () => {
     // Issue 175: ESC did not dismiss the keyboard on run 50315602262, so
-    // the harness records where the IME window sat and the gate excludes
-    // exactly those rows. The stub's window dump is the shape `dumpsys
-    // window windows` prints on the emulator.
+    // the harness records where the IME sat and the gate excludes exactly
+    // those rows. The stub prints the emulator's real dump shape -
+    // indented Window{...} headers, a full-display IME mFrame with the
+    // keyboard in visible=, isVisible=, and the type=ime insets line -
+    // because run 50327952003 recorded null on every frame when the
+    // parser (and this stub) assumed an unindented header and
+    // mViewVisibility.
     const { exec, out } = run('en', 'dark', { imeTop: 1499 });
     exec();
     for (const file of ['verify-email-en-dark.png', 'verify-email-filled-en-dark.png']) {

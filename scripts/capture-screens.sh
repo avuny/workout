@@ -190,35 +190,84 @@ typed_landed() {
 # measured at rows 1499-2303 of the tall frame and 431-800 of the small one
 # on run 50315602262. ESC was sent before those captures in the first version
 # of this fix and that run photographed the keyboard still up, so dismissal
-# is not assumed here - the IME window's frame is read from `dumpsys window`
-# at capture time and the gate scans the app surface above it, naming the
-# region it scanned. No visible IME window records `imeTop: null`, and the
-# gate then scans the full frame; a keyboard this parser fails to see makes
-# the gate red on the keyboard band, never silently green.
+# is not assumed here - the IME region is read from `dumpsys window` at
+# capture time and the gate scans the app surface above it, naming the
+# region it scanned. No visible IME records `imeTop: null`, and the gate
+# then scans the full frame; a keyboard this parser fails to see makes the
+# gate red on the keyboard band, never silently green.
+#
+# The dump shape is the emulator's, not an invented one (run 50327952003:
+# every sidecar arrived and every one recorded null, because the first
+# parser anchored on an unindented `Window #` header and `mViewVisibility`,
+# neither of which the real dump prints). Real sections are indented
+# `  Window #N Window{... u0 InputMethod}:` with `ty=INPUT_METHOD`, the
+# IME window's own `mFrame` can span the whole display while its
+# `visible=` frame starts at the keyboard, visibility reads
+# `isVisible=true`, and the app window's insets state carries
+# `type=ime frame=[0, T][W, B] visible=true`. The parser accepts all of
+# those, prefers the insets frame (it is the region the app is told the
+# keyboard occupies), and prints the lines it matched when it finds
+# nothing, so the next shape change is diagnosable from the job log
+# instead of guessed at.
 record_ime_region() {
   local frame="$1"
-  local top
-  top="$(adb shell dumpsys window windows < /dev/null 2>/dev/null | tr -d '\r' | awk '
-    function flush() {
-      if (in_ime && visible && frame_top > 0 && frame_bottom > frame_top) {
-        if (best == "" || frame_top < best) best = frame_top
+  local dump top
+  dump="$(adb shell dumpsys window windows < /dev/null 2>/dev/null | tr -d '\r' || true)"
+  top="$(printf '%s\n' "$dump" | awk '
+    function rect_top(text,    parts) {
+      gsub(/[^0-9]+/, " ", text)
+      split(text, parts, /[ ]+/)
+      return parts[3]
+    }
+    function rect_bottom(text,    parts) {
+      gsub(/[^0-9]+/, " ", text)
+      split(text, parts, /[ ]+/)
+      return parts[5]
+    }
+    function flush(    cand) {
+      cand = vis_top > 0 ? vis_top : frame_top
+      if (in_ime && visible && cand > 0 && cand_bottom > cand) {
+        if (best == "" || cand < best) best = cand
       }
-      in_ime = 0; visible = 0; frame_top = 0; frame_bottom = 0
+      in_ime = 0; visible = 0; frame_top = 0; vis_top = 0; cand_bottom = 0
     }
-    /^Window #[0-9]+ / { flush(); if ($0 ~ /[Ii]nput[Mm]ethod|inputmethod/) in_ime = 1; next }
-    in_ime && /mViewVisibility=0x0/ { visible = 1 }
+    /^[[:space:]]*Window #[0-9]+ / {
+      flush()
+      if ($0 ~ /[Ii]nput[Mm]ethod|inputmethod/) in_ime = 1
+      next
+    }
+    /type=ime[[:space:]]/ && /visible=true/ && match($0, /frame=\[[0-9]+,[[:space:]]*[0-9]+\]\[[0-9]+,[[:space:]]*[0-9]+\]/) {
+      text = substr($0, RSTART, RLENGTH)
+      if (rect_top(text) > 0 && rect_bottom(text) > rect_top(text)) {
+        if (insets == "" || rect_top(text) < insets) insets = rect_top(text)
+      }
+    }
+    /ty=INPUT_METHOD/ { in_ime = 1 }
+    in_ime && (/mViewVisibility=0x0/ || /isVisible=true/) { visible = 1 }
+    in_ime && match($0, /visible=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/) {
+      text = substr($0, RSTART, RLENGTH)
+      vis_top = rect_top(text); cand_bottom = rect_bottom(text)
+    }
+    in_ime && vis_top == 0 && match($0, /content=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/) {
+      text = substr($0, RSTART, RLENGTH)
+      vis_top = rect_top(text); cand_bottom = rect_bottom(text)
+    }
     in_ime && match($0, /mFrame=\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]/) {
-      frame = substr($0, RSTART, RLENGTH)
-      gsub(/mFrame=\[|\]\[|\]/, " ", frame)
-      split(frame, parts, /[ ,]+/)
-      frame_top = parts[3]; frame_bottom = parts[5]
+      text = substr($0, RSTART, RLENGTH)
+      frame_top = rect_top(text)
+      if (cand_bottom == 0) cand_bottom = rect_bottom(text)
     }
-    END { flush(); if (best != "") print best }
+    END {
+      flush()
+      if (insets != "") print insets
+      else if (best != "") print best
+    }
   ' || true)"
   case "$top" in
     ''|*[!0-9]*)
       printf '{"imeTop":null}\n' > "$frame.ime.json"
-      echo "capture: no IME window measured for $frame, gate scans the full frame"
+      echo "capture: no IME measured for $frame, gate scans the full frame; dump lines that mention the IME:"
+      printf '%s\n' "$dump" | grep -E 'Window #[0-9]+ .*([Ii]nput[Mm]ethod|inputmethod)|type=ime[[:space:]]|ty=INPUT_METHOD' | head -6 || true
       ;;
     *)
       printf '{"imeTop":%s}\n' "$top" > "$frame.ime.json"

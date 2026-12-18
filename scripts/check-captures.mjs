@@ -381,14 +381,14 @@ function contentContrast(image, scanTo = image.height) {
  */
 function imeTopFor(file, image) {
   const sidecar = join(dir, `${file}.ime.json`);
-  if (!existsSync(sidecar)) return { imeTop: null };
+  if (!existsSync(sidecar)) return { imeTop: null, recorded: false };
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(sidecar, 'utf8'));
   } catch (error) {
     return { error: `${file}.ime.json is not readable JSON (${error.message})` };
   }
-  if (parsed.imeTop === null || parsed.imeTop === undefined) return { imeTop: null };
+  if (parsed.imeTop === null || parsed.imeTop === undefined) return { imeTop: null, recorded: true };
   if (!Number.isInteger(parsed.imeTop)
     || parsed.imeTop <= image.height / 3
     || parsed.imeTop >= image.height) {
@@ -396,7 +396,7 @@ function imeTopFor(file, image) {
       error: `${file}.ime.json records imeTop ${JSON.stringify(parsed.imeTop)} for a ${image.height}-row frame, which is not a keyboard top`,
     };
   }
-  return { imeTop: parsed.imeTop };
+  return { imeTop: parsed.imeTop, recorded: true };
 }
 
 if (listScreens) {
@@ -521,11 +521,18 @@ for (const screen of new Set(wanted.map((w) => w.screen))) {
       // region is printed for every pair: a red band means nothing until
       // the reader knows whether the rows it sat in were the app's.
       scanTo = Math.min(light.height, lightIme.imeTop ?? light.height, darkIme.imeTop ?? dark.height);
+      // Three states, named as three: a measured keyboard excluded, a
+      // sidecar that recorded no keyboard (full frame is the app), and a
+      // sidecar that never arrived (full frame, and the reader is told
+      // the measurement is missing rather than that there was none).
+      const missing = [lightIme, darkIme].filter((ime) => !ime.recorded).length;
       console.log(
         `scheme scan ${screen} ${locale}: rows ${statusBarRows(dark)}-${scanTo} of ${dark.height}`
         + (scanTo < dark.height
           ? ` (IME below row ${scanTo} excluded, measured at capture time)`
-          : ' (full frame, no IME recorded)'),
+          : missing
+            ? ` (full frame, no IME sidecar arrived for ${missing} of the pair)`
+            : ' (full frame, sidecars recorded no IME)'),
       );
       mad = meanAbsDifference(light, dark, scanTo);
     } catch (error) {

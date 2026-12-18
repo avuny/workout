@@ -273,6 +273,19 @@ describe('the capture gate checks content, not just filenames', () => {
     expect(out).toContain('scanned rows 1-28');
   });
 
+  it('names a missing sidecar as missing, and a recorded null as recorded', () => {
+    // Run 50327952003: every sidecar arrived recording null and the gate
+    // said "no IME recorded", which read as a normal state. The three
+    // states are different facts and the log says which one it is.
+    const noSidecars = gate(dirWith((s, l, c) => png(shade(s, l, c))));
+    expect(noSidecars.out).toContain('full frame, no IME sidecar arrived for 2 of the pair');
+    const dir = dirWith((s, l, c) => png(shade(s, l, c)));
+    writeIme(dir, null);
+    const recordedNull = gate(dir);
+    expect(recordedNull.out).toContain('full frame, sidecars recorded no IME');
+    expect(recordedNull.ok).toBe(true);
+  });
+
   it('fails on a malformed IME sidecar instead of guessing the region', () => {
     const dir = dirWith((s, l, c) => png(shade(s, l, c)));
     writeFileSync(join(dir, 'sign-in-en-dark.png.ime.json'), '{"imeTop":4}');
