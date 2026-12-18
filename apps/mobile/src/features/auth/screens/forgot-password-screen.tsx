@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useLocale } from '../../../i18n/locale-context';
+import { authErrorMessage } from '../../../i18n/screen-copy';
 import { useTranslation } from '../../../i18n/use-translation';
 import { Feather } from '@expo/vector-icons';
 
@@ -59,7 +60,7 @@ export default function ForgotPasswordScreen() {
     const result = await requestPasswordReset(identifier.trim());
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(authErrorMessage(t, result));
       return false;
     }
     setChallengeId(result.data.otp?.challengeId ?? null);
@@ -95,7 +96,7 @@ export default function ForgotPasswordScreen() {
     const result = await resetPasswordWithCode(challengeId, code, password);
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(authErrorMessage(t, result));
       return;
     }
     router.replace('/sign-in');

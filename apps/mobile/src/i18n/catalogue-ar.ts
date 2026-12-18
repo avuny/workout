@@ -8,7 +8,8 @@ import type { MessageKey } from './catalogue-en';
  * already shipped (tab titles, loading, the Profile sign-out and
  * linked-providers copy, and the workout, history, template and
  * upgrade-prompt copy from the contracts locales), carried across
- * unchanged. The few exercises entries are the shipped Arabic for
+ * unchanged, as are the auth error entries from the contracts
+ * `authErrorMessages`. The few exercises entries are the shipped Arabic for
  * the identical English string elsewhere (tab title, picker). Every other key falls back to English until Khaled or
  * a translator supplies it. A key here that is not in the English
  * catalogue is a compile error, because the record is keyed by
@@ -21,6 +22,34 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'tabs.workout': 'التمرين',
   'tabs.exercises': 'التمارين',
   'tabs.measure': 'القياسات',
+  'auth.errors.validation':
+    'تحقق من البريد الإلكتروني واسم المستخدم وكلمة المرور وحاول مرة أخرى.',
+  'auth.errors.emailAlreadyRegistered':
+    'يوجد حساب بهذا البريد الإلكتروني بالفعل. جرّب تسجيل الدخول بدلاً من ذلك.',
+  'auth.errors.usernameAlreadyTaken':
+    'اسم المستخدم هذا مستخدم بالفعل. اختر اسمًا آخر.',
+  'auth.errors.invalidCredentials':
+    'البريد الإلكتروني أو اسم المستخدم أو كلمة المرور غير صحيحة.',
+  'auth.errors.rateLimited': 'محاولات كثيرة جداً. حاول مرة أخرى لاحقاً.',
+  'auth.errors.unauthorized': 'سجّل الدخول للمتابعة.',
+  'auth.errors.forbidden': 'ليس لديك إذن للقيام بذلك.',
+  'auth.errors.otpInvalid': 'الرمز غير صحيح. يرجى المحاولة مرة أخرى.',
+  'auth.errors.otpExpired': 'انتهت صلاحية هذا الرمز. يرجى طلب رمز جديد.',
+  'auth.errors.otpAttemptsExceeded':
+    'عدد المحاولات الخاطئة كثيرة جدًا. لم يعد هذا الرمز صالحًا.',
+  'auth.errors.otpResendTooSoon': 'يرجى الانتظار قبل طلب رمز جديد.',
+  'auth.errors.otpRateLimited': 'طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.',
+  'auth.errors.identityAlreadyLinked':
+    'حساب المزوّد هذا مرتبط بالفعل بحساب آخر.',
+  'auth.errors.identityNotLinked': 'هذا المزوّد غير مرتبط بحسابك.',
+  'auth.errors.unlinkLastMethod':
+    'لا يمكنك إلغاء ربط آخر وسيلة تسجيل دخول متبقية لديك. أضف وسيلة أخرى لتسجيل الدخول أولًا.',
+  'auth.errors.providerNotConfigured': 'هذا المزوّد غير متاح بعد.',
+  'auth.errors.providerTokenInvalid':
+    'تعذّر التحقق من تسجيل الدخول عبر هذا المزوّد. يرجى المحاولة مرة أخرى.',
+  'auth.errors.providerEmailUnverified':
+    'حساب المزوّد هذا ليس لديه بريد إلكتروني مؤكد، لذا لا يمكن ربطه.',
+
   'profile.title': 'الملف الشخصي',
   'profile.verifyEmail': 'تأكيد البريد الإلكتروني',
   'profile.hint': 'تسجيل الخروج يُبقي بياناتك المحلية على هذا الجهاز.',

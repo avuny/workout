@@ -38,7 +38,10 @@ export function LinkedProvidersSection({
   token,
   api = defaultApi,
 }: {
-  copy: LinkedProvidersCopy;
+  copy: LinkedProvidersCopy & {
+    /** Resolves an api failure to catalogue copy (#131); the raw English message is never rendered. */
+    errorMessage: (result: { code: string; message: string }) => string;
+  };
   token: string | null;
   api?: LinkedProvidersApi;
 }) {
@@ -73,8 +76,9 @@ export function LinkedProvidersSection({
         setConfirming(null);
       } else {
         // Close only on success: keep the confirmation open with the
-        // server error shown (e.g. UNLINK_LAST_METHOD).
-        setError(result.message);
+        // server error shown (e.g. UNLINK_LAST_METHOD), resolved
+        // through the catalogue by the container (#131).
+        setError(copy.errorMessage(result));
       }
     } finally {
       inFlight.current = false;

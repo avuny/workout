@@ -6,6 +6,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { linkedProvidersAr } from '@avuny/workout-contracts';
 import { linkedProvidersEn } from '@avuny/workout-contracts';
 import { LinkedProvidersSection, type LinkedProvidersApi } from './linked-providers';
+import { authErrorMessage } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
+
+const copyEn = {
+  ...linkedProvidersEn,
+  errorMessage: (result: { code: string; message: string }) =>
+    authErrorMessage(createTranslator('en'), result),
+};
+const copyAr = {
+  ...linkedProvidersAr,
+  errorMessage: (result: { code: string; message: string }) =>
+    authErrorMessage(createTranslator('ar'), result),
+};
 
 vi.mock('react-native', () => ({
   // Host elements that drop style: the kit buttons carry RN style objects
@@ -55,7 +68,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe('Profile linked providers (#6)', () => {
   it('lists sign-in methods: password, linked Google, unlinked others', async () => {
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={api()} />);
     expect(await screen.findByText('Sign-in methods')).toBeTruthy();
     expect(screen.getByText('Email and password')).toBeTruthy();
     expect(screen.getByText('Linked as a@b.co')).toBeTruthy();
@@ -64,7 +77,7 @@ describe('Profile linked providers (#6)', () => {
 
   it('unlinks only after confirmation, then shows the updated list', async () => {
     const fake = api();
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={fake} />);
     fireEvent.click(await screen.findByText('Unlink'));
     expect(await screen.findByText('Unlink this provider?')).toBeTruthy();
     expect(fake.unlink).not.toHaveBeenCalled();
@@ -75,7 +88,7 @@ describe('Profile linked providers (#6)', () => {
   });
 
   it('demotes the unlink confirm-yes to a text link, no filled control (section 11 point 2)', async () => {
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={api()} />);
     fireEvent.click(await screen.findByText('Unlink'));
     const confirmYes = await screen.findByTestId('unlink-confirm-yes');
     const style = JSON.parse(confirmYes.dataset.style as string) as Record<string, unknown>;
@@ -93,7 +106,7 @@ describe('Profile linked providers (#6)', () => {
         message: 'You cannot unlink your last remaining sign-in method. Add another way to sign in first.',
       })),
     });
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={fake} />);
     fireEvent.click(await screen.findByText('Unlink'));
     fireEvent.click(await screen.findByText('Unlink'));
     expect(await screen.findByText(/last remaining sign-in method/)).toBeTruthy();
@@ -108,21 +121,21 @@ describe('Profile linked providers (#6)', () => {
         data: { ...linkedGoogle, hasPassword: false, signInMethodCount: 1 },
       })),
     });
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={fake} />);
     expect(await screen.findByText(/last remaining sign-in method/)).toBeTruthy();
     expect(screen.queryByText('Unlink')).toBeNull();
     expect(screen.queryByText('Email and password')).toBeNull();
   });
 
   it('link entry says honestly that provider sign-in is not available yet', async () => {
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={api()} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={api()} />);
     const linkButtons = await screen.findAllByText('Link');
     fireEvent.click(linkButtons[0] as HTMLElement);
     expect(await screen.findByText(/Provider sign-in is not available yet/)).toBeTruthy();
   });
 
   it('renders in Arabic with the ar copy', async () => {
-    render(<LinkedProvidersSection copy={linkedProvidersAr} token="token-1" api={api()} />);
+    render(<LinkedProvidersSection copy={copyAr} token="token-1" api={api()} />);
     expect(await screen.findByText('وسائل تسجيل الدخول')).toBeTruthy();
     expect(screen.getByText('مرتبط باسم a@b.co')).toBeTruthy();
   });
@@ -131,7 +144,7 @@ describe('Profile linked providers (#6)', () => {
     const fake = api({
       load: vi.fn(async () => ({ ok: false as const, code: 'NETWORK', message: 'offline' })),
     });
-    render(<LinkedProvidersSection copy={linkedProvidersEn} token="token-1" api={fake} />);
+    render(<LinkedProvidersSection copy={copyEn} token="token-1" api={fake} />);
     expect(await screen.findByText('Could not load your sign-in methods.')).toBeTruthy();
     expect(screen.getByText('Retry')).toBeTruthy();
   });

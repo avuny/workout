@@ -95,12 +95,44 @@ describe('string catalogue (#131)', () => {
     expect(t('auth.verify.resendCountdown', { countdown: '00:30' })).toBe(
       'Resend Code (00:30)',
     );
-    // No Arabic auth copy has been supplied, so every adopted auth key
-    // is named in the visible fallback rather than silently English.
+    // No Arabic copy has been supplied for the adopted auth screen
+    // keys, so each is named in the visible fallback rather than
+    // silently English. The auth error entries are the exception:
+    // their Arabic already shipped in the contracts
+    // `authErrorMessages`, carried across unchanged, while the
+    // client-only failures (network, malformed response, field
+    // validation) still fall back visibly.
     const fallingBack = fallbackKeys('ar');
+    const shippedArabicErrors = [
+      'auth.errors.validation',
+      'auth.errors.emailAlreadyRegistered',
+      'auth.errors.usernameAlreadyTaken',
+      'auth.errors.invalidCredentials',
+      'auth.errors.rateLimited',
+      'auth.errors.unauthorized',
+      'auth.errors.forbidden',
+      'auth.errors.otpInvalid',
+      'auth.errors.otpExpired',
+      'auth.errors.otpAttemptsExceeded',
+      'auth.errors.otpResendTooSoon',
+      'auth.errors.otpRateLimited',
+      'auth.errors.identityAlreadyLinked',
+      'auth.errors.identityNotLinked',
+      'auth.errors.unlinkLastMethod',
+      'auth.errors.providerNotConfigured',
+      'auth.errors.providerTokenInvalid',
+      'auth.errors.providerEmailUnverified',
+    ];
     for (const key of Object.keys(en).filter((k) => k.startsWith('auth.'))) {
-      expect(fallingBack, key).toContain(key);
+      if (shippedArabicErrors.includes(key)) {
+        expect(fallingBack, key).not.toContain(key);
+      } else {
+        expect(fallingBack, key).toContain(key);
+      }
     }
+    expect(translate('ar', 'auth.errors.otpRateLimited')).toBe(
+      'طلبات كثيرة جدًا. يرجى المحاولة لاحقًا.',
+    );
   });
 
   it('carries the Measure empty state and shell defaults, falling back visibly in ar', () => {

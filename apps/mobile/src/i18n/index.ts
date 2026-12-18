@@ -21,6 +21,7 @@ export {
 } from './translate';
 export type { MessageKey } from './catalogue-en';
 export {
+  authErrorMessage,
   exercisesCopy,
   historyCopy,
   templatesCopy,

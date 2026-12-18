@@ -9,6 +9,7 @@ import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../ui/k
 import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
+import { authErrorMessage } from '../../../i18n/screen-copy';
 import { useTranslation } from '../../../i18n/use-translation';
 
 /**
@@ -116,7 +117,7 @@ export default function VerifyEmailScreen() {
     if (!result.ok) {
       // Wrong or expired: the typed digits stay put so one digit can be
       // corrected instead of retyping the whole code.
-      setError(result.message);
+      setError(authErrorMessage(t, result));
       return;
     }
     setVerified(true);
@@ -136,7 +137,7 @@ export default function VerifyEmailScreen() {
     const result = await resendEmailOtp(token);
     setBusy(false);
     if (!result.ok) {
-      setError(result.message);
+      setError(authErrorMessage(t, result));
       return;
     }
     setChallengeId(result.data.otp.challengeId);
