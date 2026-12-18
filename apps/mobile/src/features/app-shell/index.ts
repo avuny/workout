@@ -6,3 +6,4 @@ export { WorkoutHistorySwitch, type WorkoutTabSegment } from './workout-history-
 export { tabsScreenOptions } from './tabs-screen-options';
 export { EmptyState, type EmptyStateCopy } from './empty-state';
 export { MeasureEmptyState } from './measure-empty-state';
+export { EntryLoading } from './entry-loading';

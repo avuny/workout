@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fallbackKeys, translate } from '../../i18n/translate';
 import { TABS } from './tabs';
 
 describe('tab bar definition (issue 153)', () => {
@@ -6,9 +7,15 @@ describe('tab bar definition (issue 153)', () => {
     expect(TABS.map((t) => t.name)).toEqual(['profile', 'exercises', 'workout']);
   });
 
-  it('gives every tab a label and an icon, so the bar never renders a bare dot', () => {
+  it('gives every tab a catalogue label and an icon, so the bar never renders a bare dot', () => {
+    // The layout renders title: t(`tabs.${tab.name}`) (#131); the label
+    // guarantee lives on those catalogue keys, in both shipped locales,
+    // not on dead English data in the tab definition.
     for (const tab of TABS) {
-      expect(tab.title.trim().length).toBeGreaterThan(0);
+      expect(translate('en', `tabs.${tab.name}` as const).trim().length).toBeGreaterThan(0);
+      expect(translate('ar', `tabs.${tab.name}` as const).trim().length).toBeGreaterThan(0);
+      // Shipped Arabic, not the English fallback wearing its clothes.
+      expect(fallbackKeys('ar')).not.toContain(`tabs.${tab.name}`);
       expect(tab.icon.trim().length).toBeGreaterThan(0);
     }
   });

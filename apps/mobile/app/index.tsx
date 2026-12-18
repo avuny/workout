@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { EntryLoading } from '../src/features/app-shell';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { expoOnboardingStore, isOnboardingDue } from '../src/features/onboarding';
 import { entryDestination, expoGuestStore, loadGuestSession } from '../src/features/auth/lib/guest';
@@ -31,6 +31,6 @@ export default function Index() {
     })();
     return () => { cancelled = true; };
   }, []);
-  if (route === null) return <View><Text>Loading…</Text></View>;
+  if (route === null) return <EntryLoading />;
   return <Redirect href={route} />;
 }
