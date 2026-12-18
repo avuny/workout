@@ -97,6 +97,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- CI capture legs no longer queue for hours or hang for six (issue 195):
+  both capture matrices cap at `max-parallel: 2` (at most four emulator
+  jobs per run, inside the account-wide concurrency plateau shared with
+  avuny/books) and each capture job times out at 20 minutes instead of
+  GitHub's 360-minute default, so a hung leg frees its runner slot.
 - CI capture gate no longer skips silently (issue 182): emulator packages
   are provisioned with a bounded retry before the emulator action runs, and
   the `gate` job runs on `!cancelled()` and fails naming the leg when a

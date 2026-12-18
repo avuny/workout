@@ -169,10 +169,18 @@ jobs:
     needs: apk
     strategy:
       fail-fast: false
+      # Cap parallel emulators (#195): 8 legs fanning fully, times
+      # two runs in flight, wanted 22 jobs against an account-wide
+      # plateau of 11 shared with avuny/books; legs queued for hours.
+      # 2 per matrix = at most 4 emulator jobs per run.
+      max-parallel: 2
       matrix:
         locale: [en, ar]
         scheme: [light, dark]
     runs-on: ubuntu-latest
+    # A hung leg frees its slot in 20m, not the 360m default (#195).
+    # Completing legs take ~3.4-5.1m, so 20 is ~4-5x observed cost.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -324,10 +332,18 @@ jobs:
     needs: apk
     strategy:
       fail-fast: false
+      # Cap parallel emulators (#195): 8 legs fanning fully, times
+      # two runs in flight, wanted 22 jobs against an account-wide
+      # plateau of 11 shared with avuny/books; legs queued for hours.
+      # 2 per matrix = at most 4 emulator jobs per run.
+      max-parallel: 2
       matrix:
         locale: [en, ar]
         scheme: [light, dark]
     runs-on: ubuntu-latest
+    # A hung leg frees its slot in 20m, not the 360m default (#195).
+    # Completing legs take ~3.4-5.1m, so 20 is ~4-5x observed cost.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
