@@ -169,10 +169,16 @@ jobs:
     needs: apk
     strategy:
       fail-fast: false
+      # #195: cap emulator fan-out - 11 jobs/run against an account-wide
+      # plateau of 11 shared with avuny/books queued legs for hours.
+      max-parallel: 2
       matrix:
         locale: [en, ar]
         scheme: [light, dark]
     runs-on: ubuntu-latest
+    # #195: a hung leg held its slot to the 360m default; completing
+    # legs take ~4m, so 20m frees a hang at 5x observed cost.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -324,10 +330,16 @@ jobs:
     needs: apk
     strategy:
       fail-fast: false
+      # #195: cap emulator fan-out - 11 jobs/run against an account-wide
+      # plateau of 11 shared with avuny/books queued legs for hours.
+      max-parallel: 2
       matrix:
         locale: [en, ar]
         scheme: [light, dark]
     runs-on: ubuntu-latest
+    # #195: a hung leg held its slot to the 360m default; completing
+    # legs take ~4m, so 20m frees a hang at 5x observed cost.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
