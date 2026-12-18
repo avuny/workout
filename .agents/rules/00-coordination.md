@@ -8,6 +8,20 @@
   directly to `dev` or `main`.
 - Never merge your own PR. A merge needs green checks plus an independent
   review record naming the exact head that merges.
+
+## The press
+- A merge needs three things and nothing else: green checks at the exact head,
+  an independent approval naming that head, and a presser who is not the author.
+- When every named presser is dark and those three hold, whoever is on watch
+  presses, and records in the PR that it pressed because the named pressers were
+  unreachable.
+- It does not apply when there is no named approval at that head, when the
+  presser is the author, when a check is skipped rather than green, or when the
+  head moved after the approval.
+- Failure this prevents: #187 sat green and approved for forty-seven minutes
+  with every slice behind it blocked, and #183 sat five hours because the only
+  named presser had gone dark. Both were correct work held by a routing rule
+  that had no fallback.
 - Do not automatically rebase/merge the target branch into every branch after
   another PR merges. Integrate only for conflicts, shared contract/schema/
   migration/interface changes, behaviour-affecting changes, or real stale-base
