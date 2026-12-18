@@ -61,9 +61,10 @@ vi.mock('react-native', () => {
       <span aria-label={accessibilityLabel} data-testid="brand-mark-image" />
     ),
     Text: box('span'),
-    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, ...rest }: AnyProps) => (
+    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, autoFocus, ...rest }: AnyProps) => (
       <input
         aria-label={accessibilityLabel as string}
+        data-autofocus={autoFocus === undefined ? undefined : String(autoFocus)}
         data-style={JSON.stringify(style)}
         onChange={(event) =>
           (onChangeText as ((text: string) => void) | undefined)?.(event.target.value)
@@ -234,6 +235,15 @@ describe('design kit', () => {
     fireEvent.click(screen.getByTestId('otp'));
     expect(width()).toBe(38);
     expect(container.querySelectorAll('input')).toHaveLength(6);
+  });
+
+  it('focuses box one on arrival in both directions (168)', () => {
+    render(<OtpField value="" onChange={() => {}} />);
+    const inputs = screen.getAllByLabelText(/Digit \d of 6/);
+    expect(inputs[0].getAttribute('data-autofocus')).toBe('true');
+    for (const input of inputs.slice(1)) {
+      expect(input.getAttribute('data-autofocus')).toBe('false');
+    }
   });
 
   it('spreads a pasted code across the boxes instead of truncating it', () => {

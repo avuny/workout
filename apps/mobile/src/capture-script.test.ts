@@ -28,6 +28,9 @@ type StubOptions = {
   // The small device: the guest action is below the fold and absent from
   // the UI tree until a swipe brings it on screen.
   guestBelowFold?: boolean;
+  // The screen auto-focuses its first field on arrival (Verify Email,
+  // issue 168), so the fill field is already focused when the fill starts.
+  fieldFocused?: boolean;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -39,7 +42,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // they carry no text until something is typed: an empty form is what the
   // screen looks like before the fill, and a stub whose fields were already
   // "filled" could not tell a landed fill from a missing one.
-  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
+  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" focused="${options.fieldFocused ? 'true' : 'false'}" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" focused="false" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
   const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
   // What `input text` typed, so the next dump can show it and so the test can
@@ -196,6 +199,21 @@ describe('the capture script captures every screen it lists', () => {
     const empty = readFileSync(join(out, `${first.id}-en-light.png`));
     const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));
     expect(filled.equals(empty)).toBe(false);
+  });
+
+  it('types into an already-focused fill field without tapping it', () => {
+    // Verify Email auto-focuses box one (issue 168), so it arrives focused
+    // with the keyboard open and, on a small device, a compacted header
+    // shifting the boxes (issue 142). Aiming the fill tap in that layout
+    // lost the typing on every capture-small leg at 83e42ec3, and again at
+    // cd3774a2 with the keyboard dismissed first. A user types into the
+    // focused box without tapping it; the script does the same, so no tap
+    // lands on the field centre (320,340 in the stub tree) and the typing
+    // still has to land.
+    const { exec, typed, taps } = run('en', 'light', { fieldFocused: true });
+    exec();
+    expect(readFileSync(taps, 'utf8')).not.toContain('input tap 320 340');
+    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toContain('123456');
   });
 
   it('refuses to save a filled capture when the typing did not land', () => {

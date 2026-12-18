@@ -143,6 +143,12 @@ field_bounds() {
   # eacf8bc2, before the swipe loop that exists for exactly that case
   # (agent-026 diagnosis, PR #163 comment 7818041446).
 }
+# Is the field already focused, by the same zero-based index? A screen can
+# arrive with its first field focused (Verify Email auto-focuses box one,
+# issue 168), and then the fill must not tap it: see the fill loop.
+field_focused() {
+  edit_texts "$1" | sed -n "$(( $2 + 1 ))p" | grep -q 'focused="true"'
+}
 # Did the typing reach the fields? Every character of the typed text has to
 # appear in a field node's own text. Two things about this are deliberate.
 #
@@ -392,8 +398,22 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
         exit 1
       fi
       read -r x1 y1 x2 y2 <<< "$bounds"
-      adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
-      settle "$FILL_SETTLE"
+      # A field that arrives focused is typed into, not tapped. Verify Email
+      # auto-focuses box one (issue 168), so it arrives with the keyboard
+      # open and, on a small device, a compacted header shifting the boxes
+      # (issue 142). Aiming the fill tap in that layout lost the typing on
+      # every capture-small leg at 83e42ec3 and again at cd3774a2 with the
+      # keyboard dismissed first, while the tall legs passed and the small
+      # legs had passed pre-fix, when the empty frame showed the focus ring
+      # with no keyboard. A user types into the focused box without tapping
+      # it; the harness now does the same. An unfocused field is tapped
+      # exactly as before.
+      if field_focused "$field_tree" "$field_index"; then
+        echo "capture $id: input #$field_index already focused on arrival, typing without a tap"
+      else
+        adb shell input tap "$(( (x1 + x2) / 2 ))" "$(( (y1 + y2) / 2 ))" < /dev/null > /dev/null
+        settle "$FILL_SETTLE"
+      fi
       # Character by character, so a slow emulator cannot drop one of six
       # digits. `cut` rather than word splitting, because the value can hold
       # characters a shell would treat as syntax.
@@ -411,7 +431,13 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
     filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
     if ! typed_landed "$filled_tree" "$typed_total"; then
       echo "capture $id: the fill did not land - '$typed_total' is not in the field nodes the dump shows; refusing to name an empty form a filled state" >&2
-      edit_texts "$filled_tree" | grep -o 'text="[^"]*"' >&2 || true
+      # Text alone cannot tell a missed tap from a shifted layout: bounds and
+      # focused say where the fields were and whether any held focus. At
+      # cd3774a2 this printed nothing, meaning the dump held no EditText at
+      # all, so the tree's own text is printed too: it names the screen the
+      # fill actually landed on.
+      edit_texts "$filled_tree" | grep -o 'text="[^"]*"\|focused="[^"]*"\|bounds="[^"]*"' >&2 || true
+      printf '%s' "$filled_tree" | grep -o 'text="[^"]*"' | head -30 >&2 || true
       exit 1
     fi
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
