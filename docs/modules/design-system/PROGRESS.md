@@ -153,3 +153,17 @@ note.
   gate names a missing sidecar as missing rather than as no keyboard.
   Exact-head captures at the PR head are the remaining evidence; this note
   does not claim them.
+  Run 50342463801 at 5a239d6 repeated the nulls: sidecars arrived beside
+  every frame (quoted from the downloaded artifacts, all `{"imeTop":null}`),
+  the gate stayed red on rows 1527-1624 (217.4/216.6 both schemes), and the
+  capture log's diagnostic matched only the InputMethod window header - no
+  `ty=INPUT_METHOD` or bracket-form `type=ime` line exists in that dump.
+  The sidecar writer now lives in `scripts/ime-region.sh`, sourced by both
+  capture scripts (tabs-history previously had no sidecar at all), reads
+  the insets source from the `windows` and `displays` dumps in bracket and
+  `Rect(...)` forms and the IME section's `visible=`/`content=`/`frame=`/
+  `mFrame=` rects, rejects only an explicitly hidden IME, and prints the
+  whole InputMethod section on a miss. Locally the gate is red on the
+  run 50342463801 tall set as downloaded and green with the keyboard
+  frames' sidecars at the measured top (1499 tall, 431 small); exact-head
+  CI sidecars quoting a real top remain the evidence owed.
