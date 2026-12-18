@@ -28,6 +28,9 @@ type StubOptions = {
   // The small device: the guest action is below the fold and absent from
   // the UI tree until a swipe brings it on screen.
   guestBelowFold?: boolean;
+  // The screen auto-focuses a field on arrival (Verify Email, issue 168),
+  // so the keyboard is already open when the fill starts.
+  keyboardOpen?: boolean;
 };
 
 function stubAdb(dir: string, options: StubOptions = {}): string {
@@ -56,6 +59,7 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   // fill taps on fields cannot seed a session by accident.
   const guestMarker = join(dir, 'guest.marker');
   const tapLog = join(dir, 'tap.log');
+  const keyLog = join(dir, 'key.log');
   const tabsXmlPath = join(dir, 'tabs.xml');
   writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
   const scrolledMarker = join(dir, 'scrolled.marker');
@@ -76,7 +80,9 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
 case "$*" in
   *install*) ${options.installFails ? 'echo "Failure [INSTALL_FAILED_INVALID_APK]" >&2; exit 1' : `touch '${marker}'; echo Success`} ;;
   *"am start"*) rm -f '${typedFile}'; ${options.startError ? 'echo "Error: Activity not started, unable to resolve Intent" ; exit 0' : 'echo "Status: ok"'}; cat > /dev/null 2>&1 || true ;;
+  *"dumpsys input_method"*) echo "    mInputShown=${options.keyboardOpen ? 'true' : 'false'}" ;;
   *dumpsys*) echo "    mResumedActivity: ActivityRecord{t12 u0 ${foreground} t12}" ;;
+  *"input keyevent"*) echo "$*" >> '${keyLog}' ;;
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     typed="$(cat '${typedFile}' 2>/dev/null || true)"
@@ -138,6 +144,7 @@ function run(
   else delete env.APK_PATH;
   const typed = join(bin, 'typed.log');
   const taps = join(bin, 'tap.log');
+  const keys = join(bin, 'key.log');
   const exec = () =>
     execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])], {
       cwd: REPO,
@@ -145,7 +152,7 @@ function run(
       stdio: 'pipe',
       encoding: 'utf8',
     });
-  return { exec, out, marker, typed, taps };
+  return { exec, out, marker, typed, taps, keys };
 }
 
 describe('the capture script captures every screen it lists', () => {
@@ -196,6 +203,19 @@ describe('the capture script captures every screen it lists', () => {
     const empty = readFileSync(join(out, `${first.id}-en-light.png`));
     const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));
     expect(filled.equals(empty)).toBe(false);
+  });
+
+  it('dismisses a keyboard that is already open before tapping the fill field', () => {
+    // Verify Email auto-focuses box one (issue 168), so it arrives with the
+    // keyboard open and, on a small device, a compacted header shifting the
+    // boxes (issue 142). Aiming the fill tap in that layout lost the typing
+    // on every capture-small leg at 83e42ec3. The script dismisses the IME
+    // first (ESC, keyevent 111) and only then dumps, taps and types; the
+    // typing still has to land.
+    const { exec, typed, keys } = run('en', 'light', { keyboardOpen: true });
+    exec();
+    expect(readFileSync(keys, 'utf8')).toContain('input keyevent 111');
+    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toContain('123456');
   });
 
   it('refuses to save a filled capture when the typing did not land', () => {

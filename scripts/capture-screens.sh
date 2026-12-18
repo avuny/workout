@@ -378,6 +378,23 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
   # The text is typed and never submitted. These images show what a screen looks
   # like in a state; none of them is evidence that a form works end to end.
   if [ -n "$fill_spec" ]; then
+    # A screen can arrive with the keyboard already open: Verify Email
+    # auto-focuses box one (issue 168), and on a small device the open
+    # keyboard compacts the header (issue 142) and shifts the boxes. The
+    # empty frame above is the arrival state and stays as photographed, but
+    # the fill tap must not be aimed in that shifted layout: at 83e42ec3
+    # every capture-small leg failed with the fill not landing, while the
+    # tall legs passed and the small legs had passed pre-fix, when the empty
+    # frame showed the focus ring with no keyboard. Dismiss the IME first
+    # (ESC closes it without navigating, as after the fill below), settle so
+    # the layout returns, then dump, tap and type as before. Only when the
+    # IME is actually shown: ESC with no keyboard up is a keystroke the
+    # screen never asked for.
+    if adb shell dumpsys input_method < /dev/null 2>/dev/null | grep -q 'mInputShown=true'; then
+      echo "capture $id: keyboard already open on arrival, dismissing it before the fill tap"
+      adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+      settle "$FILL_SETTLE"
+    fi
     typed_total=""
     while IFS= read -r step; do
       [ -z "$step" ] && continue
@@ -411,7 +428,9 @@ while IFS='|' read -r id deep_link fill_spec auth_flag <&3; do
     filled_tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
     if ! typed_landed "$filled_tree" "$typed_total"; then
       echo "capture $id: the fill did not land - '$typed_total' is not in the field nodes the dump shows; refusing to name an empty form a filled state" >&2
-      edit_texts "$filled_tree" | grep -o 'text="[^"]*"' >&2 || true
+      # Text alone cannot tell a missed tap from a shifted layout: bounds and
+      # focused say where the fields were and whether any held focus.
+      edit_texts "$filled_tree" | grep -o 'text="[^"]*"\|focused="[^"]*"\|bounds="[^"]*"' >&2 || true
       exit 1
     fi
     adb exec-out screencap -p < /dev/null > "$OUT_DIR/${id}-filled-${LOCALE}-${SCHEME}.png"
