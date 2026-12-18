@@ -25,6 +25,7 @@ export type { WorkoutCopy };
 export interface WorkoutViewProps {
   copy: WorkoutCopy & {
     setFieldLabel: (exercise: string, set: number, field: string) => string;
+    defaultTitle: (date: string) => string;
   };
   detail: WorkoutDetail | null;
   loading: boolean;
@@ -130,7 +131,7 @@ export function WorkoutView(props: WorkoutViewProps) {
   const rest = restRemainingSeconds(detail.workout, props.now);
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{workoutTitle(detail.workout)}</Text>
+      <Text style={styles.title}>{workoutTitle(detail.workout, copy.defaultTitle)}</Text>
       <Text>
         {formatDuration(elapsedSeconds(detail.workout, props.now))}
         {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}

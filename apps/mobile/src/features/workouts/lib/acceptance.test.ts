@@ -159,6 +159,7 @@ describe('Slice 5 acceptance scenario (spec §10)', () => {
       const entries = historyEntries(
         await repo.listHistory(null),
         new Date('2026-12-13T09:00:00.000Z'),
+        (date) => `Workout ${date}`,
       );
       expect(entries).toHaveLength(1);
       expect(entries[0].title).toBe('Push day');

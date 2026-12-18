@@ -88,10 +88,11 @@ export function summarizeWorkout(
 /** Display title: the user's title, or one derived from the start date. */
 export function workoutTitle(
   workout: Pick<Workout, 'title' | 'startedAt'>,
+  defaultTitle: (date: string) => string,
 ): string {
   if (workout.title) return workout.title;
   const started = new Date(workout.startedAt);
-  return `Workout ${started.toISOString().slice(0, 10)}`;
+  return defaultTitle(started.toISOString().slice(0, 10));
 }
 
 export interface HistoryEntry {
@@ -107,6 +108,7 @@ export interface HistoryEntry {
 export function historyEntries(
   details: readonly WorkoutDetail[],
   now: Date,
+  defaultTitle: (date: string) => string,
 ): HistoryEntry[] {
   return details
     .filter(
@@ -117,7 +119,7 @@ export function historyEntries(
     .sort((a, b) => b.workout.startedAt.localeCompare(a.workout.startedAt))
     .map((detail) => ({
       detail,
-      title: workoutTitle(detail.workout),
+      title: workoutTitle(detail.workout, defaultTitle),
       summary: summarizeWorkout(detail, now),
     }));
 }

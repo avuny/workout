@@ -33,15 +33,21 @@ describe('screen copy from the catalogue (#131)', () => {
       ['ar', workoutsAr],
     ] as const) {
       const copy = workoutCopy(createTranslator(locale));
-      const { setFieldLabel, ...workout } = copy.workout;
+      const { setFieldLabel, defaultTitle, ...workout } = copy.workout;
       expect(workout).toEqual(shipped.workout);
       // The set-field accessibility label is catalogue-only (#131);
       // no Arabic copy supplied yet, so ar renders the English form.
       expect(setFieldLabel('Barbell Squat', 1, 'Weight (kg)')).toBe(
         'Barbell Squat set 1 Weight (kg)',
       );
+      // The generated default title is catalogue-only (#131); no
+      // Arabic copy supplied yet, so ar renders the English form and
+      // the key is named in the fallback test below.
+      expect(defaultTitle('2026-12-18')).toBe('Workout 2026-12-18');
       expect(copy.picker).toEqual(shipped.picker);
-      expect(copy.bar).toEqual(shipped.bar);
+      const { defaultTitle: barDefaultTitle, ...bar } = copy.bar;
+      expect(bar).toEqual(shipped.bar);
+      expect(barDefaultTitle('2026-12-18')).toBe('Workout 2026-12-18');
       const { exerciseLimit, ...errors } = copy.errors;
       const { exerciseLimit: shippedLimit, ...shippedErrors } = shipped.errors;
       expect(errors).toEqual(shippedErrors);
@@ -56,7 +62,12 @@ describe('screen copy from the catalogue (#131)', () => {
     ] as const) {
       const copy = historyCopy(createTranslator(locale));
       const { setFieldLabel, ...detail } = copy.detail;
-      expect({ ...copy, detail }).toEqual(shipped);
+      const { weightKg, weightLb, ...list } = copy.list;
+      expect({ ...copy, list, detail }).toEqual(shipped);
+      // Volume unit labels are the shipped detail labels, so the
+      // history list stops printing raw 'kg'/'lb' in Arabic (#131).
+      expect(weightKg).toBe(shipped.detail.weightKg);
+      expect(weightLb).toBe(shipped.detail.weightLb);
       expect(setFieldLabel('Barbell Squat', 2, 'Reps')).toBe(
         'Barbell Squat set 2 Reps',
       );
@@ -116,7 +127,8 @@ describe('screen copy from the catalogue (#131)', () => {
         // yet, and likewise has no Arabic entry.
         if (
           key === 'templates.editor.exerciseFallback' ||
-          key === 'workout.targetMinutes'
+          key === 'workout.targetMinutes' ||
+          key === 'workout.defaultTitle'
         ) {
           expect(fallingBack, key).toContain(key);
         } else {
