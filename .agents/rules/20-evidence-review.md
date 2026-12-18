@@ -1,5 +1,13 @@
 # Evidence and review
 
+## Verification is four parts
+- Verify in this order: the diff at the exact head, the checks green at that
+  head, the merge into current `dev` built locally, and the code read against
+  each acceptance criterion. A green gate is one part of four, never the
+  verification. Failure this prevents: #154 was 16/16 green, approved and
+  `mergeable_state: clean`, and did not compile - #156 had deleted `tabTitles`
+  underneath it and nobody built the merge.
+
 ## Evidence standard
 - No criterion passes on a code read alone. Evidence is a run, a capture or a
   quoted response, on the exact head being merged.
@@ -9,6 +17,11 @@
   moved, rerun and re-evidence.
 - Screenshots only for UI changes, from the approved commit, inspected
   image-by-image. A green capture job with captures skipped is not evidence.
+- Never report a test, a run or a capture you did not execute or open yourself.
+  If it comes from CI, say so and name the job; if you did not open the frame,
+  do not describe what it shows. Failure this prevents: a verdict given from a
+  run summary was reported as a verification, and a claim about which tests
+  failed was made from line numbers instead of test names.
 - CI change tiers: documentation-only changes skip heavy jobs; everything
   else runs full checks. Executable config or workflow changes are never
   documentation-only.
@@ -60,6 +73,11 @@
   carries its proof.** The close names the merge commit or the PR number, the
   test, capture or quoted response that demonstrates the work on that head, and
   one line saying what now works.
+- **Partial work neither merges nor closes.** If a criterion cannot be
+  evidenced, name it, say why, and leave the decision to the coordinator. One
+  slice of a five-criterion issue does not close it, and is not pressed as if it
+  had. Failure this prevents: #169 delivered part of #131 and would have closed
+  a five-criterion issue on one slice.
 - "Done" on its own is not a close. Neither is closing ahead of the merge: the
   issue stays open until the head that delivers it is on the branch, because a
   green PR that nobody has merged has delivered nothing.
