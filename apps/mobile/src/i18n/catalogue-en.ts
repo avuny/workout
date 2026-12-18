@@ -3,9 +3,12 @@ import type { MessageEntry } from './catalogue';
 /**
  * English catalogue (#131), source of the key space.
  *
- * Onboarding, tab, auth, Profile, workout, exercises, templates and
- * history strings are extracted and wired (#156, then auth, Profile
- * and workout/exercises/templates/history adoption). Log In strings
+ * Onboarding, tab, auth, Profile, workout, exercises, templates,
+ * history and Measure empty-state strings are extracted and wired
+ * (#156, then auth, Profile, workout/exercises/templates/history and
+ * app-shell adoption). The `common.*` shell defaults are extracted
+ * ahead of their first container: the `src/ui` primitives take copy
+ * props and never read the catalogue themselves. Log In strings
  * are the ones named in #131; that screen is Codex's and is not
  * edited here, so its keys wait for its owner. Workout, history and
  * template copy is carried across unchanged from the contracts
@@ -14,6 +17,13 @@ import type { MessageEntry } from './catalogue';
  */
 export const en = {
   'common.loading': 'Loading…',
+  'common.errorTitle': 'Something went wrong',
+  'common.retry': 'Try again',
+  'common.choose': 'Choose',
+  'common.close': 'Close',
+
+  'measure.emptyTitle': 'Nothing measured yet',
+  'measure.emptyBody': 'Body measures land here once the Measure slice is scoped.',
 
   'tabs.profile': 'Profile',
   'tabs.history': 'History',

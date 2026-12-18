@@ -103,6 +103,32 @@ describe('string catalogue (#131)', () => {
     }
   });
 
+  it('carries the Measure empty state and shell defaults, falling back visibly in ar', () => {
+    const t = createTranslator('en');
+    expect(t('measure.emptyTitle')).toBe('Nothing measured yet');
+    expect(t('measure.emptyBody')).toBe(
+      'Body measures land here once the Measure slice is scoped.',
+    );
+    expect(t('common.errorTitle')).toBe('Something went wrong');
+    expect(t('common.retry')).toBe('Try again');
+    expect(t('common.choose')).toBe('Choose');
+    expect(t('common.close')).toBe('Close');
+    // No Arabic copy has been supplied for these keys, so each one is
+    // named in the visible fallback rather than silently English.
+    const fallingBack = fallbackKeys('ar');
+    for (const key of [
+      'measure.emptyTitle',
+      'measure.emptyBody',
+      'common.errorTitle',
+      'common.retry',
+      'common.choose',
+      'common.close',
+    ] as const) {
+      expect(fallingBack, key).toContain(key);
+      expect(translate('ar', key)).toBe(t(key));
+    }
+  });
+
   it('carries the shipped Arabic Profile copy, with only the onboarding label falling back', () => {
     expect(translate('ar', 'profile.signOut')).toBe('تسجيل الخروج');
     expect(translate('ar', 'profile.providers.title')).toBe(

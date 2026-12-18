@@ -8,8 +8,12 @@ import { useTheme } from './theme';
  * is a full-height, centred block so a screen has no excuse to render
  * a bare spinner or a blank page, and each carries an accessible label
  * for the state rather than only a visual.
+ *
+ * Copy is required, never defaulted (#131): the primitive layer stays
+ * decoupled from i18n, so a container passes already-translated strings
+ * (the extracted defaults live in the catalogue as `common.*`).
  */
-export function LoadingScreen({ message = 'Loading' }: { message?: string }) {
+export function LoadingScreen({ message }: { message: string }) {
   const theme = useTheme();
   return (
     <View
@@ -71,14 +75,14 @@ export function EmptyStateView({
 }
 
 export function ErrorStateView({
-  title = 'Something went wrong',
+  title,
   body,
-  retryLabel = 'Try again',
+  retryLabel,
   onRetry,
 }: {
-  title?: string;
+  title: string;
   body?: string | null;
-  retryLabel?: string;
+  retryLabel: string;
   onRetry: () => void;
 }) {
   const theme = useTheme();
