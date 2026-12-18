@@ -36,10 +36,11 @@ function PluralCopy({ locale }: { locale: Locale }) {
  * `Intl.PluralRules` deleted — the device condition. A module-level
  * assertion would pass on Node and prove nothing.
  *
- * On `dev` the Arabic catalogue has no plural entry yet, so the `ar` case
- * renders the English fallback entry; the plural-category code still runs
- * on that path and threw pre-fix. The `ar` CLDR branches get an Arabic
- * entry to exercise when the adoption slices land their copy.
+ * On `dev` the Arabic catalogue had no plural entry yet, so the `ar` case
+ * rendered the English fallback entry. The #131 adoption slice lands the
+ * Arabic `other` entries for these keys, so the `ar` case now renders
+ * Arabic copy through the same category code (every category falls back
+ * to the shipped `other` entry until fuller Arabic copy is supplied).
  */
 describe('plural render without Intl.PluralRules (#185)', () => {
   it.each(['en', 'ar'] as const)(
@@ -53,12 +54,20 @@ describe('plural render without Intl.PluralRules (#185)', () => {
       } finally {
         intl.PluralRules = saved;
       }
-      expect(screen.getByText('0 exercises · 0 sets')).toBeTruthy();
-      expect(screen.getByText('1 exercise · 1 set')).toBeTruthy();
-      expect(screen.getByText('2 exercises · 2 sets')).toBeTruthy();
-      expect(screen.getByText('3 exercises · 3 sets')).toBeTruthy();
-      expect(screen.getByText('11 exercises · 11 sets')).toBeTruthy();
-      expect(screen.getByText('100 exercises · 100 sets')).toBeTruthy();
+      const expected =
+        locale === 'ar'
+          ? counts.map((count) => `${count} تمرين · ${count} مجموعة`)
+          : [
+              '0 exercises · 0 sets',
+              '1 exercise · 1 set',
+              '2 exercises · 2 sets',
+              '3 exercises · 3 sets',
+              '11 exercises · 11 sets',
+              '100 exercises · 100 sets',
+            ];
+      for (const line of expected) {
+        expect(screen.getByText(line)).toBeTruthy();
+      }
     },
   );
 });

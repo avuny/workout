@@ -262,7 +262,7 @@ describe('the capture script captures every screen it lists', () => {
  */
 function stubSignedInAdb(
   dir: string,
-  options: { unknownAfterHome?: boolean } = {},
+  options: { unknownAfterHome?: boolean; guestTapLeavesApp?: boolean } = {},
 ) {
   const path = join(dir, 'adb');
   const tapped = join(dir, 'guest.tapped');
@@ -276,10 +276,14 @@ function stubSignedInAdb(
   // What a crash or a failed bundle looks like: in front, and none of the three
   // states the probe knows how to classify.
   const unknownTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" resource-id="error-boundary" text="Something went wrong" class="android.widget.TextView" bounds="[40,600][900,680]" /></node></hierarchy>`;
+  // What #181's four tall legs actually saw one step after the guest tap:
+  // the launcher's app drawer, because the app had left the foreground.
+  const launcherTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" resource-id="com.android.launcher3:id/apps_view" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="1" text="Workout" class="android.widget.TextView" bounds="[40,600][400,680]" /></node></hierarchy>`;
   for (const [name, xml] of [
     ['signin.xml', signInTree],
     ['tabs.xml', tabsTree],
     ['unknown.xml', unknownTree],
+    ['launcher.xml', launcherTree],
   ] as const) {
     writeFileSync(join(dir, name), xml);
   }
@@ -297,8 +301,11 @@ case "$*" in
   *uiautomator*) echo "UI hierchary dumped to: /sdcard/window.xml" ;;
   *"cat /sdcard/window.xml"*)
     if [ -f '${home}' ] && [ '${options.unknownAfterHome ? 'yes' : 'no'}' = yes ]; then cat '${dir}/unknown.xml'
+    elif [ -f '${tapped}' ] && [ '${options.guestTapLeavesApp ? 'yes' : 'no'}' = yes ]; then cat '${dir}/launcher.xml'
     elif [ -f '${tapped}' ]; then cat '${dir}/tabs.xml'
     else cat '${dir}/signin.xml'; fi ;;
+  *logcat*) echo "FATAL EXCEPTION: main" ; echo "Process: com.avuny.workout, PID: 4242" ;;
+  *dumpsys*) echo "mCurrentFocus=Window{0 u0 com.android.launcher3/com.android.launcher3.Launcher}" ; echo "com.avuny.workout" ;;
   *"am start"*) echo "Status: ok" ;;
   # The frames carry the tap count, so the segment tap has to produce a frame
   # that differs from the one before it, the way a real device does.
@@ -313,7 +320,7 @@ esac
 function runSignedIn(
   locale: string,
   scheme: string,
-  options: { unknownAfterHome?: boolean } = {},
+  options: { unknownAfterHome?: boolean; guestTapLeavesApp?: boolean } = {},
 ) {
   const { bin, out } = workspace();
   stubSignedInAdb(bin, options);
@@ -342,6 +349,21 @@ describe('the signed-in capture script', () => {
     // step. This is the assertion that makes the harness able to fail.
     const { exec } = runSignedIn('en', 'light', { unknownAfterHome: true });
     expect(exec).toThrow(/unrecognised screen/);
+  });
+
+  it('writes the logcat diagnostics when the guest tap leaves the app', () => {
+    // #181: the tree after the tap was the launcher, which proves the app
+    // left the foreground and nothing about why. The leg must still fail,
+    // and the crash buffer and focused window must be on disk beside the
+    // failure frame, or the next person is back to reading code.
+    const { exec, out } = runSignedIn('en', 'light', {
+      guestTapLeavesApp: true,
+    });
+    expect(exec).toThrow(/signed-in proof FAILED/);
+    const diagnostics = readFileSync(join(out, 'logcat-en-light.txt'), 'utf8');
+    expect(diagnostics).toContain('FATAL EXCEPTION');
+    expect(diagnostics).toContain('mCurrentFocus');
+    expect(diagnostics).toContain('com.avuny.workout');
   });
 
   it('passes when every guest step lands back on the tabs', () => {

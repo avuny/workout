@@ -13,5 +13,16 @@ export { getLocalLocaleStore } from './local-locale-store';
 export { LocaleProvider } from './locale-provider';
 export { useLocale, type LocaleContextValue } from './locale-context';
 export { useTranslation } from './use-translation';
-export { createTranslator, fallbackKeys, translate, type Translator } from './translate';
+export {
+  createTranslator,
+  fallbackKeys,
+  translate,
+  type Translator,
+} from './translate';
 export type { MessageKey } from './catalogue-en';
+export {
+  exercisesCopy,
+  historyCopy,
+  templatesCopy,
+  workoutCopy,
+} from './screen-copy';

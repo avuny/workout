@@ -12,7 +12,8 @@ import { getLocalWorkoutTemplateRepository } from '../lib/local-repository';
 import { resolveWorkoutTemplateOwner } from '../lib/owner';
 import type { WorkoutTemplateRepository } from '../lib/repository';
 import { startWorkoutFromTemplate, type StartWorkoutPort } from '../lib/start';
-import { workoutTemplatesAr, workoutTemplatesEn } from '@avuny/workout-contracts';
+import { templatesCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 
 export interface WorkoutTemplatesScreenProps {
   repository?: WorkoutTemplateRepository;
@@ -52,8 +53,7 @@ export interface WorkoutTemplatesScreenProps {
 export default function WorkoutTemplatesScreen(
   props: WorkoutTemplatesScreenProps,
 ) {
-  const copy = (props.locale === 'ar' ? workoutTemplatesAr : workoutTemplatesEn)
-    .list;
+  const copy = templatesCopy(createTranslator(props.locale ?? 'en')).list;
   const [templates, setTemplates] = useState<WorkoutTemplateSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

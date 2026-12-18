@@ -5,8 +5,6 @@ import {
   parseWeightInput,
   useOwnerUserId,
   workoutErrorMessage,
-  workoutsAr,
-  workoutsEn,
   type SetField,
   type WeightUnit,
   type WorkoutDetail,
@@ -15,8 +13,8 @@ import {
 import { HistoryDetailView } from '../components/history-detail-view';
 import { HistoryListView } from '../components/history-list-view';
 import { historyEntries, type HistoryEntry } from '../lib/history';
-import { historyAr } from '@avuny/workout-contracts';
-import { historyEn } from '@avuny/workout-contracts';
+import { historyCopy, workoutCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 
 /**
  * History tab container: owns local data and error state, renders
@@ -34,8 +32,11 @@ export default function HistoryScreen({
   ownerUserId?: string | null;
   locale?: 'en' | 'ar';
 }) {
-  const copy = locale === 'ar' ? historyAr : historyEn;
-  const workoutErrors = (locale === 'ar' ? workoutsAr : workoutsEn).errors;
+  // Copy resolves through the string catalogue (#131); the Arabic
+  // entries are the shipped contracts strings carried across unchanged.
+  const t = createTranslator(locale ?? 'en');
+  const copy = historyCopy(t);
+  const workoutErrors = workoutCopy(t).errors;
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [details, setDetails] = useState<WorkoutDetail[]>([]);
   const [loading, setLoading] = useState(true);

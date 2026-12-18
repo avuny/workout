@@ -4,7 +4,8 @@ import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { WorkoutRepository } from '../lib/repository';
 import type { Workout } from '../types';
-import { workoutsAr, workoutsEn } from '@avuny/workout-contracts';
+import { workoutCopy } from '../../../i18n/screen-copy';
+import { createTranslator } from '../../../i18n/translate';
 
 /**
  * Minimized bar container mounted by the tabs layout: reads the
@@ -25,7 +26,7 @@ export function MinimizedWorkoutBarContainer({
   locale?: 'en' | 'ar';
   onPress: () => void;
 }) {
-  const copy = (locale === 'ar' ? workoutsAr : workoutsEn).bar;
+  const copy = workoutCopy(createTranslator(locale ?? 'en')).bar;
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [now, setNow] = useState(() => new Date());
