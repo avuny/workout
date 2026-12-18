@@ -140,6 +140,9 @@ vi.mock('../lib/guest', () => ({
   startGuestSession: h.startGuest,
 }));
 vi.mock('../api/sign-in', () => ({ signInWithEmail: h.signIn }));
+vi.mock('../api/register', () => ({ registerWithEmail: vi.fn() }));
+vi.mock('../api/claim', () => ({ claimPendingGuestData: vi.fn(async () => undefined) }));
+vi.mock('../lib/guest-rows', () => ({ loadGuestOwnedRows: vi.fn(), ownClaimedRows: vi.fn() }));
 const savedAccounts = vi.hoisted(() => ({
   list: vi.fn(async () => [] as { userId: string; email: string }[]),
   forget: vi.fn(async () => undefined),
@@ -218,10 +221,12 @@ describe('sign-in screen (#105)', () => {
     expect(screen.queryByLabelText(/^Use /)).toBeNull();
   });
 
-  it('pushes /sign-up from the Sign Up segment', () => {
+  it('swaps to Sign Up in place from the segment, without pushing a route (#211)', () => {
     render(<SignInScreen />);
     fireEvent.click(screen.getByText('Sign Up'));
-    expect(h.push).toHaveBeenCalledWith('/sign-up');
+    expect(screen.getByLabelText('Email address')).toBeDefined();
+    expect(h.push).not.toHaveBeenCalled();
+    expect(h.replace).not.toHaveBeenCalled();
   });
 
   it('starts a guest session from Continue Without an Account', async () => {
