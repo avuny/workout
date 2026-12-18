@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
+import { contentDirection } from '../../../i18n/content-direction';
 import { setFieldsForExerciseType, type SetField } from '../lib/set-inputs';
 import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
 import { displayWeight, formatDuration } from '../lib/units';
@@ -160,7 +161,14 @@ export function WorkoutView(props: WorkoutViewProps) {
       {detail.exercises.map((entry, exerciseIndex) => (
         <View key={entry.workoutExercise.id} style={styles.exercise}>
           <View style={styles.header}>
-            <Text style={styles.exerciseTitle}>{entry.exercise.name}</Text>
+            <Text
+              style={[
+                styles.exerciseTitle,
+                { writingDirection: contentDirection(entry.exercise.name) },
+              ]}
+            >
+              {entry.exercise.name}
+            </Text>
             <View style={styles.row}>
               <Pressable
                 accessibilityRole="button"
@@ -298,7 +306,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 16 },
   selected: { fontWeight: '700', textDecorationLine: 'underline' },
   exercise: { gap: 8, paddingVertical: 8 },
-  exerciseTitle: { fontSize: 18, fontWeight: '600' },
+  // flexShrink so a long name wraps inside the header row instead of
+  // pushing the controls off the edge; direction comes from the name
+  // itself (#179).
+  exerciseTitle: { flexShrink: 1, fontSize: 18, fontWeight: '600' },
   setRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   field: { gap: 2, minWidth: 72 },
   confirm: { gap: 8 },

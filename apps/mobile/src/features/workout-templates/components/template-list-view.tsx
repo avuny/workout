@@ -1,6 +1,15 @@
 import { Pressable, Text, View } from 'react-native';
+import { contentDirection } from '../../../i18n/content-direction';
 import type { WorkoutTemplateSummary } from '../lib/template';
 import type { WorkoutTemplateListCopy } from '@avuny/workout-contracts';
+
+/**
+ * Inset for the Quick start block. The Workout tab's own container pads by
+ * 16 (`workout-view.tsx`), and these rows sit under it: without the same
+ * inset the rows start at the screen edge and a long exercise list runs off
+ * the leading edge in Arabic (#179).
+ */
+const INSET = 16;
 
 export type { WorkoutTemplateListCopy };
 
@@ -26,15 +35,25 @@ function TemplateRow(props: {
   onEdit: (templateId: string) => void;
 }) {
   const { copy, template } = props;
+  // The row's content is data, not chrome: its direction comes from the
+  // text itself, so English names lay out LTR inside an Arabic screen and
+  // Arabic names lay out RTL inside an English one (#179).
+  const names = template.exerciseNames.join(', ');
   return (
-    <View>
-      <Text>{template.title}</Text>
+    <View style={{ gap: 4 }}>
+      <Text style={{ writingDirection: contentDirection(template.title) }}>
+        {template.title}
+      </Text>
       <Text>
         {copy.exerciseCount(template.exerciseCount)} ·{' '}
         {copy.setCount(template.setCount)}
       </Text>
-      {template.exerciseNames.length > 0 ? (
-        <Text>{template.exerciseNames.join(', ')}</Text>
+      {names.length > 0 ? (
+        <Text
+          style={{ flexShrink: 1, writingDirection: contentDirection(names) }}
+        >
+          {names}
+        </Text>
       ) : null}
       <Pressable
         accessibilityRole="button"
@@ -68,7 +87,7 @@ export default function WorkoutTemplateListView(
   const { copy } = props;
   const ready = !props.loading && !props.error;
   return (
-    <View>
+    <View style={{ gap: 4, paddingHorizontal: INSET }}>
       <Text>{copy.quickStart}</Text>
       {props.loading ? <Text>{copy.loading}</Text> : null}
       {props.error ? (
