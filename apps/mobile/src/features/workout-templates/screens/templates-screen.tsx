@@ -87,7 +87,9 @@ export default function WorkoutTemplatesScreen(
       .then(({ rows, names }) => {
         if (cancelled) return;
         setTemplates(
-          rows.map((template) => summarizeWorkoutTemplate(template, names)),
+          rows.map((template) =>
+            summarizeWorkoutTemplate(template, names, copy.exerciseFallback),
+          ),
         );
         setLoading(false);
       })
@@ -104,6 +106,7 @@ export default function WorkoutTemplatesScreen(
     props.exerciseNamesById,
     props.ownerUserId,
     copy.loadError,
+    copy.exerciseFallback,
   ]);
 
   // Slice 7 (#15): default path gates Create on the cached

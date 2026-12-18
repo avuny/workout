@@ -150,10 +150,10 @@ export function historyCopy(t: Translator): HistoryScreenCopy {
 }
 
 export interface TemplatesScreenCopy {
-  list: WorkoutTemplateListCopy;
+  list: WorkoutTemplateListCopy & { exerciseFallback: string };
   editor: WorkoutTemplateEditorCopy & { exerciseFallback: string };
   updatePrompt: WorkoutTemplateUpdatePromptCopy;
-  saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy;
+  saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy & { defaultTitle: string };
 }
 
 export function templatesCopy(t: Translator): TemplatesScreenCopy {
@@ -172,6 +172,7 @@ export function templatesCopy(t: Translator): TemplatesScreenCopy {
       limitReached: t('templates.list.limitReached'),
       loadError: t('templates.list.loadError'),
       startError: t('templates.list.startError'),
+      exerciseFallback: t('templates.editor.exerciseFallback'),
       exerciseCount: (count) => t('templates.exerciseCount', { count }),
       setCount: (count) => t('templates.setCount', { count }),
     },
@@ -226,6 +227,7 @@ export function templatesCopy(t: Translator): TemplatesScreenCopy {
       keep: t('templates.updatePrompt.keep'),
     },
     saveAsTemplate: {
+      defaultTitle: t('templates.defaultTitle'),
       title: t('templates.saveAsTemplate.title'),
       body: t('templates.saveAsTemplate.body'),
       save: t('templates.saveAsTemplate.save'),

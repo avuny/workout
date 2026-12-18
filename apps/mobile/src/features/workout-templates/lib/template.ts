@@ -510,7 +510,9 @@ function workoutToDraft(
 export function workoutToWorkoutTemplate(
   workout: WorkoutShape,
   context: WorkoutTemplateWriteContext,
-  title?: string,
+  title: string | undefined,
+  /** Catalogue-resolved generated title (#131); never hardcoded here. */
+  defaultTitle: string,
 ): WorkoutTemplate {
   if (workout.status !== 'finished') {
     throw new Error('Only a finished workout can be saved as a template.');
@@ -528,7 +530,7 @@ export function workoutToWorkoutTemplate(
   }
   const draft = workoutToDraft(
     workout,
-    title?.trim() || workout.title || 'Workout template',
+    title?.trim() || workout.title || defaultTitle,
   );
   return draftToWorkoutTemplate(draft, context);
 }
@@ -668,6 +670,8 @@ export interface WorkoutTemplateSummary {
 export function summarizeWorkoutTemplate(
   template: WorkoutTemplate,
   exerciseNamesById: Readonly<Record<string, string>>,
+  /** Catalogue-resolved fallback for a missing name (#131). */
+  exerciseFallback: string,
 ): WorkoutTemplateSummary {
   const exercises = liveExercises(template.exercises).sort(byPosition);
   return {
@@ -680,7 +684,7 @@ export function summarizeWorkoutTemplate(
       0,
     ),
     exerciseNames: exercises.map(
-      (exercise) => exerciseNamesById[exercise.exerciseId] ?? 'Exercise',
+      (exercise) => exerciseNamesById[exercise.exerciseId] ?? exerciseFallback,
     ),
   };
 }
