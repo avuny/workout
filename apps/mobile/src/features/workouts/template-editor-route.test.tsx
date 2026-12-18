@@ -7,6 +7,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 afterEach(cleanup);
 
 /**
+ * This test lives under src/, not beside the route in app/: every file in
+ * the expo-router routes directory is a route, so a test there is bundled
+ * by Metro and its vitest/vite imports kill the Android bundle
+ * (SyntaxError: vite/dist/node/module-runner.js import.meta.resolve).
+ *
  * #220 residual: PR #218 styled the editor view, but the route outside the
  * tabs group still rendered a plain ScrollView — platform light background
  * in the dark scheme and content under the status bar. The route must paint
@@ -67,26 +72,26 @@ vi.mock('react-native', () => {
     useColorScheme: () => 'dark',
   };
 });
-vi.mock('../src/features/auth', () => ({
+vi.mock('../auth', () => ({
   loadLocalSession: async () => null,
 }));
-vi.mock('../src/features/workout-templates', () => ({
+vi.mock('../workout-templates', () => ({
   getLocalWorkoutTemplateRepository: async () => ({
     get: async () => null,
   }),
   resolveWorkoutTemplateOwner: async () => 'owner',
   WorkoutTemplateEditorScreen: () => <div data-testid="editor-screen" />,
 }));
-vi.mock('../src/features/workouts', () => ({
+vi.mock('../workouts', () => ({
   getLocalWorkoutRepository: async () => ({
     listPickerExercises: async () => [],
   }),
 }));
-vi.mock('../src/i18n', () => ({ useLocale: () => ({ locale: 'en' }) }));
+vi.mock('../../i18n', () => ({ useLocale: () => ({ locale: 'en' }) }));
 
-const { default: Screen } = await import('./template-editor');
-const { ThemeProvider } = await import('../src/ui/theme');
-const { darkTheme } = await import('../src/ui/tokens');
+const { default: Screen } = await import('../../../app/template-editor');
+const { ThemeProvider } = await import('../../ui/theme');
+const { darkTheme } = await import('../../ui/tokens');
 
 function renderRoute() {
   return render(
