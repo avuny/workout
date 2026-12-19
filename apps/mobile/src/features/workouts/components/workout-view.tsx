@@ -175,6 +175,7 @@ export function WorkoutView(props: WorkoutViewProps) {
               style={{
                 ...typeStyle('statValue'),
                 color: theme.color.foreground,
+                fontVariant: ['tabular-nums'],
               }}
               testID="workout-strip-duration"
             >
@@ -410,7 +411,11 @@ function SessionElapsed({
   const rest = restRemainingSeconds(workout, now);
   return (
     <>
-      <Text>
+      {/* Tabular figures: proportional digits change the string's width as the
+          seconds roll, and a text node whose width changes re-measures its
+          parent - the ScrollView then reports a layout change every second.
+          Equal-width digits keep the line still. */}
+      <Text style={{ fontVariant: ['tabular-nums'] }}>
         {formatDuration(elapsedSeconds(workout, now))}
         {rest > 0 ? ` \u00b7 ${copy.rest} ${formatDuration(rest)}` : ''}
       </Text>
