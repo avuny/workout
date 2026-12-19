@@ -1,4 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Card } from '../../../ui/card';
+import { OutlineButton, PrimaryButton } from '../../../ui/kit';
+import { Text } from '../../../ui/text';
 import type { SaveWorkoutAsTemplateErrorCode } from '../lib/save-as-template';
 import type { WorkoutTemplateSaveAsTemplateCopy } from '@avuny/workout-contracts';
 
@@ -16,22 +19,43 @@ export interface WorkoutTemplateSaveAsTemplateViewProps {
  * and callbacks arrive as props. The container persists through
  * `saveWorkoutAsTemplate` and surfaces its coded refusal through
  * `copy.errors`; nothing here waits on the network.
+ *
+ * The prompt is a card in the Workout tab's own visual language
+ * (#257): the same bounded surface as a template row, the save
+ * action primary and the dismiss action secondary, side by side so
+ * the row mirrors in Arabic. The horizontal inset matches the
+ * Quick start block below it (`template-list-view.tsx`), since the
+ * tab route mounts this prompt with no padding of its own.
  */
 export default function WorkoutTemplateSaveAsTemplateView(
   props: WorkoutTemplateSaveAsTemplateViewProps,
 ) {
   const { copy } = props;
   return (
-    <View>
-      <Text>{copy.title}</Text>
-      <Text>{copy.body}</Text>
-      {props.error ? <Text>{copy.errors[props.error]}</Text> : null}
-      <Pressable accessibilityRole="button" onPress={props.onDismiss}>
-        <Text>{copy.dismiss}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={props.onSave}>
-        <Text>{copy.save}</Text>
-      </Pressable>
+    <View className="px-4 pb-4">
+      <Card>
+        <Text accessibilityRole="header" variant="title">
+          {copy.title}
+        </Text>
+        <Text tone="muted">{copy.body}</Text>
+        {props.error ? (
+          <Text accessibilityRole="alert" tone="danger">
+            {copy.errors[props.error]}
+          </Text>
+        ) : null}
+        <View className="flex-row gap-3 pt-2">
+          <View className="flex-1">
+            <OutlineButton
+              height={48}
+              title={copy.dismiss}
+              onPress={props.onDismiss}
+            />
+          </View>
+          <View className="flex-1">
+            <PrimaryButton title={copy.save} onPress={props.onSave} />
+          </View>
+        </View>
+      </Card>
     </View>
   );
 }
