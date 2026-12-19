@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-18                                   |
+| Last updated  | 2026-12-19                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Restyle stage 1 (tokens + Inter) in review    |
@@ -91,6 +91,17 @@ text-[17px]), and the `authStyles` import dropped from that file only.
 `auth-styles.ts` stays until verify-email migrates in its own PR, which
 retires it. Evidence for this unit is the exact-head CI + en/ar ×
 light/dark captures named in its PR, not this note.
+
+Update (inline-style ratchet, #251, agent-020): `apps/mobile/src/ui/
+inline-style-ratchet.test.ts` counts components carrying an inline style
+object (`style={{ ... }}` in a `.tsx` under `src/` or `app/`, the audit
+definition) against an allowlist pinned at 40, counted at dev
+`11bb2c4348e76293d5dbcf84f17d734339e493d5`. The list only shrinks: fixing a
+file means deleting its line and lowering the count in the same commit, and
+a stale line fails the test so the ratchet cannot quietly stop ratcheting.
+Evidence for this unit is the exact-head CI plus the inversion proof (a new
+file with an inline style object goes red, then is removed) named in its PR,
+not this note.
 
 ## The rule this module sets
 
