@@ -73,6 +73,31 @@ dump() {
   esac
   adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true
 }
+# A dump is only evidence if something in it changed. An active session runs a
+# live timer, so two dumps a second apart must show a different elapsed value:
+# if they show the same one, the second read was the first dump's file and not
+# the screen. That is the difference between "the control is not on the screen"
+# and "the harness is looking at a screen that is no longer there", and the dump
+# itself settles it without trusting uiautomator's error output.
+# Every active-session capture from here on has a running timer, so this check
+# belongs to the harness rather than to one path.
+dump_advances() {
+  first="$(dump)"
+  sleep 2
+  second="$(dump)"
+  a="$(printf '%s' "$first" | grep -o 'text="[0-9][0-9]*:[0-9][0-9]"' | head -1)"
+  b="$(printf '%s' "$second" | grep -o 'text="[0-9][0-9]*:[0-9][0-9]"' | head -1)"
+  if [ -z "$a" ] && [ -z "$b" ]; then
+    echo "capture-create-flows: no elapsed timer in either dump, so freshness is unproven ($1)" >&2
+    return 2
+  fi
+  if [ "$a" = "$b" ]; then
+    echo "capture-create-flows: the elapsed timer read $a in both dumps, two seconds apart: the dump is stale, not the screen ($1)" >&2
+    return 1
+  fi
+  echo "the dump is live: the session timer moved $a -> $b ($1)"
+  return 0
+}
 # Select by testID, not by label. A label is copy: it changes with the locale,
 # and #231 translating the chips broke every Arabic leg of this harness the day
 # it landed (#235). A testID is structure, so it reads the same in both
@@ -112,6 +137,7 @@ tap_id() {
   # Every distinct id, not the first twenty: the twenty this printed last time
   # stopped exactly one node short of the strip that would have said whether the
   # tree was the session screen or a stale one from before it.
+  dump_advances "$name" || true
   echo "capture-create-flows: the tree has $(printf '%s' "${tree:-}" | grep -c '<node' || true) nodes" >&2
   printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
   return 1
