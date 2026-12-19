@@ -57,6 +57,23 @@
   thing as the thing a person sees.
 - State what you measured, in numbers, next to what you concluded. A spread of
   19.2 luminance where 243 was needed is a fact; "looks fine" is not.
+- **Open it the way a person opens it: say what you see, top to bottom, before
+  you check it against any list.** When the artifact is a screen, the sentence
+  "the header says X, then the title says X again, then a heading with nothing
+  under it" is the review; the criteria come after it. **If the first thing you
+  notice is not on the list, the list was wrong, not the observation.** A
+  criteria check confirms what the criteria anticipated and cannot find what
+  they did not. Failure this prevents: #218 was approved against a five-point
+  checklist and met every point - scales adopted, grouping working, actions as
+  buttons, four colour roles, Exercises matching Workout - and the owner found
+  three defects in the first two seconds of the same frames: a heading whose
+  children had been styled as its peers so it read as a heading over nothing,
+  the screen title rendered twice, and chip rows clipped mid-word at the
+  viewport edge. None of the three was a design-system failure. All three were
+  what a person sees on opening the screen.
+- **For a screen the checklist is a floor, never a ceiling.** A screen can
+  satisfy every point on it and still open with a heading over nothing and the
+  same word twice.
 
 ## Review
 - Authors never approve their own work.
