@@ -49,7 +49,11 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>{copy.title}</Text>
-        <Pressable accessibilityRole="button" onPress={props.onClose}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={props.onClose}
+          testID="picker-close"
+        >
           <Text>{copy.close}</Text>
         </Pressable>
       </View>
@@ -57,6 +61,7 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
       style={{ color: theme.color.foreground }}
       placeholderTextColor={theme.color.subtleForeground}
         accessibilityLabel={copy.searchPlaceholder}
+        testID="picker-search"
         autoCapitalize="none"
         onChangeText={props.onQueryChange}
         placeholder={copy.searchPlaceholder}

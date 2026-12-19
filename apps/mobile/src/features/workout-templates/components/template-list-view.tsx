@@ -196,7 +196,11 @@ export default function WorkoutTemplateListView(
             />
           ))}
           {props.canCreate ? (
-            <OutlineButton title={copy.create} onPress={props.onCreate} />
+            <OutlineButton
+              title={copy.create}
+              onPress={props.onCreate}
+              testID="templates-create"
+            />
           ) : (
             <Text
               style={{

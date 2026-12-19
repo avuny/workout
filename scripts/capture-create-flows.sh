@@ -32,12 +32,14 @@ mkdir -p "$OUT_DIR"
 
 EXERCISE_NAME="Probe Cable Row"
 WORKOUT_NAME="Probe Full Body"
-# First option in each required row, so the tap lands on a chip that is on
-# screen at the start of the row in both directions: a horizontal ScrollView in
-# RTL starts at the right edge, where a later option would be off screen.
-EXERCISE_EQUIPMENT="None"
-EXERCISE_MUSCLE="Abdominals"
-EXERCISE_TYPE="Weight reps"
+# The values the chips are keyed on: contract enum values, not copy.
+# `chip-equipment-none` is the same resource-id in English and in Arabic. Each
+# one is the first option in its row, so the chip is on screen at the start of
+# the row in both directions - a horizontal ScrollView in RTL starts at the right
+# edge, where a later option would be off screen.
+EXERCISE_EQUIPMENT="none"
+EXERCISE_MUSCLE="abdominals"
+EXERCISE_TYPE="weight-reps"
 
 screen_h() {
   adb shell wm size 2>/dev/null | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1
@@ -49,26 +51,15 @@ dump() {
   adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
   adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true
 }
-# Bounds of the first node whose text is one of the given labels, tried in
-# order. The app's Arabic falls back to the English string for keys with no
-# shipped Arabic, so the same label can serve both locales - but the order is
-# per-locale so a real Arabic label wins when it exists.
-bounds_for_text() {
-  tree="$1"; shift
-  for label in "$@"; do
-    b="$(printf '%s' "$tree" | tr '<' '\n' \
-      | grep -F "text=\"$label\"" | head -1 \
-      | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
-    if [ -n "$b" ]; then printf '%s' "$b"; return 0; fi
-  done
-  return 1
-}
-# The nth EditText in the tree, by order. Labels are translated per direction
-# and the tree order is not, which is why this is an index and not a label.
-bounds_for_edit() {
+# Select by testID, not by label. A label is copy: it changes with the locale,
+# and #231 translating the chips broke every Arabic leg of this harness the day
+# it landed (#235). A testID is structure, so it reads the same in both
+# languages and survives a copy edit. Every control this script drives carries
+# one, keyed on the underlying value rather than the words on the button.
+bounds_for_id() {
   printf '%s' "$1" | tr '<' '\n' \
-    | grep -F 'class="android.widget.EditText"' \
-    | sed -n "$(( $2 + 1 ))p" \
+    | grep -F "resource-id=\"$2\"" \
+    | head -1 \
     | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
 }
 tap_center() {
@@ -82,55 +73,34 @@ visible() {
   [ "$y1" -gt 0 ] && [ "$y2" -lt "$(( SCREEN_H - 60 ))" ]
 }
 swipe_up() { adb shell input swipe 360 1300 360 500 300 < /dev/null > /dev/null 2>&1 || true; sleep 1; }
-tap_text() {
-  name="$1"; shift
+tap_id() {
+  name="$1"; id="$2"
   for _ in $(seq 1 10); do
     tree="$(dump)"
-    if b="$(bounds_for_text "$tree" "$@")"; then
-      if visible "$b"; then tap_center "$b"; return 0; fi
-      swipe_up
-      continue
+    if b="$(bounds_for_id "$tree" "$id")"; then
+      if [ -n "$b" ]; then
+        if visible "$b"; then tap_center "$b"; return 0; fi
+        swipe_up
+        continue
+      fi
     fi
     sleep 2
   done
-  echo "capture-create-flows: no '$name' on screen; labels tried: $*" >&2
-  printf '%s' "${tree:-}" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+  echo "capture-create-flows: no control with testID '$id' on screen ($name)" >&2
+  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | head -20 >&2 || true
   return 1
 }
-# Labels in a list that sits below the fold: scroll until the label is there.
-tap_text_in_list() {
-  name="$1"; shift
+# Controls that sit below the fold: scroll until the testID is there.
+tap_id_in_list() {
+  name="$1"; id="$2"
   for _ in $(seq 1 8); do
     tree="$(dump)"
-    if b="$(bounds_for_text "$tree" "$@")"; then
-      if visible "$b"; then tap_center "$b"; return 0; fi
-    fi
+    b="$(bounds_for_id "$tree" "$id")"
+    if [ -n "$b" ] && visible "$b"; then tap_center "$b"; return 0; fi
     swipe_up
   done
-  echo "capture-create-flows: '$name' never came into view after 8 scrolls; labels tried: $*" >&2
-  printf '%s' "${tree:-}" | grep -o 'text="[^"]*"' | head -40 >&2 || true
-  return 1
-}
-# `adb shell input text` runs through the device shell: an unescaped space ends
-# the argument and the rest of the name is dropped, which silently created
-# "Probe" instead of "Probe Cable Row" on run 50353939232. %s is a space.
-type_into_edit() {
-  escaped="${2// /%s}"
-  for _ in $(seq 1 10); do
-    tree="$(dump)"
-    b="$(bounds_for_edit "$tree" "$1")"
-    if [ -n "$b" ]; then
-      tap_center "$b"; sleep 1
-      adb shell input text "$escaped" < /dev/null > /dev/null
-      sleep 1
-      adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-      sleep 2
-      return 0
-    fi
-    sleep 2
-  done
-  echo "capture-create-flows: no EditText #$1 on screen" >&2
-  printf '%s' "${tree:-}" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+  echo "capture-create-flows: '$id' never came into view after 8 scrolls ($name)" >&2
+  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | head -20 >&2 || true
   return 1
 }
 # The templates section sits below the workout screen on the Workout tab, so
@@ -145,55 +115,38 @@ text_in_view() {
   printf '%s' "$tree" | grep -q "text=\"$1\""
 }
 # A chip press that does not register looks exactly like a chip press that did:
-# the form simply keeps rendering. On run 50366266468 the Equipment press did
-# nothing while Abdominals and Weight reps took theirs, and the form sat with
-# three of four required fields filled and a dead Save - so each chip is checked
-# by its own node, not by a count of selected nodes somewhere in the tree. The
-# count moved on that run (0 -> 1) for a reason that was not the chip.
-#
-# uiautomator nests the label's Text under the Pressable that carries
-# accessibilityState, so a selected chip is a node with selected="true" whose
-# child is the label.
-chip_selected() {
-  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
-    { if (index($0, lab) > 0 && index(prev, "selected=\"true\"") > 0) found = 1; prev = $0 }
-    END { exit(found ? 0 : 1) }'
+# the form simply keeps rendering. Each chip is checked by its own node - the
+# testID is on the Pressable that carries accessibilityState - so a tap that
+# changed nothing is retried instead of carried into the Save.
+chip_selected_by_id() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | grep -q 'selected="true"'
 }
 select_chip() {
-  name="$1"; shift
-  for label in "$@"; do
-    for attempt in 1 2 3; do
-      tap_text "$name ($label, attempt $attempt)" "$label" || continue
-      sleep 2
-      if chip_selected "$label"; then
-        echo "selected $name: $label is selected"
-        return 0
-      fi
-      echo "capture-create-flows: $label did not take the press (attempt $attempt)" >&2
-    done
+  name="$1"; id="$2"
+  for attempt in 1 2 3; do
+    tap_id "$name (attempt $attempt)" "$id" || continue
+    sleep 2
+    if chip_selected_by_id "$id"; then
+      echo "selected $name: $id is selected"
+      return 0
+    fi
+    echo "capture-create-flows: $id did not take the press (attempt $attempt)" >&2
   done
-  echo "capture-create-flows: could not select '$name'; labels tried: $*" >&2
-  dump | grep -o 'text="[^"]*"' | head -40 >&2 || true
+  echo "capture-create-flows: could not select '$name' ($id)" >&2
+  dump | grep -o 'resource-id="[^"]*"' | head -30 >&2 || true
   return 1
 }
-# Type into the EditText identified by its own label, not by index. The picker
-# overlays the editor, and the editor's title field is still EditText #0 in the
-# tree - on run 50403792101 "Barbell" was appended to the workout title for
-# exactly that reason.
-type_into_labelled_edit() {
-  text="$1"; shift
+# Type into the field identified by its testID. Indexing EditTexts was wrong the
+# moment a second screen was in the tree - the editor's title is #0 under the
+# picker - and a placeholder is copy.
+type_into_id() {
+  id="$1"; text="$2"
   escaped="${text// /%s}"
   for _ in $(seq 1 10); do
     tree="$(dump)"
-    b=""
-    for label in "$@"; do
-      b="$(printf '%s' "$tree" | tr '<' '\n' \
-        | grep -F "text=\"$label\"" \
-        | grep -F 'class="android.widget.EditText"' \
-        | head -1 \
-        | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
-      [ -n "$b" ] && break
-    done
+    b="$(bounds_for_id "$tree" "$id")"
     if [ -n "$b" ]; then
       tap_center "$b"; sleep 1
       adb shell input text "$escaped" < /dev/null > /dev/null
@@ -204,18 +157,17 @@ type_into_labelled_edit() {
     fi
     sleep 2
   done
-  echo "capture-create-flows: no EditText labelled '$*' on screen" >&2
+  echo "capture-create-flows: no field with testID '$id' on screen" >&2
   return 1
 }
-# The tap that follows the keyboard closing is consumed by the blur, so a tap
-# on "Add exercise" can land and do nothing. Verify the picker is actually
-# there before typing into it.
+# The tap that follows the keyboard closing is consumed by the blur, so a tap on
+# "Add exercise" can land and do nothing. Verify the picker is there before
+# typing into it.
 open_picker() {
   for attempt in 1 2 3; do
-    tap_text "Add exercise (attempt $attempt)" "Add exercise" "إضافة تمرين" || return 1
+    tap_id "Add exercise (attempt $attempt)" template-add-exercise || return 1
     sleep 2
-    tree="$(dump)"
-    if printf '%s' "$tree" | grep -q 'Search exercises' || printf '%s' "$tree" | grep -q 'Barbell Squat'; then
+    if bounds_for_id "$(dump)" picker-close | grep -q .; then
       echo "the exercise picker is open"
       return 0
     fi
@@ -225,28 +177,30 @@ open_picker() {
   echo "capture-create-flows: the exercise picker never opened" >&2
   return 1
 }
-# Is the created exercise a row in the list? The row's own text carries a
-# locale-dependent suffix ("(Custom)" in English, Arabic in the Arabic
-# catalogue), and the list's search field is left holding the name after a
-# save - so match the name as a prefix on any node that is not an EditText.
-# Locale-blind on purpose: run 50403792101 passed in English and failed in
-# Arabic on the suffix alone.
-exercise_row_present() {
-  dump | tr '<' '\n' \
-    | grep -F "text=\"$EXERCISE_NAME" \
-    | grep -v 'class="android.widget.EditText"' \
-    | grep -q .
+# The one control matched by text, and deliberately: "Barbell Squat" is a seeded
+# exercise name, which the catalogue ruling left in English in both locales. A
+# marker that is data is not a marker that is copy.
+tap_seeded_row() {
+  name="$1"
+  for _ in $(seq 1 8); do
+    tree="$(dump)"
+    b="$(printf '%s' "$tree" | tr '<' '\n' \
+      | grep -F "text=\"$name\"" | head -1 \
+      | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
+    if [ -n "$b" ] && visible "$b"; then tap_center "$b"; return 0; fi
+    swipe_up
+  done
+  echo "capture-create-flows: the seeded row '$name' never came into view" >&2
+  return 1
 }
 # The row tap is the first tap after the keyboard closed on the search field, so
-# it can be eaten by the blur: run 50417311894 photographed the picker still
-# open with "Barbell Squat" plainly on screen, untouched. The picker is the only
-# screen with a Close action, so that is what says it closed.
+# it can be eaten by the blur. The picker is the only screen with a close
+# control, so its testID is what says the picker closed.
 tap_picker_row() {
   for attempt in 1 2 3; do
-    tap_text_in_list "an exercise row (attempt $attempt)" "Barbell Squat" || return 1
+    tap_seeded_row "Barbell Squat" || return 1
     sleep 2
-    tree="$(dump)"
-    if ! printf '%s' "$tree" | grep -qE 'text="(Close|إغلاق)"'; then
+    if ! bounds_for_id "$(dump)" picker-close | grep -q .; then
       echo "the picker closed after the row tap"
       return 0
     fi
@@ -256,14 +210,25 @@ tap_picker_row() {
   echo "capture-create-flows: the picker never closed after a row tap" >&2
   return 1
 }
-# Log-only, so it cannot gate on a guess: does the tree say Save is enabled once
-# every required field is filled? If a filled form still reports no, the defect
-# is in the app and the log says so rather than leaving the next reader to work
-# it out from a screenshot.
-label_enabled() {
-  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
-    { if (index($0, lab) > 0 && index(prev, "enabled=\"true\"") > 0) found = 1; prev = $0 }
-    END { exit(found ? 0 : 1) }'
+# Save being enabled is the button's own state, not the word on it: the kit
+# renders disabled as `enabled="false"` on the Pressable that carries the testID.
+id_enabled() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | grep -q 'enabled="true"'
+}
+id_present() {
+  dump | tr '<' '\n' | grep -qF "resource-id=\"$1\""
+}
+# The created exercise as a row in the list. The row's text is the name the user
+# typed plus a locale-dependent suffix, and the list's search field is left
+# holding the name after a save - so match the name as a prefix on any node that
+# is not an EditText. Data, not copy, which is why this one is still text.
+exercise_row_present() {
+  dump | tr '<' '\n' \
+    | grep -F "text=\"$EXERCISE_NAME" \
+    | grep -v 'class="android.widget.EditText"' \
+    | grep -q .
 }
 shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null > /dev/null 2>&1 || true; sleep "$SETTLE"; }
@@ -276,39 +241,35 @@ fail=0
 
 cold_start "workout://exercises"
 shoot "exercises-before"
-if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص جديد"; then
+if tap_id "New custom exercise" exercises-create; then
   sleep "$SETTLE"
   shoot "create-exercise-form"
-  if type_into_edit 0 "$EXERCISE_NAME"; then
-    if select_chip "equipment" "$EXERCISE_EQUIPMENT" "Barbell" \
-      && select_chip "primary muscle" "$EXERCISE_MUSCLE" \
-      && select_chip "type" "$EXERCISE_TYPE"; then
+  if type_into_id custom-exercise-name "$EXERCISE_NAME"; then
+    if select_chip "equipment" "chip-equipment-$EXERCISE_EQUIPMENT" \
+      && select_chip "primary muscle" "chip-primary-muscle-$EXERCISE_MUSCLE" \
+      && select_chip "type" "chip-type-$EXERCISE_TYPE"; then
       shoot "create-exercise-filled"
-      if label_enabled "Save"; then
-        echo "capture-create-flows: the tree reports Save enabled with all four required fields filled"
+      if id_enabled custom-exercise-save; then
+        echo "the save control is enabled with all four required fields filled"
       else
-        echo "capture-create-flows: the tree reports Save NOT enabled although name, equipment, primary muscle and type are all selected" >&2
+        echo "capture-create-flows: the save control is NOT enabled although name, equipment, primary muscle and type are all selected" >&2
       fi
-      if tap_text "Save" "Save" "حفظ"; then
+      if tap_id "Save" custom-exercise-save; then
         sleep "$SETTLE"
         shoot "create-exercise"
-        tree="$(dump)"
         # Three states look alike in the tree, and each one fooled an earlier
-        # version of this check:
-        #   the form holds the typed name in its own EditText (run 50360727765
-        #   reported a create that never happened because the name was there);
-        #   the list carries its own "New custom exercise" button (run
-        #   50396527916 reported the form still open after a save that worked);
-        #   the list's search field is left holding the name after a save.
-        # So the form is identified by the Cancel button it alone has, and the
-        # row by the "(Custom)" suffix the list alone renders.
-        if printf '%s' "$tree" | grep -q 'text="Cancel"'; then
+        # version of this check: the form holds the typed name in its own field;
+        # the list carries its own "New custom exercise" button; the list's
+        # search field is left holding the name after a save. So the form is
+        # identified by its own testID, and the row by the name as a prefix on a
+        # node that is not an EditText - the row's text is the user's data.
+        if id_present custom-exercise-form; then
           echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
-          printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
         elif ! exercise_row_present; then
           echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
-          printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
         fi
       else fail=1; fi
@@ -318,23 +279,22 @@ else fail=1; fi
 
 echo "create-workout ($LOCALE/$SCHEME)"
 cold_start "workout://workout"
-if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; then
+if tap_id_in_list "Create template" templates-create; then
   sleep "$SETTLE"
   shoot "create-workout-form"
-  if type_into_edit 0 "$WORKOUT_NAME"; then
+  if type_into_id template-title "$WORKOUT_NAME"; then
     if open_picker; then
-      # The picker is virtualised and a custom row now sits at the top of it, so
-      # scrolling for "Barbell Squat" ran out of swipes on run 50396527916.
-      # Filter to it instead, through the field that says it is the search box.
-      type_into_labelled_edit "Barbell" "Search exercises" "ابحث عن التمارين" || true
+      # The picker is virtualised and a custom exercise now sits at the top of
+      # it, so scrolling for the seeded row ran out of swipes. Filter to it
+      # instead, through the field's testID.
+      type_into_id picker-search "Barbell" || true
       sleep "$SETTLE"
       if tap_picker_row; then
         sleep "$SETTLE"
         shoot "create-workout-exercise"
-        # Adding an exercise grows the editor, so "Save template" can be below
-        # the fold and absent from the tree entirely - tap_text only scrolls for
-        # a label it can already see. Run 50412099404 failed here.
-        if tap_text_in_list "Save template" "Save template" "حفظ القالب"; then
+        # Adding an exercise grows the editor, so the save can be below the fold
+        # and absent from the tree entirely.
+        if tap_id_in_list "Save template" template-save; then
           sleep "$SETTLE"
           cold_start "workout://workout"
           if text_in_view "$WORKOUT_NAME"; then
@@ -342,7 +302,7 @@ if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; t
           else
             shoot "create-workout"
             echo "capture-create-flows: '$WORKOUT_NAME' is not on the Workout tab after Save" >&2
-            printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+            printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
             fail=1
           fi
         else fail=1; fi
