@@ -126,7 +126,24 @@ export default function ProfileScreen() {
         gap: theme.spacing.lg,
       }}
     >
-      <Text style={{ ...typeStyle('title'), color: theme.color.foreground }}>{copy.title}</Text>
+      {/* The tab titles itself (#65) and now carries the one control the
+          owner asked for: a gear that opens Settings (#246). The label is
+          the settings title from the catalogue, so the control and the
+          screen it opens cannot drift apart. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
+        <Text style={{ ...typeStyle('title'), color: theme.color.foreground, flex: 1 }}>
+          {copy.title}
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('settings.title')}
+          onPress={() => router.push('/settings')}
+          testID="profile-settings"
+          style={{ padding: theme.spacing.xs }}
+        >
+          <KitIcon name="settings-outline" size={24} color={theme.color.foreground} />
+        </Pressable>
+      </View>
       {session ? (
         <View testID="profile-identity" style={card}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>

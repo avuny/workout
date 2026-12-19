@@ -40,6 +40,53 @@ export interface WorkoutScreenCopy {
   errors: WorkoutErrorCopy;
 }
 
+/**
+ * Settings copy (#246). App-local rather than a contracts shape: the
+ * settings screen is a device-level surface with no shared module and
+ * no server surface, so nothing else consumes these strings.
+ */
+export interface SettingsCopy {
+  title: string;
+  back: string;
+  preferences: string;
+  language: string;
+  units: string;
+  theme: string;
+  gettingStarted: string;
+  about: string;
+  systemValue: string;
+  languageTitle: string;
+  unitsTitle: string;
+  unitsWeight: string;
+  themeTitle: string;
+  themeSystem: string;
+  themeDark: string;
+  themeLight: string;
+  version: (version: string) => string;
+}
+
+export function settingsCopy(t: Translator): SettingsCopy {
+  return {
+    title: t('settings.title'),
+    back: t('settings.back'),
+    preferences: t('settings.preferences'),
+    language: t('settings.language'),
+    units: t('settings.units'),
+    theme: t('settings.theme'),
+    gettingStarted: t('settings.gettingStarted'),
+    about: t('settings.about'),
+    systemValue: t('settings.value.system'),
+    languageTitle: t('settings.language.title'),
+    unitsTitle: t('settings.units.title'),
+    unitsWeight: t('settings.units.weight'),
+    themeTitle: t('settings.theme.title'),
+    themeSystem: t('settings.theme.system'),
+    themeDark: t('settings.theme.dark'),
+    themeLight: t('settings.theme.light'),
+    version: (version) => t('settings.about.version', { version }),
+  };
+}
+
 export function workoutCopy(t: Translator): WorkoutScreenCopy {
   return {
     workout: {
