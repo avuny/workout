@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Frames from the two create paths: a new exercise, and a workout built from one.
+# Frames from three paths: a new exercise, a workout built from one, and a
+# session logged end to end.
 #
 # The capture set photographs screens; it never taps Create, so the two create
 # forms have no frame in any artifact and the path that produces a user's first
@@ -11,6 +12,16 @@
 #   create-workout:  Workout tab -> Create template -> title -> Add exercise
 #                    -> pick one -> Save template -> the Workout tab with the
 #                    new template in it
+#   log-workout:     Workout tab -> Start Empty Workout -> Add exercise -> pick
+#                    one -> Add set -> type 80 kg x 12 -> Complete -> the
+#                    session with Sets and Volume moved -> Finish -> the empty
+#                    state again
+#
+# The third path exists because the first two never started a session: the app
+# had no way to begin one except a template card, so the loop the owner's
+# logging spec is about (start, log a set, watch the numbers move, finish) had
+# no device evidence at all (#240). It asserts the strip by value, not by
+# finding the words: a frame of a strip frozen at zero would otherwise pass.
 #
 # Both run on a fresh emulator per leg, so the rows are created on a throwaway
 # local database and nothing reaches a server: the app is offline-first and
@@ -220,6 +231,14 @@ id_enabled() {
 id_present() {
   dump | tr '<' '\n' | grep -qF "resource-id=\"$1\""
 }
+# The text a node carries, by testID. uiautomator writes text before
+# resource-id on the same node, so the first matching line has both.
+text_for_id() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | head -1 \
+    | sed -n 's/.*text="\([^"]*\)".*/\1/p'
+}
 # The created exercise as a row in the list. The row's text is the name the user
 # typed plus a locale-dependent suffix, and the list's search field is left
 # holding the name after a save - so match the name as a prefix on any node that
@@ -311,8 +330,61 @@ if tap_id_in_list "Create template" templates-create; then
   else fail=1; fi
 else fail=1; fi
 
+echo "log-workout ($LOCALE/$SCHEME)"
+cold_start "workout://workout"
+if tap_id "Start empty workout" workout-start-empty; then
+  sleep "$SETTLE"
+  shoot "log-session-empty"
+  if tap_id "Add exercise" workout-add-exercise; then
+    sleep "$SETTLE"
+    type_into_id picker-search "Barbell" || true
+    sleep "$SETTLE"
+    if tap_picker_row; then
+      sleep "$SETTLE"
+      shoot "log-session-exercise"
+      if tap_id "Add set" workout-exercise-0-add-set; then
+        sleep 2
+        if type_into_id workout-set-0-0-weightKg "80" \
+          && type_into_id workout-set-0-0-reps "12"; then
+          shoot "log-session-typed"
+          if tap_id "Complete set" workout-set-0-0-complete; then
+            sleep "$SETTLE"
+            shoot "log-session-logged"
+            # The interaction rule, asserted as a value: one completed set
+            # moves Sets to 1/1 and Volume to 80 x 12. The unit label is
+            # locale copy, so the volume is matched on the number alone.
+            sets_text="$(text_for_id workout-strip-sets)"
+            volume_text="$(text_for_id workout-strip-volume)"
+            if [ "$sets_text" != "1/1" ]; then
+              echo "capture-create-flows: the strip shows Sets '$sets_text' after one completed set, expected 1/1" >&2
+              fail=1
+            fi
+            case "$volume_text" in
+              960*) echo "the strip moved: Sets $sets_text, Volume $volume_text" ;;
+              *)
+                echo "capture-create-flows: the strip shows Volume '$volume_text' after a completed 80x12 set, expected 960" >&2
+                fail=1
+                ;;
+            esac
+            if tap_id "Finish" workout-finish; then
+              sleep "$SETTLE"
+              shoot "log-session-finished"
+              # Finishing closes the session, so the tab is back to its empty
+              # state. That is the loop closing, and it costs one assertion.
+              if ! id_present workout-start-empty; then
+                echo "capture-create-flows: the session did not close after Finish" >&2
+                fail=1
+              fi
+            else fail=1; fi
+          else fail=1; fi
+        else fail=1; fi
+      else fail=1; fi
+    else fail=1; fi
+  else fail=1; fi
+else fail=1; fi
+
 if [ "$fail" -ne 0 ]; then
   echo "capture-create-flows: a step failed; the frames it did take are in $OUT_DIR" >&2
   exit 1
 fi
-echo "capture-create-flows: both paths completed and both rows are in their lists"
+echo "capture-create-flows: all three paths completed, both rows are in their lists, and the logged set moved the strip"

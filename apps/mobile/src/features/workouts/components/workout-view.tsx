@@ -2,16 +2,18 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-    TextInput,
+  TextInput,
   View,
 } from 'react-native';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
+import { PrimaryButton } from '../../../ui/kit';
+import { typeStyle } from '../../../ui/type-scale';
 import { contentDirection } from '../../../i18n/content-direction';
 import { setFieldsForExerciseType, type SetField } from '../lib/set-inputs';
 import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
-import { displayWeight, formatDuration } from '../lib/units';
-import { workoutTitle } from '../lib/workout-logic';
+import { displayWeight, formatDuration, formatWeight } from '../lib/units';
+import { summarizeWorkout, workoutTitle } from '../lib/workout-logic';
 import type {
   SetMeasurements,
   WeightUnit,
@@ -117,20 +119,34 @@ export function WorkoutView(props: WorkoutViewProps) {
           <Text accessibilityRole="alert">{props.error}</Text>
         ) : null}
         <Text>{copy.empty}</Text>
-        {/* No "Start workout" label (#65, owner's ruling in PR #227
-            comment 7854778282): it sat between this empty line and
-            "My Templates" with nothing of its own under it, a third
-            Workout label under the screen title and the tab bar.
-            Dropped, not given content; the template sections below
-            are the top-level sections of this tab. */}
+        {/* The start action, and it is a control rather than the label
+            #227 removed: that ruling struck an orphan heading sitting
+            between this line and "My Templates" with nothing of its
+            own under it (#65, PR #227 comment 7854778282). This one
+            starts a session, which is the door the logging spec's
+            step 1 needs and the only start path in the app until now
+            was a template card (issue #240). */}
+        <View style={styles.start}>
+          <PrimaryButton
+            title={copy.startEmpty}
+            onPress={props.onStart}
+            testID="workout-start-empty"
+          />
+        </View>
       </View>
     );
   }
 
   const rest = restRemainingSeconds(detail.workout, props.now);
+  // The strip's numbers come from the persisted detail through the same
+  // summariser History uses, so the session and the finished record can
+  // never disagree about volume or sets (#240).
+  const summary = summarizeWorkout(detail, props.now);
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{workoutTitle(detail.workout, copy.defaultTitle)}</Text>
+      <Text style={styles.title}>
+        {workoutTitle(detail.workout, copy.defaultTitle)}
+      </Text>
       <Text>
         {formatDuration(elapsedSeconds(detail.workout, props.now))}
         {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}
@@ -140,6 +156,60 @@ export function WorkoutView(props: WorkoutViewProps) {
           <Text>{copy.skipRest}</Text>
         </Pressable>
       ) : null}
+      {/* The feedback loop the logging spec calls its key interaction
+          rule (step 4): every completed set moves Sets and Volume. Both
+          are derived from the rows on every render, never accumulated in
+          view state, so a relaunch cannot leave them ahead of the data. */}
+      <View style={styles.strip} testID="workout-strip">
+        <View style={styles.stat}>
+          <Text
+            style={{
+              ...typeStyle('statLabel'),
+              color: theme.color.mutedForeground,
+            }}
+          >
+            {copy.strip.duration}
+          </Text>
+          <Text
+            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
+            testID="workout-strip-duration"
+          >
+            {formatDuration(summary.durationSeconds)}
+          </Text>
+        </View>
+        <View style={styles.stat}>
+          <Text
+            style={{
+              ...typeStyle('statLabel'),
+              color: theme.color.mutedForeground,
+            }}
+          >
+            {copy.strip.volume}
+          </Text>
+          <Text
+            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
+            testID="workout-strip-volume"
+          >
+            {formatWeight(summary.volumeKg, props.weightUnit, copy)}
+          </Text>
+        </View>
+        <View style={styles.stat}>
+          <Text
+            style={{
+              ...typeStyle('statLabel'),
+              color: theme.color.mutedForeground,
+            }}
+          >
+            {copy.strip.sets}
+          </Text>
+          <Text
+            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
+            testID="workout-strip-sets"
+          >
+            {`${summary.completedSetCount}/${summary.totalSetCount}`}
+          </Text>
+        </View>
+      </View>
       {props.error ? (
         <Text accessibilityRole="alert">{props.error}</Text>
       ) : null}
@@ -215,8 +285,9 @@ export function WorkoutView(props: WorkoutViewProps) {
                     <View key={field} style={styles.field}>
                       <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
                       <TextInput
-                      style={{ color: theme.color.foreground }}
-                      placeholderTextColor={theme.color.subtleForeground}
+                        style={{ color: theme.color.foreground }}
+                        placeholderTextColor={theme.color.subtleForeground}
+                        testID={`workout-set-${exerciseIndex}-${setIndex}-${field}`}
                         accessibilityLabel={copy.setFieldLabel(
                           entry.exercise.name,
                           setIndex + 1,
@@ -240,6 +311,7 @@ export function WorkoutView(props: WorkoutViewProps) {
                   accessibilityRole="button"
                   accessibilityState={{ selected: set.completedAt !== null }}
                   onPress={() => props.onToggleSetComplete(set)}
+                  testID={`workout-set-${exerciseIndex}-${setIndex}-complete`}
                 >
                   <Text style={set.completedAt ? styles.selected : undefined}>
                     {set.completedAt ? copy.completed : copy.complete}
@@ -258,19 +330,25 @@ export function WorkoutView(props: WorkoutViewProps) {
           <Pressable
             accessibilityRole="button"
             onPress={() => props.onAddSet(entry.workoutExercise.id)}
+            testID={`workout-exercise-${exerciseIndex}-add-set`}
           >
             <Text>{copy.addSet}</Text>
           </Pressable>
         </View>
       ))}
 
-      <Pressable accessibilityRole="button" onPress={props.onAddExercise}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={props.onAddExercise}
+        testID="workout-add-exercise"
+      >
         <Text>{copy.addExercise}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
         onPress={props.onFinish}
         style={styles.primary}
+        testID="workout-finish"
       >
         <Text style={styles.primaryText}>{copy.finish}</Text>
       </Pressable>
@@ -321,4 +399,9 @@ const styles = StyleSheet.create({
   confirm: { gap: 8 },
   primary: { paddingVertical: 12 },
   primaryText: { fontSize: 17, fontWeight: '700' },
+  // The start action sits directly under the empty line, so the tab's
+  // first useful control is reachable without a scroll on a small phone.
+  start: { marginTop: 4 },
+  strip: { flexDirection: 'row', gap: 12 },
+  stat: { flex: 1, gap: 2 },
 });

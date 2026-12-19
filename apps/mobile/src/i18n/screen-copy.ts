@@ -47,6 +47,7 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
       loading: t('workout.loading'),
       empty: t('workout.empty'),
       start: t('workout.start'),
+      startEmpty: t('workout.startEmpty'),
       addExercise: t('workout.addExercise'),
       addSet: t('workout.addSet'),
       remove: t('workout.remove'),
@@ -67,6 +68,11 @@ export function workoutCopy(t: Translator): WorkoutScreenCopy {
       reps: t('workout.reps'),
       durationSeconds: t('workout.durationSeconds'),
       distanceMeters: t('workout.distanceMeters'),
+      strip: {
+        duration: t('workout.strip.duration'),
+        volume: t('workout.strip.volume'),
+        sets: t('workout.strip.sets'),
+      },
       setFieldLabel: (exercise, set, field) =>
         t('common.setFieldLabel', { exercise, set, field }),
       defaultTitle: (date) => t('workout.defaultTitle', { date }),
