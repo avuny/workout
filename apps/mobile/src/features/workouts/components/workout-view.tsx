@@ -295,7 +295,7 @@ export function WorkoutView(props: WorkoutViewProps) {
                 props.hintsByExerciseId[entry.exercise.id]?.[setIndex];
               return (
                 <View key={set.id} style={styles.setRow}>
-                  <Text>{setIndex + 1}</Text>
+                  <Text style={styles.setNumber}>{setIndex + 1}</Text>
                   {setFieldsForExerciseType(entry.exercise.exerciseType).map(
                     (field) => (
                       <View key={field} style={styles.field}>
@@ -459,8 +459,14 @@ const styles = StyleSheet.create({
   // pushing the controls off the edge; direction comes from the name
   // itself (#179).
   exerciseTitle: { flexShrink: 1, fontSize: 18, fontWeight: '600' },
-  setRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
-  field: { gap: 2, minWidth: 72 },
+  // A set row on a 360dp phone has to hold a number, one or two fields and two
+  // actions. Fixed widths do not fit and nothing shrinks by default in Yoga, so
+  // the fields collapsed to a character wide and a two-digit weight wrapped
+  // onto its own line. The fields share what is left instead, and the actions
+  // keep their natural width.
+  setRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  field: { flex: 1, gap: 2, minWidth: 56 },
+  setNumber: { minWidth: 12 },
   confirm: { gap: 8 },
   primary: { paddingVertical: 12 },
   primaryText: { fontSize: 17, fontWeight: '700' },

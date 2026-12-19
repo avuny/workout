@@ -186,7 +186,11 @@ export default function WorkoutScreen({
       // only record of a failed write on a device is a sentence that says
       // nothing about which write or why, which is how a logging loop can be
       // broken on every device and look fine everywhere else.
-      console.warn('[workout] write failed', caught);
+      console.error(
+        '[workout] write failed',
+        String(caught),
+        caught instanceof Error ? caught.stack : '',
+      );
       setError(workoutErrorMessage(caught, copy.errors));
     }
   }
