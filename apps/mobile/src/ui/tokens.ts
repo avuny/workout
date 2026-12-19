@@ -1,3 +1,7 @@
+/* Issue 243, baseline head: this commit changes this comment and nothing
+ * else. The capture set CI takes at this head is the "before" set for
+ * the palette consolidation; the same set at the consolidation head
+ * must match it frame for frame. */
 /**
  * Design tokens (#65 slice 1). Replaces the placeholder set that was
  * copied ad hoc from three screens: same exported names for `spacing`,
