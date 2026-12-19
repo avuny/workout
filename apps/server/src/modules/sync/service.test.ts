@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Plan, SyncChange } from '@avuny/workout-contracts';
 import { InMemoryEntitlementsRepository } from '../entitlements/repository';
 import { createEntitlementsService } from '../entitlements/service';
-import { InMemorySyncRepository, type SyncRepository } from './repository';
+import {
+  InMemorySyncRepository,
+  SyncNotPersistedError,
+  type SyncRepository,
+} from './repository';
 import {
   createSyncService,
   SyncFeatureNotEnabledError,
@@ -14,8 +18,7 @@ const OTHER_USER_ID = '55555555-5555-4555-8555-555555555555';
 const NOW = new Date('2026-12-15T12:00:00.000Z');
 
 let seq = 0;
-const uuid = () =>
-  `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
+const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
 
 /** Default plan with the sync feature and tight caps, for limit tests. */
 function syncPlan(patch: Partial<Plan> = {}): Plan {
@@ -40,9 +43,16 @@ function syncPlan(patch: Partial<Plan> = {}): Plan {
   };
 }
 
+/**
+ * The sync suites exercise push/pull semantics, so they bind the
+ * in-memory store as a stand-in for the durable one: `durable: true`
+ * is what a store that survives a restart reports, and production
+ * wiring never passes it (see SyncNotPersistedError and the refusal
+ * test at the end of this file).
+ */
 function service(
   plans: Plan[] = [syncPlan()],
-  repository = new InMemorySyncRepository(),
+  repository = new InMemorySyncRepository({ durable: true }),
 ): { sync: SyncService; repository: InMemorySyncRepository } {
   return {
     repository,
@@ -119,7 +129,7 @@ describe('sync service (#16 server slice)', () => {
   });
 
   it('pull cursor never skips a change pushed during the pull', async () => {
-    const repository = new InMemorySyncRepository();
+    const repository = new InMemorySyncRepository({ durable: true });
     const { sync } = service([syncPlan()], repository);
     const first = await sync.push(USER_ID, { changes: [change()] });
 
@@ -356,7 +366,7 @@ describe('sync service (#16 server slice)', () => {
   });
 
   it('a rejected key is not recorded: the retry after an upgrade lands', async () => {
-    const repository = new InMemorySyncRepository();
+    const repository = new InMemorySyncRepository({ durable: true });
     const { sync } = service([syncPlan()], repository);
     await sync.push(USER_ID, { changes: [template(), template()] });
     const overLimit = template();
@@ -441,8 +451,49 @@ describe('sync service (#16 server slice)', () => {
     await sync.push(USER_ID, { changes: [change()] });
     const other = await sync.pull(OTHER_USER_ID, { cursor: null });
     expect(other.changes).toEqual([]);
-    await expect(sync.pull(USER_ID, { cursor: 'not-a-cursor' })).rejects.toMatchObject(
-      { code: 'VALIDATION', status: 400 },
+    await expect(
+      sync.pull(USER_ID, { cursor: 'not-a-cursor' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', status: 400 });
+  });
+});
+
+describe('sync without a durable store', () => {
+  // The default construction is the production wiring's, and it
+  // refuses. Proven at this layer too because this is where a future
+  // binding swaps in: a Drizzle repository replaces the store and the
+  // refusal goes with it, while the service contract stays the same.
+  it('refuses push and pull, naming the migration and the binding', async () => {
+    const { sync } = service([syncPlan()], new InMemorySyncRepository());
+    await expect(sync.push(USER_ID, { changes: [change()] })).rejects.toThrow(
+      SyncNotPersistedError,
+    );
+    await expect(sync.pull(USER_ID, { cursor: null })).rejects.toThrow(
+      SyncNotPersistedError,
+    );
+    // The message is the handover: it names which migration and which
+    // binding are missing, so the next person does not have to
+    // rediscover why sync is off.
+    await expect(sync.push(USER_ID, { changes: [change()] })).rejects.toThrow(
+      /0008_sync_records\.sql/,
+    );
+    await expect(sync.push(USER_ID, { changes: [change()] })).rejects.toThrow(
+      /apps\/server\/src\/deps\.ts/,
+    );
+  });
+
+  it('a plan without sync is refused by the feature gate, before the store is reached', async () => {
+    // The two refusals sit in this order, and both are refusals: a
+    // plan without the feature answers FEATURE_NOT_ENABLED (403) and
+    // never touches the store, while a plan with the feature on a
+    // non-durable store answers SYNC_NOT_PERSISTED (503). No
+    // combination of plan and store gets a 200 from a store that would
+    // lose the batch.
+    const { sync } = service(
+      [syncPlan({ features: [] })],
+      new InMemorySyncRepository(),
+    );
+    await expect(sync.push(USER_ID, { changes: [change()] })).rejects.toThrow(
+      SyncFeatureNotEnabledError,
     );
   });
 });

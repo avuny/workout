@@ -804,6 +804,15 @@ export type SyncPush403 = {
   error: SyncPush403Error;
 };
 
+export type SyncPush503Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPush503 = {
+  error: SyncPush503Error;
+};
+
 export type SyncPullBody = {
   /**
    * @minLength 1
@@ -880,6 +889,15 @@ export type SyncPull403Error = {
 
 export type SyncPull403 = {
   error: SyncPull403Error;
+};
+
+export type SyncPull503Error = {
+  code: string;
+  message: string;
+};
+
+export type SyncPull503 = {
+  error: SyncPull503Error;
 };
 
 export type GetExerciseCatalogDeltaParams = {
@@ -1756,11 +1774,16 @@ export type syncPushResponse403 = {
   data: SyncPush403
   status: 403
 }
+
+export type syncPushResponse503 = {
+  data: SyncPush503
+  status: 503
+}
     
 export type syncPushResponseSuccess = (syncPushResponse200) & {
   headers: Headers;
 };
-export type syncPushResponseError = (syncPushResponse400 | syncPushResponse401 | syncPushResponse403) & {
+export type syncPushResponseError = (syncPushResponse400 | syncPushResponse401 | syncPushResponse403 | syncPushResponse503) & {
   headers: Headers;
 };
 
@@ -1807,11 +1830,16 @@ export type syncPullResponse403 = {
   data: SyncPull403
   status: 403
 }
+
+export type syncPullResponse503 = {
+  data: SyncPull503
+  status: 503
+}
     
 export type syncPullResponseSuccess = (syncPullResponse200) & {
   headers: Headers;
 };
-export type syncPullResponseError = (syncPullResponse400 | syncPullResponse401 | syncPullResponse403) & {
+export type syncPullResponseError = (syncPullResponse400 | syncPullResponse401 | syncPullResponse403 | syncPullResponse503) & {
   headers: Headers;
 };
 
