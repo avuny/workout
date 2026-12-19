@@ -178,6 +178,8 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'templates.list.loadError': 'تعذّر تحميل القوالب من هذا الجهاز.',
   'templates.list.startError':
     'تعذّر بدء هذا التمرين. أنهِ التمرين الجاري أو تجاهله أولًا.',
+  'templates.editor.newTitle': 'قالب جديد',
+  'templates.editor.editTitle': 'تعديل القالب',
   'templates.editor.titleLabel': 'عنوان القالب',
   'templates.editor.notesLabel': 'ملاحظات',
   'templates.editor.save': 'حفظ القالب',

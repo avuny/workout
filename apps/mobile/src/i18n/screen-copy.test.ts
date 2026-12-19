@@ -105,6 +105,8 @@ describe('screen copy from the catalogue (#131)', () => {
         restSeconds,
         targetSets: _targetSets,
         exerciseFallback,
+        newTitle,
+        editTitle,
         ...editor
       } = copy.editor;
       const {
@@ -117,6 +119,12 @@ describe('screen copy from the catalogue (#131)', () => {
       // #214: both keys now resolve in Arabic from shipped
       // terminology; English keeps the source strings.
       expect(exerciseFallback).toBe(locale === 'ar' ? 'تمرين' : 'Exercise');
+      // #230: editor heading is catalogue-only (no contracts copy yet);
+      // both locales carry it, so neither falls back.
+      expect(newTitle).toBe(locale === 'ar' ? 'قالب جديد' : 'New template');
+      expect(editTitle).toBe(
+        locale === 'ar' ? 'تعديل القالب' : 'Edit template',
+      );
       expect(listFallback).toBe(exerciseFallback);
       expect(listDefaultTitle).toBe(
         locale === 'ar' ? 'قالب تمرين' : 'Workout template',

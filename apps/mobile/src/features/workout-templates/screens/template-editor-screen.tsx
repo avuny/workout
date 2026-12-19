@@ -188,6 +188,7 @@ export default function WorkoutTemplateEditorScreen(
   return (
     <WorkoutTemplateEditorView
       copy={copy}
+      heading={props.existing ? copy.editTitle : copy.newTitle}
       draft={draft}
       errors={errors}
       exerciseNamesById={props.exerciseNamesById}

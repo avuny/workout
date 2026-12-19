@@ -18,6 +18,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The template editor now names itself: opening Create template shows
+  a "New template" heading and editing one shows "Edit template", in
+  English and Arabic, instead of starting straight at the title field
+  with no screen title (issue 230).
 - The Exercises screen now reads in Arabic in the Arabic locale
   (issue 231): the primary button, every filter chip and the row
   subtitles use the Arabic catalogue, including all equipment,

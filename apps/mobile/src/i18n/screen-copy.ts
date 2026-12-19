@@ -154,7 +154,11 @@ export interface TemplatesScreenCopy {
     exerciseFallback: string;
     defaultTitle: string;
   };
-  editor: WorkoutTemplateEditorCopy & { exerciseFallback: string };
+  editor: WorkoutTemplateEditorCopy & {
+    exerciseFallback: string;
+    newTitle: string;
+    editTitle: string;
+  };
   updatePrompt: WorkoutTemplateUpdatePromptCopy;
   saveAsTemplate: WorkoutTemplateSaveAsTemplateCopy & { defaultTitle: string };
 }
@@ -181,6 +185,8 @@ export function templatesCopy(t: Translator): TemplatesScreenCopy {
       setCount: (count) => t('templates.setCount', { count }),
     },
     editor: {
+      newTitle: t('templates.editor.newTitle'),
+      editTitle: t('templates.editor.editTitle'),
       titleLabel: t('templates.editor.titleLabel'),
       notesLabel: t('templates.editor.notesLabel'),
       save: t('templates.editor.save'),
