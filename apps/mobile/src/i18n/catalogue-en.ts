@@ -330,6 +330,8 @@ export const en = {
   'templates.list.loadError': 'Templates could not be loaded from this device.',
   'templates.list.startError':
     'That workout could not be started. Finish or discard the workout in progress first.',
+  'templates.editor.newTitle': 'New template',
+  'templates.editor.editTitle': 'Edit template',
   'templates.editor.titleLabel': 'Template title',
   'templates.editor.notesLabel': 'Notes',
   'templates.editor.save': 'Save template',
