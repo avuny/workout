@@ -17,12 +17,14 @@ Copy this file into a new app unchanged. Paths are relative to the app package.
    **Author it first, and never keep a second authored palette beside it.** A new
    app starts the right way round; a repo that did not is carrying a migration
    (see "Where this repo stands" at the end).
-2. **`src/ui/tokens.ts` derives from `global.css`** through uniwind's
-   `useCSSVariable` (uniwind ≥ 1.14 exports it; it resolves for the current
-   scheme and re-renders on a theme change), and is never hand-edited. Surfaces
-   that cannot take a class — navigation headers, `StatusBar`, icon tints, the
-   parity test — read it through `useTheme()`, whose API does not change when the
-   derivation lands, so its callers change zero lines.
+2. **`src/ui/tokens.generated.ts` is generated from `global.css`** by
+   `scripts/generate-tokens.mjs` and is never hand-edited; `src/ui/tokens.ts`
+   is a façade re-exporting the generated values under the names screens
+   already read. Surfaces that cannot take a class — navigation headers,
+   `StatusBar`, icon tints — read colours through `useTheme()`, which resolves
+   the CSS variables at runtime through uniwind's `useCSSVariable` (uniwind
+   ≥ 1.14 exports it; it resolves for the current scheme and re-renders on a
+   theme change).
 3. **Components style by `className`** with semantic classes: `text-foreground`,
    `text-muted-foreground`, `bg-card`, `border-border`. Variants come from `cva`,
    class strings are composed with `cn`.
@@ -67,9 +69,8 @@ waiting for a reviewer:
   `global.css` (a small, dated allowlist for files that predate the rule); one
   place reads the device colour scheme; every CSS variable has a token and every
   token a variable, over colours, radius and the type scale. **A new app writes
-  it that way in the first commit.** This repo's copy compares colours only
-  today; the radius and type-scale widening is #249, pending — see the status
-  section.
+  it that way in the first commit.** This repo's copy does so today (#249,
+  merged in PR #256) — see the status section.
 - **The capture set.** Every UI change is photographed in both schemes and both
   directions, from the exact commit that is being reviewed, and the frames are
   attached to the PR. A conversion whose evidence is a sentence does not pass.
@@ -93,15 +94,16 @@ Written 2026-12-19, and it is a status line, not a rule. It exists because a
 standard that describes its destination in the present tense is the same defect
 as a check that cannot fail.
 
-- **`tokens.ts` is still the authored palette**, and `global.css` is written by
-  hand beside it with `theme-parity.test.ts` keeping them equal. The reversal —
-  `global.css` authored, `tokens.ts` derived through `useCSSVariable` — is
-  **#249 (PR #256), unmerged**. Until it lands, hand-editing `tokens.ts` is not
-  the mistake; hand-editing one without the other is.
-- **`theme-parity.test.ts` compares `--color-*` only.** Radius and the type scale
-  are the #249 widening, pending — which is exactly how this repo carries
-  `--radius-sm: 10px` in the CSS against `radius.sm = 8` in the module, and a
-  type scale `global.css` does not declare at all.
+- **`global.css` is the authored file** (#249, merged in PR #256): colour
+  roles, `--radius-*` and the `--text-*` scale with its line heights.
+  `tokens.generated.ts` is generated from it by `scripts/generate-tokens.mjs`
+  (run `pnpm theme:generate` after editing the CSS) and `tokens.ts` is a
+  façade re-exporting the generated values. Hand-editing the generated file,
+  or the CSS without regenerating, is the mistake.
+- **`theme-parity.test.ts` compares colours, radius and the type scale**, and
+  fails when the generated side drifts from the CSS. The latent drift it now
+  covers is closed on purpose: `--radius-sm: 10px` against the old
+  `radius.sm = 8` resolved to the CSS value, so `radius.sm` is 10.
 - **`inline-style-ratchet.test.ts` catches `style={{ … }}` in a non-allowlisted
   file and nothing else.** `StyleSheet.create` is out of its scan, and raw
   colours are the parity test's job.

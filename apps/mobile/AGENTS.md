@@ -99,11 +99,12 @@ the checks are in `.agents/rules/70-component-pattern.md`; the short form:
   `text-muted-foreground`, `bg-card`), variants through `cva`, composition
   through `cn`. **No inline style objects.** No raw colours: a role, never a
   value.
-- `src/ui/tokens.ts` derives from `global.css` through uniwind's
-  `useCSSVariable`, and is never hand-edited — **once #249 lands.** Today it is
-  still the authored palette and `global.css` is written beside it, with
-  `theme-parity.test.ts` keeping them equal; #249 (PR #256) reverses that and
-  makes this line true. `useTheme()` keeps its API either way, for the surfaces
+- `global.css` is the authored file (colour roles, `--radius-*`, the
+  `--text-*` scale); `src/ui/tokens.generated.ts` is generated from it by
+  `scripts/generate-tokens.mjs` and never hand-edited, and `src/ui/tokens.ts`
+  is a façade re-exporting the generated values (#249, merged in PR #256).
+  Edit the CSS, then run `pnpm theme:generate`. `useTheme()` reads the CSS
+  variables at runtime through uniwind's `useCSSVariable`, for the surfaces
   that cannot take a class.
 - Primitives in the ui layer, composed blocks in the avuny-style layer, feature
   components in `src/features/<feature>/components`. A component reused by two
@@ -113,8 +114,8 @@ the checks are in `.agents/rules/70-component-pattern.md`; the short form:
 `src/ui/inline-style-ratchet.test.ts` fails on a non-allowlisted file carrying a
 `style={{ … }}` object (not on `StyleSheet.create` — the test says so itself),
 `src/ui/theme-parity.test.ts` fails on a raw colour and on drift between the CSS
-and the token module **for colours; radius and the type scale are the #249
-widening, pending**, and a UI change is captured in both schemes and both
+and the generated token module **over colours, radius and the type scale**,
+and a UI change is captured in both schemes and both
 directions from the exact head.
 The styling rule sat in this file and in the restyle spec with no check and the
 app reached 8% adoption — 7 of 85 component and screen files on `className`, 47
@@ -124,11 +125,11 @@ The pattern and its checks are stated once, copyable into a new app, in
 `.agents/standard/01-design-system.md`; this app is the template the next apps
 are built from, so nothing here is house style for workouts alone.
 
-Where the remaining work is: #249 (`global.css` authored, `tokens.ts` derived),
-#250 (the five primitives onto the class layer, frame-for-frame identical),
-#252 (the folder move), #247 (settings rebuilt on the converted primitives).
-Until #249 lands, `tokens.ts` is still the authored palette and `theme-parity`
-is the guard; do not hand-edit colours into `global.css`.
+Where the remaining work is: #250 (the five primitives onto the class layer,
+frame-for-frame identical), #252 (the folder move), #247 (settings rebuilt on
+the converted primitives). #249 has landed: `global.css` is authored and
+`theme-parity` is the guard; a colour change is one edit there plus
+`pnpm theme:generate`.
 
 ## i18n target: i18next, one resources file, RTL from the platform (rule now)
 
@@ -165,9 +166,10 @@ hex.
 
 `global.css` is that file for the app: every colour a CSS variable under a
 light block and a dark block, the root swapping between them, and components
-referencing variables only. `src/ui/tokens.ts` derives from it through
-`useCSSVariable` (#249); until that lands it is the authored copy and
-`theme-parity.test.ts` keeps the two equal.
+referencing variables only. `src/ui/tokens.generated.ts` is generated from it
+and `src/ui/tokens.ts` is a façade over the generated values; `useTheme()`
+reads the variables at runtime through `useCSSVariable` (#249, merged), and
+`theme-parity.test.ts` fails when the generated side drifts.
 
 Light and dark are one theme with two palettes, not a light app with a dark
 mode added later.
@@ -175,15 +177,16 @@ mode added later.
 - A colour exists in both palettes or neither. `src/ui/tokens.ts` holds
   `lightPalette` and `darkPalette`; adding a name to one fails the build until
   the other has it.
-- `src/ui/tokens.ts` is the only place a colour literal may live. A hex or
+- `global.css` is the only place a colour literal may be authored (the
+  generated token file carries the same values and is never hand-edited). A hex or
   `rgb(` value anywhere else fails `src/ui/theme-parity.test.ts`. Two files
   predate the rule and are allowlisted there; that list only shrinks.
 - The device scheme is read in exactly one place, `src/ui/theme.tsx`. Screens
   read colours through `useTheme()`, and a second `useColorScheme` fails the
   build.
-- When the uniwind stage lands, `global.css` declares the same colour names as
-  the token module in both themes, and the same test fails when either layer
-  gains a name the other lacks.
+- `global.css` declares the same colour names as the generated token module
+  in both themes, and the same test fails when either layer gains a name the
+  other lacks.
 - A UI change is captured in both themes and both directions, en and ar, from
   the exact head.
 
