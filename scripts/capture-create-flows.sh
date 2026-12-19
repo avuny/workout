@@ -237,6 +237,25 @@ exercise_row_present() {
     | grep -v 'class="android.widget.EditText"' \
     | grep -q .
 }
+# The row tap is the first tap after the keyboard closed on the search field, so
+# it can be eaten by the blur: run 50417311894 photographed the picker still
+# open with "Barbell Squat" plainly on screen, untouched. The picker is the only
+# screen with a Close action, so that is what says it closed.
+tap_picker_row() {
+  for attempt in 1 2 3; do
+    tap_text_in_list "an exercise row (attempt $attempt)" "Barbell Squat" || return 1
+    sleep 2
+    tree="$(dump)"
+    if ! printf '%s' "$tree" | grep -q 'text="Close"'; then
+      echo "the picker closed after the row tap"
+      return 0
+    fi
+    echo "capture-create-flows: the row tap did not close the picker (attempt $attempt)" >&2
+    sleep 2
+  done
+  echo "capture-create-flows: the picker never closed after a row tap" >&2
+  return 1
+}
 # Log-only, so it cannot gate on a guess: does the tree say Save is enabled once
 # every required field is filled? If a filled form still reports no, the defect
 # is in the app and the log says so rather than leaving the next reader to work
@@ -309,7 +328,7 @@ if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; t
       # Filter to it instead, through the field that says it is the search box.
       type_into_labelled_edit "Barbell" "Search exercises" "ابحث عن التمارين" || true
       sleep "$SETTLE"
-      if tap_text_in_list "an exercise row" "Barbell Squat"; then
+      if tap_picker_row; then
         sleep "$SETTLE"
         shoot "create-workout-exercise"
         # Adding an exercise grows the editor, so "Save template" can be below
