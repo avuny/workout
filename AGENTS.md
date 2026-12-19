@@ -141,6 +141,19 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
   contract/route changes; CI `api:check` fails on stale generated code.
 - Module tiers: CRUD thin, domain layered (`.agents/rules/10-module-tiers.md`).
 - One composition root per server (`src/deps.ts`); no per-module DI files.
+- UI is built one way, and it is mandatory (owner instruction, 2026-12-19):
+  `global.css` is the colour and type home, components style by `className` with
+  semantic classes, and `src/ui/tokens.ts` becomes a reader of the CSS through
+  `useCSSVariable`. **That last part is #249 (PR #256), unmerged: until it lands
+  `tokens.ts` is the authored palette and `theme-parity.test.ts` keeps the two
+  equal.** No inline style objects, no raw colours outside `global.css`,
+  primitives in one ui layer and composed blocks in one avuny layer
+  (`.agents/rules/70-component-pattern.md`).
+- **This app is the standard template for every offline-first, sync-bearing app
+  built next** (owner instruction, 2026-12-19). `.agents/standard/` carries the
+  design system and the sync architecture as copyable rules, plus the checklist
+  for a new app; it is mandatory, and a departure is a recorded decision on the
+  coordination issue, not a PR description.
 
 ## Workflow
 - `dev` exists (created 2026-12-11 from `main`): branch from `dev`, PRs
