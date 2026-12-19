@@ -246,7 +246,7 @@ tap_picker_row() {
     tap_text_in_list "an exercise row (attempt $attempt)" "Barbell Squat" || return 1
     sleep 2
     tree="$(dump)"
-    if ! printf '%s' "$tree" | grep -q 'text="Close"'; then
+    if ! printf '%s' "$tree" | grep -qE 'text="(Close|إغلاق)"'; then
       echo "the picker closed after the row tap"
       return 0
     fi
