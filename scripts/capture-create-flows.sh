@@ -35,9 +35,13 @@ WORKOUT_NAME="Probe Full Body"
 # First option in each required row, so the tap lands on a chip that is on
 # screen at the start of the row in both directions: a horizontal ScrollView in
 # RTL starts at the right edge, where a later option would be off screen.
-EXERCISE_EQUIPMENT="None"
-EXERCISE_MUSCLE="Abdominals"
-EXERCISE_TYPE="Weight reps"
+# The chip labels come from the catalogue, so they became Arabic when #231
+# landed and the English-only taps stopped finding them. English first, then the
+# Arabic the catalogue ships, then a second option per row in case the first is
+# missing from a future enum.
+EXERCISE_EQUIPMENT="None|بدون|Barbell|بار"
+EXERCISE_MUSCLE="Abdominals|عضلات البطن"
+EXERCISE_TYPE="Weight reps|وزن وتكرارات"
 
 screen_h() {
   adb shell wm size 2>/dev/null | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1
@@ -243,6 +247,8 @@ exercise_row_present() {
 # screen with a Close action, so that is what says it closed.
 tap_picker_row() {
   for attempt in 1 2 3; do
+    # A seeded exercise name, not UI copy: the catalogue ruling left seed data
+    # in English in both locales, so this one is the same string everywhere.
     tap_text_in_list "an exercise row (attempt $attempt)" "Barbell Squat" || return 1
     sleep 2
     tree="$(dump)"
@@ -280,11 +286,11 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
   sleep "$SETTLE"
   shoot "create-exercise-form"
   if type_into_edit 0 "$EXERCISE_NAME"; then
-    if select_chip "equipment" "$EXERCISE_EQUIPMENT" "Barbell" \
-      && select_chip "primary muscle" "$EXERCISE_MUSCLE" \
-      && select_chip "type" "$EXERCISE_TYPE"; then
+    if select_chip "equipment" $EXERCISE_EQUIPMENT \
+      && select_chip "primary muscle" $EXERCISE_MUSCLE \
+      && select_chip "type" $EXERCISE_TYPE; then
       shoot "create-exercise-filled"
-      if label_enabled "Save"; then
+      if label_enabled "Save" || label_enabled "حفظ"; then
         echo "capture-create-flows: the tree reports Save enabled with all four required fields filled"
       else
         echo "capture-create-flows: the tree reports Save NOT enabled although name, equipment, primary muscle and type are all selected" >&2
@@ -302,7 +308,7 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
         #   the list's search field is left holding the name after a save.
         # So the form is identified by the Cancel button it alone has, and the
         # row by the "(Custom)" suffix the list alone renders.
-        if printf '%s' "$tree" | grep -q 'text="Cancel"'; then
+        if printf '%s' "$tree" | grep -qE 'text="(Cancel|إلغاء)"'; then
           echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1
