@@ -58,8 +58,19 @@ screen_h() {
 SCREEN_H="$(screen_h)"
 SCREEN_H="${SCREEN_H:-1600}"
 
+# A dump that fails leaves the PREVIOUS screen's XML on the device, and reading
+# that file back is indistinguishable from a screen that has lost its controls.
+# The session screen runs a live timer, which keeps the window from going idle,
+# so this is not hypothetical: delete the file first so a failed dump reads as
+# empty, and print what uiautomator said instead of discarding it.
 dump() {
-  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  adb shell rm -f /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+  said="$(adb shell uiautomator dump /sdcard/window.xml < /dev/null 2>&1 || true)"
+  case "$said" in
+    *ERROR*|*error*)
+      echo "capture-create-flows: uiautomator dump: $(printf '%s' "$said" | tr '\n' ' ')" >&2
+      ;;
+  esac
   adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true
 }
 # Select by testID, not by label. A label is copy: it changes with the locale,
@@ -98,7 +109,11 @@ tap_id() {
     sleep 2
   done
   echo "capture-create-flows: no control with testID '$id' on screen ($name)" >&2
-  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | head -20 >&2 || true
+  # Every distinct id, not the first twenty: the twenty this printed last time
+  # stopped exactly one node short of the strip that would have said whether the
+  # tree was the session screen or a stale one from before it.
+  echo "capture-create-flows: the tree has $(printf '%s' "${tree:-}" | grep -c '<node' || true) nodes" >&2
+  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
   return 1
 }
 # Controls that sit below the fold: scroll until the testID is there.
@@ -146,7 +161,7 @@ select_chip() {
     echo "capture-create-flows: $id did not take the press (attempt $attempt)" >&2
   done
   echo "capture-create-flows: could not select '$name' ($id)" >&2
-  dump | grep -o 'resource-id="[^"]*"' | head -30 >&2 || true
+  dump | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
   return 1
 }
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
