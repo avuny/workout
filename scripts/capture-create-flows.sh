@@ -312,7 +312,10 @@ if tap_text_in_list "Create template" "Create template" "إنشاء قالب"; t
       if tap_text_in_list "an exercise row" "Barbell Squat"; then
         sleep "$SETTLE"
         shoot "create-workout-exercise"
-        if tap_text "Save template" "Save template" "حفظ القالب"; then
+        # Adding an exercise grows the editor, so "Save template" can be below
+        # the fold and absent from the tree entirely - tap_text only scrolls for
+        # a label it can already see. Run 50412099404 failed here.
+        if tap_text_in_list "Save template" "Save template" "حفظ القالب"; then
           sleep "$SETTLE"
           cold_start "workout://workout"
           if text_in_view "$WORKOUT_NAME"; then
