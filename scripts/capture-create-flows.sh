@@ -145,6 +145,12 @@ tap_id() {
   if ! printf '%s' "${tree:-}" | grep -q '<node'; then
     echo "capture-create-flows: the dump failed and the tree was empty, so this is NOT evidence that '$id' is missing ($name)" >&2
     echo "capture-create-flows: uiautomator will not dump a window that never goes idle - a timer, an animation or a spinner makes a screen invisible to it unless its re-render is scoped" >&2
+    # Does the view hierarchy name the testIDs and give bounds? A fallback
+    # dumper is only worth building if it answers both: ids without bounds
+    # cannot be tapped. One probe answers it here rather than in a design
+    # document.
+    echo "capture-create-flows: whether dumpsys activity top names testIDs or bounds:" >&2
+    adb shell dumpsys activity top -a < /dev/null 2>&1 | grep -E 'mID=|bounds=|id/' | head -8 >&2 || true
     echo "capture-create-flows: the accessibility events for five seconds, which name the emitter instead of leaving it to be guessed:" >&2
     adb shell "timeout 5 uiautomator events" < /dev/null 2>&1 | tail -30 >&2 || true
     return 1
