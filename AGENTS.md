@@ -142,11 +142,14 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
 - Module tiers: CRUD thin, domain layered (`.agents/rules/10-module-tiers.md`).
 - One composition root per server (`src/deps.ts`); no per-module DI files.
 - UI is built one way, and it is mandatory (owner instruction, 2026-12-19):
-  `global.css` is the colour and type home, components style by `className` with
-  semantic classes, and `src/ui/tokens.ts` becomes a reader of the CSS through
-  `useCSSVariable`. **That last part is #249 (PR #256), unmerged: until it lands
-  `tokens.ts` is the authored palette and `theme-parity.test.ts` keeps the two
-  equal.** No inline style objects, no raw colours outside `global.css`,
+  `global.css` is the authored colour, radius and type home, components style
+  by `className` with semantic classes, `src/ui/tokens.generated.ts` is
+  generated from the CSS by `scripts/generate-tokens.mjs`, `src/ui/tokens.ts`
+  is a façade re-exporting the generated values, and `useTheme()` reads the CSS
+  variables at runtime through `useCSSVariable` (#249, merged in PR #256).
+  `theme-parity.test.ts` fails when the generated side drifts from the CSS, over
+  colours, radius and the type scale. No inline style objects, no raw colours
+  outside `global.css`,
   primitives in one ui layer and composed blocks in one avuny layer
   (`.agents/rules/70-component-pattern.md`).
 - **This app is the standard template for every offline-first, sync-bearing app
