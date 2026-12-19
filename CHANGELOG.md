@@ -18,6 +18,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The Exercises screen now reads in Arabic in the Arabic locale
+  (issue 231): the primary button, every filter chip and the row
+  subtitles use the Arabic catalogue, including all equipment,
+  muscle and exercise-type labels, instead of falling back to English.
 - The exercise filter chip rows now fade into the background at the edge
   they scroll under (issue 229), so a chip cut by the screen edge reads
   as "more this way" instead of a word chopped in half. The fade sits on

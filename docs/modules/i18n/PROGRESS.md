@@ -32,3 +32,7 @@
 | --------------- | ------------------- | ----------------- | ------------------------ |
 | Arabic copy     | Khaled / translator | translations      | English fallback, tested |
 | Arabic typeface | Khaled              | design-system §10 | unchanged                |
+
+- #231 (2026-12-19): all 59 `exercises.*` keys now carry Arabic
+  (51 added, chip and row enum values together); seed-data names
+  remain on #131. Evidence owed at PR head: captures en/ar.
