@@ -60,13 +60,11 @@ const INLINE_STYLE_ALLOWLIST = [
   'src/ui/kit/segmented.tsx',
   'src/ui/kit/social-button.tsx',
   'src/ui/kit/text-field.tsx',
-  'src/ui/list.tsx',
   'src/ui/select.tsx',
   'src/ui/skeleton.tsx',
-  'src/ui/state.tsx',
   'src/ui/tab-bar.tsx',
 ];
-const INLINE_STYLE_ALLOWLIST_SIZE = 37;
+const INLINE_STYLE_ALLOWLIST_SIZE = 35;
 
 const INLINE_STYLE = /\bstyle=\{\{/;
 const packageRoot = join(process.cwd());
