@@ -1,4 +1,4 @@
-import { getLocalSqlite } from '../../db/client';
+import { getLocalSqlite } from '../../db/sqlite';
 import { CAROUSEL_STORAGE_KEY, type CarouselStorage } from './carousel';
 import {
   cacheDbFrom,

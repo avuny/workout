@@ -7,7 +7,7 @@ import { stripComments } from '../ui/scan-source';
 /**
  * One file, one connection, and a check that says so.
  *
- * `workout.db` was opened in two places - `src/db/client.ts` (cached, the
+ * `workout.db` was opened in two places - `src/db/sqlite.ts` (cached, the
  * store's handle) and `src/features/onboarding/expo-cache-db.ts` (uncached) -
  * so the cache could issue `BEGIN` while the store held a write transaction.
  * A write transaction is exclusive per file, not per connection, so on a device
@@ -48,8 +48,8 @@ describe('workout.db is opened in exactly one place', () => {
     .filter((path) => OPEN_CALL.test(stripComments(readFileSync(path, 'utf8'))))
     .map((path) => relative(APP_ROOT, path).replace(/\\/g, '/'));
 
-  it('has one call site, and it is the accessor in src/db/client.ts', () => {
-    expect(openers).toEqual(['src/db/client.ts']);
+  it('has one call site, and it is the accessor in src/db/sqlite.ts', () => {
+    expect(openers).toEqual(['src/db/sqlite.ts']);
   });
 
   it('scans the app sources rather than passing on an empty list', () => {
@@ -58,7 +58,7 @@ describe('workout.db is opened in exactly one place', () => {
     expect(files.length).toBeGreaterThan(100);
     expect(
       files.map((p) => relative(APP_ROOT, p).replace(/\\/g, '/')),
-    ).toContain('src/db/client.ts');
+    ).toContain('src/db/sqlite.ts');
   });
 
   it('is not satisfied by a cache adapter that opens its own handle', () => {
