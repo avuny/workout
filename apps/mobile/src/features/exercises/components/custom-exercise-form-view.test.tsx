@@ -50,7 +50,8 @@ vi.mock('react-native', () => {
   };
 });
 
-const { CustomExerciseFormView } = await import('./custom-exercise-form-view');
+const { CustomExerciseFormView, chipTestId } =
+  await import('./custom-exercise-form-view');
 
 const copy = {
   title: 'New custom exercise',
@@ -124,14 +125,14 @@ describe('CustomExerciseFormView (#12)', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), {
       target: { value: 'Probe Cable Row' },
     });
-    fireEvent.click(screen.getByTestId('chip-equipment-none'));
+    fireEvent.click(screen.getByTestId(chipTestId('equipment', 'none')));
     fireEvent.click(
-      screen.getByTestId('chip-primary-muscle-abdominals'),
+      screen.getByTestId(chipTestId('primary-muscle', 'abdominals')),
     );
     expect(
-      screen.getByTestId('chip-secondary-muscles-abdominals'),
+      screen.getByTestId(chipTestId('secondary-muscles', 'abdominals')),
     ).toBeTruthy();
-    fireEvent.click(screen.getByTestId('chip-type-weight-reps'));
+    fireEvent.click(screen.getByTestId(chipTestId('type', 'weight-reps')));
 
     const save = screen.getByRole('button', { name: 'Save' });
     expect((save as HTMLButtonElement).disabled).toBe(false);
