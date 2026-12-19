@@ -19,7 +19,10 @@ const AUTH = 'Bearer ' + TOKEN;
 const USER_ID = '44444444-4444-4444-8444-444444444444';
 
 /** App with a stub session: the stub token is USER_ID, anything else invalid. */
-function app(overrides: EntitlementOverride[] = []) {
+function app(
+  overrides: EntitlementOverride[] = [],
+  syncRepository = new InMemorySyncRepository({ durable: true }),
+) {
   const deps = createDeps({ APP_ENV: 'test' });
   // Rebind entitlements+sync over the seeded plans with the given
   // overrides, keeping the real service wiring under test.
@@ -30,7 +33,10 @@ function app(overrides: EntitlementOverride[] = []) {
     ...deps,
     entitlements,
     sync: createSyncService({
-      repository: new InMemorySyncRepository(),
+      // Stands in for the durable store production will bind unless a
+      // test passes its own; the in-memory store refuses by default
+      // (SyncNotPersistedError).
+      repository: syncRepository,
       entitlements,
     }),
     authService: {
@@ -125,9 +131,9 @@ describe('POST /sync/push + /sync/pull (#16 server slice)', () => {
     const hono = app([proOverride()]);
     const res = await post(hono, '/sync/push', { changes: [] }, AUTH);
     expect(res.status).toBe(400);
-    expect(
-      ((await res.json()) as { error: { code: string } }).error.code,
-    ).toBe('VALIDATION');
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'VALIDATION',
+    );
   });
 });
 
@@ -152,5 +158,29 @@ describe('sync routes with the sync feature granted', () => {
     expect(pullRes.changes).toHaveLength(1);
     expect(pullRes.changes[0]?.payload.title).toBe('Leg day');
     expect(pullRes.nextCursor).toBe(pushRes.cursor);
+  });
+});
+
+describe('sync routes without a durable store', () => {
+  // The production wiring binds the in-memory store with its default,
+  // which refuses. A 503 here is the whole point: the alternative is a
+  // 200 that acks a batch the server forgets on the next restart, and
+  // the device never sends an acked row again.
+  it('answers 503 SYNC_NOT_PERSISTED on push and pull, naming the missing migration', async () => {
+    const hono = app([proOverride()], new InMemorySyncRepository());
+    const push = await post(hono, '/sync/push', pushBody, AUTH);
+    expect(push.status).toBe(503);
+    const body = (await push.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(body.error.code).toBe('SYNC_NOT_PERSISTED');
+    expect(body.error.message).toContain('0008_sync_records.sql');
+    expect(body.error.message).toContain('deps.ts');
+
+    const pull = await post(hono, '/sync/pull', { cursor: null }, AUTH);
+    expect(pull.status).toBe(503);
+    expect(
+      ((await pull.json()) as { error: { code: string } }).error.code,
+    ).toBe('SYNC_NOT_PERSISTED');
   });
 });

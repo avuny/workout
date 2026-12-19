@@ -6,6 +6,7 @@ import {
   syncPushResponseSchema,
 } from '@avuny/workout-contracts';
 import type { Context, MiddlewareHandler } from 'hono';
+import { SyncNotPersistedError } from './repository';
 import {
   SyncFeatureNotEnabledError,
   SyncValidationError,
@@ -24,6 +25,10 @@ import {
  * `FEATURE_NOT_ENABLED`, nothing stored); per-change refusals ride
  * in the 200 push response as typed `rejected` entries, not as a
  * whole-batch error.
+ *
+ * 503 `SYNC_NOT_PERSISTED` is the refusal from a store that cannot
+ * survive a restart (`SyncNotPersistedError`): accepting a batch there
+ * would let the client ack rows the server is about to forget.
  */
 
 type SyncVariables = { syncUserId: string };
@@ -46,7 +51,12 @@ const jsonRequest = <S extends z.ZodType>(schema: S) => ({
 });
 const bearer = [{ bearerAuth: [] }];
 
-function errorBody(c: Context, code: string, message: string, status: 400 | 401 | 403) {
+function errorBody(
+  c: Context,
+  code: string,
+  message: string,
+  status: 400 | 401 | 403 | 503,
+) {
   return c.json({ error: { code, message } }, status);
 }
 
@@ -93,16 +103,27 @@ export function createSyncApp(deps: {
   // type) answers the typed VALIDATION error, as before; the
   // zod-openapi validator alone would answer plain text / 415.
   const jsonBody: SyncMiddleware = async (c, next) => {
-    const text = await c.req.raw.clone().text().catch(() => '');
+    const text = await c.req.raw
+      .clone()
+      .text()
+      .catch(() => '');
     try {
       JSON.parse(text);
     } catch {
       return errorBody(c, 'VALIDATION', 'Request body must be JSON.', 400);
     }
-    if (!(c.req.header('content-type') ?? '').toLowerCase().startsWith('application/json')) {
+    if (
+      !(c.req.header('content-type') ?? '')
+        .toLowerCase()
+        .startsWith('application/json')
+    ) {
       const headers = new Headers(c.req.raw.headers);
       headers.set('content-type', 'application/json');
-      c.req.raw = new Request(c.req.raw.url, { method: c.req.raw.method, headers, body: text });
+      c.req.raw = new Request(c.req.raw.url, {
+        method: c.req.raw.method,
+        headers,
+        body: text,
+      });
     }
     await next();
   };
@@ -116,7 +137,8 @@ export function createSyncApp(deps: {
     } catch (error) {
       if (
         error instanceof SyncFeatureNotEnabledError ||
-        error instanceof SyncValidationError
+        error instanceof SyncValidationError ||
+        error instanceof SyncNotPersistedError
       ) {
         return errorBody(c, error.code, error.message, error.status);
       }
@@ -140,9 +162,11 @@ export function createSyncApp(deps: {
         400: errorResponseDef,
         401: errorResponseDef,
         403: errorResponseDef,
+        503: errorResponseDef,
       },
     }),
-    (c) => handle(c, (userId) => deps.service.push(userId, c.req.valid('json'))),
+    (c) =>
+      handle(c, (userId) => deps.service.push(userId, c.req.valid('json'))),
   );
 
   app.openapi(
@@ -161,9 +185,11 @@ export function createSyncApp(deps: {
         400: errorResponseDef,
         401: errorResponseDef,
         403: errorResponseDef,
+        503: errorResponseDef,
       },
     }),
-    (c) => handle(c, (userId) => deps.service.pull(userId, c.req.valid('json'))),
+    (c) =>
+      handle(c, (userId) => deps.service.pull(userId, c.req.valid('json'))),
   );
 
   return app;
@@ -180,7 +206,9 @@ export function syncOpenAPIDocument() {
     {},
     {
       get() {
-        throw new Error('sync service must not be called while generating the OpenAPI document');
+        throw new Error(
+          'sync service must not be called while generating the OpenAPI document',
+        );
       },
     },
   ) as SyncService;
