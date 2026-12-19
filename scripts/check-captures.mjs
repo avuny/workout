@@ -338,19 +338,28 @@ function frameBands(image, scanTo = image.height) {
  * above passed it: the frame was dark, the pair differed, and a person could not
  * read the screen.
  *
- * The content region is everything between the header zone and the tab bar. The
- * spread between its darkest and brightest parts is what "there is something
- * readable here" means; a screen that paints its text in the surface colour has
- * no spread at all. Measured on both legs, because unreadable is unreadable in
- * either scheme.
+ * The content region is everything below the status bar and above the tab
+ * bar. The spread between its darkest and brightest parts is what "there is
+ * something readable here" means; a screen that paints its text in the
+ * surface colour has no spread at all. Measured on both legs, because
+ * unreadable is unreadable in either scheme.
+ *
+ * The window starts at the status bar, not at a fifth of the frame. It used
+ * to start at 20% (row 480 of 2400), and a short empty-state screen keeps
+ * all of its words above that line: tabs-history at PR #227 head cacf4275
+ * ends its text at about row 440, so the check scanned 1632 rows of empty
+ * surface and reported a spread of zero on a screen that renders (run
+ * 50391067768). A window that cannot see a short screen fails every short
+ * screen and passes every tall one, which is the opposite of what this
+ * check is for. A genuinely blank frame still has no spread in the wider
+ * window and still fails with the same sentence.
  */
-const CONTENT_TOP = 0.2;
 const CONTENT_BOTTOM = 0.88;
 const CONTENT_CONTRAST_FLOOR = 40;
 
 /** The 1st and 99th percentile luminance of the content region. */
 function contentContrast(image, scanTo = image.height) {
-  const from = Math.floor(image.height * CONTENT_TOP);
+  const from = statusBarRows(image);
   const to = Math.min(Math.floor(image.height * CONTENT_BOTTOM), scanTo);
   const values = [];
   for (let y = from; y < to; y++) {
