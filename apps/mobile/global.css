@@ -1,11 +1,16 @@
-/* Avuny Workout - uniwind class layer (#65 uniwind unit).
-   Runtime form of docs/modules/design-system/theme.css: the same roles and
-   values, in the @variant light/dark shape uniwind resolves, with each role
-   declared directly as --color-<role> so bg-<role>/text-<role>/border-<role>
-   utilities exist. A component names a role, never a value: text-foreground
-   is right, text-white / bg-green-500 are review rejects (theme-parity test).
-   Values must match src/ui/tokens.ts lightPalette/darkPalette value for
-   value; theme-parity.test.ts fails the build when they drift. */
+/* Avuny Workout - the authored theme file (#249, reversing the mirror).
+   This is the one file a palette change is made in: colour roles, radius and
+   the type scale live here, in the @variant light/dark shape uniwind
+   resolves, with each role declared directly as --color-<role> so
+   bg-<role>/text-<role>/border-<role> utilities exist. A component names a
+   role, never a value: text-foreground is right, text-white / bg-green-500
+   are review rejects (theme-parity test).
+   src/ui/tokens.generated.ts is generated from this file
+   (scripts/generate-tokens.mjs, `pnpm theme:generate`) for the surfaces that
+   cannot take a class; theme.tsx reads the same variables at runtime through
+   uniwind's useCSSVariable. theme-parity.test.ts fails the build when the
+   generated module drifts from this file, so edit here and regenerate -
+   never hand-edit the generated side. */
 
 @import 'tailwindcss';
 @import 'uniwind';
@@ -18,6 +23,22 @@
   --radius-xl: 20px;
   --radius-2xl: 24px;
   --radius-pill: 999px;
+  /* The five-step type scale the token module carried (caption/body/title/
+     heading/display), declared here so the class layer and the token layer
+     compare on type as well as colour and radius (#249). text-title and
+     text-display have no Tailwind equivalent; declaring them here is what
+     the primitives conversion (#250) builds on. No component reads these
+     utilities yet, so declaring them moves no frame. */
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title: 17px;
+  --text-title--line-height: 24px;
+  --text-heading: 24px;
+  --text-heading--line-height: 32px;
+  --text-display: 32px;
+  --text-display--line-height: 40px;
 }
 
 @layer theme {
@@ -67,6 +88,24 @@
       --color-overlay: rgba(18,20,16,0.46);
       --color-skeleton: #eeefea;
       --color-skeleton-sheen: #f7f8f4;
+      /* Auth restyle palette (issue 150, auth-restyle.md): a second named set,
+         kept apart from the roles above because stage 1 changed nothing
+         visual. It lives here too, so colour still has one home (#249). */
+      --color-restyle-hero: #111411;
+      --color-restyle-sheet: #ffffff;
+      --color-restyle-field: #fafafa;
+      --color-restyle-field-border: #e5e5e5;
+      --color-restyle-text: #0a0a0a;
+      --color-restyle-muted: #737373;
+      --color-restyle-muted-strong: #525252;
+      --color-restyle-accent-from: #a3e635;
+      --color-restyle-accent-to: #84cc16;
+      --color-restyle-link: #365314;
+      --color-restyle-error: #ef4444;
+      --color-restyle-on-hero: #ffffff;
+      --color-restyle-hero-tile-fill: rgba(255,255,255,0.06);
+      --color-restyle-hero-tile-border: rgba(255,255,255,0.12);
+      --color-restyle-shadow: #000000;
     }
     @variant dark {
       --color-background: #12140f;
@@ -113,6 +152,21 @@
       --color-overlay: rgba(0,0,0,0.62);
       --color-skeleton: #23271e;
       --color-skeleton-sheen: #2b3025;
+      --color-restyle-hero: #111411;
+      --color-restyle-sheet: #171717;
+      --color-restyle-field: #262626;
+      --color-restyle-field-border: #404040;
+      --color-restyle-text: #fafafa;
+      --color-restyle-muted: #a3a3a3;
+      --color-restyle-muted-strong: #d4d4d4;
+      --color-restyle-accent-from: #a3e635;
+      --color-restyle-accent-to: #84cc16;
+      --color-restyle-link: #bef264;
+      --color-restyle-error: #f87171;
+      --color-restyle-on-hero: #ffffff;
+      --color-restyle-hero-tile-fill: rgba(255,255,255,0.06);
+      --color-restyle-hero-tile-border: rgba(255,255,255,0.12);
+      --color-restyle-shadow: #000000;
     }
   }
 }

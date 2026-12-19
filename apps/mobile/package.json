@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint .",
-    "api:generate": "orval --config orval.config.ts"
+    "api:generate": "orval --config orval.config.ts",
+    "theme:generate": "node scripts/generate-tokens.mjs",
+    "theme:check": "node scripts/generate-tokens.mjs --check"
   },
   "dependencies": {
     "@avuny/workout-contracts": "workspace:*",
