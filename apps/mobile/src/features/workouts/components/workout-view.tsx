@@ -1,11 +1,6 @@
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../../ui/text';
+import { StoreField } from '../../../ui/store-field';
 import { useTheme } from '../../../ui/theme';
 import { PrimaryButton } from '../../../ui/kit';
 import { typeStyle } from '../../../ui/type-scale';
@@ -300,8 +295,8 @@ export function WorkoutView(props: WorkoutViewProps) {
                     (field) => (
                       <View key={field} style={styles.field}>
                         <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
-                        <TextInput
-                          style={{ color: theme.color.foreground }}
+                        <StoreField
+                          className="text-foreground"
                           placeholderTextColor={theme.color.subtleForeground}
                           testID={`workout-set-${exerciseIndex}-${setIndex}-${field}`}
                           accessibilityLabel={copy.setFieldLabel(
