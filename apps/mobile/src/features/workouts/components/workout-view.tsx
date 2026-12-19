@@ -10,6 +10,7 @@ import { useTheme } from '../../../ui/theme';
 import { PrimaryButton } from '../../../ui/kit';
 import { typeStyle } from '../../../ui/type-scale';
 import { contentDirection } from '../../../i18n/content-direction';
+import { NowProvider, useNow } from './now-context';
 import { setFieldsForExerciseType, type SetField } from '../lib/set-inputs';
 import { elapsedSeconds, restRemainingSeconds } from '../lib/timing';
 import { displayWeight, formatDuration, formatWeight } from '../lib/units';
@@ -32,7 +33,12 @@ export interface WorkoutViewProps {
   detail: WorkoutDetail | null;
   loading: boolean;
   error: string | null;
-  now: Date;
+  /**
+   * A frozen clock, for tests and screenshots. The screen does not pass it:
+   * NowProvider ticks once a second and only the two durations re-render,
+   * never the session tree (see now-context.tsx for why that matters).
+   */
+  now?: Date;
   weightUnit: WeightUnit;
   /** Previous-value hints by exercise ID, matched by set position. */
   hintsByExerciseId: Readonly<Record<string, readonly SetMeasurements[]>>;
@@ -137,246 +143,290 @@ export function WorkoutView(props: WorkoutViewProps) {
     );
   }
 
-  const rest = restRemainingSeconds(detail.workout, props.now);
-  // The strip's numbers come from the persisted detail through the same
-  // summariser History uses, so the session and the finished record can
-  // never disagree about volume or sets (#240).
-  const summary = summarizeWorkout(detail, props.now);
+  // Volume and sets do not depend on the clock; the two durations do, and
+  // both are consumers of NowProvider, so a tick cannot re-render this tree.
+  const summary = summarizeWorkout(detail, props.now ?? new Date());
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>
-        {workoutTitle(detail.workout, copy.defaultTitle)}
-      </Text>
-      <Text>
-        {formatDuration(elapsedSeconds(detail.workout, props.now))}
-        {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}
-      </Text>
-      {rest > 0 ? (
-        <Pressable accessibilityRole="button" onPress={props.onSkipRest}>
-          <Text>{copy.skipRest}</Text>
-        </Pressable>
-      ) : null}
-      {/* The feedback loop the logging spec calls its key interaction
+    <NowProvider frozen={props.now}>
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.title}>
+          {workoutTitle(detail.workout, copy.defaultTitle)}
+        </Text>
+        <SessionElapsed
+          copy={copy}
+          onSkipRest={props.onSkipRest}
+          workout={detail.workout}
+        />
+        {/* The feedback loop the logging spec calls its key interaction
           rule (step 4): every completed set moves Sets and Volume. Both
           are derived from the rows on every render, never accumulated in
           view state, so a relaunch cannot leave them ahead of the data. */}
-      <View style={styles.strip} testID="workout-strip">
-        <View style={styles.stat}>
-          <Text
-            style={{
-              ...typeStyle('statLabel'),
-              color: theme.color.mutedForeground,
-            }}
-          >
-            {copy.strip.duration}
-          </Text>
-          <Text
-            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
-            testID="workout-strip-duration"
-          >
-            {formatDuration(summary.durationSeconds)}
-          </Text>
-        </View>
-        <View style={styles.stat}>
-          <Text
-            style={{
-              ...typeStyle('statLabel'),
-              color: theme.color.mutedForeground,
-            }}
-          >
-            {copy.strip.volume}
-          </Text>
-          <Text
-            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
-            testID="workout-strip-volume"
-          >
-            {formatWeight(summary.volumeKg, props.weightUnit, copy)}
-          </Text>
-        </View>
-        <View style={styles.stat}>
-          <Text
-            style={{
-              ...typeStyle('statLabel'),
-              color: theme.color.mutedForeground,
-            }}
-          >
-            {copy.strip.sets}
-          </Text>
-          <Text
-            style={{ ...typeStyle('statValue'), color: theme.color.foreground }}
-            testID="workout-strip-sets"
-          >
-            {`${summary.completedSetCount}/${summary.totalSetCount}`}
-          </Text>
-        </View>
-      </View>
-      {props.error ? (
-        <Text accessibilityRole="alert">{props.error}</Text>
-      ) : null}
-      <View style={styles.row}>
-        {(['kg', 'lb'] as const).map((unit) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: props.weightUnit === unit }}
-            key={unit}
-            onPress={() => props.onWeightUnitChange(unit)}
-          >
+        <View style={styles.strip} testID="workout-strip">
+          <View style={styles.stat}>
             <Text
-              style={props.weightUnit === unit ? styles.selected : undefined}
+              style={{
+                ...typeStyle('statLabel'),
+                color: theme.color.mutedForeground,
+              }}
             >
-              {unit}
+              {copy.strip.duration}
             </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {detail.exercises.map((entry, exerciseIndex) => (
-        <View key={entry.workoutExercise.id} style={styles.exercise}>
-          <View style={styles.header}>
             <Text
-              style={[
-                styles.exerciseTitle,
-                { writingDirection: contentDirection(entry.exercise.name) },
-              ]}
+              style={{
+                ...typeStyle('statValue'),
+                color: theme.color.foreground,
+              }}
+              testID="workout-strip-duration"
             >
-              {entry.exercise.name}
+              <StripDuration workout={detail.workout} />
             </Text>
-            <View style={styles.row}>
-              <Pressable
-                accessibilityRole="button"
-                disabled={exerciseIndex === 0}
-                onPress={() =>
-                  props.onMoveExercise(
-                    entry.workoutExercise.id,
-                    exerciseIndex - 1,
-                  )
-                }
-              >
-                <Text>{copy.moveUp}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                disabled={exerciseIndex === detail.exercises.length - 1}
-                onPress={() =>
-                  props.onMoveExercise(
-                    entry.workoutExercise.id,
-                    exerciseIndex + 1,
-                  )
-                }
-              >
-                <Text>{copy.moveDown}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => props.onRemoveExercise(entry.workoutExercise.id)}
-              >
-                <Text>{copy.remove}</Text>
-              </Pressable>
-            </View>
           </View>
+          <View style={styles.stat}>
+            <Text
+              style={{
+                ...typeStyle('statLabel'),
+                color: theme.color.mutedForeground,
+              }}
+            >
+              {copy.strip.volume}
+            </Text>
+            <Text
+              style={{
+                ...typeStyle('statValue'),
+                color: theme.color.foreground,
+              }}
+              testID="workout-strip-volume"
+            >
+              {formatWeight(summary.volumeKg, props.weightUnit, copy)}
+            </Text>
+          </View>
+          <View style={styles.stat}>
+            <Text
+              style={{
+                ...typeStyle('statLabel'),
+                color: theme.color.mutedForeground,
+              }}
+            >
+              {copy.strip.sets}
+            </Text>
+            <Text
+              style={{
+                ...typeStyle('statValue'),
+                color: theme.color.foreground,
+              }}
+              testID="workout-strip-sets"
+            >
+              {`${summary.completedSetCount}/${summary.totalSetCount}`}
+            </Text>
+          </View>
+        </View>
+        {props.error ? (
+          <Text accessibilityRole="alert">{props.error}</Text>
+        ) : null}
+        <View style={styles.row}>
+          {(['kg', 'lb'] as const).map((unit) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: props.weightUnit === unit }}
+              key={unit}
+              onPress={() => props.onWeightUnitChange(unit)}
+            >
+              <Text
+                style={props.weightUnit === unit ? styles.selected : undefined}
+              >
+                {unit}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
-          {entry.sets.map((set, setIndex) => {
-            const hint = props.hintsByExerciseId[entry.exercise.id]?.[setIndex];
-            return (
-              <View key={set.id} style={styles.setRow}>
-                <Text>{setIndex + 1}</Text>
-                {setFieldsForExerciseType(entry.exercise.exerciseType).map(
-                  (field) => (
-                    <View key={field} style={styles.field}>
-                      <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
-                      <TextInput
-                        style={{ color: theme.color.foreground }}
-                        placeholderTextColor={theme.color.subtleForeground}
-                        testID={`workout-set-${exerciseIndex}-${setIndex}-${field}`}
-                        accessibilityLabel={copy.setFieldLabel(
-                          entry.exercise.name,
-                          setIndex + 1,
-                          fieldLabel(copy, field, props.weightUnit),
-                        )}
-                        keyboardType="decimal-pad"
-                        onChangeText={(input) =>
-                          props.onSetFieldChange(set.id, field, input)
-                        }
-                        placeholder={
-                          hintValue(hint, field, props.weightUnit)
-                            ? `${copy.previous} ${hintValue(hint, field, props.weightUnit)}`
-                            : undefined
-                        }
-                        value={fieldValue(set, field, props.weightUnit)}
-                      />
-                    </View>
-                  ),
-                )}
+        {detail.exercises.map((entry, exerciseIndex) => (
+          <View key={entry.workoutExercise.id} style={styles.exercise}>
+            <View style={styles.header}>
+              <Text
+                style={[
+                  styles.exerciseTitle,
+                  { writingDirection: contentDirection(entry.exercise.name) },
+                ]}
+              >
+                {entry.exercise.name}
+              </Text>
+              <View style={styles.row}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: set.completedAt !== null }}
-                  onPress={() => props.onToggleSetComplete(set)}
-                  testID={`workout-set-${exerciseIndex}-${setIndex}-complete`}
+                  disabled={exerciseIndex === 0}
+                  onPress={() =>
+                    props.onMoveExercise(
+                      entry.workoutExercise.id,
+                      exerciseIndex - 1,
+                    )
+                  }
                 >
-                  <Text style={set.completedAt ? styles.selected : undefined}>
-                    {set.completedAt ? copy.completed : copy.complete}
-                  </Text>
+                  <Text>{copy.moveUp}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => props.onRemoveSet(set.id)}
+                  disabled={exerciseIndex === detail.exercises.length - 1}
+                  onPress={() =>
+                    props.onMoveExercise(
+                      entry.workoutExercise.id,
+                      exerciseIndex + 1,
+                    )
+                  }
+                >
+                  <Text>{copy.moveDown}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    props.onRemoveExercise(entry.workoutExercise.id)
+                  }
                 >
                   <Text>{copy.remove}</Text>
                 </Pressable>
               </View>
-            );
-          })}
+            </View>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => props.onAddSet(entry.workoutExercise.id)}
-            testID={`workout-exercise-${exerciseIndex}-add-set`}
-          >
-            <Text>{copy.addSet}</Text>
-          </Pressable>
-        </View>
-      ))}
+            {entry.sets.map((set, setIndex) => {
+              const hint =
+                props.hintsByExerciseId[entry.exercise.id]?.[setIndex];
+              return (
+                <View key={set.id} style={styles.setRow}>
+                  <Text>{setIndex + 1}</Text>
+                  {setFieldsForExerciseType(entry.exercise.exerciseType).map(
+                    (field) => (
+                      <View key={field} style={styles.field}>
+                        <Text>{fieldLabel(copy, field, props.weightUnit)}</Text>
+                        <TextInput
+                          style={{ color: theme.color.foreground }}
+                          placeholderTextColor={theme.color.subtleForeground}
+                          testID={`workout-set-${exerciseIndex}-${setIndex}-${field}`}
+                          accessibilityLabel={copy.setFieldLabel(
+                            entry.exercise.name,
+                            setIndex + 1,
+                            fieldLabel(copy, field, props.weightUnit),
+                          )}
+                          keyboardType="decimal-pad"
+                          onChangeText={(input) =>
+                            props.onSetFieldChange(set.id, field, input)
+                          }
+                          placeholder={
+                            hintValue(hint, field, props.weightUnit)
+                              ? `${copy.previous} ${hintValue(hint, field, props.weightUnit)}`
+                              : undefined
+                          }
+                          value={fieldValue(set, field, props.weightUnit)}
+                        />
+                      </View>
+                    ),
+                  )}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: set.completedAt !== null }}
+                    onPress={() => props.onToggleSetComplete(set)}
+                    testID={`workout-set-${exerciseIndex}-${setIndex}-complete`}
+                  >
+                    <Text style={set.completedAt ? styles.selected : undefined}>
+                      {set.completedAt ? copy.completed : copy.complete}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => props.onRemoveSet(set.id)}
+                  >
+                    <Text>{copy.remove}</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={props.onAddExercise}
-        testID="workout-add-exercise"
-      >
-        <Text>{copy.addExercise}</Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={props.onFinish}
-        style={styles.primary}
-        testID="workout-finish"
-      >
-        <Text style={styles.primaryText}>{copy.finish}</Text>
-      </Pressable>
-      {props.confirmingDiscard ? (
-        <View style={styles.confirm}>
-          <Text>{copy.discardConfirm}</Text>
-          <View style={styles.row}>
             <Pressable
               accessibilityRole="button"
-              onPress={props.onConfirmDiscard}
+              onPress={() => props.onAddSet(entry.workoutExercise.id)}
+              testID={`workout-exercise-${exerciseIndex}-add-set`}
             >
-              <Text>{copy.discardYes}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={props.onCancelDiscard}
-            >
-              <Text>{copy.discardNo}</Text>
+              <Text>{copy.addSet}</Text>
             </Pressable>
           </View>
-        </View>
-      ) : (
-        <Pressable accessibilityRole="button" onPress={props.onDiscard}>
-          <Text>{copy.discard}</Text>
+        ))}
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={props.onAddExercise}
+          testID="workout-add-exercise"
+        >
+          <Text>{copy.addExercise}</Text>
         </Pressable>
-      )}
-    </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          onPress={props.onFinish}
+          style={styles.primary}
+          testID="workout-finish"
+        >
+          <Text style={styles.primaryText}>{copy.finish}</Text>
+        </Pressable>
+        {props.confirmingDiscard ? (
+          <View style={styles.confirm}>
+            <Text>{copy.discardConfirm}</Text>
+            <View style={styles.row}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={props.onConfirmDiscard}
+              >
+                <Text>{copy.discardYes}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={props.onCancelDiscard}
+              >
+                <Text>{copy.discardNo}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" onPress={props.onDiscard}>
+            <Text>{copy.discard}</Text>
+          </Pressable>
+        )}
+      </ScrollView>
+    </NowProvider>
   );
+}
+
+/**
+ * The elapsed line and the skip-rest control. A consumer of NowProvider, so
+ * the second-by-second tick re-renders this and nothing else.
+ */
+function SessionElapsed({
+  copy,
+  onSkipRest,
+  workout,
+}: {
+  copy: WorkoutViewProps['copy'];
+  onSkipRest: () => void;
+  workout: WorkoutDetail['workout'];
+}) {
+  const now = useNow();
+  const rest = restRemainingSeconds(workout, now);
+  return (
+    <>
+      <Text>
+        {formatDuration(elapsedSeconds(workout, now))}
+        {rest > 0 ? ` \u00b7 ${copy.rest} ${formatDuration(rest)}` : ''}
+      </Text>
+      {rest > 0 ? (
+        <Pressable accessibilityRole="button" onPress={onSkipRest}>
+          <Text>{copy.skipRest}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+}
+
+/** The strip's Duration value: the same tick, one node. */
+function StripDuration({ workout }: { workout: WorkoutDetail['workout'] }) {
+  const now = useNow();
+  return <>{formatDuration(elapsedSeconds(workout, now))}</>;
 }
 
 const styles = StyleSheet.create({

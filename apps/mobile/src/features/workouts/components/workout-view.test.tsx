@@ -1,7 +1,13 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // No globals in this config, so testing-library's auto-cleanup does not run.
@@ -171,6 +177,8 @@ function view(
     detail?: ReturnType<typeof detail> | null;
     onStart?: () => void;
     weightUnit?: 'kg' | 'lb';
+    /** Render without the frozen clock, the way the screen does. */
+    live?: boolean;
   } = {},
 ) {
   return (
@@ -181,7 +189,7 @@ function view(
       error={null}
       hintsByExerciseId={{}}
       loading={false}
-      now={NOW}
+      now={options.live ? undefined : NOW}
       onAddExercise={() => undefined}
       onAddSet={() => undefined}
       onCancelDiscard={() => undefined}
@@ -229,6 +237,26 @@ describe('workout session loop (#240)', () => {
     rerender(view({ detail: detail(true) }));
     expect(strip('workout-strip-sets')).toBe('1/1');
     expect(strip('workout-strip-volume')).toBe('960 kg');
+  });
+
+  it('runs its own clock when the screen does not hand it one', () => {
+    // The screen used to hold the tick, which re-rendered the whole session
+    // every second. The clock lives in the two durations now, so this is the
+    // assertion that keeps the strip live without the screen driving it.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(STARTED_AT));
+      render(view({ detail: detail(false), live: true }));
+      expect(strip('workout-strip-duration')).toBe('0:00');
+      // Advancing the fake timers advances the clock they run on, so this is
+      // two seconds of a real session, not two ticks against a frozen time.
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(strip('workout-strip-duration')).toBe('0:02');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows volume in the display unit the session is set to', () => {
