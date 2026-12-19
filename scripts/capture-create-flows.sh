@@ -212,26 +212,67 @@ select_chip() {
   dump | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
   return 1
 }
+# The text a node currently shows.
+text_of() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | head -1 \
+    | sed -n 's/.*text="\([^"]*\)".*/\1/p'
+}
+# A tap that follows the keyboard closing is consumed by the blur: open_picker
+# has retried three times since it was written for exactly that reason, and
+# Complete set and Finish never did. Tap, check what the screen says, tap again.
+tap_until() {
+  name="$1"; id="$2"; check="$3"
+  for attempt in 1 2 3; do
+    tap_id "$name" "$id" || return 1
+    sleep 3
+    if "$check"; then
+      echo "the $name tap took (attempt $attempt)"
+      return 0
+    fi
+    echo "capture-create-flows: $name did not take (attempt $attempt)" >&2
+    sleep 2
+  done
+  echo "capture-create-flows: $name never took" >&2
+  return 1
+}
+set_is_completed() { [ "$(text_of workout-strip-sets)" = "1/1" ]; }
+session_is_closed() { id_present workout-start-empty; }
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
 # picker - and a placeholder is copy.
 type_into_id() {
   id="$1"; text="$2"
   escaped="${text// /%s}"
-  for _ in $(seq 1 10); do
+  for attempt in 1 2 3; do
     tree="$(dump)"
     b="$(bounds_for_id "$tree" "$id")"
-    if [ -n "$b" ]; then
-      tap_center "$b"; sleep 1
-      adb shell input text "$escaped" < /dev/null > /dev/null
-      sleep 1
-      adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    if [ -z "$b" ]; then
       sleep 2
+      continue
+    fi
+    tap_center "$b"; sleep 1
+    # Clear whatever is there, so a retry types into an empty field rather than
+    # appending to a half-typed one.
+    for _ in $(seq 1 8); do
+      adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
+    done
+    adb shell input text "$escaped" < /dev/null > /dev/null
+    sleep 1
+    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    sleep 2
+    # Read it back. `input text` can drop a character against a field that is
+    # still settling, and a value nobody checked surfaces three assertions
+    # later as a wrong volume - which reads like a broken repository.
+    got="$(text_of "$id")"
+    if [ "$got" = "$text" ]; then
+      echo "the field $id reads '$got'"
       return 0
     fi
-    sleep 2
+    echo "capture-create-flows: the field $id reads '$got' after typing '$text' (attempt $attempt)" >&2
   done
-  echo "capture-create-flows: no field with testID '$id' on screen" >&2
+  echo "capture-create-flows: no field with testID '$id' took '$text'" >&2
   return 1
 }
 # The tap that follows the keyboard closing is consumed by the blur, so a tap on
@@ -410,7 +451,7 @@ if tap_id "Start empty workout" workout-start-empty; then
         if type_into_id workout-set-0-0-weightKg "80" \
           && type_into_id workout-set-0-0-reps "12"; then
           shoot "log-session-typed"
-          if tap_id "Complete set" workout-set-0-0-complete; then
+          if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
             sleep "$SETTLE"
             shoot "log-session-logged"
             # The interaction rule, asserted as a value: one completed set
@@ -429,12 +470,16 @@ if tap_id "Start empty workout" workout-start-empty; then
                 fail=1
                 ;;
             esac
-            if tap_id "Finish" workout-finish; then
+            if tap_until "Finish" workout-finish session_is_closed; then
               sleep "$SETTLE"
               shoot "log-session-finished"
               # Finishing closes the session, so the tab is back to its empty
               # state. That is the loop closing, and it costs one assertion.
-              if ! id_present workout-start-empty; then
+              # Taken after the save-as-template prompt has had time to draw:
+              # read too early, the dump still shows the session and the
+              # assertion fails against a screen that has already closed.
+              sleep "$SETTLE"
+              if ! session_is_closed; then
                 echo "capture-create-flows: the session did not close after Finish" >&2
                 fail=1
               fi
