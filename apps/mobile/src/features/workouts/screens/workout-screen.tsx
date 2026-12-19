@@ -182,6 +182,11 @@ export default function WorkoutScreen({
     try {
       await apply(await action());
     } catch (caught) {
+      // The user gets one sentence; the log gets the error. Without this the
+      // only record of a failed write on a device is a sentence that says
+      // nothing about which write or why, which is how a logging loop can be
+      // broken on every device and look fine everywhere else.
+      console.warn('[workout] write failed', caught);
       setError(workoutErrorMessage(caught, copy.errors));
     }
   }
