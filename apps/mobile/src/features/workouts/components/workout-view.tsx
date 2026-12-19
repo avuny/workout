@@ -117,13 +117,12 @@ export function WorkoutView(props: WorkoutViewProps) {
           <Text accessibilityRole="alert">{props.error}</Text>
         ) : null}
         <Text>{copy.empty}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={props.onStart}
-          style={styles.primary}
-        >
-          <Text style={styles.primaryText}>{copy.start}</Text>
-        </Pressable>
+        {/* No "Start workout" label (#65, owner's ruling in PR #227
+            comment 7854778282): it sat between this empty line and
+            "My Templates" with nothing of its own under it, a third
+            Workout label under the screen title and the tab bar.
+            Dropped, not given content; the template sections below
+            are the top-level sections of this tab. */}
       </View>
     );
   }

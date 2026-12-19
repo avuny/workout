@@ -134,12 +134,10 @@ export default function WorkoutTemplateListView(
         paddingHorizontal: theme.spacing.lg,
       }}
     >
-      <Text
-        accessibilityRole="header"
-        style={{ ...typeStyle('section'), color: theme.color.foreground }}
-      >
-        {copy.quickStart}
-      </Text>
+      {/* No "Quick start" heading (#65): it had nothing of its own under
+          it, so it read as a heading the content failed to load under.
+          "My Templates" is the first heading now, and the empty-state
+          card sits under it, not orphaned at the top. */}
       {props.loading ? (
         <Text
           style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}
