@@ -63,6 +63,7 @@ export function CustomExerciseFormView({
   // takes the primary tint surface, the rest sit on the card surface.
   function chips<T extends string>(
     label: string,
+    section: string,
     options: readonly T[],
     selected: (option: T) => boolean,
     onPress: (option: T) => void,
@@ -85,6 +86,10 @@ export function CustomExerciseFormView({
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => onPress(option)}
+                  // Keyed on the enum value, not the label: the capture harness
+                  // taps these on a device and a label changes with the locale
+                  // (#235).
+                  testID={`chip-${section}-${option}`}
                   style={{
                     borderRadius: theme.radius.pill,
                     borderWidth: theme.border.hairline,
@@ -119,6 +124,7 @@ export function CustomExerciseFormView({
 
   return (
     <ScrollView
+      testID="custom-exercise-form"
       contentContainerStyle={{
         gap: theme.spacing.lg,
         padding: theme.spacing.lg,
@@ -137,6 +143,7 @@ export function CustomExerciseFormView({
       ) : null}
       <TextField
         accessibilityLabel={copy.namePlaceholder}
+        testID="custom-exercise-name"
         label={copy.namePlaceholder}
         onChangeText={(name) => setInput((current) => ({ ...current, name }))}
         placeholder={copy.namePlaceholder}
@@ -144,12 +151,14 @@ export function CustomExerciseFormView({
       />
       {chips(
         copy.equipment,
+        'equipment',
         EQUIPMENT_OPTIONS,
         (o) => input.equipment === o,
         (equipment) => setInput((current) => ({ ...current, equipment })),
       )}
       {chips(
         copy.primaryMuscle,
+        'primary-muscle',
         MUSCLE_OPTIONS,
         (o) => input.primaryMuscle === o,
         (primaryMuscle) =>
@@ -157,6 +166,7 @@ export function CustomExerciseFormView({
       )}
       {chips(
         copy.secondaryMuscles,
+        'secondary-muscles',
         MUSCLE_OPTIONS,
         (o) => input.secondaryMuscles.includes(o),
         (muscle) =>
@@ -169,6 +179,7 @@ export function CustomExerciseFormView({
       )}
       {chips(
         copy.type,
+        'type',
         EXERCISE_TYPE_OPTIONS,
         (o) => input.exerciseType === o,
         (exerciseType) => setInput((current) => ({ ...current, exerciseType })),
@@ -177,9 +188,14 @@ export function CustomExerciseFormView({
         <PrimaryButton
           disabled={!valid}
           onPress={() => onSave(input)}
+          testID="custom-exercise-save"
           title={copy.save}
         />
-        <GhostButton onPress={onCancel} title={copy.cancel} />
+        <GhostButton
+          onPress={onCancel}
+          testID="custom-exercise-cancel"
+          title={copy.cancel}
+        />
       </View>
     </ScrollView>
   );

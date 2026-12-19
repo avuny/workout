@@ -182,7 +182,11 @@ export function ExerciseListView(props: ExerciseListViewProps) {
         >
           {copy.title}
         </Text>
-        <PrimaryButton title={copy.create} onPress={props.onCreate} />
+        <PrimaryButton
+          title={copy.create}
+          onPress={props.onCreate}
+          testID="exercises-create"
+        />
       </View>
       <TextInput
         accessibilityLabel={copy.searchPlaceholder}
