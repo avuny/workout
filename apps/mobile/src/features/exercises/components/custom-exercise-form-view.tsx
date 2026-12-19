@@ -61,7 +61,11 @@ export function CustomExerciseFormView({
 
   // Enum options are chips, never underlined text: the selected chip
   // takes the primary tint surface, the rest sit on the card surface.
+  // Each chip carries a testID keyed by group and the underlying contract
+  // value, never its label: labels translate (#231), values do not, and
+  // the capture harness selects chips by that id in every locale.
   function chips<T extends string>(
+    group: string,
     label: string,
     options: readonly T[],
     selected: (option: T) => boolean,
@@ -82,6 +86,7 @@ export function CustomExerciseFormView({
               return (
                 <Pressable
                   key={option}
+                  testID={`custom-exercise-${group}-${option}`}
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => onPress(option)}
@@ -143,12 +148,14 @@ export function CustomExerciseFormView({
         value={input.name}
       />
       {chips(
+        'equipment',
         copy.equipment,
         EQUIPMENT_OPTIONS,
         (o) => input.equipment === o,
         (equipment) => setInput((current) => ({ ...current, equipment })),
       )}
       {chips(
+        'primary-muscle',
         copy.primaryMuscle,
         MUSCLE_OPTIONS,
         (o) => input.primaryMuscle === o,
@@ -156,6 +163,7 @@ export function CustomExerciseFormView({
           setInput((current) => ({ ...current, primaryMuscle })),
       )}
       {chips(
+        'secondary-muscles',
         copy.secondaryMuscles,
         MUSCLE_OPTIONS,
         (o) => input.secondaryMuscles.includes(o),
@@ -168,6 +176,7 @@ export function CustomExerciseFormView({
           })),
       )}
       {chips(
+        'type',
         copy.type,
         EXERCISE_TYPE_OPTIONS,
         (o) => input.exerciseType === o,

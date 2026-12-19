@@ -36,8 +36,13 @@ vi.mock('react-native', () => {
       children?: React.ReactNode;
       disabled?: boolean;
       onPress?: () => void;
+      testID?: string;
     }) => (
-      <button disabled={props.disabled} onClick={props.onPress}>
+      <button
+        data-testid={props.testID}
+        disabled={props.disabled}
+        onClick={props.onPress}
+      >
         {props.children}
       </button>
     ),
@@ -92,6 +97,51 @@ describe('CustomExerciseFormView (#12)', () => {
         primaryMuscle: 'quadriceps',
         secondaryMuscles: ['glutes'],
         exerciseType: 'weight-distance',
+      }),
+    );
+  });
+
+  // The capture harness selects chips by testID, so the id must carry the
+  // group and the underlying contract value in every locale: a translated
+  // label (#231) must not move the selector, and primary/secondary muscle
+  // chips for the same value must stay distinct.
+  it('keys every chip testID by group and underlying value, not label', () => {
+    const onSave = vi.fn();
+    render(
+      <CustomExerciseFormView
+        copy={{
+          ...copy,
+          enumLabels: {
+            none: 'بدون',
+            abdominals: 'عضلات البطن',
+            'weight-reps': 'وزن وتكرارات',
+          },
+        }}
+        onSave={onSave}
+        onCancel={() => {}}
+      />,
+    );
+    fireEvent.change(screen.getByPlaceholderText('Name'), {
+      target: { value: 'Probe Cable Row' },
+    });
+    fireEvent.click(screen.getByTestId('custom-exercise-equipment-none'));
+    fireEvent.click(
+      screen.getByTestId('custom-exercise-primary-muscle-abdominals'),
+    );
+    expect(
+      screen.getByTestId('custom-exercise-secondary-muscles-abdominals'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByTestId('custom-exercise-type-weight-reps'));
+
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Probe Cable Row',
+        equipment: 'none',
+        primaryMuscle: 'abdominals',
+        exerciseType: 'weight-reps',
       }),
     );
   });
