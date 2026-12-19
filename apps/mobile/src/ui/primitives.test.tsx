@@ -89,11 +89,6 @@ vi.mock('react-native', () => {
 const { Badge, Button, Card, Input, Separator, Skeleton, Text, ThemeProvider } = await import('./index');
 const { darkPalette, lightPalette } = await import('./tokens');
 
-const rgb = (hex: string): string => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-};
-
 function inTheme(ui: ReactNode, scheme: 'light' | 'dark' = 'light') {
   return render(<ThemeProvider scheme={scheme}>{ui}</ThemeProvider>);
 }
@@ -183,14 +178,23 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('primary variant paints the light primary colour', () => {
+  it('primary variant paints the primary role from the class layer', () => {
+    // #250: bg-primary reads the role global.css declares in both
+    // schemes; captures prove the rendered pixel in light and dark.
     inTheme(<Button title="Save" onPress={() => {}} />);
-    expect(screen.getByRole('button').style.backgroundColor).toBe(rgb(lightPalette.primary));
+    const node = screen.getByRole('button');
+    expect(node.className).toContain('bg-primary');
+    expect(node.className).toContain('min-h-11');
+    expect(node.className).toContain('rounded-md');
+    expect(node.className).toContain('px-4');
   });
 
-  it('primary variant paints the dark primary colour in dark mode', () => {
-    inTheme(<Button title="Save" onPress={() => {}} />, 'dark');
-    expect(screen.getByRole('button').style.backgroundColor).toBe(rgb(darkPalette.primary));
+  it('secondary variant carries the muted fill and hairline border; inert dims', () => {
+    inTheme(<Button title="Save" onPress={() => {}} variant="secondary" disabled />);
+    const node = screen.getByRole('button');
+    expect(node.className).toContain('bg-muted');
+    expect(node.className).toContain('border-border');
+    expect(node.className).toContain('opacity-60');
   });
 });
 
@@ -206,14 +210,19 @@ describe('Input', () => {
     expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('uses the danger border when there is an error', () => {
+  it('uses the danger border role when there is an error', () => {
+    // #250: border-destructive / border-border from the class layer;
+    // captures prove the rendered pixel.
     inTheme(<Input label="Email" value="" onChangeText={() => {}} error="Bad" />);
-    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.destructive));
+    const field = screen.getByLabelText('Email');
+    expect(field.className).toContain('border-destructive');
+    expect(field.className).toContain('bg-card');
+    expect(field.className).toContain('min-h-11');
   });
 
-  it('uses the plain border when there is only a hint', () => {
+  it('uses the plain border role when there is only a hint', () => {
     inTheme(<Input label="Email" value="" onChangeText={() => {}} hint="We never share it" />);
-    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.border));
+    expect(screen.getByLabelText('Email').className).toContain('border-border');
   });
 });
 

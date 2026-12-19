@@ -48,7 +48,6 @@ const INLINE_STYLE_ALLOWLIST = [
   'src/features/workouts/components/workout-view.tsx',
   'src/ui/font-gate.tsx',
   'src/ui/form.tsx',
-  'src/ui/input.tsx',
   'src/ui/kit/auth-header.tsx',
   'src/ui/kit/auth-input.tsx',
   'src/ui/kit/avatar-chip.tsx',
@@ -67,7 +66,7 @@ const INLINE_STYLE_ALLOWLIST = [
   'src/ui/state.tsx',
   'src/ui/tab-bar.tsx',
 ];
-const INLINE_STYLE_ALLOWLIST_SIZE = 38;
+const INLINE_STYLE_ALLOWLIST_SIZE = 37;
 
 const INLINE_STYLE = /\bstyle=\{\{/;
 const packageRoot = join(process.cwd());
