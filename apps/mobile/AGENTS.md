@@ -100,16 +100,22 @@ the checks are in `.agents/rules/70-component-pattern.md`; the short form:
   through `cn`. **No inline style objects.** No raw colours: a role, never a
   value.
 - `src/ui/tokens.ts` derives from `global.css` through uniwind's
-  `useCSSVariable`; it is never hand-edited. `useTheme()` keeps its API for the
-  surfaces that cannot take a class.
+  `useCSSVariable`, and is never hand-edited — **once #249 lands.** Today it is
+  still the authored palette and `global.css` is written beside it, with
+  `theme-parity.test.ts` keeping them equal; #249 (PR #256) reverses that and
+  makes this line true. `useTheme()` keeps its API either way, for the surfaces
+  that cannot take a class.
 - Primitives in the ui layer, composed blocks in the avuny-style layer, feature
   components in `src/features/<feature>/components`. A component reused by two
   features moves to the shared layer.
 
-**These are enforced, not advised:** `src/ui/inline-style-ratchet.test.ts` fails
-on a new file carrying an inline style object, `src/ui/theme-parity.test.ts`
-fails on a raw colour and on drift between the CSS and the token module, and a
-UI change is captured in both schemes and both directions from the exact head.
+**These are enforced, not advised, within what each test actually checks:**
+`src/ui/inline-style-ratchet.test.ts` fails on a non-allowlisted file carrying a
+`style={{ … }}` object (not on `StyleSheet.create` — the test says so itself),
+`src/ui/theme-parity.test.ts` fails on a raw colour and on drift between the CSS
+and the token module **for colours; radius and the type scale are the #249
+widening, pending**, and a UI change is captured in both schemes and both
+directions from the exact head.
 The styling rule sat in this file and in the restyle spec with no check and the
 app reached 8% adoption — 7 of 85 component and screen files on `className`, 47
 carrying inline style objects. A rule with no check is a preference.

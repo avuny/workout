@@ -11,9 +11,15 @@ things that are expensive to change after the first commit.
   `40-delivery-anti-loop.md`, `50-versioning-release.md`, `60-module-docs.md`, and
   the two enforcement rules (`70-component-pattern.md`, plus the sync rule that
   cites `02-offline-first-sync.md`). Keep the numbering: it is the reading order.
-- The design-system mechanics: `global.css`, `src/ui/tokens.ts` as a derived
-  reader, the theme hook, `metro.config.js` with `withUniwindConfig`, and the two
-  tests (`theme-parity`, `inline-style-ratchet`) with **empty allowlists**.
+- The design-system mechanics: `global.css` authored, `src/ui/tokens.ts` derived
+  through `useCSSVariable` (in this repo that derivation is **#249, unmerged** —
+  copy the shape, not this repo's current order), the theme hook,
+  `metro.config.js` with `withUniwindConfig`, and the two tests
+  (`theme-parity`, `inline-style-ratchet`) with **empty allowlists**.
+  - The ratchet as copied catches `style={{ … }}` in a non-allowlisted file and
+    **not** `StyleSheet.create`; add that case before you claim coverage.
+  - The parity test as copied compares colours only; add radius and the type
+    scale in the same commit you generate them.
 - The sync mechanics: local schema with `updated_at` / `deleted_at`, the outbox
   triggers, the engine with an injected transport, the shared contract package,
   the generated API client, the entitlement gate, the runner.
