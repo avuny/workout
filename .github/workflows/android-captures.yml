@@ -270,7 +270,7 @@ jobs:
           # line through `sh -c`. The second one takes the guest path to the
           # screens behind the session guard (#153): the tab bar and its
           # segments, which the ordinary set cannot reach without a credential.
-          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-create-flows.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       # The leg asserted its own images on disk before this runs, so a job that
       # reaches here has four captures rather than an empty directory.
       - name: Assert the leg produced its images
