@@ -103,6 +103,19 @@ Evidence for this unit is the exact-head CI plus the inversion proof (a new
 file with an inline style object goes red, then is removed) named in its PR,
 not this note.
 
+Update (global.css authored, #249, agent-025): the direction reversed -
+`apps/mobile/global.css` is now the authored theme file (colour roles
+including the auth restyle set as `--color-restyle-*`, radius, and the
+five-step type scale as `--text-*`), `src/ui/tokens.generated.ts` is
+generated from it by `scripts/generate-tokens.mjs` (`pnpm theme:generate`),
+and `ThemeProvider` builds its colour object from uniwind's
+`useCSSVariable`, so `theme.color.primary` and `bg-primary` read the same
+declaration. The parity test flipped with it and widened to radius and
+type, which is how the `--radius-sm` 10px / `radius.sm` 8 disagreement was
+reconciled (CSS value won; nothing read the token, so no frame moves).
+Generated palettes match the previous `tokens.ts` values exactly; exact-head
+captures en/ar x light/dark are owed on the PR, not claimed here.
+
 ## The rule this module sets
 
 A component names a role, never a value. `text-foreground` is right;
