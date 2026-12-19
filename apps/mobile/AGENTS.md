@@ -114,6 +114,10 @@ The styling rule sat in this file and in the restyle spec with no check and the
 app reached 8% adoption — 7 of 85 component and screen files on `className`, 47
 carrying inline style objects. A rule with no check is a preference.
 
+The pattern and its checks are stated once, copyable into a new app, in
+`.agents/standard/01-design-system.md`; this app is the template the next apps
+are built from, so nothing here is house style for workouts alone.
+
 Where the remaining work is: #249 (`global.css` authored, `tokens.ts` derived),
 #250 (the five primitives onto the class layer, frame-for-frame identical),
 #252 (the folder move), #247 (settings rebuilt on the converted primitives).

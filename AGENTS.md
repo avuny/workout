@@ -147,6 +147,11 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
   through `useCSSVariable`. No inline style objects, no raw colours outside
   `global.css`, primitives in one ui layer and composed blocks in one avuny
   layer (`.agents/rules/70-component-pattern.md`).
+- **This app is the standard template for every offline-first, sync-bearing app
+  built next** (owner instruction, 2026-12-19). `.agents/standard/` carries the
+  design system and the sync architecture as copyable rules, plus the checklist
+  for a new app; it is mandatory, and a departure is a recorded decision on the
+  coordination issue, not a PR description.
 
 ## Workflow
 - `dev` exists (created 2026-12-11 from `main`): branch from `dev`, PRs
