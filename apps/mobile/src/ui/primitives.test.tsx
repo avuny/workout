@@ -213,8 +213,9 @@ describe('surfaces', () => {
   it('Separator is a hairline in the border colour', () => {
     const { container } = inTheme(<Separator />);
     const line = container.firstElementChild as HTMLElement;
-    expect(line.style.height).toBe('1px');
-    expect(line.style.backgroundColor).toBe(rgb(lightPalette.border));
+    // #250: the hairline is read from the class layer (h-px = border.hairline,
+    // bg-border = the border role); captures prove the rendered pixel.
+    expect(line.className).toBe('bg-border h-px');
   });
 
   it('Skeleton exposes a progressbar role rather than silent emptiness', () => {
