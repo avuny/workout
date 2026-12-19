@@ -52,6 +52,9 @@ function png(
   // flat rectangle, which the content-contrast check correctly calls
   // unreadable. `flat` turns the strip off for the test that needs that.
   flat = false,
+  // Where the words sit. The default is mid-frame; the short-screen test
+  // moves them up under the status bar, where a short empty state puts them.
+  textRows: { from: number; to: number } = { from: 12, to: 16 },
 ): Buffer {
   const width = 32;
   const height = 32;
@@ -78,7 +81,7 @@ function png(
       // Partial width, as words are: a full-width strip of the opposite colour
       // is a bright neutral band in the dark leg, which the full-frame band
       // check (issue 175) rightly calls a surface that stayed light.
-      const text = !flat && y >= 12 && y < 16 && x >= 4 && x < 12 ? [255 - r, 255 - g, 255 - b] : null;
+      const text = !flat && y >= textRows.from && y < textRows.to && x >= 4 && x < 12 ? [255 - r, 255 - g, 255 - b] : null;
       const [cr, cg, cb] = top && y < 3
         ? top
         : band && y >= band.from && y < band.to
@@ -301,6 +304,22 @@ describe('the capture gate checks content, not just filenames', () => {
     const { ok, out } = gate(dirWith((s, l, c) => png(shade(s, l, c), undefined, undefined, true)));
     expect(ok).toBe(false);
     expect(out).toContain('nothing in the content region contrasts with the surface');
+  });
+
+  it('passes a short screen whose words end above a fifth of the frame', () => {
+    // The tabs-history case at PR #227 head cacf4275 (run 50391067768): the
+    // segmented control, title and empty-state sentence all end at about
+    // row 440 of 2400, and the content-contrast window started at 20% of
+    // the frame (row 480), so it scanned empty surface and reported a
+    // spread of zero on a screen that renders. The window starts at the
+    // status bar now. In this 32-row fixture that is row 1, the old
+    // window started at row 6, and the words sit at rows 2-5: below the
+    // status bar, above the old line, nothing readable under them.
+    const { ok, out } = gate(
+      dirWith((s, l, c) => png(shade(s, l, c), undefined, undefined, false, { from: 2, to: 6 })),
+    );
+    expect(out).not.toContain('nothing in the content region contrasts');
+    expect(ok).toBe(true);
   });
 
   it('still fails when a file is missing', () => {
