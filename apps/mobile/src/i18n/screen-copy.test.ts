@@ -10,6 +10,7 @@ import {
 } from '@avuny/workout-contracts';
 import { describe, expect, it } from 'vitest';
 
+import { ar as arCatalogue } from './catalogue-ar';
 import { en } from './catalogue-en';
 import {
   exercisesCopy,
@@ -211,35 +212,26 @@ describe('screen copy from the catalogue (#131)', () => {
     expect(ar.upgrade.body(3)).toBe(
       upgradePromptAr['max-custom-exercises'].body(3),
     );
-    // Everything else was inline English with no Arabic supplied, so
-    // it falls back visibly and is named here, key by key.
-    const exercisesFallback = fallbackKeys('ar').filter((key) =>
-      key.startsWith('exercises.'),
-    );
-    // Every enum option label falls back too: no Arabic has shipped
-    // for equipment, muscle or exercise-type values.
+    // #231: every exercises.* key now has an Arabic entry, chip and
+    // row enum values included, so nothing on the screen falls back.
     expect(
-      exercisesFallback.filter((key) => key.startsWith('exercises.enum.')),
-    ).toHaveLength(36);
-    expect(
-      exercisesFallback.filter((key) => !key.startsWith('exercises.enum.')),
-    ).toEqual([
-      'exercises.alphabetical',
-      'exercises.recent',
-      'exercises.allEquipment',
-      'exercises.allMuscles',
-      'exercises.empty',
-      'exercises.create',
-      'exercises.detail.back',
-      'exercises.detail.noImage',
-      'exercises.form.namePlaceholder',
-      'exercises.equipment',
-      'exercises.primaryMuscle',
-      'exercises.secondaryMuscles',
-      'exercises.type',
-      'exercises.save',
-      'exercises.cancel',
-    ]);
-    expect(ar.list.alphabetical).toBe('Alphabetical');
+      fallbackKeys('ar').filter((key) => key.startsWith('exercises.')),
+    ).toEqual([]);
+    expect(ar.list.alphabetical).toBe('أبجدي');
+    expect(ar.list.create).toBe('تمرين مخصص جديد');
+    // The replacement can still fail (#231 merge condition): remove
+    // one Arabic entry inside the test and the key must fall back to
+    // English visibly, exactly as a forgotten key would.
+    const saved = arCatalogue['exercises.create'];
+    delete arCatalogue['exercises.create'];
+    try {
+      expect(translate('ar', 'exercises.create')).toBe(
+        'New custom exercise',
+      );
+      expect(fallbackKeys('ar')).toContain('exercises.create');
+    } finally {
+      arCatalogue['exercises.create'] = saved;
+    }
+    expect(translate('ar', 'exercises.create')).toBe('تمرين مخصص جديد');
   });
 });

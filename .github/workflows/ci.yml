@@ -61,6 +61,14 @@ jobs:
         with: { node-version: 22 }
       - run: pnpm install --no-frozen-lockfile
       - run: pnpm lint
+      # #186: a Hermes-absent global passes typecheck, lint, unit and build,
+      # because every one of them runs on Node. The self-test runs first and
+      # fails the job if the check has stopped catching the two globals that
+      # have already cost days, so this can never quietly pass everything.
+      - name: Hermes globals (#186)
+        run: |
+          node scripts/check-hermes-globals.mjs --self-test
+          node scripts/check-hermes-globals.mjs
   build:
     needs: change-tier
     if: needs.change-tier.outputs.docs-only != 'true'

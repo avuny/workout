@@ -17,6 +17,11 @@ import {
   MUSCLE_OPTIONS,
 } from '../lib/enums';
 
+/** Chip selector shared by the capture harness and the tests (#231). */
+export function chipTestId(section: string, option: string): string {
+  return `chip-${section}-${option}`;
+}
+
 export interface CustomExerciseFormCopy {
   title: string;
   namePlaceholder: string;
@@ -89,7 +94,7 @@ export function CustomExerciseFormView({
                   // Keyed on the enum value, not the label: the capture harness
                   // taps these on a device and a label changes with the locale
                   // (#235).
-                  testID={`chip-${section}-${option}`}
+                  testID={chipTestId(section, option)}
                   style={{
                     borderRadius: theme.radius.pill,
                     borderWidth: theme.border.hairline,
