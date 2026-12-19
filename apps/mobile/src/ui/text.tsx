@@ -1,7 +1,4 @@
-// #250 baseline marker: comment only, removed by the primitives conversion.
-// CI captures at this head are the before-set for frame-for-frame identity.
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
-import { useTheme } from './theme';
 
 export type TextVariant = 'caption' | 'body' | 'title' | 'heading' | 'display';
 export type TextTone = 'default' | 'muted' | 'danger' | 'success' | 'primary' | 'onPrimary';
@@ -11,37 +8,37 @@ export interface TextProps extends RNTextProps {
   tone?: TextTone;
 }
 
+const VARIANT_CLASS: Record<TextVariant, string> = {
+  caption: 'text-caption',
+  body: 'text-body',
+  title: 'text-title',
+  heading: 'text-heading',
+  display: 'text-display',
+};
+
+const TONE_CLASS: Record<TextTone, string> = {
+  default: 'text-foreground',
+  muted: 'text-muted-foreground',
+  danger: 'text-destructive',
+  success: 'text-success',
+  primary: 'text-primary',
+  onPrimary: 'text-primary-foreground',
+};
+
 /**
- * Typography primitive. Size, line height and colour all come from the
- * theme, so dark mode is a palette swap rather than a screen change.
- * No `textAlign` is set: the writing direction follows the platform
- * locale, which is what keeps ar right-aligned without a branch.
+ * Typography primitive (#250: class layer). Size and line height come from
+ * the --text-* scale global.css declares (the same five steps the token
+ * module carried, pinned by theme-parity), colour from the tone's role, so
+ * dark mode is a palette swap rather than a screen change. No `textAlign`
+ * is set: the writing direction follows the platform locale, which is what
+ * keeps ar right-aligned without a branch. A caller `style` still wins over
+ * the classes, as it won over the token object.
  */
-export function Text({ variant = 'body', tone = 'default', style, ...rest }: TextProps) {
-  const theme = useTheme();
-  const colour =
-    tone === 'muted'
-      ? theme.color.mutedForeground
-      : tone === 'danger'
-        ? theme.color.destructive
-        : tone === 'success'
-          ? theme.color.success
-          : tone === 'primary'
-            ? theme.color.primary
-            : tone === 'onPrimary'
-              ? theme.color.primaryForeground
-              : theme.color.foreground;
+export function Text({ variant = 'body', tone = 'default', className, ...rest }: TextProps) {
   return (
     <RNText
       {...rest}
-      style={[
-        {
-          fontSize: theme.type[variant],
-          lineHeight: theme.lineHeight[variant],
-          color: colour,
-        },
-        style,
-      ]}
+      className={`${VARIANT_CLASS[variant]} ${TONE_CLASS[tone]} ${className ?? ''}`}
     />
   );
 }

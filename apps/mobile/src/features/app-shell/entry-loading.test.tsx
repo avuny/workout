@@ -23,8 +23,12 @@ vi.mock('react-native', () => {
   return {
     StyleSheet: { create: (styles: unknown) => styles },
     useColorScheme: () => 'dark',
-    View: ({ style, children }: AnyProps) => <div style={flatten(style)}>{children}</div>,
-    Text: ({ style, children }: AnyProps) => <span style={flatten(style)}>{children}</span>,
+    View: ({ style, children, className }: AnyProps) => (
+      <div className={className as string} style={flatten(style)}>{children}</div>
+    ),
+    Text: ({ style, children, className }: AnyProps) => (
+      <span className={className as string} style={flatten(style)}>{children}</span>
+    ),
   };
 });
 vi.mock('expo-router', () => ({ Redirect: () => null }));
@@ -76,7 +80,9 @@ describe('entry loading state (#131)', () => {
       </ThemeProvider>,
     );
     const copy = screen.getByText(translate('ar', 'common.loading'));
-    expect(copy.style.color).toBe(rgb(darkPalette.foreground));
+    // #250: the foreground role class carries the colour; global.css
+    // swaps its value in dark, pinned to darkPalette by theme-parity.
+    expect(copy.className).toContain('text-foreground');
     expect(copy.parentElement?.style.backgroundColor).toBe(rgb(darkPalette.background));
   });
 

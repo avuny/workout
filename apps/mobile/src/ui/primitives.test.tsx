@@ -87,7 +87,7 @@ vi.mock('react-native', () => {
 });
 
 const { Badge, Button, Card, Input, Separator, Skeleton, Text, ThemeProvider } = await import('./index');
-const { darkPalette, lightPalette, radius, type } = await import('./tokens');
+const { darkPalette, lightPalette } = await import('./tokens');
 
 const rgb = (hex: string): string => {
   const n = parseInt(hex.slice(1), 16);
@@ -118,21 +118,41 @@ describe('tokens', () => {
 });
 
 describe('Text', () => {
-  it('takes size, line height and colour from the theme', () => {
+  // #250: size/line-height and colour are read from the class layer
+  // (text-<variant> from the --text-* scale, text-<role> for the tone);
+  // theme-parity pins those declarations to the token values, and captures
+  // prove the rendered pixel in both schemes.
+  it('takes size, line height and colour from the class layer', () => {
     inTheme(<Text variant="heading">Today</Text>);
-    const node = screen.getByText('Today');
-    expect(node.style.fontSize).toBe(`${type.heading}px`);
-    expect(node.style.color).toBe(rgb(lightPalette.foreground));
+    expect(screen.getByText('Today').className).toContain('text-heading');
+    expect(screen.getByText('Today').className).toContain('text-foreground');
   });
 
-  it('follows the palette into dark mode', () => {
+  it('names the same foreground role in dark mode, where the palette swaps', () => {
     inTheme(<Text>Today</Text>, 'dark');
-    expect(screen.getByText('Today').style.color).toBe(rgb(darkPalette.foreground));
+    expect(screen.getByText('Today').className).toContain('text-body');
+    expect(screen.getByText('Today').className).toContain('text-foreground');
   });
 
-  it('muted tone uses the muted colour, not an opacity trick', () => {
+  it('muted tone uses the muted role, not an opacity trick', () => {
     inTheme(<Text tone="muted">Hint</Text>);
-    expect(screen.getByText('Hint').style.color).toBe(rgb(lightPalette.mutedForeground));
+    expect(screen.getByText('Hint').className).toContain('text-muted-foreground');
+  });
+
+  it('every tone names its role class', () => {
+    const tones = {
+      default: 'text-foreground',
+      muted: 'text-muted-foreground',
+      danger: 'text-destructive',
+      success: 'text-success',
+      primary: 'text-primary',
+      onPrimary: 'text-primary-foreground',
+    } as const;
+    for (const [tone, role] of Object.entries(tones)) {
+      inTheme(<Text tone={tone as keyof typeof tones}>{tone}</Text>);
+      expect(screen.getByText(tone).className).toContain(role);
+      cleanup();
+    }
   });
 });
 
@@ -201,13 +221,18 @@ describe('surfaces', () => {
   it('Card uses the surface colour and the large radius', () => {
     inTheme(<Card testID="card" />);
     const card = screen.getByTestId('card');
-    expect(card.style.backgroundColor).toBe(rgb(lightPalette.card));
-    expect(card.style.borderRadius).toBe(`${radius.lg}px`);
+    // #250: bg-card / rounded-lg / border-border / p-4 (spacing.lg) /
+    // gap-2 (spacing.sm) from the class layer; captures prove the pixel.
+    expect(card.className).toContain('bg-card');
+    expect(card.className).toContain('rounded-lg');
+    expect(card.className).toContain('border-border');
+    expect(card.className).toContain('p-4');
+    expect(card.className).toContain('gap-2');
   });
 
   it('Badge paints the danger pair for a danger tone', () => {
     inTheme(<Badge label="Expired" tone="danger" />);
-    expect(screen.getByText('Expired').style.color).toBe(rgb(lightPalette.destructive));
+    expect(screen.getByText('Expired').className).toContain('text-destructive');
   });
 
   it('Separator is a hairline in the border colour', () => {
