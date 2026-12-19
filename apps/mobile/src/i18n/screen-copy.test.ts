@@ -10,6 +10,7 @@ import {
 } from '@avuny/workout-contracts';
 import { describe, expect, it } from 'vitest';
 
+import { ar as arCatalogue } from './catalogue-ar';
 import { en } from './catalogue-en';
 import {
   exercisesCopy,
@@ -210,5 +211,19 @@ describe('screen copy from the catalogue (#131)', () => {
     ).toEqual([]);
     expect(ar.list.alphabetical).toBe('أبجدي');
     expect(ar.list.create).toBe('تمرين مخصص جديد');
+    // The replacement can still fail (#231 merge condition): remove
+    // one Arabic entry inside the test and the key must fall back to
+    // English visibly, exactly as a forgotten key would.
+    const saved = arCatalogue['exercises.create'];
+    delete arCatalogue['exercises.create'];
+    try {
+      expect(translate('ar', 'exercises.create')).toBe(
+        'New custom exercise',
+      );
+      expect(fallbackKeys('ar')).toContain('exercises.create');
+    } finally {
+      arCatalogue['exercises.create'] = saved;
+    }
+    expect(translate('ar', 'exercises.create')).toBe('تمرين مخصص جديد');
   });
 });
