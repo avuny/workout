@@ -19,9 +19,9 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 ### Fixed
 
 - The tab screens no longer print their name twice, the Workout tab no
-  longer shows a "Quick start" heading with nothing of its own under it,
-  and the exercise filter chips no longer clip mid-word at the screen
-  edge (issue 65).
+  longer shows "Quick start" or "Start workout" headings with nothing of
+  their own under them, and the exercise filter chips no longer clip
+  mid-word at the screen edge (issue 65).
 - The template editor now sits on the app's themed background with its
   first field clear of the status bar, in light and dark mode and in the
   loading and error states too (issue 220). The editor view was styled
