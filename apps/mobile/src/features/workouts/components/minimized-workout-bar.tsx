@@ -34,7 +34,11 @@ export function MinimizedWorkoutBar({
         <Text style={styles.title}>
           {workoutTitle(workout, copy.defaultTitle)}
         </Text>
-        <Text style={{ fontVariant: ['tabular-nums'] }}>
+        <Text
+          accessibilityLiveRegion="none"
+          importantForAccessibility="no"
+          style={{ fontVariant: ['tabular-nums'] }}
+        >
           {copy.inProgress} · {formatDuration(elapsedSeconds(workout, now))}
           {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}
         </Text>
