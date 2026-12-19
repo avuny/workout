@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -40,13 +47,13 @@ type StubOptions = {
 function stubAdb(dir: string, options: StubOptions = {}): string {
   const path = join(dir, 'adb');
   const marker = join(dir, 'installed.marker');
-  const foreground =
-    options.foreground ?? 'com.avuny.workout/.MainActivity';
+  const foreground = options.foreground ?? 'com.avuny.workout/.MainActivity';
   // Fields carry bounds because the capture script taps them by geometry, and
   // they carry no text until something is typed: an empty form is what the
   // screen looks like before the fill, and a stub whose fields were already
   // "filled" could not tell a landed fill from a missing one.
-  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" focused="${options.fieldFocused ? 'true' : 'false'}" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" focused="false" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
+  const tree = (typed: string) =>
+    `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" focused="${options.fieldFocused ? 'true' : 'false'}" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" focused="false" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
   const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
   // What `input text` typed, so the next dump can show it and so the test can
@@ -64,19 +71,26 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   const guestMarker = join(dir, 'guest.marker');
   const tapLog = join(dir, 'tap.log');
   const tabsXmlPath = join(dir, 'tabs.xml');
-  writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
+  writeFileSync(
+    tabsXmlPath,
+    `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`,
+  );
   const scrolledMarker = join(dir, 'scrolled.marker');
   const belowFoldXmlPath = join(dir, 'below-fold.xml');
-  writeFileSync(belowFoldXmlPath, tree('').replace(/<node index="3"[^>]*\/>/, ''));
+  writeFileSync(
+    belowFoldXmlPath,
+    tree('').replace(/<node index="3"[^>]*\/>/, ''),
+  );
   const filledXmlPath = join(dir, 'filled.xml');
   const emptyXmlPath = join(dir, 'empty.xml');
   writeFileSync(emptyXmlPath, uiXml);
   writeFileSync(filledXmlPath, tree('@TYPED@'));
   // `ignores-typing` models the device that takes the keystrokes and shows
   // nothing, which is the failure the script's own guard has to catch.
-  const recordTyping = options.uiTree === 'ignores-typing'
-    ? ':'
-    : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
+  const recordTyping =
+    options.uiTree === 'ignores-typing'
+      ? ':'
+      : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
   writeFileSync(
     path,
     `#!/usr/bin/env bash
@@ -147,12 +161,16 @@ function run(
   const typed = join(bin, 'typed.log');
   const taps = join(bin, 'tap.log');
   const exec = () =>
-    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])], {
-      cwd: REPO,
-      env,
-      stdio: 'pipe',
-      encoding: 'utf8',
-    });
+    execFileSync(
+      'bash',
+      ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])],
+      {
+        cwd: REPO,
+        env,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      },
+    );
   return { exec, out, marker, typed, taps };
 }
 
@@ -169,10 +187,14 @@ describe('the capture script captures every screen it lists', () => {
     // Derived from the manifest, so adding a screen cannot leave this asserting
     // yesterday's set. Signed-in screens are in the set since #155, reached
     // by seeding the guest session through sign-in's own guest action.
-    const screens: { id: string; fill?: unknown; scroll?: boolean; guest?: boolean }[] =
-      JSON.parse(
-        readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-      ).screens.filter((s: { guest?: boolean }) => !s.guest);
+    const screens: {
+      id: string;
+      fill?: unknown;
+      scroll?: boolean;
+      guest?: boolean;
+    }[] = JSON.parse(
+      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+    ).screens.filter((s: { guest?: boolean }) => !s.guest);
     // The guest segment frames are capture-signed-in.sh's, not this loop's:
     // listing them here would photograph the Workout segment as History.
     // `scroll` adds a second frame from the bottom of the screen (#179), so
@@ -183,11 +205,17 @@ describe('the capture script captures every screen it lists', () => {
       if (s.scroll === true) files.push(`${s.id}-en-light-scrolled.png`);
       return files;
     });
-    expect(readdirSync(out).filter((f) => f.endsWith('.png')).sort()).toEqual(expected.sort());
+    expect(
+      readdirSync(out)
+        .filter((f) => f.endsWith('.png'))
+        .sort(),
+    ).toEqual(expected.sort());
     // Every frame carries its IME sidecar (issue 175); the stub has no
     // keyboard up, so each records null and the gate scans the full frame.
     for (const file of expected) {
-      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+      expect(
+        JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8')),
+      ).toEqual({
         imeTop: null,
       });
     }
@@ -201,18 +229,19 @@ describe('the capture script captures every screen it lists', () => {
     exec();
     // The manifest's own text, not a value retyped here: this asserts the
     // harness types what the manifest says, into the field the manifest names.
-    const manifest: { screens: { id: string; fill?: { text: string }[] }[] } = JSON.parse(
-      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    );
+    const manifest: { screens: { id: string; fill?: { text: string }[] }[] } =
+      JSON.parse(
+        readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+      );
     // Every fill in the manifest, in the order the script walks the screens.
     const expectedTyped = manifest.screens
       .filter((s) => s.fill !== undefined)
       .flatMap((s) => s.fill!.map((step) => step.text));
     // One line per character now, because the script types a character at a
     // time: the stream, in order, is what has to match the manifest.
-    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toBe(
-      expectedTyped.join(''),
-    );
+    expect(
+      readFileSync(typed, 'utf8').split('\n').filter(Boolean).join(''),
+    ).toBe(expectedTyped.join(''));
     const first = manifest.screens.find((s) => s.fill !== undefined)!;
     const empty = readFileSync(join(out, `${first.id}-en-light.png`));
     const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));
@@ -231,7 +260,9 @@ describe('the capture script captures every screen it lists', () => {
     const { exec, typed, taps } = run('en', 'light', { fieldFocused: true });
     exec();
     expect(readFileSync(taps, 'utf8')).not.toContain('input tap 320 340');
-    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toContain('123456');
+    expect(
+      readFileSync(typed, 'utf8').split('\n').filter(Boolean).join(''),
+    ).toContain('123456');
   });
 
   it('records the measured IME top beside each frame when the keyboard is up', () => {
@@ -249,8 +280,13 @@ describe('the capture script captures every screen it lists', () => {
     // not there.
     const { exec, out } = run('en', 'dark', { imeTop: 1499 });
     exec();
-    for (const file of ['verify-email-en-dark.png', 'verify-email-filled-en-dark.png']) {
-      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+    for (const file of [
+      'verify-email-en-dark.png',
+      'verify-email-filled-en-dark.png',
+    ]) {
+      expect(
+        JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8')),
+      ).toEqual({
         imeTop: 1499,
       });
     }
@@ -296,7 +332,12 @@ describe('the capture script captures every screen it lists', () => {
     // `set -euo pipefail` that killed the seed silently before its swipe
     // loop. No-match must be a value, and the script must scroll until the
     // action is on screen, for the seed and the small-device proof both.
-    const { exec, out, taps } = run('en', 'light', { guestBelowFold: true }, { mode: 'small' });
+    const { exec, out, taps } = run(
+      'en',
+      'light',
+      { guestBelowFold: true },
+      { mode: 'small' },
+    );
     exec();
     expect(readdirSync(out)).toContain('sign-in-en-light-scrolled.png');
     expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
@@ -438,9 +479,56 @@ describe('the signed-in capture script', () => {
     // tabs-history was the one pair with no sidecar arrived, because this
     // script never wrote one. The stub dump has no InputMethod section,
     // so the measured value is null, recorded rather than missing.
-    expect(JSON.parse(readFileSync(join(out, 'tabs-history-en-light.png.ime.json'), 'utf8'))).toEqual({
+    expect(
+      JSON.parse(
+        readFileSync(join(out, 'tabs-history-en-light.png.ime.json'), 'utf8'),
+      ),
+    ).toEqual({
       imeTop: null,
     });
     expect(existsSync(join(out, 'tabs-workout-en-light.png'))).toBe(false);
+  });
+});
+
+/**
+ * The flow leg's coverage claim (#260).
+ *
+ * A green capture leg used to mean "the steps that ran passed", not "the flows
+ * this repo has were captured": at 977d5533 the leg ran three scripts, uploaded
+ * 108 frames and reported success while not one of them was of the Workout tab
+ * after Finish, because the script had no `log-workout` section at all. The
+ * manifest in the script is now the claim, and this keeps it honest: a frame the
+ * script shoots but the manifest does not promise, or a frame it promises and no
+ * longer shoots, fails here rather than in a 20-minute run.
+ */
+describe('the flow leg promises exactly the frames it shoots (#260)', () => {
+  const script = readFileSync(
+    join(REPO, 'scripts/capture-create-flows.sh'),
+    'utf8',
+  );
+
+  it('keeps EXPECTED_FRAMES equal to the set of frames the script shoots', () => {
+    const promised = (
+      script.match(/^EXPECTED_FRAMES="\n([\s\S]*?)\n"$/m)?.[1] ?? ''
+    )
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .sort();
+    const shot = [
+      ...new Set(
+        [...script.matchAll(/^\s*shoot "([^"]+)"/gm)].map((m) => m[1]),
+      ),
+    ].sort();
+
+    expect(promised.length).toBeGreaterThan(0);
+    expect(promised).toEqual(shot);
+  });
+
+  it('fails the leg when a promised frame was not shot', () => {
+    // The runtime half lives in the script; this proves the comparison it runs
+    // is the one that names the missing frame.
+    expect(script).toContain('frames this leg promises but did not shoot');
+    expect(script).toContain('frames shot but not in the manifest');
   });
 });

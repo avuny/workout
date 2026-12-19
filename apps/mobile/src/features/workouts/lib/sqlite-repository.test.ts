@@ -41,6 +41,19 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
         throw error;
       }
     },
+    // The real engine opens a separate connection for this; the adapter keeps
+    // the same shape (statements run on the handle it hands back) and the same
+    // failure mode: a second BEGIN while this one is open throws.
+    async withExclusiveTransactionAsync(task) {
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        await task(adapter(db));
+        db.exec('COMMIT;');
+      } catch (error) {
+        db.exec('ROLLBACK;');
+        throw error;
+      }
+    },
   };
 }
 
@@ -910,9 +923,103 @@ describe('title/notes normalisation (SQLite store)', () => {
     const entries = historyEntries(
       await repo.listHistory(null),
       new Date('2026-12-12T09:00:00.000Z'),
-        (date) => `Workout ${date}`,
+      (date) => `Workout ${date}`,
     );
     expect(entries[0].title).toBe('Workout 2026-12-12');
+    db.close();
+  });
+});
+
+/**
+ * The device fires writes without waiting for the one before it: a field's
+ * `onChangeText` starts a write per keystroke, and two characters arrive about
+ * fifty milliseconds apart. The suite never saw the failure because every test
+ * awaited each write before starting the next one, and the device does not
+ * (#240: Sets 0/0 at log-session-exercise, a set row that was never created).
+ *
+ * These deliberately do not await the first write. A store that serialises its
+ * writes at the boundary passes; one that lets two transactions overlap fails
+ * with "cannot start a transaction within a transaction".
+ */
+describe('writes issued back to back, the way a keyboard issues them', () => {
+  async function benchWithSet() {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    const detail = await repo.addExercise(started.workout.id, bench.id);
+    const entry = detail.exercises[0].workoutExercise.id;
+    const withSet = await repo.addSet(started.workout.id, entry, {
+      weightKg: 60,
+      reps: 8,
+    });
+    return {
+      db,
+      repo,
+      workoutId: started.workout.id,
+      entryId: entry,
+      setId: withSet.exercises[0].sets[0].id,
+    };
+  }
+
+  it('lands both sets when the second add starts before the first finishes', async () => {
+    const { db, repo, workoutId, entryId } = await benchWithSet();
+    const first = repo.addSet(workoutId, entryId, { weightKg: 62.5, reps: 8 });
+    const second = repo.addSet(workoutId, entryId, { weightKg: 65, reps: 6 });
+    await Promise.all([first, second]);
+
+    const detail = await repo.getWorkout(workoutId);
+    expect(detail?.exercises[0].sets).toHaveLength(3);
+    expect(detail?.exercises[0].sets.map((set) => set.weightKg)).toEqual([
+      60, 62.5, 65,
+    ]);
+    db.close();
+  });
+
+  it('reads back what a keystroke wrote, even when the read comes first', async () => {
+    // The screen's shape: `onSetFieldChange` starts a write and does not await
+    // it (`void run(...)`), then the next render reads the store. A read that
+    // overtakes the queued write returns the value from before the keystroke,
+    // which is what a field showing an older number looks like on a device.
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const pending = repo.updateSet(workoutId, setId, { weightKg: 80 });
+    const readBack = await repo.getWorkout(workoutId);
+
+    expect(readBack?.exercises[0].sets[0].weightKg).toBe(80);
+    await pending;
+    db.close();
+  });
+
+  it('applies the last keystroke last, even when two are in flight', async () => {
+    // `run()` applies whatever detail the write resolved with. Two keystrokes
+    // in flight must apply in the order they were typed, or the field settles
+    // on the earlier character.
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    type Detail = Awaited<ReturnType<typeof repo.getWorkout>>;
+    const applied: (number | null)[] = [];
+    const apply = (detail: Detail) => {
+      applied.push(detail?.exercises[0].sets[0].weightKg ?? null);
+    };
+    const run = async (action: () => Promise<Detail>) => {
+      apply(await action());
+    };
+    void run(() => repo.updateSet(workoutId, setId, { weightKg: 8 }));
+    void run(() => repo.updateSet(workoutId, setId, { weightKg: 80 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(applied.at(-1)).toBe(80);
+    db.close();
+  });
+
+  it('ends on the last keystroke when two edits overlap', async () => {
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const first = repo.updateSet(workoutId, setId, { reps: 2 });
+    const second = repo.updateSet(workoutId, setId, { reps: 21 });
+    await Promise.all([first, second]);
+
+    const detail = await repo.getWorkout(workoutId);
+    expect(detail?.exercises[0].sets[0].reps).toBe(21);
     db.close();
   });
 });
