@@ -262,15 +262,26 @@ function rowToExercise(row: ExerciseRow): Exercise {
  * were made. Writes only: a read holds no transaction and must not wait behind
  * one.
  */
-function createWriteQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+function createWriteQueue(): {
+  enqueue: <T>(task: () => Promise<T>) => Promise<T>;
+  idle: () => Promise<void>;
+} {
   let tail: Promise<unknown> = Promise.resolve();
-  return <T>(task: () => Promise<T>): Promise<T> => {
-    const result = tail.then(task, task);
-    tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
+  return {
+    enqueue<T>(task: () => Promise<T>): Promise<T> {
+      const result = tail.then(task, task);
+      tail = result.then(
+        () => undefined,
+        () => undefined,
+      );
+      return result;
+    },
+    /** Resolves once every write queued so far has finished. */
+    idle: () =>
+      tail.then(
+        () => undefined,
+        () => undefined,
+      ),
   };
 }
 
@@ -297,19 +308,49 @@ const WRITE_METHODS = [
   'setWeightUnit',
 ] as const;
 
-/** Returns the repository with every write method behind one queue. */
+/**
+ * Reads, which wait for the queue before they answer.
+ *
+ * A screen starts a write and does not await it (`void run(...)`), then the next
+ * render reads the store. Without this, that read overtakes the queued write and
+ * answers with the value from before the keystroke - a field that settles on an
+ * older number while the write lands a moment later. Waiting here is the cheap
+ * fix and the honest one: the read is answered from committed data, in the order
+ * the user caused it. Reads are not queued against each other, only against
+ * writes, and none of them is called from inside a write.
+ */
+const READ_METHODS = [
+  'getActiveWorkout',
+  'getWorkout',
+  'listHistory',
+  'previousHints',
+  'listPickerExercises',
+  'getWeightUnit',
+] as const;
+
+/** Returns the repository with every write queued and every read behind it. */
 function serializeWrites<T extends object>(
   repository: T,
-  methods: readonly (keyof T)[],
+  writeMethods: readonly (keyof T)[],
+  readMethods: readonly (keyof T)[],
 ): T {
-  const enqueue = createWriteQueue();
+  const queue = createWriteQueue();
   const wrapped = { ...repository } as Record<keyof T, unknown>;
-  for (const method of methods) {
+  for (const method of writeMethods) {
     const original = repository[method] as unknown as (
       ...args: unknown[]
     ) => Promise<unknown>;
     wrapped[method] = (...args: unknown[]) =>
-      enqueue(() => original.apply(repository, args));
+      queue.enqueue(() => original.apply(repository, args));
+  }
+  for (const method of readMethods) {
+    const original = repository[method] as unknown as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    wrapped[method] = async (...args: unknown[]) => {
+      await queue.idle();
+      return original.apply(repository, args);
+    };
   }
   return wrapped as T;
 }
@@ -1170,5 +1211,5 @@ export function createSqliteWorkoutRepository(
 
   // Every write goes through one queue from here on; nothing outside this
   // function can reach an unqueued write path.
-  return serializeWrites(repository, WRITE_METHODS);
+  return serializeWrites(repository, WRITE_METHODS, READ_METHODS);
 }

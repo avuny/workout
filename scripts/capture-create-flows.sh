@@ -38,6 +38,26 @@ set -uo pipefail
 LOCALE="${1:?usage: capture-create-flows.sh <locale> <scheme>}"
 SCHEME="${2:?usage: capture-create-flows.sh <locale> <scheme>}"
 OUT_DIR="${OUT_DIR:-captures}"
+
+# Every frame this leg promises. This list is the coverage claim: a leg that
+# reports success with a shorter set than this is the bug (#260), because a
+# green leg used to mean "the steps that ran passed", not "the flows were
+# captured". Adding a flow means adding its frames here in the same commit; a
+# frame that cannot be shot is red, whatever the steps returned.
+EXPECTED_FRAMES="
+exercises-before
+create-exercise-form
+create-exercise-filled
+create-exercise
+create-workout-form
+create-workout-exercise
+create-workout
+log-session-empty
+log-session-exercise
+log-session-typed
+log-session-logged
+log-session-finished
+"
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
 mkdir -p "$OUT_DIR"
 
@@ -366,7 +386,11 @@ exercise_row_present() {
     | grep -v 'class="android.widget.EditText"' \
     | grep -q .
 }
-shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
+shoot() {
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"
+  echo "$1" >> "$SHOT_FRAMES"
+  echo "captured $1"
+}
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null > /dev/null 2>&1 || true; sleep "$SETTLE"; }
 # Each path starts from a cold app: a form left open by the previous path stays
 # on the stack, and a deep link then pushes the next screen on top of it, so the
@@ -374,6 +398,8 @@ open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null
 cold_start() { adb shell am force-stop com.avuny.workout < /dev/null > /dev/null 2>&1 || true; sleep 1; open "$1"; }
 
 fail=0
+SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
+: > "$SHOT_FRAMES"
 
 cold_start "workout://exercises"
 shoot "exercises-before"
@@ -513,6 +539,31 @@ echo "capture-create-flows: the app's last log lines:" >&2
 adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | tail -60 >&2 || true
 echo "capture-create-flows: and the raw tail, in case the app logs under another tag:" >&2
 adb logcat -d -t 120 < /dev/null 2>&1 | tail -40 >&2 || true
+
+# The coverage check (#260): every promised frame was shot, and nothing was
+# shot that the promise does not name. A leg that reports success with a
+# shorter set than it promised is the bug this exists to catch.
+missing=""
+for frame in $EXPECTED_FRAMES; do
+  grep -qx "$frame" "$SHOT_FRAMES" 2>/dev/null || missing="$missing $frame"
+done
+unexpected=""
+while IFS= read -r shot; do
+  [ -n "$shot" ] || continue
+  case " $(echo $EXPECTED_FRAMES) " in
+    *" $shot "*) ;;
+    *) unexpected="$unexpected $shot" ;;
+  esac
+done < "$SHOT_FRAMES"
+if [ -n "$missing" ]; then
+  echo "capture-create-flows: frames this leg promises but did not shoot:$missing" >&2
+  fail=1
+fi
+if [ -n "$unexpected" ]; then
+  echo "capture-create-flows: frames shot but not in the manifest (add them to EXPECTED_FRAMES):$unexpected" >&2
+  fail=1
+fi
+echo "capture-create-flows: $(wc -l < "$SHOT_FRAMES" | tr -d ' ') frames shot, $(echo $EXPECTED_FRAMES | wc -w | tr -d ' ') promised"
 
 if [ "$fail" -ne 0 ]; then
   echo "capture-create-flows: a step failed; the frames it did take are in $OUT_DIR" >&2
