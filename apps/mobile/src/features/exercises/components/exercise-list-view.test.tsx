@@ -236,6 +236,10 @@ describe('exercise list chip rows (#65)', () => {
         end: 0,
         top: 0,
         bottom: 0,
+        // spacing.lg (16), matching the content inset: at full scroll
+        // the last chip ends where the fade begins and stays fully
+        // legible, rather than sitting half-faded under a wider fade.
+        width: 16,
       });
       // Stepped bands of the background token at rising opacity, ending
       // fully opaque at the edge the row scrolls under.

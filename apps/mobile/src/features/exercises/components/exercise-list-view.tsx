@@ -114,8 +114,10 @@ export function ExerciseListView(props: ExerciseListViewProps) {
   // the trailing edge in both directions: right in LTR, left in RTL.
   // pointerEvents="none": decorative only, chips under it stay tappable
   // and the row stays scrollable from the faded strip. The fade is
-  // static — it does not track scroll position, so at full scroll it
-  // sits over the end inset the content already carries.
+  // static — it does not track scroll position — so its width matches
+  // the content inset (spacing.lg): at full scroll the last chip ends
+  // exactly where the fade begins and stays fully legible, instead of
+  // sitting half-faded under a wider fade.
   function scrollingChipRow(chips: ReactNode) {
     const fadeSteps = Array.from({ length: 8 }, (_, i) => (i + 1) / 8);
     return (
@@ -146,7 +148,7 @@ export function ExerciseListView(props: ExerciseListViewProps) {
             end: 0,
             top: 0,
             bottom: 0,
-            width: theme.spacing.xxl,
+            width: theme.spacing.lg,
             flexDirection: 'row',
           }}
         >
