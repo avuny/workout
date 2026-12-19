@@ -16,7 +16,13 @@ import type { WorkoutTemplateEditorCopy } from '@avuny/workout-contracts';
 export type { WorkoutTemplateEditorCopy };
 
 export interface WorkoutTemplateEditorViewProps {
-  copy: WorkoutTemplateEditorCopy & { exerciseFallback: string };
+  copy: WorkoutTemplateEditorCopy & {
+    exerciseFallback: string;
+    newTitle: string;
+    editTitle: string;
+  };
+  /** Screen heading (#230): "New template" creating, "Edit template" editing. */
+  heading: string;
   draft: WorkoutTemplateDraft;
   exerciseNamesById: Readonly<Record<string, string>>;
   exerciseTypesById: Readonly<Record<string, ExerciseType>>;
@@ -51,6 +57,12 @@ export default function WorkoutTemplateEditorView(
   const { copy, draft } = props;
   return (
     <View style={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
+      <Text
+        accessibilityRole="header"
+        style={{ ...typeStyle('title'), color: theme.color.foreground }}
+      >
+        {props.heading}
+      </Text>
       <TextField
         testID="template-title"
         label={copy.titleLabel}

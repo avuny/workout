@@ -18,6 +18,10 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The template editor now names itself: opening Create template shows
+  a "New template" heading and editing one shows "Edit template", in
+  English and Arabic, instead of starting straight at the title field
+  with no screen title (issue 230).
 - The exercise filter chip rows now fade into the background at the edge
   they scroll under (issue 229), so a chip cut by the screen edge reads
   as "more this way" instead of a word chopped in half. The fade sits on
