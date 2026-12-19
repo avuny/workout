@@ -449,7 +449,12 @@ else fail=1; fi
 # The app's own log, so a failed write names its error instead of leaving a
 # sentence on the screen and nothing anywhere else.
 echo "capture-create-flows: the app's last log lines:" >&2
-adb logcat -d -t 400 < /dev/null 2>&1 | grep -i -E 'ReactNativeJS|avuny|sqlite|SQLite' | tail -60 >&2 || true
+# The tag filter alone, then the raw tail: a grep that also matched "avuny"
+# pulled in the accessibility dumper's own lines and the tail dropped every app
+# line with them, which cost a run and told nobody anything.
+adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | tail -60 >&2 || true
+echo "capture-create-flows: and the raw tail, in case the app logs under another tag:" >&2
+adb logcat -d -t 120 < /dev/null 2>&1 | tail -40 >&2 || true
 
 if [ "$fail" -ne 0 ]; then
   echo "capture-create-flows: a step failed; the frames it did take are in $OUT_DIR" >&2
