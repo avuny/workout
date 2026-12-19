@@ -145,6 +145,8 @@ tap_id() {
   if ! printf '%s' "${tree:-}" | grep -q '<node'; then
     echo "capture-create-flows: the dump failed and the tree was empty, so this is NOT evidence that '$id' is missing ($name)" >&2
     echo "capture-create-flows: uiautomator will not dump a window that never goes idle - a timer, an animation or a spinner makes a screen invisible to it unless its re-render is scoped" >&2
+    echo "capture-create-flows: recent accessibility events, so the next run names the emitter instead of guessing:" >&2
+    adb shell dumpsys accessibility < /dev/null 2>&1 | tail -25 >&2 || true
     return 1
   fi
   echo "capture-create-flows: no control with testID '$id' on screen ($name)" >&2
