@@ -7,7 +7,6 @@ import { getLocalWorkoutRepository } from '../../workouts/lib/local-repository';
 import type { WorkoutRepository } from '../../workouts/lib/repository';
 import type { WeightUnit } from '../../workouts/types';
 import { SettingsView } from '../components/settings-view';
-import { APP_VERSION } from '../lib/version';
 
 /**
  * Settings container (#246): reads the three preferences the app
@@ -70,7 +69,6 @@ export default function SettingsScreen({
       languageValue={locale === 'ar' ? 'العربية' : 'English'}
       unitsValue={weightUnit ?? ''}
       themeValue={themeValue}
-      version={APP_VERSION}
       onBack={onBack}
       onOpenLanguage={onOpenLanguage}
       onOpenUnits={onOpenUnits}

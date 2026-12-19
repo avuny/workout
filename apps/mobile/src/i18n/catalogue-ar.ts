@@ -313,7 +313,6 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'settings.units': 'الوحدات',
   'settings.theme': 'المظهر',
   'settings.gettingStarted': 'دليل البدء',
-  'settings.about': 'حول التطبيق',
   'settings.value.system': 'حسب إعداد الجهاز',
   'settings.language.title': 'اللغة',
   'settings.units.title': 'اختيار الوحدات',
@@ -322,5 +321,4 @@ export const ar: Partial<Record<MessageKey, MessageEntry>> = {
   'settings.theme.system': 'حسب إعداد النظام',
   'settings.theme.dark': 'داكن',
   'settings.theme.light': 'فاتح',
-  'settings.about.version': 'الإصدار {version}',
 };

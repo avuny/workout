@@ -53,7 +53,6 @@ export interface SettingsCopy {
   units: string;
   theme: string;
   gettingStarted: string;
-  about: string;
   systemValue: string;
   languageTitle: string;
   unitsTitle: string;
@@ -62,7 +61,6 @@ export interface SettingsCopy {
   themeSystem: string;
   themeDark: string;
   themeLight: string;
-  version: (version: string) => string;
 }
 
 export function settingsCopy(t: Translator): SettingsCopy {
@@ -74,7 +72,6 @@ export function settingsCopy(t: Translator): SettingsCopy {
     units: t('settings.units'),
     theme: t('settings.theme'),
     gettingStarted: t('settings.gettingStarted'),
-    about: t('settings.about'),
     systemValue: t('settings.value.system'),
     languageTitle: t('settings.language.title'),
     unitsTitle: t('settings.units.title'),
@@ -83,7 +80,6 @@ export function settingsCopy(t: Translator): SettingsCopy {
     themeSystem: t('settings.theme.system'),
     themeDark: t('settings.theme.dark'),
     themeLight: t('settings.theme.light'),
-    version: (version) => t('settings.about.version', { version }),
   };
 }
 

@@ -63,7 +63,6 @@ const { SettingsView } = await import('./components/settings-view');
 const { default: LanguageScreen } = await import('./screens/language-screen');
 const { default: UnitsScreen } = await import('./screens/units-screen');
 const { default: ThemeScreen } = await import('./screens/theme-screen');
-const { APP_VERSION } = await import('./lib/version');
 
 const copy = settingsCopy(createTranslator('en'));
 
@@ -85,7 +84,6 @@ describe('settings view (#246)', () => {
         languageValue="English"
         unitsValue="kg"
         themeValue={copy.systemValue}
-        version={APP_VERSION}
         onBack={() => undefined}
         onOpenLanguage={() => undefined}
         onOpenUnits={() => undefined}
@@ -115,11 +113,16 @@ describe('settings view (#246)', () => {
     expect(onGettingStarted).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the version it was given, and About is not a tap target', () => {
+  it('has no About row while the app has no real version', () => {
+    // Dropped deliberately: the only version this app has is
+    // `package.json`'s `0.0.0`, and a row reading `Version 0.0.0` is a
+    // placeholder on a screen the owner opens. `lib/version.ts` still
+    // pins the read, so the row comes back the day a real version
+    // exists. This assertion is what stops it creeping back in the
+    // meantime with a number that means nothing.
     renderView();
-    expect(screen.getByText(`Version ${APP_VERSION}`)).toBeTruthy();
-    // A row that does nothing is a div, not a button: it cannot be tapped.
-    expect(screen.getByTestId('settings-about').tagName).toBe('DIV');
+    expect(screen.queryByTestId('settings-about')).toBeNull();
+    expect(screen.queryByText(copy.preferences)).toBeTruthy();
   });
 });
 

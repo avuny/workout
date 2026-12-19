@@ -23,7 +23,6 @@ export interface SettingsViewProps {
   languageValue: string;
   unitsValue: string;
   themeValue: string;
-  version: string;
   onBack: () => void;
   onOpenLanguage: () => void;
   onOpenUnits: () => void;
@@ -153,11 +152,6 @@ export function SettingsView(props: SettingsViewProps) {
         label={copy.gettingStarted}
         onPress={props.onGettingStarted}
         testID="settings-getting-started"
-      />
-      <Row
-        label={copy.about}
-        value={copy.version(props.version)}
-        testID="settings-about"
       />
     </ScrollView>
   );
