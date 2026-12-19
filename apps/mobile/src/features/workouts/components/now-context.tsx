@@ -3,16 +3,24 @@ import { createContext, useContext, useEffect, useState } from 'react';
 const NowContext = createContext<Date | null>(null);
 
 /**
- * The capture build holds the clock still. uiautomator will not dump a window
- * that never goes idle, and a live clock is the one thing on this screen that
- * changes by itself: with it ticking, every dump of a session returned
- * "could not get idle state" and an empty tree, so the harness could not drive
- * the screen at all. Frozen, the screen is static between taps and the frames
- * show a session the harness can actually operate.
+ * The capture build holds the clock still, and this is the measured reason.
+ *
+ * uiautomator waits for 500ms without an accessibility event before it will
+ * dump a window. One tick of this clock emits four events - two changed
+ * TextViews, their ScrollView, and the parent - spread over about 470ms of
+ * every second, which leaves a quiet gap that is too short to satisfy the
+ * wait. The result was not a slow dump: it was "ERROR: could not get idle
+ * state" and an empty tree on every attempt, so the harness could not see a
+ * single control on a session screen and could not drive it at all.
+ *
+ * Scoping the re-render was necessary and not sufficient - it took the tick
+ * from re-rendering the whole session to re-rendering two texts, and the two
+ * texts still emit the four events. Freezing the clock is what removes them.
  *
  * This is a build-time value, baked by the captures workflow and absent from
  * the APK a person installs, where it defaults off. Nothing the frames assert
- * depends on it: Sets and Volume come from the rows, not from the clock.
+ * depends on it: Sets and Volume come from the rows, not from the clock, and
+ * the frame that matters is the strip moving on a completed set.
  */
 const FROZEN_FOR_CAPTURE = process.env.EXPO_PUBLIC_CAPTURE_FREEZE_CLOCK === '1';
 
