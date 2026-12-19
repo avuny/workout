@@ -1,3 +1,5 @@
+// #250 baseline marker: comment only, removed by the primitives conversion.
+// CI captures at this head are the before-set for frame-for-frame identity.
 import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
 import { useTheme } from './theme';
 
