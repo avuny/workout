@@ -5,6 +5,18 @@ import { applyLocalMigrations } from './migrations';
 import * as schema from './schema';
 
 /**
+ * THE ONLY PLACE `workout.db` IS OPENED. Every repository, the Drizzle client
+ * and every adapter (including the onboarding cache) is handed this
+ * connection; nothing else calls `SQLite.openDatabaseAsync`.
+ *
+ * This is structural, not a convention: a second connection to the same file
+ * makes a write transaction fail, because a write transaction is exclusive per
+ * file, not per connection - the second connection's `BEGIN` is rejected with
+ * "cannot start a transaction within a transaction" while the store holds one,
+ * and the rollback then reports "cannot rollback - no transaction is active"
+ * (#240, a device-only failure the unit suite could not see). `single-connection
+ * .test.ts` fails on a second call site by name.
+ *
  * Opens (once) the raw local SQLite database and applies pending
  * migrations. Feature repositories that speak SQL directly (e.g. the
  * workouts store (Slice 5 #13), exercises catalog (Slice 3 #11)
