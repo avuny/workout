@@ -234,10 +234,15 @@ tap_until() {
     echo "capture-create-flows: $name did not take (attempt $attempt)" >&2
     sleep 2
   done
-  echo "capture-create-flows: $name never took" >&2
+  echo "capture-create-flows: $name never took; the strip shows Sets '$(text_of workout-strip-sets)'" >&2
   return 1
 }
 set_is_completed() { [ "$(text_of workout-strip-sets)" = "1/1" ]; }
+# The earliest signal that a set row exists at all is the strip, not the field
+# inside it: one set and none completed reads 0/1. When the write path was
+# broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
+# does not depend on the value in any field.
+set_row_exists() { [ "$(text_of workout-strip-sets)" = "0/1" ]; }
 session_is_closed() { id_present workout-start-empty; }
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
@@ -258,7 +263,15 @@ type_into_id() {
     for _ in $(seq 1 8); do
       adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
     done
-    adb shell input text "$escaped" < /dev/null > /dev/null
+    # One character at a time, about the rate a person types: a single
+    # `input text` of the whole string delivers every character at once and
+    # hides exactly the failure this harness exists to catch - two writes
+    # overlapping because nothing serialised them (#240).
+    typed=0
+    while [ "$typed" -lt "${#escaped}" ]; do
+      adb shell input text "${escaped:$typed:1}" < /dev/null > /dev/null 2>&1 || true
+      typed=$((typed + 1))
+    done
     sleep 1
     adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
     sleep 2
@@ -446,8 +459,8 @@ if tap_id "Start empty workout" workout-start-empty; then
     if tap_picker_row; then
       sleep "$SETTLE"
       shoot "log-session-exercise"
-      if tap_id "Add set" workout-exercise-0-add-set; then
-        sleep 2
+      if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
+        sleep 1
         if type_into_id workout-set-0-0-weightKg "80" \
           && type_into_id workout-set-0-0-reps "12"; then
           shoot "log-session-typed"

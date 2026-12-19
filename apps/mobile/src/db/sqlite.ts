@@ -26,6 +26,12 @@ import { applyLocalMigrations } from './migrations';
 export const getLocalSqlite: () => Promise<SQLite.SQLiteDatabase> =
   createCachedAsync(async () => {
     const sqlite = await SQLite.openDatabaseAsync('workout.db');
+    // A write transaction runs on its own connection (expo-sqlite's
+    // `withExclusiveTransactionAsync`), so a read that arrives on this one
+    // while a write commits would otherwise fail at once with "database is
+    // locked". Five seconds is longer than any write here takes and short
+    // enough that a stuck lock still surfaces.
+    await sqlite.execAsync('PRAGMA busy_timeout = 5000;');
     await applyLocalMigrations(sqlite);
     return sqlite;
   });

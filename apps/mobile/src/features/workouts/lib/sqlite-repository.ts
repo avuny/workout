@@ -107,6 +107,13 @@ export interface WorkoutsSqliteDb {
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  /**
+   * A transaction on its own connection, so no other query can land inside it
+   * (expo-sqlite 16.0.10). The body must run its statements on `txn`.
+   */
+  withExclusiveTransactionAsync(
+    task: (txn: WorkoutsSqliteDb) => Promise<void>,
+  ): Promise<void>;
 }
 
 export interface SqliteWorkoutRepository
@@ -240,6 +247,73 @@ function rowToExercise(row: ExerciseRow): Exercise {
   };
 }
 
+/**
+ * One queue for every write in this store (#240).
+ *
+ * A device fires writes back to back: a set field's `onChangeText` starts a
+ * write per keystroke, and two characters arrive about fifty milliseconds
+ * apart. Nothing serialised them, so the second write's transaction began while
+ * the first was still open and SQLite rejected it with "cannot start a
+ * transaction within a transaction" - and the set row was never created. The
+ * unit suite never saw it because every test awaited each write before starting
+ * the next one, and the device does not.
+ *
+ * A queued write waits for the one before it and runs in the order the calls
+ * were made. Writes only: a read holds no transaction and must not wait behind
+ * one.
+ */
+function createWriteQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const result = tail.then(task, task);
+    tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  };
+}
+
+/**
+ * The methods that write. Every one of them goes through the queue at the
+ * boundary below, so no caller can start a write around it, and a write added
+ * later is a one-line addition to this list rather than a discipline.
+ */
+const WRITE_METHODS = [
+  'startWorkout',
+  'addExercise',
+  'removeExercise',
+  'moveExercise',
+  'addSet',
+  'updateSet',
+  'removeSet',
+  'completeSet',
+  'uncompleteSet',
+  'skipRest',
+  'finishWorkout',
+  'discardWorkout',
+  'deleteHistoryWorkout',
+  'renameWorkout',
+  'setWeightUnit',
+] as const;
+
+/** Returns the repository with every write method behind one queue. */
+function serializeWrites<T extends object>(
+  repository: T,
+  methods: readonly (keyof T)[],
+): T {
+  const enqueue = createWriteQueue();
+  const wrapped = { ...repository } as Record<keyof T, unknown>;
+  for (const method of methods) {
+    const original = repository[method] as unknown as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    wrapped[method] = (...args: unknown[]) =>
+      enqueue(() => original.apply(repository, args));
+  }
+  return wrapped as T;
+}
+
 export function createSqliteWorkoutRepository(
   db: WorkoutsSqliteDb,
   options: { newId?: () => string; now?: () => Date } = {},
@@ -255,6 +329,22 @@ export function createSqliteWorkoutRepository(
     });
   const now = options.now ?? (() => new Date());
   const isoNow = () => now().toISOString();
+
+  /**
+   * Runs a multi-statement write atomically, on its own connection. The
+   * exclusive API (expo-sqlite 16.0.10) puts the body's statements on a
+   * separate connection, so a query from anywhere else cannot land between
+   * them; `busy_timeout` is what makes a reader on the main connection wait for
+   * it instead of failing with "database is locked".
+   */
+  async function atomically(
+    task: (tx: WorkoutsSqliteDb) => Promise<void>,
+  ): Promise<void> {
+    await db.withExclusiveTransactionAsync(async (tx) => {
+      await tx.execAsync('PRAGMA busy_timeout = 5000;');
+      await task(tx);
+    });
+  }
 
   async function exerciseById(exerciseId: string): Promise<Exercise> {
     const row = await db.getFirstAsync<ExerciseRow>(
@@ -308,8 +398,12 @@ export function createSqliteWorkoutRepository(
     return { workout, exercises };
   }
 
-  async function touch(workoutId: string, at: string): Promise<void> {
-    await db.runAsync('UPDATE workouts SET updated_at = ? WHERE id = ?;', [
+  async function touch(
+    x: WorkoutsSqliteDb,
+    workoutId: string,
+    at: string,
+  ): Promise<void> {
+    await x.runAsync('UPDATE workouts SET updated_at = ? WHERE id = ?;', [
       at,
       workoutId,
     ]);
@@ -372,8 +466,12 @@ export function createSqliteWorkoutRepository(
     );
   }
 
-  async function clearRest(workoutId: string, at: string): Promise<void> {
-    await db.runAsync(
+  async function clearRest(
+    x: WorkoutsSqliteDb,
+    workoutId: string,
+    at: string,
+  ): Promise<void> {
+    await x.runAsync(
       `UPDATE workouts
        SET rest_ends_at = NULL, rest_duration_seconds = NULL,
            updated_at = ?
@@ -382,17 +480,20 @@ export function createSqliteWorkoutRepository(
     );
   }
 
-  async function tombstoneWorkout(workoutId: string): Promise<void> {
+  async function tombstoneWorkout(
+    x: WorkoutsSqliteDb,
+    workoutId: string,
+  ): Promise<void> {
     const at = isoNow();
-    await db.withTransactionAsync(async () => {
-      await db.runAsync(
+    await atomically(async (tx) => {
+      await tx.runAsync(
         `UPDATE workouts
          SET deleted_at = ?, rest_ends_at = NULL,
              rest_duration_seconds = NULL, updated_at = ?
          WHERE id = ?;`,
         [at, at, workoutId],
       );
-      await db.runAsync(
+      await tx.runAsync(
         `UPDATE workout_sets
          SET deleted_at = COALESCE(deleted_at, ?),
              updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
@@ -400,7 +501,7 @@ export function createSqliteWorkoutRepository(
            (SELECT id FROM workout_exercises WHERE workout_id = ?);`,
         [at, at, workoutId],
       );
-      await db.runAsync(
+      await tx.runAsync(
         `UPDATE workout_exercises
          SET deleted_at = COALESCE(deleted_at, ?),
              updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
@@ -455,6 +556,7 @@ export function createSqliteWorkoutRepository(
   }
 
   async function insertEntry(
+    x: WorkoutsSqliteDb,
     workoutId: string,
     exerciseId: string,
     position: number,
@@ -463,7 +565,7 @@ export function createSqliteWorkoutRepository(
     at: string,
   ): Promise<string> {
     const id = newId();
-    await db.runAsync(
+    await x.runAsync(
       `INSERT INTO workout_exercises
          (id, created_at, updated_at, deleted_at, workout_id,
           exercise_id, position, rest_seconds, notes)
@@ -474,12 +576,13 @@ export function createSqliteWorkoutRepository(
   }
 
   async function insertSet(
+    x: WorkoutsSqliteDb,
     workoutExerciseId: string,
     position: number,
     measurements: SetMeasurements,
     at: string,
   ): Promise<void> {
-    await db.runAsync(
+    await x.runAsync(
       `INSERT INTO workout_sets
          (id, created_at, updated_at, deleted_at, workout_exercise_id,
           position, weight_kg, reps, duration_seconds, distance_meters,
@@ -500,8 +603,12 @@ export function createSqliteWorkoutRepository(
   }
 
   /** Rewrites sibling positions to 0..n-1 after a removal. */
-  async function renumberEntries(workoutId: string, at: string): Promise<void> {
-    const rows = await db.getAllAsync<WorkoutExerciseRow>(
+  async function renumberEntries(
+    x: WorkoutsSqliteDb,
+    workoutId: string,
+    at: string,
+  ): Promise<void> {
+    const rows = await x.getAllAsync<WorkoutExerciseRow>(
       `SELECT * FROM workout_exercises
        WHERE workout_id = ? AND deleted_at IS NULL
        ORDER BY position ASC;`,
@@ -509,17 +616,18 @@ export function createSqliteWorkoutRepository(
     );
     for (const [position, row] of rows.entries())
       if (row.position !== position)
-        await db.runAsync(
+        await x.runAsync(
           'UPDATE workout_exercises SET position = ?, updated_at = ? WHERE id = ?;',
           [position, at, row.id],
         );
   }
 
   async function renumberSets(
+    x: WorkoutsSqliteDb,
     workoutExerciseId: string,
     at: string,
   ): Promise<void> {
-    const rows = await db.getAllAsync<WorkoutSetRow>(
+    const rows = await x.getAllAsync<WorkoutSetRow>(
       `SELECT * FROM workout_sets
        WHERE workout_exercise_id = ? AND deleted_at IS NULL
        ORDER BY position ASC;`,
@@ -527,13 +635,13 @@ export function createSqliteWorkoutRepository(
     );
     for (const [position, row] of rows.entries())
       if (row.position !== position)
-        await db.runAsync(
+        await x.runAsync(
           'UPDATE workout_sets SET position = ?, updated_at = ? WHERE id = ?;',
           [position, at, row.id],
         );
   }
 
-  return {
+  const repository: SqliteWorkoutRepository = {
     async ensureSchema() {
       await db.execAsync(WORKOUTS_MIGRATION_V5_SQL);
     },
@@ -583,8 +691,8 @@ export function createSqliteWorkoutRepository(
       const at = isoNow();
       const workoutId = newId();
       try {
-        await db.withTransactionAsync(async () => {
-          const existing = await db.getFirstAsync<{ id: string }>(
+        await atomically(async (tx) => {
+          const existing = await tx.getFirstAsync<{ id: string }>(
             `SELECT id FROM workouts
              WHERE status = 'active' AND deleted_at IS NULL
                AND owner_user_id IS ?;`,
@@ -595,7 +703,7 @@ export function createSqliteWorkoutRepository(
               'active-workout-exists',
               'A workout is already in progress.',
             );
-          await db.runAsync(
+          await tx.runAsync(
             `INSERT INTO workouts
                (id, created_at, updated_at, deleted_at, owner_user_id,
                 source_template_id, title, notes, status, started_at,
@@ -616,6 +724,7 @@ export function createSqliteWorkoutRepository(
             startOptions.exercises ?? []
           ).entries()) {
             const entryId = await insertEntry(
+              tx,
               workoutId,
               entry.exerciseId,
               position,
@@ -625,6 +734,7 @@ export function createSqliteWorkoutRepository(
             );
             for (const [setPosition, planned] of (entry.sets ?? []).entries())
               await insertSet(
+                tx,
                 entryId,
                 setPosition,
                 normalizeMeasurements(planned),
@@ -682,13 +792,14 @@ export function createSqliteWorkoutRepository(
           'That exercise is no longer available on this device.',
         );
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        const siblings = await db.getAllAsync<{ id: string }>(
+      await atomically(async (tx) => {
+        const siblings = await tx.getAllAsync<{ id: string }>(
           `SELECT id FROM workout_exercises
            WHERE workout_id = ? AND deleted_at IS NULL;`,
           [workoutId],
         );
         await insertEntry(
+          tx,
           workoutId,
           exerciseId,
           siblings.length,
@@ -696,7 +807,7 @@ export function createSqliteWorkoutRepository(
           normalizeWorkoutText(addOptions.notes),
           at,
         );
-        await touch(workoutId, at);
+        await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -717,22 +828,22 @@ export function createSqliteWorkoutRepository(
         entrySets.map((row) => row.completed_at),
       );
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        await db.runAsync(
+      await atomically(async (tx) => {
+        await tx.runAsync(
           `UPDATE workout_sets
            SET deleted_at = COALESCE(deleted_at, ?),
              updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE workout_exercise_id = ?;`,
           [at, at, workoutExerciseId],
         );
-        await db.runAsync(
+        await tx.runAsync(
           `UPDATE workout_exercises
            SET deleted_at = ?, updated_at = ? WHERE id = ?;`,
           [at, at, workoutExerciseId],
         );
-        await renumberEntries(workoutId, at);
-        if (ownedRest) await clearRest(workoutId, at);
-        else await touch(workoutId, at);
+        await renumberEntries(tx, workoutId, at);
+        if (ownedRest) await clearRest(tx, workoutId, at);
+        else await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -758,13 +869,13 @@ export function createSqliteWorkoutRepository(
           row.position,
       );
       if (changed.length === 0) return detail(await workoutById(workoutId));
-      await db.withTransactionAsync(async () => {
+      await atomically(async (tx) => {
         for (const row of changed)
-          await db.runAsync(
+          await tx.runAsync(
             'UPDATE workout_exercises SET position = ?, updated_at = ? WHERE id = ?;',
             [row.position, at, row.id],
           );
-        await touch(workoutId, at);
+        await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -780,14 +891,14 @@ export function createSqliteWorkoutRepository(
         false,
       );
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        const siblings = await db.getAllAsync<{ id: string }>(
+      await atomically(async (tx) => {
+        const siblings = await tx.getAllAsync<{ id: string }>(
           `SELECT id FROM workout_sets
            WHERE workout_exercise_id = ? AND deleted_at IS NULL;`,
           [workoutExerciseId],
         );
-        await insertSet(workoutExerciseId, siblings.length, normalized, at);
-        await touch(workoutId, at);
+        await insertSet(tx, workoutExerciseId, siblings.length, normalized, at);
+        await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -822,23 +933,25 @@ export function createSqliteWorkoutRepository(
       )
         return detail(await workoutById(workoutId));
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        await db.runAsync(
-          `UPDATE workout_sets
-           SET weight_kg = ?, reps = ?, duration_seconds = ?,
-               distance_meters = ?, updated_at = ?
-           WHERE id = ?;`,
-          [
-            merged.weightKg,
-            merged.reps,
-            merged.durationSeconds,
-            merged.distanceMeters,
-            at,
-            setId,
-          ],
-        );
-        await touch(workout.id, at);
-      });
+      // One statement for the set itself, then the workout's bookkeeping.
+      // Wrapping these in a transaction bought nothing - each statement records
+      // its own outbox row through the sync triggers - and a transaction here
+      // was the thing a keystroke collided with (#240).
+      await db.runAsync(
+        `UPDATE workout_sets
+         SET weight_kg = ?, reps = ?, duration_seconds = ?,
+             distance_meters = ?, updated_at = ?
+         WHERE id = ?;`,
+        [
+          merged.weightKg,
+          merged.reps,
+          merged.durationSeconds,
+          merged.distanceMeters,
+          at,
+          setId,
+        ],
+      );
+      await touch(db, workout.id, at);
       return detail(await workoutById(workoutId));
     },
 
@@ -848,14 +961,14 @@ export function createSqliteWorkoutRepository(
       const set = await setById(workoutId, setId);
       const ownedRest = await ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        await db.runAsync(
+      await atomically(async (tx) => {
+        await tx.runAsync(
           'UPDATE workout_sets SET deleted_at = ?, updated_at = ? WHERE id = ?;',
           [at, at, setId],
         );
-        await renumberSets(set.workoutExerciseId, at);
-        if (ownedRest) await clearRest(workoutId, at);
-        else await touch(workoutId, at);
+        await renumberSets(tx, set.workoutExerciseId, at);
+        if (ownedRest) await clearRest(tx, workoutId, at);
+        else await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -883,11 +996,11 @@ export function createSqliteWorkoutRepository(
           'set-incomplete',
           'Fill in this set before completing it.',
         );
-      await db.withTransactionAsync(async () => {
+      await atomically(async (tx) => {
         // Strictly ordered completions (parity with in-memory): rest
         // ownership derives from completed_at, so a same-millisecond
         // completion must not tie with the latest live one.
-        const latest = await db.getFirstAsync<{
+        const latest = await tx.getFirstAsync<{
           completed_at: string | null;
         }>(
           `SELECT MAX(s.completed_at) AS completed_at
@@ -902,11 +1015,11 @@ export function createSqliteWorkoutRepository(
           latest?.completed_at ?? null,
         );
         const at = completedAt.toISOString();
-        await db.runAsync(
+        await tx.runAsync(
           'UPDATE workout_sets SET completed_at = ?, updated_at = ? WHERE id = ?;',
           [at, at, setId],
         );
-        await db.runAsync(
+        await tx.runAsync(
           `UPDATE workouts
            SET rest_duration_seconds = ?, rest_ends_at = ?, updated_at = ?
            WHERE id = ?;`,
@@ -928,13 +1041,13 @@ export function createSqliteWorkoutRepository(
       if (set.completedAt === null) return detail(await workoutById(workoutId));
       const wasLatest = await ownsRunningRest(workoutId, [set.completedAt]);
       const at = isoNow();
-      await db.withTransactionAsync(async () => {
-        await db.runAsync(
+      await atomically(async (tx) => {
+        await tx.runAsync(
           'UPDATE workout_sets SET completed_at = NULL, updated_at = ? WHERE id = ?;',
           [at, setId],
         );
-        if (wasLatest) await clearRest(workoutId, at);
-        else await touch(workoutId, at);
+        if (wasLatest) await clearRest(tx, workoutId, at);
+        else await touch(tx, workoutId, at);
       });
       return detail(await workoutById(workoutId));
     },
@@ -988,7 +1101,7 @@ export function createSqliteWorkoutRepository(
           'workout-not-active',
           'Only an active workout can be discarded.',
         );
-      await tombstoneWorkout(workoutId);
+      await tombstoneWorkout(db, workoutId);
     },
 
     async deleteHistoryWorkout(workoutId) {
@@ -998,7 +1111,7 @@ export function createSqliteWorkoutRepository(
           'workout-not-finished',
           'Only a finished workout can be deleted from History. Discard an active workout instead.',
         );
-      await tombstoneWorkout(workoutId);
+      await tombstoneWorkout(db, workoutId);
     },
 
     async renameWorkout(workoutId, title) {
@@ -1054,4 +1167,8 @@ export function createSqliteWorkoutRepository(
       );
     },
   };
+
+  // Every write goes through one queue from here on; nothing outside this
+  // function can reach an unqueued write path.
+  return serializeWrites(repository, WRITE_METHODS);
 }
