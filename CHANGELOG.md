@@ -18,6 +18,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The exercise filter chip rows now fade into the background at the edge
+  they scroll under (issue 229), so a chip cut by the screen edge reads
+  as "more this way" instead of a word chopped in half. The fade sits on
+  the trailing edge in both directions and does not block taps or
+  scrolling on the faded strip.
 - The tab screens no longer print their name twice, the Workout tab no
   longer shows "Quick start" or "Start workout" headings with nothing of
   their own under them, and the exercise filter chips no longer clip
