@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, TextInput, View } from 'react-native';
 // Themed Text, not react-native's: RN Text paints platform black in both
 // schemes, which is invisible on the dark surface (gate: exercises ar
@@ -102,6 +103,70 @@ export function ExerciseListView(props: ExerciseListViewProps) {
     gap: theme.spacing.sm,
   } as const;
 
+  // A scrolling chip row, with a fade at its trailing edge (#229). The
+  // content inset from #65 keeps the first and last chips clear, but
+  // mid-scroll a chip still meets the viewport edge mid-word with
+  // nothing saying the row continues; the fade is that signal, and
+  // padding is not the lever for it. Stepped bands of the background
+  // token at rising opacity — the idiom HeroBand uses — so no gradient
+  // module enters the render path and no raw colour appears. Pinned by
+  // the logical `end` and laid out as a row, so the opaque band sits on
+  // the trailing edge in both directions: right in LTR, left in RTL.
+  // pointerEvents="none": decorative only, chips under it stay tappable
+  // and the row stays scrollable from the faded strip. The fade is
+  // static — it does not track scroll position — so its width matches
+  // the content inset (spacing.lg): at full scroll the last chip ends
+  // exactly where the fade begins and stays fully legible, instead of
+  // sitting half-faded under a wider fade.
+  function scrollingChipRow(chips: ReactNode) {
+    const fadeSteps = Array.from({ length: 8 }, (_, i) => (i + 1) / 8);
+    return (
+      <View style={{ marginHorizontal: -theme.spacing.lg }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          // Bleed to the screen edge (the wrapper's negative margin),
+          // then inset the content by the screen's own padding (#65):
+          // without the content inset the last chip is cut mid-word by
+          // the edge it scrolls under, and without the bleed the first
+          // chip would sit double-indented against the title and search
+          // field above it.
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.lg,
+            gap: theme.spacing.sm,
+          }}
+        >
+          <View style={chipRow}>{chips}</View>
+        </ScrollView>
+        <View
+          testID="chip-scroll-edge-fade"
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{
+            position: 'absolute',
+            end: 0,
+            top: 0,
+            bottom: 0,
+            width: theme.spacing.lg,
+            flexDirection: 'row',
+          }}
+        >
+          {fadeSteps.map((opacity) => (
+            <View
+              key={opacity}
+              style={{
+                flex: 1,
+                backgroundColor: theme.color.background,
+                opacity,
+              }}
+            />
+          ))}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View
       style={{
@@ -149,21 +214,8 @@ export function ExerciseListView(props: ExerciseListViewProps) {
             props.onModeChange('recent'),
           )}
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          // Bleed to the screen edge, then inset the content by the
-          // screen's own padding (#65): without the content inset the
-          // last chip is cut mid-word by the edge it scrolls under,
-          // and without the bleed the first chip would sit double-
-          // indented against the title and search field above it.
-          style={{ marginHorizontal: -theme.spacing.lg }}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing.lg,
-            gap: theme.spacing.sm,
-          }}
-        >
-          <View style={chipRow}>
+        {scrollingChipRow(
+          <>
             {chip(
               'all-equipment',
               copy.allEquipment,
@@ -178,23 +230,10 @@ export function ExerciseListView(props: ExerciseListViewProps) {
                 () => props.onEquipmentChange(option),
               ),
             )}
-          </View>
-        </ScrollView>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          // Bleed to the screen edge, then inset the content by the
-          // screen's own padding (#65): without the content inset the
-          // last chip is cut mid-word by the edge it scrolls under,
-          // and without the bleed the first chip would sit double-
-          // indented against the title and search field above it.
-          style={{ marginHorizontal: -theme.spacing.lg }}
-          contentContainerStyle={{
-            paddingHorizontal: theme.spacing.lg,
-            gap: theme.spacing.sm,
-          }}
-        >
-          <View style={chipRow}>
+          </>,
+        )}
+        {scrollingChipRow(
+          <>
             {chip('all-muscles', copy.allMuscles, props.muscle === null, () =>
               props.onMuscleChange(null),
             )}
@@ -206,8 +245,8 @@ export function ExerciseListView(props: ExerciseListViewProps) {
                 () => props.onMuscleChange(option),
               ),
             )}
-          </View>
-        </ScrollView>
+          </>,
+        )}
       </View>
       {props.loading ? (
         <Text

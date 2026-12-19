@@ -38,8 +38,15 @@ vi.mock('react-native', () => {
     StyleSheet: { create: (styles: unknown) => styles },
     ActivityIndicator: () => null,
     useColorScheme: () => 'dark',
-    View: ({ style, children }: AnyProps) => (
-      <div style={flatten(style)}>{children}</div>
+    View: ({ style, children, testID, pointerEvents }: AnyProps) => (
+      <div
+        data-testid={testID as string | undefined}
+        data-pointer-events={pointerEvents as string | undefined}
+        data-style={JSON.stringify(flatten(style))}
+        style={flatten(style)}
+      >
+        {children}
+      </div>
     ),
     Text: ({ style, children }: AnyProps) => (
       <span style={flatten(style)}>{children}</span>
@@ -182,9 +189,71 @@ describe('exercise list chip rows (#65)', () => {
         paddingHorizontal: 16,
         gap: 8,
       });
-      expect(JSON.parse(row.dataset.style ?? '{}')).toMatchObject({
+      // The bleed moved to the row's wrapper when the scroll-edge fade
+      // (#229) needed a positioned parent; the row still reaches the
+      // screen edge either way.
+      expect(
+        JSON.parse(row.parentElement?.dataset.style ?? '{}'),
+      ).toMatchObject({
         marginHorizontal: -16,
       });
+    }
+  });
+
+  it('fades each scrolling chip row into the background at its trailing edge (#229)', () => {
+    render(
+      <ThemeProvider scheme="dark">
+        <ExerciseListView
+          copy={COPY}
+          exercises={[EXERCISE]}
+          query=""
+          mode="alphabetical"
+          equipment={null}
+          muscle={null}
+          loading={false}
+          error={null}
+          onQueryChange={() => undefined}
+          onModeChange={() => undefined}
+          onEquipmentChange={() => undefined}
+          onMuscleChange={() => undefined}
+          onSelect={() => undefined}
+          onCreate={() => undefined}
+        />
+      </ThemeProvider>,
+    );
+    // One fade per scrolling row (equipment, muscle); the mode row does
+    // not scroll, so it gets none.
+    const fades = screen.getAllByTestId('chip-scroll-edge-fade');
+    expect(fades).toHaveLength(2);
+    for (const fade of fades) {
+      // Decorative only: chips under the fade stay tappable and the row
+      // stays scrollable from the faded strip.
+      expect(fade.dataset.pointerEvents).toBe('none');
+      // Pinned to the trailing edge by the logical `end`, so the opaque
+      // edge is the right in LTR and the left in RTL.
+      expect(JSON.parse(fade.dataset.style ?? '{}')).toMatchObject({
+        position: 'absolute',
+        end: 0,
+        top: 0,
+        bottom: 0,
+        // spacing.lg (16), matching the content inset: at full scroll
+        // the last chip ends where the fade begins and stays fully
+        // legible, rather than sitting half-faded under a wider fade.
+        width: 16,
+      });
+      // Stepped bands of the background token at rising opacity, ending
+      // fully opaque at the edge the row scrolls under.
+      const bands = [...fade.children].map((band) =>
+        JSON.parse((band as HTMLElement).dataset.style ?? '{}'),
+      );
+      expect(bands.length).toBeGreaterThan(1);
+      for (const band of bands) {
+        expect(band.backgroundColor).toBe(darkPalette.background);
+      }
+      const opacities = bands.map((band) => band.opacity as number);
+      expect(opacities).toEqual([...opacities].sort((a, b) => a - b));
+      expect(opacities[opacities.length - 1]).toBe(1);
+      expect(opacities[0]).toBeLessThan(0.5);
     }
   });
 });
