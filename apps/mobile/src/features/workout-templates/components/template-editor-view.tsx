@@ -52,6 +52,7 @@ export default function WorkoutTemplateEditorView(
   return (
     <View style={{ padding: theme.spacing.lg, gap: theme.spacing.lg }}>
       <TextField
+        testID="template-title"
         label={copy.titleLabel}
         onChangeText={props.onChangeTitle}
         placeholder={copy.titleLabel}
@@ -192,7 +193,11 @@ export default function WorkoutTemplateEditorView(
           </View>
         );
       })}
-      <OutlineButton title={copy.addExercise} onPress={props.onAddExercise} />
+      <OutlineButton
+        title={copy.addExercise}
+        onPress={props.onAddExercise}
+        testID="template-add-exercise"
+      />
       {props.errors.map((error) => (
         <Text
           accessibilityRole="alert"
@@ -204,6 +209,7 @@ export default function WorkoutTemplateEditorView(
       ))}
       <View style={{ gap: theme.spacing.md }}>
         <PrimaryButton
+          testID="template-save"
           title={copy.save}
           disabled={props.saving}
           loading={props.saving}
