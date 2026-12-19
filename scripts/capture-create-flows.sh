@@ -58,11 +58,16 @@ screen_h() {
 SCREEN_H="$(screen_h)"
 SCREEN_H="${SCREEN_H:-1600}"
 
-# A dump that fails leaves the PREVIOUS screen's XML on the device, and reading
-# that file back is indistinguishable from a screen that has lost its controls.
-# The session screen runs a live timer, which keeps the window from going idle,
-# so this is not hypothetical: delete the file first so a failed dump reads as
-# empty, and print what uiautomator said instead of discarding it.
+# **uiautomator will not dump a window that never goes idle.** A screen with a
+# timer, an animation or a spinner is invisible to it: the dump prints
+# "ERROR: could not get idle state" and writes nothing. The session screen hit
+# this with a one-second tick that re-rendered its whole tree, and the harness
+# spent a run reporting a control missing from a screen whose own frame showed
+# it. The fix there was to scope the re-render; here the rule is that a dump
+# that fails leaves the PREVIOUS screen's XML on the device, and reading that
+# file back is indistinguishable from a screen that has lost its controls. So
+# the file is deleted before every dump, a failed dump reads as empty, and
+# uiautomator's own message is printed instead of discarded.
 dump() {
   adb shell rm -f /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
   said="$(adb shell uiautomator dump /sdcard/window.xml < /dev/null 2>&1 || true)"
@@ -133,6 +138,15 @@ tap_id() {
     fi
     sleep 2
   done
+  # An empty tree is not evidence that anything is missing. Say that, rather
+  # than reporting the lookup's own message against a screen nobody saw: the
+  # sentence below is the difference between twenty minutes spent looking at
+  # the app and twenty seconds spent looking at the harness.
+  if ! printf '%s' "${tree:-}" | grep -q '<node'; then
+    echo "capture-create-flows: the dump failed and the tree was empty, so this is NOT evidence that '$id' is missing ($name)" >&2
+    echo "capture-create-flows: uiautomator will not dump a window that never goes idle - a timer, an animation or a spinner makes a screen invisible to it unless its re-render is scoped" >&2
+    return 1
+  fi
   echo "capture-create-flows: no control with testID '$id' on screen ($name)" >&2
   # Every distinct id, not the first twenty: the twenty this printed last time
   # stopped exactly one node short of the strip that would have said whether the
