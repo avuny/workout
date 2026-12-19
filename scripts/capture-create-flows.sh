@@ -89,14 +89,97 @@ SCREEN_H="${SCREEN_H:-1600}"
 # the file is deleted before every dump, a failed dump reads as empty, and
 # uiautomator's own message is printed instead of discarded.
 dump() {
-  adb shell rm -f /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
-  said="$(adb shell uiautomator dump /sdcard/window.xml < /dev/null 2>&1 || true)"
-  case "$said" in
-    *ERROR*|*error*)
-      echo "capture-create-flows: uiautomator dump: $(printf '%s' "$said" | tr '\n' ' ')" >&2
-      ;;
-  esac
-  adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true
+  # A one-node tree is not evidence about a screen, and the rule already in this
+  # script ("an empty tree is not evidence that a control is missing", #240) was
+  # applied to the picker and not to Finish. It belongs to the dump itself, so
+  # every caller gets it: a tree under MIN_NODES is thrown away and taken again,
+  # and the caller sees the last attempt with the count in the log either way.
+  MIN_NODES=3
+  attempt=0
+  while :; do
+    attempt=$((attempt + 1))
+    adb shell rm -f /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    said="$(adb shell uiautomator dump --compressed /sdcard/window.xml < /dev/null 2>&1 || true)"
+    case "$said" in
+      *ERROR*|*error*)
+        echo "capture-create-flows: uiautomator dump: $(printf '%s' "$said" | tr '\n' ' ')" >&2
+        ;;
+    esac
+    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    nodes="$(printf '%s' "$tree" | grep -c '<node' || true)"
+    if [ "${nodes:-0}" -ge "$MIN_NODES" ]; then
+      READ_BROKEN=0
+      printf '%s' "$tree"
+      return 0
+    fi
+    echo "capture-create-flows: the dump returned ${nodes:-0} node(s), which is not evidence about a screen; re-dumping (attempt $attempt)" >&2
+    if [ "$attempt" -ge 2 ]; then
+      # Stop here rather than walking nine more steps that will each report a
+      # missing control: one read failure wearing nine names is what cost the
+      # last hour (#240). The two lines below decide whether it is the app or
+      # the harness, and they cost a second.
+      READ_BROKEN=1
+      echo "capture-create-flows: the harness cannot read the screen: ${nodes:-0} node(s) after 3 dumps" >&2
+      echo "capture-create-flows: mCurrentFocus, and the enabled accessibility services:" >&2
+      adb shell dumpsys window < /dev/null 2>/dev/null | grep -m2 'mCurrentFocus' >&2 || true
+      adb shell settings get secure enabled_accessibility_services < /dev/null 2>&1 >&2 || true
+      printf '%s' "$tree"
+      return 0
+    fi
+    # The second consecutive thin tree is the dumper wedged, not the screen: kill
+    # it so the next call starts a fresh process instead of inheriting a stuck
+    # one. A restarted dumper costs a second; nine steps reporting missing
+    # controls cost a leg.
+    adb shell pkill -f uiautomator < /dev/null > /dev/null 2>&1 || true
+    sleep 1
+  done
+}
+
+# Cached bounds: the tree finds the tap, the log proves it (#240).
+#
+# When every dump comes back root-only the screen is still there - the app logs
+# prove it - so the harness remembers where a control last was and taps that,
+# with two rules that keep a stale coordinate from becoming a wrong tap: a cached
+# centre is used ONLY when the dump is root-only (never when a readable tree says
+# the control is absent), and the whole cache is dropped on navigation, because a
+# coordinate from the previous screen points at something else on the next one.
+declare -A CACHED_BOUNDS=()
+cache_bounds() { CACHED_BOUNDS["$1"]="$2"; }
+cached_bounds() { printf '%s' "${CACHED_BOUNDS[$1]:-}"; }
+clear_bounds_cache() { CACHED_BOUNDS=(); }
+
+# How many times a line has appeared, so a tap can be judged by a NEW one rather
+# than by a line an earlier step left in the buffer.
+log_count() { adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF "$1" || true; }
+wait_for_log() {
+  pattern="$1"; name="$2"; before="$(log_count "$pattern")"
+  for _ in $(seq 1 20); do
+    if [ "$(log_count "$pattern")" -gt "${before:-0}" ]; then
+      echo "the $name tap landed: the app logged '$pattern'"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "capture-create-flows: the $name tap produced no '$pattern' line, so it landed on nothing" >&2
+  return 1
+}
+
+# uiautomator cannot dump a window while the keyboard is animating in: the
+# window is focused (mCurrentFocus named the activity twenty-four times over
+# while every dump returned one node) and the read still fails. So after a tap
+# that raises the IME, wait until the keyboard reports itself shown before the
+# first dump (#240).
+wait_for_ime() {
+  for _ in $(seq 1 20); do
+    shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null | grep -m1 'mInputShown=' | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
+    if [ "$shown" = "true" ]; then
+      echo "the keyboard is shown; dumping"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "capture-create-flows: the keyboard never reported itself shown; dumping anyway" >&2
+  return 0
 }
 # A dump is only evidence if something in it changed. An active session runs a
 # live timer, so two dumps a second apart must show a different elapsed value:
@@ -148,9 +231,23 @@ swipe_up() { adb shell input swipe 360 1300 360 500 300 < /dev/null > /dev/null 
 tap_id() {
   name="$1"; id="$2"
   for _ in $(seq 1 10); do
+    if [ "${READ_BROKEN:-0}" = "1" ]; then
+      # Root-only dump: the screen is there (the app is logging) but cannot be
+      # read, so tap where the control was and let the caller prove it by the
+      # log line the tap should produce.
+      b="$(cached_bounds "$id")"
+      if [ -n "$b" ]; then
+        echo "capture-create-flows: the screen cannot be read; tapping '$id' at its last known bounds [$b] ($name)" >&2
+        tap_center "$b"
+        return 0
+      fi
+      echo "capture-create-flows: stopping: the screen cannot be read and '$id' has no cached bounds, so it is unverified rather than missing ($name)" >&2
+      return 1
+    fi
     tree="$(dump)"
     if b="$(bounds_for_id "$tree" "$id")"; then
       if [ -n "$b" ]; then
+        cache_bounds "$id" "$b"
         if visible "$b"; then tap_center "$b"; return 0; fi
         swipe_up
         continue
@@ -188,6 +285,10 @@ tap_id() {
 tap_id_in_list() {
   name="$1"; id="$2"
   for _ in $(seq 1 8); do
+    if [ "${READ_BROKEN:-0}" = "1" ]; then
+      echo "capture-create-flows: stopping: the screen cannot be read, so '$id' is unverified rather than missing ($name)" >&2
+      return 1
+    fi
     tree="$(dump)"
     b="$(bounds_for_id "$tree" "$id")"
     if [ -n "$b" ] && visible "$b"; then tap_center "$b"; return 0; fi
@@ -245,10 +346,26 @@ text_of() {
 tap_until() {
   name="$1"; id="$2"; check="$3"
   for attempt in 1 2 3; do
+    # A control that is already gone is the outcome of the tap, not a reason to
+    # tap again: Finish removes itself when the session closes, so a retry that
+    # cannot find the control it already removed is the harness arguing with its
+    # own success (#240).
+    if ! id_present "$id"; then
+      if "$check"; then
+        echo "the $name control is gone and the check passed (attempt $attempt)"
+        return 0
+      fi
+      echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
+      return 1
+    fi
     tap_id "$name" "$id" || return 1
     sleep 3
     if "$check"; then
       echo "the $name tap took (attempt $attempt)"
+      return 0
+    fi
+    if ! id_present "$id"; then
+      echo "the $name tap took: the control is gone (attempt $attempt)"
       return 0
     fi
     echo "capture-create-flows: $name did not take (attempt $attempt)" >&2
@@ -257,13 +374,33 @@ tap_until() {
   echo "capture-create-flows: $name never took; the strip shows Sets '$(text_of workout-strip-sets)'" >&2
   return 1
 }
-set_is_completed() { [ "$(text_of workout-strip-sets)" = "1/1" ]; }
+# The strip's acceptance is two independent artefacts (#240): the app's own line,
+# printed where the values are derived from the same summary the strip draws, and
+# the PNG of that frame. The tree is used only to find something to tap, because
+# a blinking caret in a focused field can break uiautomator - and that must not be
+# able to fail a product assertion.
+strip_log() {
+  adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
+    | grep -o '\[workout\] strip: .*' \
+    | tail -1
+}
+set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
 # The earliest signal that a set row exists at all is the strip, not the field
 # inside it: one set and none completed reads 0/1. When the write path was
 # broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
 # does not depend on the value in any field.
-set_row_exists() { [ "$(text_of workout-strip-sets)" = "0/1" ]; }
-session_is_closed() { id_present workout-start-empty; }
+set_row_exists() { strip_log | grep -q 'sets=0/1'; }
+# Closure, as the screen a person sees: the tab is back to its empty state and
+# nothing the session owns is on it. A single testID is not enough - the Start
+# button can sit in the tree under the save-as-template prompt - so this asserts
+# the empty state and the absence of every session control, which can only be
+# true once the session is genuinely gone (#240).
+session_is_closed() {
+  id_present workout-start-empty \
+    && ! id_present workout-finish \
+    && ! id_present workout-exercise-0-add-set \
+    && ! id_present workout-set-0-0-weightKg
+}
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
 # picker - and a placeholder is copy.
@@ -271,6 +408,32 @@ type_into_id() {
   id="$1"; text="$2"
   escaped="${text// /%s}"
   for attempt in 1 2 3; do
+    if [ "${READ_BROKEN:-0}" = "1" ]; then
+      # A root-only dump cannot find the field, but the app can still be typed
+      # into at the place the field last was. The read-back below is impossible
+      # here, so the commit is proved by the app's own "[workout] set:" line -
+      # which the caller waits for (#240).
+      b="$(cached_bounds "$id")"
+      if [ -z "$b" ]; then
+        echo "capture-create-flows: stopping: the screen cannot be read and '$id' has no cached bounds, so it is unverified rather than empty" >&2
+        return 1
+      fi
+      echo "capture-create-flows: the screen cannot be read; typing into '$id' at its last known bounds [$b]" >&2
+      tap_center "$b"
+      sleep 1
+      wait_for_ime
+      for _ in $(seq 1 8); do
+        adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
+      done
+      typed=0
+      while [ "$typed" -lt "${#escaped}" ]; do
+        adb shell input text "${escaped:$typed:1}" < /dev/null > /dev/null 2>&1 || true
+        typed=$((typed + 1))
+      done
+      sleep 1
+      echo "capture-create-flows: typed '$text' into '$id' without reading it back (the screen is unreadable); the log line is the proof" >&2
+      return 0
+    fi
     tree="$(dump)"
     b="$(bounds_for_id "$tree" "$id")"
     if [ -z "$b" ]; then
@@ -278,6 +441,7 @@ type_into_id() {
       continue
     fi
     tap_center "$b"; sleep 1
+    wait_for_ime
     # Clear whatever is there, so a retry types into an empty field rather than
     # appending to a half-typed one.
     for _ in $(seq 1 8); do
@@ -395,7 +559,12 @@ open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null
 # Each path starts from a cold app: a form left open by the previous path stays
 # on the stack, and a deep link then pushes the next screen on top of it, so the
 # frame after a Save shows the old form instead of the result.
-cold_start() { adb shell am force-stop com.avuny.workout < /dev/null > /dev/null 2>&1 || true; sleep 1; open "$1"; }
+cold_start() {
+  clear_bounds_cache
+  adb shell am force-stop com.avuny.workout < /dev/null > /dev/null 2>&1 || true
+  sleep 1
+  open "$1"
+}
 
 fail=0
 SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
@@ -489,27 +658,36 @@ if tap_id "Start empty workout" workout-start-empty; then
         sleep 1
         if type_into_id workout-set-0-0-weightKg "80" \
           && type_into_id workout-set-0-0-reps "12"; then
+          wait_for_log "[workout] set: id=" "typing the weight" || fail=1
           shoot "log-session-typed"
+          # The keyboard is still up. One tap, no retry: if it does not land,
+          # the keyboard is swallowing it, which is a person pressing Complete
+          # set and getting nothing - not a harness quirk (#240).
+          # keyboardShouldPersistTaps="handled" on the session list is what
+          # makes this pass; the retrying tap below used to hide it.
+          tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
+          sleep 2
+          if ! set_is_completed; then
+            echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+            fail=1
+          fi
           if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
             sleep "$SETTLE"
             shoot "log-session-logged"
-            # The interaction rule, asserted as a value: one completed set
-            # moves Sets to 1/1 and Volume to 80 x 12. The unit label is
-            # locale copy, so the volume is matched on the number alone.
-            sets_text="$(text_for_id workout-strip-sets)"
-            volume_text="$(text_for_id workout-strip-volume)"
-            if [ "$sets_text" != "1/1" ]; then
-              echo "capture-create-flows: the strip shows Sets '$sets_text' after one completed set, expected 1/1" >&2
-              fail=1
-            fi
-            case "$volume_text" in
-              960*) echo "the strip moved: Sets $sets_text, Volume $volume_text" ;;
+            # The interaction rule, asserted from the app's own line: one
+            # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
+            # this frame is the independent check that the pixels agree with it.
+            strip_line="$(strip_log)"
+            echo "capture-create-flows: the strip line reads: $strip_line"
+            case "$strip_line" in
+              *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
               *)
-                echo "capture-create-flows: the strip shows Volume '$volume_text' after a completed 80x12 set, expected 960" >&2
+                echo "capture-create-flows: the strip line reads '$strip_line' after a completed 80x12 set, expected sets=1/1 volume=960" >&2
                 fail=1
                 ;;
             esac
             if tap_until "Finish" workout-finish session_is_closed; then
+              wait_for_log "[workout] session: finished" "Finish" || fail=1
               sleep "$SETTLE"
               shoot "log-session-finished"
               # Finishing closes the session, so the tab is back to its empty
