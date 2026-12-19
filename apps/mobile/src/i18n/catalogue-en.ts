@@ -29,7 +29,8 @@ export const en = {
   'common.distanceM': '{value} m',
 
   'measure.emptyTitle': 'Nothing measured yet',
-  'measure.emptyBody': 'Body measures land here once the Measure slice is scoped.',
+  'measure.emptyBody':
+    'Body measures land here once the Measure slice is scoped.',
 
   'tabs.profile': 'Profile',
   'tabs.history': 'History',
@@ -150,14 +151,12 @@ export const en = {
     'An account with this email already exists. Try signing in instead.',
   'auth.errors.usernameAlreadyTaken':
     'That username is already taken. Choose another.',
-  'auth.errors.invalidCredentials':
-    'Email, username or password is incorrect.',
+  'auth.errors.invalidCredentials': 'Email, username or password is incorrect.',
   'auth.errors.rateLimited': 'Too many attempts. Try again later.',
   'auth.errors.unauthorized': 'Sign in to continue.',
   'auth.errors.forbidden': 'You do not have permission to do that.',
   'auth.errors.otpInvalid': 'The code is incorrect. Please try again.',
-  'auth.errors.otpExpired':
-    'This code has expired. Please request a new one.',
+  'auth.errors.otpExpired': 'This code has expired. Please request a new one.',
   'auth.errors.otpAttemptsExceeded':
     'Too many incorrect attempts. The code is no longer valid.',
   'auth.errors.otpResendTooSoon': 'Please wait before requesting a new code.',
@@ -457,6 +456,22 @@ export const en = {
   'exercises.enum.duration-weight': 'Duration weight',
   'exercises.enum.distance-duration': 'Distance duration',
   'exercises.enum.weight-distance': 'Weight distance',
+
+  'settings.title': 'Settings',
+  'settings.back': 'Back',
+  'settings.preferences': 'Preferences',
+  'settings.language': 'Language',
+  'settings.units': 'Units',
+  'settings.theme': 'Theme',
+  'settings.gettingStarted': 'Getting Started Guide',
+  'settings.value.system': 'Use OS setting',
+  'settings.language.title': 'Language',
+  'settings.units.title': 'Select Units',
+  'settings.units.weight': 'Weight',
+  'settings.theme.title': 'Theme',
+  'settings.theme.system': 'Use OS Setting',
+  'settings.theme.dark': 'Dark',
+  'settings.theme.light': 'Light',
 } as const satisfies Record<string, MessageEntry>;
 
 /** The typed key space: a missing key is a compile error at the call site. */
