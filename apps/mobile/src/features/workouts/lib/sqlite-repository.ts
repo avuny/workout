@@ -993,6 +993,13 @@ export function createSqliteWorkoutRepository(
         ],
       );
       await touch(db, workout.id, at);
+      // The tap's effect, in the app's own words: the values this write
+      // persisted, not the string the field was handed. The capture harness
+      // verifies a tap by the line it produces, because a tap that lands on
+      // nothing and a tap that lands look identical in the transcript (#240).
+      console.log(
+        `[workout] set: id=${setId} weight=${merged.weightKg ?? ''} reps=${merged.reps ?? ''}`,
+      );
       return detail(await workoutById(workoutId));
     },
 
@@ -1132,6 +1139,7 @@ export function createSqliteWorkoutRepository(
           workoutId,
         ],
       );
+      console.log(`[workout] session: finished id=${workoutId}`);
       return detail(await workoutById(workoutId));
     },
 
