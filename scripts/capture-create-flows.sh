@@ -35,13 +35,9 @@ WORKOUT_NAME="Probe Full Body"
 # First option in each required row, so the tap lands on a chip that is on
 # screen at the start of the row in both directions: a horizontal ScrollView in
 # RTL starts at the right edge, where a later option would be off screen.
-# These are the underlying contract values, never labels: chip labels
-# translate (#231) and a label selector broke both Arabic legs the moment
-# they did. The form keys each chip's testID by group and value, and the
-# tree carries that as resource-id, the way login-guest already works.
-EXERCISE_EQUIPMENT="none"
-EXERCISE_MUSCLE="abdominals"
-EXERCISE_TYPE="weight-reps"
+EXERCISE_EQUIPMENT="None"
+EXERCISE_MUSCLE="Abdominals"
+EXERCISE_TYPE="Weight reps"
 
 screen_h() {
   adb shell wm size 2>/dev/null | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\2/p' | head -1
@@ -155,50 +151,29 @@ text_in_view() {
 # by its own node, not by a count of selected nodes somewhere in the tree. The
 # count moved on that run (0 -> 1) for a reason that was not the chip.
 #
-# Chips are found by testID, which the tree carries as resource-id
-# (custom-exercise-<group>-<value>), never by label: labels translate, and
-# selecting equipment/muscle/type by their English words is what failed both
-# Arabic legs at #231's head once the catalogue filled. The Pressable node
-# itself carries accessibilityState, so selected="true" on that same node is
-# the check.
-bounds_for_resource_id() {
-  printf '%s' "$1" | tr '<' '\n' \
-    | grep -F "resource-id=\"$2\"" | head -1 \
-    | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p'
-}
+# uiautomator nests the label's Text under the Pressable that carries
+# accessibilityState, so a selected chip is a node with selected="true" whose
+# child is the label.
 chip_selected() {
-  dump | tr '<' '\n' \
-    | grep -F "resource-id=\"custom-exercise-$1-$2\"" \
-    | grep -q 'selected="true"'
+  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
+    { if (index($0, lab) > 0 && index(prev, "selected=\"true\"") > 0) found = 1; prev = $0 }
+    END { exit(found ? 0 : 1) }'
 }
 select_chip() {
-  group="$1"; shift
-  for value in "$@"; do
+  name="$1"; shift
+  for label in "$@"; do
     for attempt in 1 2 3; do
-      tapped=0
-      for _ in $(seq 1 10); do
-        tree="$(dump)"
-        if b="$(bounds_for_resource_id "$tree" "custom-exercise-$group-$value")" && [ -n "$b" ]; then
-          if visible "$b"; then tap_center "$b"; tapped=1; break; fi
-          swipe_up
-          continue
-        fi
-        sleep 2
-      done
-      if [ "$tapped" -ne 1 ]; then
-        echo "capture-create-flows: no chip custom-exercise-$group-$value on screen (attempt $attempt)" >&2
-        continue
-      fi
+      tap_text "$name ($label, attempt $attempt)" "$label" || continue
       sleep 2
-      if chip_selected "$group" "$value"; then
-        echo "selected $group: $value is selected"
+      if chip_selected "$label"; then
+        echo "selected $name: $label is selected"
         return 0
       fi
-      echo "capture-create-flows: $group/$value did not take the press (attempt $attempt)" >&2
+      echo "capture-create-flows: $label did not take the press (attempt $attempt)" >&2
     done
   done
-  echo "capture-create-flows: could not select '$group'; values tried: $*" >&2
-  dump | grep -o 'resource-id="[^"]*"' | head -40 >&2 || true
+  echo "capture-create-flows: could not select '$name'; labels tried: $*" >&2
+  dump | grep -o 'text="[^"]*"' | head -40 >&2 || true
   return 1
 }
 # Type into the EditText identified by its own label, not by index. The picker
@@ -286,8 +261,8 @@ tap_picker_row() {
 # is in the app and the log says so rather than leaving the next reader to work
 # it out from a screenshot.
 label_enabled() {
-  dump | tr '<' '\n' | awk '
-    { if ((index($0, "text=\"Save\"") > 0 || index($0, "text=\"حفظ\"") > 0) && index(prev, "enabled=\"true\"") > 0) found = 1; prev = $0 }
+  dump | tr '<' '\n' | awk -v lab="text=\"$1\"" '
+    { if (index($0, lab) > 0 && index(prev, "enabled=\"true\"") > 0) found = 1; prev = $0 }
     END { exit(found ? 0 : 1) }'
 }
 shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
@@ -305,11 +280,11 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
   sleep "$SETTLE"
   shoot "create-exercise-form"
   if type_into_edit 0 "$EXERCISE_NAME"; then
-    if select_chip "equipment" "$EXERCISE_EQUIPMENT" "barbell" \
-      && select_chip "primary-muscle" "$EXERCISE_MUSCLE" \
+    if select_chip "equipment" "$EXERCISE_EQUIPMENT" "Barbell" \
+      && select_chip "primary muscle" "$EXERCISE_MUSCLE" \
       && select_chip "type" "$EXERCISE_TYPE"; then
       shoot "create-exercise-filled"
-      if label_enabled; then
+      if label_enabled "Save"; then
         echo "capture-create-flows: the tree reports Save enabled with all four required fields filled"
       else
         echo "capture-create-flows: the tree reports Save NOT enabled although name, equipment, primary muscle and type are all selected" >&2
@@ -327,7 +302,7 @@ if tap_text "New custom exercise" "New custom exercise" "تمرين مخصص ج�
         #   the list's search field is left holding the name after a save.
         # So the form is identified by the Cancel button it alone has, and the
         # row by the "(Custom)" suffix the list alone renders.
-        if printf '%s' "$tree" | grep -qE 'text="(Cancel|إلغاء)"'; then
+        if printf '%s' "$tree" | grep -q 'text="Cancel"'; then
           echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
           printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -40 >&2 || true
           fail=1

@@ -124,14 +124,14 @@ describe('CustomExerciseFormView (#12)', () => {
     fireEvent.change(screen.getByPlaceholderText('Name'), {
       target: { value: 'Probe Cable Row' },
     });
-    fireEvent.click(screen.getByTestId('custom-exercise-equipment-none'));
+    fireEvent.click(screen.getByTestId('chip-equipment-none'));
     fireEvent.click(
-      screen.getByTestId('custom-exercise-primary-muscle-abdominals'),
+      screen.getByTestId('chip-primary-muscle-abdominals'),
     );
     expect(
-      screen.getByTestId('custom-exercise-secondary-muscles-abdominals'),
+      screen.getByTestId('chip-secondary-muscles-abdominals'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByTestId('custom-exercise-type-weight-reps'));
+    fireEvent.click(screen.getByTestId('chip-type-weight-reps'));
 
     const save = screen.getByRole('button', { name: 'Save' });
     expect((save as HTMLButtonElement).disabled).toBe(false);
