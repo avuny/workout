@@ -92,6 +92,17 @@ text-[17px]), and the `authStyles` import dropped from that file only.
 retires it. Evidence for this unit is the exact-head CI + en/ar ×
 light/dark captures named in its PR, not this note.
 
+Update (inline-style ratchet, #251, agent-020): `apps/mobile/src/ui/
+inline-style-ratchet.test.ts` counts components carrying an inline style
+object (`style={{ ... }}` in a `.tsx` under `src/` or `app/`, the audit
+definition) against an allowlist pinned at 40, counted at dev
+`11bb2c4348e76293d5dbcf84f17d734339e493d5`. The list only shrinks: fixing a
+file means deleting its line and lowering the count in the same commit, and
+a stale line fails the test so the ratchet cannot quietly stop ratcheting.
+Evidence for this unit is the exact-head CI plus the inversion proof (a new
+file with an inline style object goes red, then is removed) named in its PR,
+not this note.
+
 Update (global.css authored, #249, agent-025): the direction reversed -
 `apps/mobile/global.css` is now the authored theme file (colour roles
 including the auth restyle set as `--color-restyle-*`, radius, and the
