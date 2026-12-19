@@ -20,5 +20,9 @@ board: an agent that reads the repo at all reads these first.
    counts as shipped, build artefacts.
 7. `60-module-docs.md` - module `spec.md` / `PROGRESS.md` / `captures/` layout
    and the rules for writing them.
+8. `70-component-pattern.md` - the one component pattern (owner instruction,
+   mandatory): `global.css` as the only authored token source, `className`
+   styling, no inline style objects, no raw colours, the ui and avuny layers,
+   and the tests that enforce them.
 
 New rules go into the file that already owns the topic, not into a new file.

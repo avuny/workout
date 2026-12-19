@@ -141,6 +141,12 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
   contract/route changes; CI `api:check` fails on stale generated code.
 - Module tiers: CRUD thin, domain layered (`.agents/rules/10-module-tiers.md`).
 - One composition root per server (`src/deps.ts`); no per-module DI files.
+- UI is built one way, and it is mandatory (owner instruction, 2026-12-19):
+  `global.css` authors every colour and type token, components style by
+  `className` with semantic classes, `src/ui/tokens.ts` derives from the CSS
+  through `useCSSVariable`. No inline style objects, no raw colours outside
+  `global.css`, primitives in one ui layer and composed blocks in one avuny
+  layer (`.agents/rules/70-component-pattern.md`).
 
 ## Workflow
 - `dev` exists (created 2026-12-11 from `main`): branch from `dev`, PRs
