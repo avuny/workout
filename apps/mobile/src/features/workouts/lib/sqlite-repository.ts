@@ -348,6 +348,49 @@ function serializeWrites<T extends object>(
   return wrapped as T;
 }
 
+/**
+ * Diagnostic (#266): read the session's set rows back out of SQLite and log
+ * them, so a device leg can show what the STORE holds rather than what the app
+ * computed from memory. `sets=1/1` is the app's summary of itself; this line is
+ * a query against the table.
+ *
+ * Temporary. It comes out before dev, in the same change that removes the
+ * `txn:` lines - it exists because a release build cannot be read from the
+ * outside (`run-as` needs a debuggable app) and the row is the one piece of
+ * evidence the harness cannot get any other way.
+ */
+const STORE_READ_BACK = true;
+async function logStoreRows(
+  handle: WorkoutsSqliteDb,
+  workoutId: string,
+): Promise<void> {
+  if (!STORE_READ_BACK) return;
+  try {
+    const rows = await handle.getAllAsync<{
+      id: string;
+      weight_kg: number | null;
+      reps: number | null;
+      completed_at: string | null;
+      deleted_at: string | null;
+    }>(
+      `SELECT s.id, s.weight_kg, s.reps, s.completed_at, s.deleted_at
+       FROM workout_sets s
+       JOIN workout_exercises e ON e.id = s.workout_exercise_id
+       WHERE e.workout_id = ? AND s.deleted_at IS NULL
+       ORDER BY e.position, s.position;`,
+      [workoutId],
+    );
+    for (const row of rows) {
+      console.log(
+        `[workout] store: session=${workoutId} set=${row.id} weight=${row.weight_kg ?? ''} reps=${row.reps ?? ''} completed=${row.completed_at === null ? 'no' : 'yes'}`,
+      );
+    }
+    console.log(`[workout] store: session=${workoutId} rows=${rows.length}`);
+  } catch (error) {
+    console.log(`[workout] store: read failed ${String(error)}`);
+  }
+}
+
 export function createSqliteWorkoutRepository(
   db: WorkoutsSqliteDb,
   options: { newId?: () => string; now?: () => Date } = {},
@@ -1093,6 +1136,7 @@ export function createSqliteWorkoutRepository(
           ],
         );
       }, 'completeSet');
+      await logStoreRows(db, workoutId);
       return detail(await workoutById(workoutId));
     },
 
