@@ -1,30 +1,82 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`; this file is the part that can be checked.
+`docs/memory/traps.md`, in the same order and the same ten; this file is the part
+that can be quoted in a review.
+
+**Where a rule names a file, the rule says which head carries it.** Three of these
+rules are enforced by code that is not on `dev` yet: the connection split and its
+guard land with #266 (`feat/240-product`), and the connection queue and its guard
+land with #293 (`feat/292-connection-queue`). A rules file that states present-tense
+enforcement by files the reader cannot open is itself the trap it describes, so
+each of those rules names the branch it lands on and what `dev` does today.
 
 ## Rules
 
-- **One connection to `workout.db`.** Opened in `apps/mobile/src/db/sqlite.ts`
-  only. Enforced by `apps/mobile/src/db/single-connection.test.ts`, which fails
-  on a second `openDatabaseAsync` call site by name.
-- **A transaction body uses the handle the transaction hands it.** Enforced by
-  `apps/mobile/src/db/connection-queue.test.ts`, whose template-store and
-  exercise-store cases hang and time out if a body reaches for the outer handle.
-- **A statement from any module waits for an open transaction.** Enforced by the
-  entitlement-write and carousel-cache cases in the same suite: each fails with
-  `null` if the queue is removed.
-- **A mock forwards the props the code under test is found by.** A screen test
-  that asserts a press must find the control by id first; a mock that drops
-  `testID` fails at the lookup instead of passing.
-- **A guard states what it does not cover.** Any guard that enumerates files,
-  routes or cases compares that enumeration against a literal list, and its
-  message names the blind spot.
-- **Evidence order for a write path:** a line proving the path ran, then the
-  absence of the error on that path, then the stored row read back. A grep for an
-  error is satisfied by silence and is not a criterion on its own.
-- **State which heads can produce a verdict.** Before reading a matrix, name the
-  branch that carries the instrumentation. An unmeasurable head is not a red one.
+1. **One connection to `workout.db`, opened in one module and nowhere else.** On
+   `dev` that module is `apps/mobile/src/db/client.ts`. `db/sqlite.ts` and the
+   guard `db/single-connection.test.ts`, which fails on a second call site by
+   name, land with #266 (`feat/240-product`). Until they land, the guard is the
+   review of a new `openDatabaseAsync` call site.
+
+2. **Every statement goes through the one queue at the connection, and a
+   transaction takes that queue for its whole body.** `db/connection-queue.ts`
+   and `db/connection-queue.test.ts` land with #293
+   (`feat/292-connection-queue`). Three guarantees, not one: the workouts store's
+   own write queue at the store boundary orders **calls**; the connection queue
+   orders **statements**; and the order between them is fixed, because a store
+   call takes the store queue and the statements inside it then take the
+   connection queue. No one of the three implies the others.
+
+3. **A transaction body uses the handle the transaction hands it.** Enforced by
+   the template-store, exercise-store and image-cache cases in
+   `db/connection-queue.test.ts` (#293), which hang and time out if a body reaches
+   for the outer handle. The entitlement-write and carousel-cache cases in the
+   same suite fail with `null` if the queue is removed.
+
+4. **A mock forwards the props the code under test is found by.** A screen test
+   that asserts a press must find the control by id first; a mock that drops
+   `testID` fails at the lookup instead of passing. No repo check: the enforcement
+   is that a screen test names the control it presses (#286 is the id pass).
+
+5. **A guard states what it does not cover.** Any guard that enumerates files,
+   routes or cases compares that enumeration against a literal list, and its
+   message names the blind spot. No repo check: read the guard's message and ask
+   what it does not look at.
+
+6. **A check reports what it observed, and a cause it prints names its evidence.**
+   A failing lookup reports what it actually found, in the same message and before
+   any conclusion; a printed cause names the line that supports it; a failed
+   measurement says `unknown` rather than implying the negative. Enforced in the
+   harness by message shape - `scripts/capture-create-flows.sh` prints counts
+   before and after a tap and whether the control was in the dump - and by review
+   everywhere else.
+
+7. **Evidence order for a write path:** a line proving the path ran, then the
+   absence of the error on that path, then the stored row read back. A grep for an
+   error is satisfied by silence and is not a criterion on its own. Enforced in
+   the harness by `read_back_set_row`, which reads the row back and fails the leg
+   rather than warning; it lands with #296 (`fix/harness-no-inferred-cause`).
+
+8. **State which heads can produce a verdict.** Before reading a matrix, name the
+   branch that carries the instrumentation. An unmeasurable head is not a red one.
+   No repo check: it is the first line of a review that reads a run.
+
+9. **A retry is only valid on an idempotent action. On a toggle it is a second
+   action.** Tap once, settle, read; tap again only when the state is still wrong,
+   and then say the second tap is a new action. `note_retry`, which reports a step
+   that only passed on a retry instead of absorbing it, is on `dev`. The single
+   tap on Complete set, judged by the app's own line rather than by a retry that
+   undoes it (#267), lands with #296 (`fix/harness-no-inferred-cause`).
+
+10. **A dump cannot tell "gone" from "covered", so say which window you read.** A
+    check asserts the app holds the foreground before it treats an absence as the
+    app's, and where a system prompt can be raised it is settled before the flow
+    rather than answered when it appears. Enforced in the harness by
+    `assert_app_in_foreground` and `settle_ime_permissions` in
+    `scripts/capture-create-flows.sh`, both of whose results reach the leg's exit
+    code through `SETUP_FAIL`. Both land with #296
+    (`fix/harness-no-inferred-cause`); `dev` has neither.
 
 ## In review
 
@@ -32,3 +84,6 @@ Traps that fail without saying so, and what enforces each. The stories are in
   would catch its own regression, and shows that guard failing without the fix.
 - A failing check reports what it observed, in the same message, before it names
   a cause.
+- A result has to reach the exit code by a path no later code can overwrite. A
+  check whose result is discarded is not a check, and it is worse than a missing
+  one because it appears in the output as a line that ran.

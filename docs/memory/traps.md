@@ -33,128 +33,157 @@ met them.
 
 ### One connection. A second one is not expressible.
 
+**Rule:** one connection to `workout.db`, opened in one module and nowhere else; a
+write transaction is exclusive per file, so a second connection's `BEGIN` is
+rejected while the first holds one and the rollback that follows has nothing to
+roll back. That module is `apps/mobile/src/db/client.ts` on `dev`; `db/sqlite.ts`
+and the guard `db/single-connection.test.ts`, which fails on a second call site by
+name, land with #266 (`feat/240-product`) and are not on `dev` yet.
+
 **Looks like:** `NativeDatabase.prepareAsync` rejected, "cannot use shared object
 that was already released", on the first write after a keystroke.
+
 **Why it is silent:** it surfaced as a tap that did nothing, not as a failed
 write. The screen had already rendered the keystroke, so the field looked right.
-**Rule:** one connection to `workout.db`, opened in `db/sqlite.ts` only; a write
-transaction is exclusive per file, so a second connection's `BEGIN` is rejected
-while the first holds one and the rollback that follows has nothing to roll back.
-`single-connection.test.ts` fails on a second call site by name.
 
 ### One queue at the connection; a transaction holds it for its whole body.
 
+**Rule:** every statement goes through `db/connection-queue.ts`, and a
+transaction takes that queue for its body.
+
+**The three guarantees, which are not each other.** The workouts store has its
+own write queue at the store boundary, and it orders **calls**: a keystroke's
+write does not start until the previous one has finished, which is what stopped
+"cannot start a transaction within a transaction" on a device. The connection
+queue orders **statements**: any statement from any module takes a slot,
+whichever store issued it. The order between them is the third guarantee, and it
+is fixed: a store call takes the store queue, the statements inside it then take
+the connection queue, and a transaction holds the connection queue for its whole
+body. Two queues that do not know about each other are worse than one, because
+neither guarantee implies the others - ordering calls says nothing about a
+statement from a module with no store queue, and ordering statements says
+nothing about two calls racing at the store boundary.
+
 **Looks like:** nothing. A write succeeded, and was later undone by another
 module's catch.
+
 **Why it is silent:** the statement joined the open transaction instead of
 waiting for it, so its failure was reported to whoever owned the transaction, not
 to whoever issued the statement. On a disposable cache that costs a refetch; on
 entitlements it silently downgrades a paying user to guest limits.
-**Rule:** every statement goes through `db/connection-queue.ts`, and a
-transaction takes that queue for its body. Two queues that do not know about each
-other are worse than one - but see the note below, because ordering *calls* and
-ordering *statements* are different guarantees.
 
 ### Inside a transaction body, use the handle the transaction hands you.
 
-**Looks like:** a hang. No error, no timeout, no log line.
-**Why it is silent:** the statement is waiting for the queue the transaction is
-holding, and the transaction is waiting for the statement. Nothing observes it.
 **Rule:** `withTransactionAsync(async (tx) => ...)`; use `tx` for every statement
 and pass it to any helper the body calls. A statement on the outer handle from
 inside the body is a permanent deadlock.
 
+**Looks like:** a hang. No error, no timeout, no log line.
+
+**Why it is silent:** the statement is waiting for the queue the transaction is
+holding, and the transaction is waiting for the statement. Nothing observes it.
+
 ### A mock preserves the props the code under test is found by.
 
-**Looks like:** a green screen test.
-**Why it is silent:** the mocked primitive dropped `testID`, so every pressable
-control was unreachable by id, the queries returned nothing, and a test that
-pressed nothing passed.
 **Rule:** a mock forwards the props the component is selected by (`testID`,
 `accessibilityLabel`), and a screen test that asserts a press must find the
 control first.
 
+**Looks like:** a green screen test.
+
+**Why it is silent:** the mocked primitive dropped `testID`, so every pressable
+control was unreachable by id, the queries returned nothing, and a test that
+pressed nothing passed.
+
 ### A guard states what it does not cover.
 
-**Looks like:** a green guard, over a defect that was live.
-**Why it is silent:** the guard scans a set of files or a list of exceptions, and
-the file that carried the defect was never in the set. It is green *correctly* by
-its own rule.
 **Rule:** every guard that enumerates files, routes or cases says in its own
 message what it does not look at, and the enumeration is compared against a
 literal list rather than trusted.
 
-### A check reports its observation, not its expectation.
+**Looks like:** a green guard, over a defect that was live.
+
+**Why it is silent:** the guard scans a set of files or a list of exceptions, and
+the file that carried the defect was never in the set. It is green *correctly* by
+its own rule.
+
+### A check reports what it observed; a cause it prints names its evidence.
+
+**Rule:** a failing check prints what it actually found, in the same message and
+before any conclusion: counts before and after, a measured state, whether the
+control was in the dump. If it prints a cause, it names the line that supports
+it. Where a measurement failed, it says `unknown` rather than implying the
+negative. A conclusion written before the evidence is collected is the one the
+evidence can never change.
 
 **Looks like:** a named cause in a log that the log itself contradicts three
 lines above - "the control is missing", followed by the control's id in the same
-dump.
-**Why it is silent:** the conclusion was written before the evidence was
-collected, so the evidence never had a chance to change it.
-**Rule:** a failing lookup reports what it actually found, in the same message,
-and the conclusion comes after the evidence.
+dump. And, on every leg of the `240` matrix, a harness line naming a cause -
+"the keyboard is eating taps" - that was wrong on all four, with the app's own
+contradicting line three lines up in the same buffer.
+
+**Why it is silent:** the conclusion is written as though it were an
+observation, so the next reader quotes it as one and the real cause stays
+unlooked-for. An inferred cause outlives the evidence that produced it: it is
+what everyone repeats afterwards, in reviews and in issues, long after the line
+that would have corrected it.
 
 ### Prove the path ran, then prove it did not error, then prove the row.
 
-**Looks like:** a clean acceptance - `prepareAsync` absent, `already released`
-absent - on a build that never reached the code those errors come from.
-**Why it is silent:** a grep for an error is satisfied by silence. Absence of a
-log line is evidence of nothing until something shows the path executed.
 **Rule:** in that order - a line proving the path ran, the absence of the error
 on that path, and the stored row read back. A grep alone is not a criterion.
 
+**Looks like:** a clean acceptance - `prepareAsync` absent, `already released`
+absent - on a build that never reached the code those errors come from.
+
+**Why it is silent:** a grep for an error is satisfied by silence. Absence of a
+log line is evidence of nothing until something shows the path executed.
+
 ### State which head can produce a verdict at all.
 
-**Looks like:** a red leg that was neither failing nor passing.
-**Why it is silent:** the instrumentation the harness greps for lived on a
-different branch from the code it measured, so the head under test could not
-report success or failure - only silence, which reads as failure.
 **Rule:** before reading a matrix, say which branch carries the instrumentation
 and which heads are therefore measurable. An unmeasurable head is not a red one.
 
-### A check prints what it observed; a cause it prints names its evidence.
+**Looks like:** a red leg that was neither failing nor passing.
 
-**Looks like:** a harness line naming a cause - "the keyboard is eating taps" -
-that was wrong on every leg it fired on, with the app's own contradicting line
-three lines up in the same buffer.
-**Why it is silent:** the cause is written as though it were an observation, so
-the next reader quotes it as one, and the real cause stays unlooked-for. An
-inferred cause outlives the evidence that produced it.
-**Rule:** a check prints what it saw - counts before and after, a measured state,
-whether the control was in the dump - and if it prints a cause, it names the line
-that supports it. Where a measurement failed, it says `unknown` rather than
-implying the negative.
+**Why it is silent:** the instrumentation the harness greps for lived on a
+different branch from the code it measured, so the head under test could not
+report success or failure - only silence, which reads as failure.
 
 ### A retry is only valid on an action that is idempotent. On a toggle it is a second action.
 
-**Looks like:** a check that reads the wrong state after a control that worked -
-`Complete set` logged `completeSet` and then `uncompleteSet`, and the strip
-correctly read `sets=0/1`.
-**Why it is silent:** the retry was judged on a line that lags the tap, so the
-harness tapped a control that had already done its job and undid it. Then it
-reported the state it had just caused, which looks like a product defect and is
-not.
 **Rule:** a retry needs an action where repeating is harmless. Where the control
 toggles, tap once, settle, read - and tap again only when the state is still
 wrong, which makes the second tap a new action rather than a repeat. A check that
 retries must also say whether its action is idempotent.
 
+**Looks like:** a check that reads the wrong state after a control that worked -
+`Complete set` logged `completeSet` and then `uncompleteSet`, and the strip
+correctly read `sets=0/1`.
+
+**Why it is silent:** the retry was judged on a line that lags the tap, so the
+harness tapped a control that had already done its job and undid it. Then it
+reported the state it had just caused, which looks like a product defect and is
+not.
+
 ### A dump cannot tell "gone" from "covered". Say which window you read.
 
-**Looks like:** every control of a screen reported absent, from a check that had
-just seen them - and a screen that is in fact intact behind something else.
-**Why it is silent:** a UI dump returns the window in the foreground. If a system
-dialog, a permission prompt or another app is on top, the app's controls are
-absent from the dump for a reason that has nothing to do with the app, and every
-absence after that is a statement about the dialog rather than about the screen.
 **Rule:** a check that reads the screen says which window it read, and asserts the
 app holds the foreground before it treats an absence as the app's. Where a system
 prompt can be raised, settle it before the flow rather than answering it when it
 appears.
 
-**The worked example is a picture, not a log:** a leg reported `workout-finish`,
-`workout-set-0-0-weightKg`, `workout-start-empty` and `workout-exercise-0-add-set`
-all absent; the frame shot seconds later shows the session intact with
-`Sets 1/1, Volume 960 kg` behind an "Allow Android Keyboard to access your
-contacts?" dialog. The log, the code and the picture each said something
+**Looks like:** every control of a screen reported absent, from a check that had
+just seen them - and a screen that is in fact intact behind something else.
+
+**Why it is silent:** a UI dump returns the window in the foreground. If a system
+dialog, a permission prompt or another app is on top, the app's controls are
+absent from the dump for a reason that has nothing to do with the app, and every
+absence after that is a statement about the dialog rather than about the screen.
+
+**The worked example is a picture, not a log:** a leg reported four controls
+absent - `workout-finish`, `workout-set-0-0-weightKg`, `workout-start-empty` and
+the set's Complete control - while the frame shot seconds later shows the session
+intact with `Sets 1/1, Volume 960 kg` behind an "Allow Android Keyboard to access
+your contacts?" dialog. The log, the code and the picture each said something
 different, and only the picture was right.
