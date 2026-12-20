@@ -475,8 +475,10 @@ jobs:
   # the superseding run, because a cancelled run cannot report on itself.
   # No needs, so it never delays the matrix. It queries this workflow's
   # previous runs for the branch and names each recent predecessor: a
-  # cancelled pending predecessor is superseded by this run at this head; a
-  # completed predecessor is named as completed, not cancelled.
+  # predecessor cancelled while pending (0 jobs) is named with this run as
+  # its successor; a predecessor cancelled after starting is not claimed
+  # as superseded (a manual cancel reads the same), and the scan stops at
+  # the first completed predecessor so older runs are not re-named.
   supersession-note:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
@@ -507,7 +509,16 @@ jobs:
             [ "$id" = "$THIS_RUN" ] && continue
             found=1
             if [ "$conclusion" = "cancelled" ]; then
-              line="Run $id at head $sha concluded cancelled and is superseded by run $THIS_RUN at head $THIS_HEAD."
+              # Only a run cancelled while pending (no jobs ever created)
+              # has the supersession shape under cancel-in-progress: false.
+              # A run cancelled after starting may be a manual cancel, which
+              # reads the same from here, so it is not claimed as superseded.
+              jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.total_count')
+              if [ "$jobs" = "0" ]; then
+                line="Run $id at head $sha was cancelled while pending (0 jobs, no runner time spent); its successor in the concurrency group is run $THIS_RUN at head $THIS_HEAD."
+              else
+                line="Run $id at head $sha was cancelled after starting ($jobs jobs); not claimed as superseded by run $THIS_RUN, since a manual cancel reads the same."
+              fi
             elif [ "$status" = "completed" ]; then
               line="Run $id at head $sha completed ($conclusion); it was not cancelled."
             else
@@ -515,6 +526,10 @@ jobs:
             fi
             echo "- $line" >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::$line"
+            # Stop at the first completed predecessor: anything older was
+            # already named by that run's own note, and re-naming it here
+            # would repeat the claim on every later run.
+            [ "$status" = "completed" ] && [ "$conclusion" != "cancelled" ] && break
           done <<< "$runs"
           if [ "$found" = "0" ]; then
             echo "- No predecessor run for this branch; nothing was superseded." >> "$GITHUB_STEP_SUMMARY"
@@ -600,5 +615,3 @@ jobs:
             captures-small/*.png
             captures-small/*.png.ime.json
           if-no-files-found: error
-
-
