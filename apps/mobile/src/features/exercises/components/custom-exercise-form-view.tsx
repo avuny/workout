@@ -130,6 +130,10 @@ export function CustomExerciseFormView({
   return (
     <ScrollView
       testID="custom-exercise-form"
+      // As on the session screen and the template editor: the name field is at
+      // the top and Save is below it, so the first tap after typing must land
+      // rather than dismiss the keyboard (#268, #241).
+      keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
         gap: theme.spacing.lg,
         padding: theme.spacing.lg,

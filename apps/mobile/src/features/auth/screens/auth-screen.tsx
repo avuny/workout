@@ -83,6 +83,10 @@ export default function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
         contentContainerStyle={{ gap: theme.spacing.lg, paddingBottom: theme.spacing.xl }}
         showsVerticalScrollIndicator={false}
         testID={login ? 'login-scroll' : 'signup-scroll'}
+        // A field is at the top of this form and the submit button is below it:
+        // the first tap after typing must land on the button rather than be
+        // swallowed by the keyboard dismissing itself (#268).
+        keyboardShouldPersistTaps="handled"
       >
         <Segmented<AuthMode>
           options={[
