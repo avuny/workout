@@ -22,6 +22,11 @@ on:
         # The workout API. Note: no /api suffix, unlike the books host.
         default: 'https://workout-server.khaledeveloper.workers.dev'
   pull_request:
+    # ready_for_review is named explicitly: without it, marking a draft
+    # ready would not start the full set, and the draft gate below would
+    # have skipped it forever (#270 Lane A, draft gating first per the
+    # 2026-12-20 operating order on #269).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/android-captures.yml'
@@ -40,7 +45,17 @@ permissions:
   contents: read
 
 jobs:
+  # Draft gating (#270): a draft PR runs the fast tier only. The expensive
+  # jobs (apk, capture, capture-small, gate) are skipped while the PR is a
+  # draft and start when it is marked ready (ready_for_review above), so a
+  # draft never pays the ~31-minute matrix and the full set is not run
+  # twice for one head. capture-harness stays on drafts: it is the cheap
+  # script test and needs no device. workflow_dispatch has no pull_request
+  # payload, so github.event.pull_request.draft is null there and the full
+  # set still runs. The full set itself is unchanged - no Arabic, dark or
+  # small-device leg is dropped from it.
   apk:
+    if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
 
     steps:
@@ -166,6 +181,7 @@ jobs:
           if-no-files-found: error
 
   capture:
+    if: ${{ github.event.pull_request.draft != true }}
     needs: apk
     strategy:
       fail-fast: false
@@ -334,6 +350,7 @@ jobs:
   # so the matrix costs roughly 11 runner-minutes and about a minute of wall
   # clock. No dimension is dropped to save that.
   capture-small:
+    if: ${{ github.event.pull_request.draft != true }}
     needs: apk
     strategy:
       fail-fast: false
@@ -470,8 +487,9 @@ jobs:
     # gate verdict at all - at a27b615f that hid a real defect for a head.
     # A skipped gate is not a pass: the first step below fails, naming
     # the leg that did not provision/succeed, so the head reads red.
-    # Cancelled runs stay cancelled.
-    if: ${{ !cancelled() }}
+    # Cancelled runs stay cancelled. Drafts are the one deliberate skip
+    # (#270): the gate verdict is owed at ready, not on a draft.
+    if: ${{ !cancelled() && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     steps:
       - name: Fail when a capture leg did not provision (#182)
