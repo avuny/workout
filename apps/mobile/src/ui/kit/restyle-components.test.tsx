@@ -250,8 +250,11 @@ describe('SocialButton (issue 150 stage 2)', () => {
       />,
     );
     expect(screen.getByTestId('google-mark')).toBeTruthy();
-    expect(styleOf(screen.getByTestId('google')).height).toBe(52);
-    expect(styleOf(screen.getByTestId('google')).borderRadius).toBe(16);
+    // #250: geometry is on the class layer — h-13 is the 52pt height and
+    // rounded-lg the 16pt control radius the style object carried.
+    const className = screen.getByTestId('google').className;
+    expect(className).toContain('h-13');
+    expect(className).toContain('rounded-lg');
   });
 
   it('reports disabled to assistive tech and does not call back', () => {

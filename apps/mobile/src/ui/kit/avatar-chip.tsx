@@ -1,7 +1,6 @@
 import { Pressable, View } from 'react-native';
 
 import { Text } from '../text';
-import { useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
 
 /**
@@ -9,7 +8,9 @@ import { typeStyle } from '../type-scale';
  * account's initial, the address at `meta`, and a trailing `x` that removes it.
  * The row is the account switcher on Log In, so tapping the address fills the
  * form and tapping the x removes the entry — two different actions, two
- * targets, one row.
+ * targets, one row. (#250: shells on the class layer — min-h-11/gap-2/px-2
+ * the 44/8/8 geometry, h-6/w-6/rounded-full the 24pt circle; meta type
+ * stays typeStyle because no class carries the spec role.)
  */
 export function AvatarChip({
   label,
@@ -22,42 +23,26 @@ export function AvatarChip({
   onRemove: () => void;
   testID?: string;
 }) {
-  const theme = useTheme();
   const initial = label.trim().charAt(0).toUpperCase();
   return (
     <View
       testID={testID}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        minHeight: 44,
-        paddingHorizontal: 8,
-        borderRadius: theme.radius.pill,
-        backgroundColor: theme.color.muted,
-      }}
+      className="min-h-11 flex-row items-center gap-2 rounded-pill bg-muted px-2"
     >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Use ${label}`}
         onPress={onSelect}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
+        className="flex-1 flex-row items-center gap-2"
       >
-        <View
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: 12,
-            backgroundColor: theme.color.primary,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Text style={{ ...typeStyle('meta'), fontWeight: '800', color: theme.color.primaryForeground }}>
+        <View className="h-6 w-6 items-center justify-center rounded-full bg-primary">
+          {/* meta at weight 800 has no spec type role; stays a style object
+              under the weight-variant ruling requested in #250 step 7. */}
+          <Text tone="onPrimary" style={{ ...typeStyle('meta'), fontWeight: '800' }}>
             {initial}
           </Text>
         </View>
-        <Text style={{ ...typeStyle('meta'), color: theme.color.foreground }}>{label}</Text>
+        <Text style={typeStyle('meta')}>{label}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -65,7 +50,7 @@ export function AvatarChip({
         onPress={onRemove}
         hitSlop={8}
       >
-        <Text style={{ ...typeStyle('meta'), color: theme.color.mutedForeground }}>✕</Text>
+        <Text tone="muted" style={typeStyle('meta')}>✕</Text>
       </Pressable>
     </View>
   );
