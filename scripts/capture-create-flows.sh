@@ -478,6 +478,24 @@ strip_log() {
     | tail -1
 }
 set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
+# Whether this build logs the strip at all. A predicate that greps for a line the
+# build never writes cannot tell "the set did not complete" from "the strip is not
+# instrumented here", and it said the first while meaning the second: on #266's
+# head the harness reported "the keyboard is eating taps" for a strip line that
+# could not exist in that build at all, and a reader reasoned from it (#288).
+# An absent line is a fact about the build, not about the tap.
+strip_is_instrumented() {
+  [ "$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF '[workout] strip:' || true)" -gt 0 ]
+}
+# The sentence a failure owes when the strip is not instrumented: it names what
+# the harness could not see instead of the nearest known cause.
+strip_uninstrumented_note() {
+  if ! strip_is_instrumented; then
+    echo "capture-create-flows: this build has logged no '[workout] strip:' line at all, so the set cannot be judged here - the strip is not instrumented in this build, and the tap is not the finding" >&2
+    return 0
+  fi
+  return 1
+}
 # The earliest signal that a set row exists at all is the strip, not the field
 # inside it: one set and none completed reads 0/1. When the write path was
 # broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
@@ -844,6 +862,7 @@ stage_log_workout() {
       if tap_picker_row; then
         sleep "$SETTLE"
         shoot "log-session-exercise"
+        strip_uninstrumented_note || true
         if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
           sleep "$TICK"
           typed_before="$(log_count "[workout] set: id=")"
@@ -859,7 +878,9 @@ stage_log_workout() {
             tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
             sleep "$POLL"
             if ! set_is_completed; then
-              echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              if ! strip_uninstrumented_note; then
+                echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              fi
               fail=1
             fi
             if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then

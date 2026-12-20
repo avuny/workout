@@ -659,6 +659,27 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(fn).toContain('workout-set-0-0-weightKg=$weight');
   });
 
+  it('says when the strip is not instrumented instead of blaming the tap', () => {
+    // #266's head 67308d07 emitted no `[workout] strip:` line at all - the strip
+    // is #266's and the logging was #241's - and the harness reported "the
+    // keyboard is eating taps" for it. A predicate that greps a line the build
+    // never writes cannot tell a missing set from a missing instrument, and a
+    // reader reasoned from the wrong sentence.
+    expect(script).toContain('strip_is_instrumented()');
+    expect(script).toContain('strip_uninstrumented_note()');
+    expect(script).toContain('the strip is not instrumented in this build');
+    // The keyboard sentence is still there, but only when the line exists.
+    const keyboard = script.slice(
+      script.indexOf('if ! set_is_completed; then'),
+      script.indexOf('if tap_until "Complete set"'),
+    );
+    expect(keyboard).toContain('if ! strip_uninstrumented_note; then');
+    expect(keyboard).toContain('keyboard is eating taps');
+    expect(keyboard.indexOf('strip_uninstrumented_note')).toBeLessThan(
+      keyboard.indexOf('keyboard is eating taps'),
+    );
+  });
+
   it('prints every id in the tree when a control is missing from a readable one', () => {
     // "Add set is not on screen" while the frame showed it: three different
     // fixes hide behind that sentence - the id is absent, it is named
