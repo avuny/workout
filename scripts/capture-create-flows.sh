@@ -568,7 +568,10 @@ open_picker() {
     tap_id "Add exercise (attempt $attempt)" template-add-exercise || return 1
     sleep "$POLL"
     if bounds_for_id "$(dump)" picker-close | grep -q .; then
-      [ "$attempt" -gt 1 ] && note_retry "$name" "$attempt"
+      # "$name" here was tap_seeded_row's, which is unset in this function: under
+      # `set -u` the retry killed the leg instead of reporting itself, and only on
+      # the second attempt, which is why no head ever showed it.
+      [ "$attempt" -gt 1 ] && note_retry "Add exercise" "$attempt"
       echo "the exercise picker is open"
       return 0
     fi

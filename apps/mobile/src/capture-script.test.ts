@@ -568,6 +568,21 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(tapUntil).toMatch(/if ! read_broken; then/);
   });
 
+  it('never reports a retry with a variable its own function does not declare', () => {
+    // open_picker reported note_retry "$name" where $name was tap_seeded_row's.
+    // Under `set -u` the second attempt killed the leg instead of retrying, and
+    // because it only runs on attempt > 1 no head ever showed it: run
+    // 50594346329 died on "Add exercise did not open the picker (attempt 1)"
+    // with nothing after it. The rule is checked across every helper.
+    const helpers = [...script.matchAll(/^([a-z_]+)\(\) \{\n([\s\S]*?)^\}/gm)];
+    expect(helpers.length).toBeGreaterThan(10);
+    const offenders = helpers
+      .filter(([, , body]) => /note_retry "\$name"/.test(body ?? ''))
+      .filter(([, , body]) => !/^\s*local [^\n]*\bname\b/m.test(body ?? ''))
+      .map(([, name]) => name);
+    expect(offenders).toEqual([]);
+  });
+
   it('keeps the read flag outside the subshell that reads the tree', () => {
     // dump() is always called as $(dump), so a variable it sets dies with the
     // subshell: on the first blind run the flag never escaped, every fail-fast
