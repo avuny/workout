@@ -564,6 +564,43 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
   });
 
+  it('fails the leg when a window other than the app holds the foreground', () => {
+    // The assertion's own failure path, driven through the function the script
+    // actually runs. A check whose result is discarded is not a check - and it
+    // is worse than a missing one, because it appears in the output as a line
+    // that ran. The startup checks used to set `fail` before the leg's
+    // accumulator existed, and the accumulator was reset to 0 after them, so
+    // this assertion could not fail a leg. Its result now travels in
+    // SETUP_FAIL, which is folded in at the reset.
+    const fn =
+      script.match(/^assert_app_in_foreground\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('mCurrentFocus');
+    const run = (focus: string) => {
+      try {
+        execFileSync(
+          'bash',
+          ['-c', `adb() { printf '%s\\n' "$ADB_FOCUS"; }\n${fn}\nassert_app_in_foreground`],
+          {
+            env: { ...process.env, ADB_FOCUS: focus },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return 0;
+      } catch (error) {
+        return (error as { status?: number }).status ?? 1;
+      }
+    };
+    // The launcher, which is what a window that is not the app looks like.
+    expect(run('  mCurrentFocus=Window{abc u0 com.android.launcher3/.Launcher}')).not.toBe(0);
+    // And the pass, so the failure above is the focus and not the harness.
+    expect(run('  mCurrentFocus=Window{abc u0 com.avuny.workout/.MainActivity}')).toBe(0);
+    // Both startup results reach the accumulator, by name.
+    expect(script).toMatch(/^SETUP_FAIL=0$/m);
+    expect(script).toMatch(/^assert_app_in_foreground \|\| SETUP_FAIL=1$/m);
+    expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
+  });
+
   it('reports a retried step instead of absorbing it', () => {
     // A retry can turn a genuine product defect into a pass, so the evidence
     // says which steps only passed on the second or third try.
