@@ -85,9 +85,12 @@ describe('Workout tab segments (issue 153)', () => {
     // flex: 1. Without it a ScrollView or a FlatList inside sizes to its
     // content and overflows the scene rather than scrolling within it.
     const styleOf = (el: Element | null) =>
-      JSON.parse(el?.getAttribute('data-style') ?? '{}') as { flex?: number };
+      (JSON.parse(el?.getAttribute('data-style') ?? '{}') ?? {}) as { flex?: number };
+    // Segmented is on the class layer (#250): its segments carry flex-1 as a
+    // class, the switch root and slot still as a style object. Either form
+    // bounds the segment; neither may drop it.
     const flexed = Array.from(container.querySelectorAll('[data-style]')).filter(
-      (el) => styleOf(el).flex === 1,
+      (el) => styleOf(el).flex === 1 || el.classList.contains('flex-1'),
     );
     // The root is the element the tab scene bounds, and the slot is what the
     // active segment renders into. Both, not either.
