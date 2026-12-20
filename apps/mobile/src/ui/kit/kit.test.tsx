@@ -291,12 +291,26 @@ describe('design kit', () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
-  it('gives the avatar chip two targets, select and remove', () => {
+  it('gives the avatar chip two targets, select and remove, with caller copy', () => {
     const onSelect = vi.fn();
     const onRemove = vi.fn();
-    render(<AvatarChip label="alex@avuny.fit" onSelect={onSelect} onRemove={onRemove} />);
-    fireEvent.click(screen.getByLabelText('Use alex@avuny.fit'));
-    fireEvent.click(screen.getByLabelText('Remove alex@avuny.fit'));
+    // Copy is required, never defaulted (#282): Arabic labels prove no
+    // English string is baked into the component.
+    render(
+      <AvatarChip
+        label="alex@avuny.fit"
+        selectLabel="استخدام alex@avuny.fit"
+        removeLabel="إزالة alex@avuny.fit"
+        onSelect={onSelect}
+        onRemove={onRemove}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('استخدام alex@avuny.fit'));
+    const remove = screen.getByLabelText('إزالة alex@avuny.fit');
+    // The remove target is a real 44x44pt box, not a glyph with hitSlop.
+    expect(remove.className).toContain('min-h-11');
+    expect(remove.className).toContain('min-w-11');
+    fireEvent.click(remove);
     expect(onSelect).toHaveBeenCalled();
     expect(onRemove).toHaveBeenCalled();
   });
