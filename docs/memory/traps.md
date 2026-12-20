@@ -111,3 +111,16 @@ different branch from the code it measured, so the head under test could not
 report success or failure - only silence, which reads as failure.
 **Rule:** before reading a matrix, say which branch carries the instrumentation
 and which heads are therefore measurable. An unmeasurable head is not a red one.
+
+### A check prints what it observed; a cause it prints names its evidence.
+
+**Looks like:** a harness line naming a cause - "the keyboard is eating taps" -
+that was wrong on every leg it fired on, with the app's own contradicting line
+three lines up in the same buffer.
+**Why it is silent:** the cause is written as though it were an observation, so
+the next reader quotes it as one, and the real cause stays unlooked-for. An
+inferred cause outlives the evidence that produced it.
+**Rule:** a check prints what it saw - counts before and after, a measured state,
+whether the control was in the dump - and if it prints a cause, it names the line
+that supports it. Where a measurement failed, it says `unknown` rather than
+implying the negative.
