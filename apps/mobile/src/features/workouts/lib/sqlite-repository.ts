@@ -328,7 +328,27 @@ const READ_METHODS = [
   'getWeightUnit',
 ] as const;
 
-/** Returns the repository with every write queued and every read behind it. */
+/**
+ * Returns the repository with every write queued and every read behind it.
+ *
+ * Why this queue still exists now that the connection has one (#292). They
+ * serialise different things, and the difference is the reason both are here:
+ *
+ * - The connection queue orders STATEMENTS. A statement issued while another is
+ *   running waits for it, and a transaction holds the queue for its whole body.
+ *   That is what stops another module's write joining a workout transaction.
+ * - This queue orders CALLS. `void addSet(...)` is enqueued the moment it is
+ *   called, so a read issued on the next line runs after it - before the write
+ *   has even reached the connection queue. Without that, a read can win the race
+ *   to enqueue and answer from data older than the keystroke the user just made,
+ *   which is the defect `sqlite-repository.test.ts` names ("a read cannot
+ *   overtake a queued write").
+ *
+ * The order between them is fixed - this queue is outermost and never runs
+ * inside a connection-queue task - so two levels cannot deadlock against each
+ * other. Removing this one would put call-order back in the hands of whoever
+ * issues the first statement.
+ */
 function serializeWrites<T extends object>(
   repository: T,
   writeMethods: readonly (keyof T)[],
