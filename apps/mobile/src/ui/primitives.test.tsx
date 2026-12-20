@@ -137,15 +137,17 @@ describe('Text', () => {
   it('tone and variant win over a caller colour/size class, as the token style did', () => {
     // Onboarding body/Skip shape: a muted colour class with no tone rendered
     // foreground before the conversion, because the style object overrode
-    // the class. Uniwind resolves equal-rank conflicts to the later token,
-    // so the variant/tone classes must come after the caller's (#250).
+    // the class. Class order alone did not restore that in uniwind (head
+    // aa7213f moved the same onboarding pixels), so caller colour/size
+    // classes are stripped and tone/variant are the only source (#250).
     inTheme(
-      <Text className="text-center text-muted-foreground underline">Skip</Text>,
+      <Text className="text-center text-muted-foreground text-sm underline">
+        Skip
+      </Text>,
     );
     const className = screen.getByText('Skip').className;
-    expect(className.indexOf('text-muted-foreground')).toBeLessThan(
-      className.indexOf('text-foreground'),
-    );
+    expect(className).not.toContain('text-muted-foreground');
+    expect(className).not.toContain('text-sm');
     expect(className).toContain('text-center');
     expect(className).toContain('underline');
     expect(className.trimEnd().endsWith('text-body text-foreground')).toBe(true);
