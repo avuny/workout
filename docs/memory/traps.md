@@ -262,3 +262,29 @@ yet" - are indistinguishable in the message. The cost is not the missed
 dismissal; it is that the artefact then shows something nobody chose to capture,
 and the next reader has to work out whether it was the app or the harness that
 put it there.
+
+### A fix based on `dev` cannot prove a fix that depends on what `dev` does not carry.
+
+**Rule:** when a change needs instrumentation to be measurable - a log line, a
+store read, a probe the harness greps for - its evidence has to come from a head
+that carries both the change and the instrumentation. Read that head's matrix,
+and name it when you cite the evidence. A red on the change's own branch, based
+on `dev`, says nothing about the change if the code never ran there.
+
+**Looks like:** `#296` rewrote the row read-back to read the app's own
+`[workout] store:` lines. Its base was `dev`, which carries neither the writer
+(#266, the app-side read-back) nor #268's instrumentation, so every leg died
+early - `chip-equipment-none did not take the press`, `Add exercise did not open
+the picker`, **7 frames shot of 12 promised**, and not one `read_back_set_row`
+line in the log. The rewritten reader was never called, and the branch went red
+on all four tall legs for a reason that had nothing to do with it. Its evidence
+lives on `ci/integration-240`, where `888bd53` is an ancestor of `4d9becc` -
+verified, not assumed: `888bd53...4d9becc` is ahead_by 48, behind_by 0, merge
+base `888bd53`.
+
+**Why it is silent:** a red leg looks the same whichever way it got there. The
+check ran, the leg failed, the report is a failure - and the failure is about
+the tree, not about the change. It also cuts the other way: a green leg on such
+a branch proves nothing either, because the code path may not have executed. The
+branch is unmeasurable in both directions, and only the ancestry and the frame
+count tell you so.

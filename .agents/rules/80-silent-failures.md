@@ -1,16 +1,18 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same thirteen; this file is the
+`docs/memory/traps.md`, in the same order and the same fourteen; this file is the
 part that can be quoted in a review.
 
 **Where a rule names a file, the rule says which head carries it.** Nine of
 these rules name enforcement that is not on `dev` yet: rule 1 lands with #266
 (`feat/240-product`), rules 2 and 3 with #293 (`feat/292-connection-queue`), and
-rules 6, 7, 9, 10, 12 and 13 with #296 (`fix/harness-no-inferred-cause`). A rules file
-that states present-tense enforcement by files the reader cannot open is itself
-the trap it describes, so each of those rules names the branch it lands on and
-what `dev` does today.
+rules 6, 7, 9, 10, 12 and 13 with #296 (`fix/harness-no-inferred-cause`). Rule 14
+is about exactly that split and names no file, because its subject is where
+evidence comes from rather than what enforces it. A rules file that states
+present-tense enforcement by files the reader cannot open is itself the trap it
+describes, so each of those rules names the branch it lands on and what `dev`
+does today.
 
 ## Rules
 
@@ -112,6 +114,18 @@ what `dev` does today.
     before dismissing it, and says what that frame therefore shows when the
     prompt does not arrive. Lands with #296 (`fix/harness-no-inferred-cause`,
     `fc8467c`).
+
+14. **A fix based on `dev` cannot prove a fix that depends on what `dev` does not
+    carry.** When a change needs instrumentation to be measurable, read its
+    evidence on a head that carries both, and name that head when you cite it. A
+    red - or a green - on a branch where the changed code cannot run is not
+    evidence about the change. Instance: #296 based on `dev` had neither #266's
+    store lines nor #268's instrumentation, so all four tall legs died at
+    `chip-equipment-none` with 7 of 12 frames and the rewritten reader never ran;
+    its proof is `ci/integration-240` `4d9becc`, where `888bd53` is an ancestor
+    (`888bd53...4d9becc` ahead_by 48, behind_by 0, merge base `888bd53`). No repo
+    check: the artefact is the ancestry comparison and the frame count in the
+    failing leg's log.
 
 ## In review
 
