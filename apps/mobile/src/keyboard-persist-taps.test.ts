@@ -1,0 +1,83 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * The keyboard-dismissal defect is a property of a *container*, not of a screen
+ * (#268). With the default `keyboardShouldPersistTaps="never"`, the first tap
+ * after typing is swallowed by the keyboard dismissing itself: a person types a
+ * weight and taps Complete set and nothing happens, or types a template title
+ * and taps Add exercise and nothing happens.
+ *
+ * #268 fixed the two containers the device run had exposed - the session screen
+ * and the picker. Two more were found by the capture harness a night later and
+ * three by walking the tree while writing this file, which is the argument for
+ * the check: a defect that is fixed screen by screen is found screen by screen.
+ *
+ * So this enumerates every file that renders a text input *and* a scroll
+ * container, and fails if one appears that nobody has decided about. The list
+ * is deliberately literal: adding a screen with a field in a list has to edit
+ * this test, and that edit is the moment to ask the question.
+ */
+const ROOTS = ['app', 'src'];
+const INPUT = /<(TextInput|TextField|StoreField)\b/;
+const CONTAINER = /<(ScrollView|FlatList|SectionList)\b/;
+
+function sourceFiles(dir: string, found: string[] = []): string[] {
+  for (const entry of readdirSync(dir)) {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) {
+      if (entry === 'node_modules') continue;
+      sourceFiles(path, found);
+    } else if (path.endsWith('.tsx') && !path.includes('.test.')) {
+      found.push(path);
+    }
+  }
+  return found;
+}
+
+const MOBILE = join(__dirname, '..');
+const files = ROOTS.flatMap((root) => sourceFiles(join(MOBILE, root)));
+
+const hostsAnInput = files
+  .filter((file) => {
+    const text = readFileSync(file, 'utf8');
+    return INPUT.test(text) && CONTAINER.test(text);
+  })
+  .map((file) => file.slice(MOBILE.length + 1))
+  .sort();
+
+/**
+ * The routes are the exception the scan cannot see: `app/template-editor.tsx`
+ * owns the ScrollView that hosts the editor's title field, but the field itself
+ * is rendered by the child component. It is listed here so the guard covers it,
+ * and it is the reason the scan's own list is compared rather than trusted.
+ */
+const ROUTES = ['app/template-editor.tsx'];
+const KNOWN = [...hostsAnInput, ...ROUTES].sort();
+
+describe('every scroll container that hosts a text input keeps taps alive (#268)', () => {
+  it('knows every such file, so a new one cannot appear quietly', () => {
+    // Both sides are literal on purpose: a screen that adds a field inside a
+    // list has to come here and say so.
+    expect(KNOWN).toEqual([
+      'app/template-editor.tsx',
+      'src/features/auth/screens/auth-screen.tsx',
+      'src/features/exercises/components/custom-exercise-form-view.tsx',
+      'src/features/exercises/components/exercise-list-view.tsx',
+      'src/features/history/components/history-detail-view.tsx',
+      'src/features/workouts/components/exercise-picker-view.tsx',
+      'src/features/workouts/components/workout-view.tsx',
+    ]);
+  });
+
+  it('carries keyboardShouldPersistTaps in each of them', () => {
+    const missing = KNOWN.filter(
+      (file) =>
+        !readFileSync(join(MOBILE, file), 'utf8').includes(
+          'keyboardShouldPersistTaps',
+        ),
+    );
+    expect(missing).toEqual([]);
+  });
+});

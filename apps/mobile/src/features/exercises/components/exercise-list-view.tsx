@@ -276,6 +276,9 @@ export function ExerciseListView(props: ExerciseListViewProps) {
       ) : null}
       <FlatList
         contentContainerStyle={{ gap: theme.spacing.md }}
+        // The search field sits above this list: tapping a row after typing a
+        // query must select the row, not dismiss the keyboard (#268).
+        keyboardShouldPersistTaps="handled"
         data={[...props.exercises]}
         keyExtractor={(exercise) => exercise.id}
         style={{ flex: 1 }}
