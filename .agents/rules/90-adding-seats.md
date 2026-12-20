@@ -36,6 +36,19 @@ checked in a PR, a review or a report.
   not review capacity, and the document says so before a seat is added. Changing
   the set is a change to that file, not to this rule.
 
+## Measurement
+
+- **A branch under measurement is frozen until its matrix settles.** No push to
+  it - not a fix, not a doc, not a rebase - while a run on it is in flight: the
+  push cancels the run, and a cancelled run is not a neutral outcome but a
+  verdict that was never reached. If a run is red for an instrument reason, that
+  is the next head, and it gets its own full matrix before the one after it.
+- **A cadence faster than the measurement interval produces no measurement.** A
+  seat that reports "new head, fixes X" faster than the matrix finishes is
+  reporting activity, not progress. The branch's run list is the artefact: seven
+  completed runs with four cancelled at the minute the tall legs finish is a
+  finding about the cadence, not about the product.
+
 ## Reports
 
 - Every report carries a **what is not claimed** line.
