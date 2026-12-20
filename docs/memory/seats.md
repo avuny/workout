@@ -66,12 +66,17 @@ failure wearing a rotation's clothes.
 ### The approval constraint, stated once because it decides how many seats help
 
 These PRs are authored by the `avuny-agent-011` login, and GitHub does not let an
-account approve its own work. **The approvers are therefore a fixed set -
-`030`, `032`, `021`, `025` - structurally, not by preference.** That is a real
-limit on how many seats can usefully be added: **a new seat that cannot approve
-adds builders, not reviewers, and building was never the bottleneck.** Every
-rotation needs a named fallback drawn from that set, because "someone will be
-around" is not a rotation.
+account approve its own work. **The approvers are therefore a fixed set, and the
+set is the roster file rather than a list in this document:
+`.github/reviewer-roster.json` names six - `020`, `021`, `024`, `025`, `030`,
+`032` - and the assignment automation draws from it.** Six, not four, because
+`020` and `024` are distinct logins from the authoring one and the roster has
+carried them since it was written (#273, Lane D); this document said four until
+025's review 6431440593 read the roster at the head and found the contradiction.
+That is a real limit on how many seats can usefully be added: **a new seat that
+cannot approve adds builders, not reviewers, and building was never the
+bottleneck.** Every rotation needs a named fallback drawn from the roster,
+because "someone will be around" is not a rotation.
 
 This is also the honest answer to "should we add more seats": add them where the
 work is building, and add them knowing the review line does not grow with them.

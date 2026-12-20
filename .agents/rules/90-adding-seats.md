@@ -28,9 +28,13 @@ checked in a PR, a review or a report.
 - A review request states: the exact head, what is being judged, the evidence
   with artefacts, and what would withhold approval.
 - Every rotation names a fallback.
-- **The approvers are a fixed set** (`030`, `032`, `021`, `025`) because the
-  authoring login cannot approve its own work. A new seat adds building capacity,
-  not review capacity, and the document says so before a seat is added.
+- **The approvers are the reviewer roster, and the roster is the artefact:**
+  `.github/reviewer-roster.json` on `dev` lists six - `020`, `021`, `024`, `025`,
+  `030`, `032` - and the assignment automation draws from it. The set is fixed
+  because the authoring `avuny-agent-011` login cannot approve its own work, and
+  every one of the six is a different login. A new seat adds building capacity,
+  not review capacity, and the document says so before a seat is added. Changing
+  the set is a change to that file, not to this rule.
 
 ## Reports
 
