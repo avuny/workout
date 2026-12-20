@@ -542,17 +542,80 @@ tap_until() {
 # the PNG of that frame. The tree is used only to find something to tap, because
 # a blinking caret in a focused field can break uiautomator - and that must not be
 # able to fail a product assertion.
+# The row, not the summary. `sets=1/1` is what the app says; this is what the
+# database holds. Pulls the app's own workout.db off the device and reads the set
+# with sqlite3, printing the row. Fails the leg when the row is missing or its
+# values are not the ones typed - a summary that agrees with itself is not
+# evidence that anything was stored.
+read_back_set_row() {
+  local db
+  db="$OUT_DIR/workout-$1.db"
+  mkdir -p "$OUT_DIR"
+  if ! adb exec-out run-as com.avuny.workout cat databases/workout.db \
+      < /dev/null > "$db" 2>/dev/null || [ ! -s "$db" ]; then
+    echo "capture-create-flows: could not pull the app's database, so the row is not read back" >&2
+    return 2
+  fi
+  if ! command -v sqlite3 > /dev/null 2>&1; then
+    echo "capture-create-flows: sqlite3 is not on this runner, so the pulled database is not read ($db)" >&2
+    return 2
+  fi
+  echo "capture-create-flows: the set rows in the store:"
+  sqlite3 "$db" \
+    "SELECT s.id, s.weight_kg, s.reps, s.completed_at IS NOT NULL AS completed FROM workout_sets s ORDER BY s.position;" \
+    >&2 || true
+  local row
+  row="$(sqlite3 "$db" "SELECT weight_kg || 'x' || reps FROM workout_sets WHERE completed_at IS NOT NULL LIMIT 1;")"
+  case "$row" in
+    80.0x12|80x12) echo "the store holds the completed set: $row" ;;
+    "")
+      echo "capture-create-flows: the store holds no completed set row after a completed 80x12 set" >&2
+      return 1 ;;
+    *)
+      echo "capture-create-flows: the store's completed set reads $row, expected 80x12" >&2
+      return 1 ;;
+  esac
+}
+
 strip_log() {
   adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
     | grep -o '\[workout\] strip: .*' \
     | tail -1
 }
-set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
+
+# A single sample is not a check. The strip line is written by the app a moment
+# after the tap that caused it, so reading once and concluding turns a slow write
+# into a failed one - and on this matrix it turned a first tap that took in 74 ms
+# into "did not take" and then into a retry that undid it (#271).
+#
+# So the strip checks poll to their own deadline and print how long they waited.
+# A line found late is a fact worth seeing: "found after 22s" is what tells the
+# next person this class exists.
+STRIP_DEADLINE="${CAPTURE_STRIP_DEADLINE_SECONDS:-15}"
+strip_matches() {
+  local pattern="$1" start now line
+  start="$(date +%s)"
+  while :; do
+    line="$(strip_log)"
+    if printf '%s' "$line" | grep -q "$pattern"; then
+      now="$(date +%s)"
+      echo "the strip read '$line' after $((now - start))s"
+      return 0
+    fi
+    now="$(date +%s)"
+    if [ $((now - start)) -ge "$STRIP_DEADLINE" ]; then
+      echo "capture-create-flows: the strip still reads '${line}' after $((now - start))s, expected '$pattern'" >&2
+      return 1
+    fi
+    sleep "$TICK"
+  done
+}
+set_is_completed() { strip_matches 'sets=1/1 volume=960'; }
 # The earliest signal that a set row exists at all is the strip, not the field
 # inside it: one set and none completed reads 0/1. When the write path was
 # broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
 # does not depend on the value in any field.
-set_row_exists() { strip_log | grep -q 'sets=0/1'; }
+set_row_exists() { strip_matches 'sets=0/1'; }
 # Closure, as the screen a person sees: the tab is back to its empty state and
 # nothing the session owns is on it. A single testID is not enough - the Start
 # button can sit in the tree under the save-as-template prompt - so this asserts
@@ -969,6 +1032,11 @@ stage_log_workout() {
               # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
               # this frame is the independent check that the pixels agree with it.
               strip_line="$(strip_log)"
+              # The strip is the app's own summary. This is the store: the set
+              # row pulled off the device and read with sqlite3, so "the row is
+              # there" is a fact about the database rather than about a string
+              # the app printed (#266).
+              read_back_set_row set || fail=1
               echo "capture-create-flows: the strip line reads: $strip_line"
               case "$strip_line" in
                 *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
