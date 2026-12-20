@@ -568,6 +568,18 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(tapUntil).toMatch(/if ! read_broken; then/);
   });
 
+  it('says whether the picker row tap missed or was ignored', () => {
+    // The picker stays open for two different reasons - the tap missed the row,
+    // or the tap landed and the app ignored it - and they belong to different
+    // owners. The failure path prints the picker's ids, where the row is now and
+    // whether the session gained an exercise (#241).
+    const from = script.indexOf('tap_picker_row() {');
+    const tapPickerRow = script.slice(from, script.indexOf('\ntap_seeded_row()', from));
+    expect(tapPickerRow).toContain('the picker after the tap');
+    expect(tapPickerRow).toContain("the row 'Barbell Squat' is at");
+    expect(tapPickerRow).toContain("the session's exercise ids");
+  });
+
   it('prints every id in the tree when a control is missing from a readable one', () => {
     // "Add set is not on screen" while the frame showed it: three different
     // fixes hide behind that sentence - the id is absent, it is named

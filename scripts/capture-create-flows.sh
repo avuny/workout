@@ -619,6 +619,19 @@ tap_picker_row() {
       return 0
     fi
     echo "capture-create-flows: the row tap did not close the picker (attempt $attempt)" >&2
+    # The picker is still open, and two different things look identical from
+    # here: the tap missed the row, or the tap landed and the app ignored it.
+    # Print what the picker holds, where the row is now, and whether the session
+    # gained an exercise - so the next log names the owner instead of leaving it
+    # to a guess (#241, run 50597525531: the row tap needed two attempts and the
+    # session did end up with Barbell Squat, so the first tap was lost).
+    tree="$(dump)"
+    row_bounds="$(printf '%s' "$tree" | tr '<' '\n' \
+      | grep -F 'text="Barbell Squat"' | head -1 \
+      | sed -n 's/.*bounds="\(\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\)".*/\1/p')"
+    echo "capture-create-flows: the picker after the tap: ids=$(printf '%s' "$tree" | grep -o 'resource-id="picker-[^"]*"' | sort -u | tr '\n' ' ')" >&2
+    echo "capture-create-flows:   the row 'Barbell Squat' is at ${row_bounds:-<not in the tree>}; texts=$(printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -10 | tr '\n' ' ')" >&2
+    echo "capture-create-flows:   the session's exercise ids: $(printf '%s' "$tree" | grep -o 'resource-id="workout-exercise-[^"]*"' | sort -u | tr '\n' ' ')" >&2
     sleep "$POLL"
   done
   echo "capture-create-flows: the picker never closed after a row tap" >&2
