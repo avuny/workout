@@ -23,3 +23,91 @@ Known pitfalls. Add one whenever a defect teaches something reusable.
   stops sync; it never deletes or locks existing workouts/routines.
 - **Admin and user auth never mix.** Separate tokens, checks and audit;
   admin endpoints must not accept user sessions or vice versa.
+
+## Traps that fail silently
+
+Each of these was invisible until somebody opened the artefact. The rule comes
+first so it can be quoted in a review; the story underneath says what it looked
+like and why nothing caught it. They are properties of the stack, not of whoever
+met them.
+
+### One connection. A second one is not expressible.
+
+**Looks like:** `NativeDatabase.prepareAsync` rejected, "cannot use shared object
+that was already released", on the first write after a keystroke.
+**Why it is silent:** it surfaced as a tap that did nothing, not as a failed
+write. The screen had already rendered the keystroke, so the field looked right.
+**Rule:** one connection to `workout.db`, opened in `db/sqlite.ts` only; a write
+transaction is exclusive per file, so a second connection's `BEGIN` is rejected
+while the first holds one and the rollback that follows has nothing to roll back.
+`single-connection.test.ts` fails on a second call site by name.
+
+### One queue at the connection; a transaction holds it for its whole body.
+
+**Looks like:** nothing. A write succeeded, and was later undone by another
+module's catch.
+**Why it is silent:** the statement joined the open transaction instead of
+waiting for it, so its failure was reported to whoever owned the transaction, not
+to whoever issued the statement. On a disposable cache that costs a refetch; on
+entitlements it silently downgrades a paying user to guest limits.
+**Rule:** every statement goes through `db/connection-queue.ts`, and a
+transaction takes that queue for its body. Two queues that do not know about each
+other are worse than one - but see the note below, because ordering *calls* and
+ordering *statements* are different guarantees.
+
+### Inside a transaction body, use the handle the transaction hands you.
+
+**Looks like:** a hang. No error, no timeout, no log line.
+**Why it is silent:** the statement is waiting for the queue the transaction is
+holding, and the transaction is waiting for the statement. Nothing observes it.
+**Rule:** `withTransactionAsync(async (tx) => ...)`; use `tx` for every statement
+and pass it to any helper the body calls. A statement on the outer handle from
+inside the body is a permanent deadlock.
+
+### A mock preserves the props the code under test is found by.
+
+**Looks like:** a green screen test.
+**Why it is silent:** the mocked primitive dropped `testID`, so every pressable
+control was unreachable by id, the queries returned nothing, and a test that
+pressed nothing passed.
+**Rule:** a mock forwards the props the component is selected by (`testID`,
+`accessibilityLabel`), and a screen test that asserts a press must find the
+control first.
+
+### A guard states what it does not cover.
+
+**Looks like:** a green guard, over a defect that was live.
+**Why it is silent:** the guard scans a set of files or a list of exceptions, and
+the file that carried the defect was never in the set. It is green *correctly* by
+its own rule.
+**Rule:** every guard that enumerates files, routes or cases says in its own
+message what it does not look at, and the enumeration is compared against a
+literal list rather than trusted.
+
+### A check reports its observation, not its expectation.
+
+**Looks like:** a named cause in a log that the log itself contradicts three
+lines above - "the control is missing", followed by the control's id in the same
+dump.
+**Why it is silent:** the conclusion was written before the evidence was
+collected, so the evidence never had a chance to change it.
+**Rule:** a failing lookup reports what it actually found, in the same message,
+and the conclusion comes after the evidence.
+
+### Prove the path ran, then prove it did not error, then prove the row.
+
+**Looks like:** a clean acceptance - `prepareAsync` absent, `already released`
+absent - on a build that never reached the code those errors come from.
+**Why it is silent:** a grep for an error is satisfied by silence. Absence of a
+log line is evidence of nothing until something shows the path executed.
+**Rule:** in that order - a line proving the path ran, the absence of the error
+on that path, and the stored row read back. A grep alone is not a criterion.
+
+### State which head can produce a verdict at all.
+
+**Looks like:** a red leg that was neither failing nor passing.
+**Why it is silent:** the instrumentation the harness greps for lived on a
+different branch from the code it measured, so the head under test could not
+report success or failure - only silence, which reads as failure.
+**Rule:** before reading a matrix, say which branch carries the instrumentation
+and which heads are therefore measurable. An unmeasurable head is not a red one.
