@@ -659,6 +659,28 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(fn).toContain('workout-set-0-0-weightKg=$weight');
   });
 
+  it('judges the first tap after typing on the app line, after the tap', () => {
+    // Run 50627000775, en dark: the harness declared the first tap had failed at
+    // 13:10:04.608, and the same tap retried at 13:10:11.894 completed the set.
+    // The judgement was a single sample taken a POLL after the tap, which is a
+    // sample of the render before the write landed. It is a bounded wait now,
+    // and it must sit after the tap it judges.
+    const tap = script.indexOf(
+      'tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete',
+    );
+    const judged = script.indexOf('if ! await_set_completed; then');
+    expect(tap).toBeGreaterThan(0);
+    expect(judged).toBeGreaterThan(tap);
+    const fn = script.slice(
+      script.indexOf('await_set_completed() {'),
+      script.indexOf('# The sentence a failure owes'),
+    );
+    expect(fn).toContain('for _ in $(seq 1 "$WAIT_SAMPLES")');
+    expect(fn).toContain('if set_is_completed; then return 0; fi');
+    // The old shape - a single sample a POLL after the tap - is gone.
+    expect(script).not.toContain('sleep "$POLL"\n            if ! set_is_completed; then');
+  });
+
   it('says when the strip is not instrumented instead of blaming the tap', () => {
     // #266's head 67308d07 emitted no `[workout] strip:` line at all - the strip
     // is #266's and the logging was #241's - and the harness reported "the
@@ -670,7 +692,7 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toContain('the strip is not instrumented in this build');
     // The keyboard sentence is still there, but only when the line exists.
     const keyboard = script.slice(
-      script.indexOf('if ! set_is_completed; then'),
+      script.indexOf('if ! await_set_completed; then'),
       script.indexOf('if tap_until "Complete set"'),
     );
     expect(keyboard).toContain('if ! strip_uninstrumented_note; then');

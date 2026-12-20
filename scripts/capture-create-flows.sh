@@ -487,6 +487,20 @@ set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
 strip_is_instrumented() {
   [ "$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF '[workout] strip:' || true)" -gt 0 ]
 }
+# The first tap after typing is judged by the app's own line, and only after the
+# app has had time to write and re-render. A single sample taken a POLL after the
+# tap is a sample of the render *before* the write landed: run 50627000775, en
+# dark, printed "the first tap after typing did not complete the set - the
+# keyboard is eating taps" at 13:10:04.608 and the same tap, retried once at
+# 13:10:11.894, completed the set. The judgement is bounded the same way every
+# other late-rendering control is, and it still fails loudly on expiry.
+await_set_completed() {
+  for _ in $(seq 1 "$WAIT_SAMPLES"); do
+    if set_is_completed; then return 0; fi
+    sleep "$TICK"
+  done
+  return 1
+}
 # The sentence a failure owes when the strip is not instrumented: it names what
 # the harness could not see instead of the nearest known cause.
 strip_uninstrumented_note() {
@@ -876,8 +890,7 @@ stage_log_workout() {
             # keyboardShouldPersistTaps="handled" on the session list is what
             # makes this pass; the retrying tap below used to hide it.
             tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
-            sleep "$POLL"
-            if ! set_is_completed; then
+            if ! await_set_completed; then
               if ! strip_uninstrumented_note; then
                 echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
               fi
