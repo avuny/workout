@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Frames from the two create paths: a new exercise, and a workout built from one.
+# Frames from three paths: a new exercise, a workout built from one, and a
+# session logged end to end.
 #
 # The capture set photographs screens; it never taps Create, so the two create
 # forms have no frame in any artifact and the path that produces a user's first
@@ -11,6 +12,16 @@
 #   create-workout:  Workout tab -> Create template -> title -> Add exercise
 #                    -> pick one -> Save template -> the Workout tab with the
 #                    new template in it
+#   log-workout:     Workout tab -> Start Empty Workout -> Add exercise -> pick
+#                    one -> Add set -> type 80 kg x 12 -> Complete -> the
+#                    session with Sets and Volume moved -> Finish -> the empty
+#                    state again
+#
+# The third path exists because the first two never started a session: the app
+# had no way to begin one except a template card, so the loop the owner's
+# logging spec is about (start, log a set, watch the numbers move, finish) had
+# no device evidence at all (#240). It asserts the strip by value, not by
+# finding the words: a frame of a strip frozen at zero would otherwise pass.
 #
 # Both run on a fresh emulator per leg, so the rows are created on a throwaway
 # local database and nothing reaches a server: the app is offline-first and
@@ -27,7 +38,44 @@ set -uo pipefail
 LOCALE="${1:?usage: capture-create-flows.sh <locale> <scheme>}"
 SCHEME="${2:?usage: capture-create-flows.sh <locale> <scheme>}"
 OUT_DIR="${OUT_DIR:-captures}"
+
+# Every frame this leg promises. This list is the coverage claim: a leg that
+# reports success with a shorter set than this is the bug (#260), because a
+# green leg used to mean "the steps that ran passed", not "the flows were
+# captured". Adding a flow means adding its frames here in the same commit; a
+# frame that cannot be shot is red, whatever the steps returned.
+# Every frame each stage promises, and the stages a leg runs. The union is the
+# coverage claim (#260): a leg that reports success with a shorter set than the
+# stages it ran promised is the bug. STAGES selects a subset - "STAGES=log-workout
+# ./scripts/capture-create-flows.sh" drives one stage instead of the matrix, so a
+# harness change costs a minute rather than a leg.
+STAGES="${STAGES:-exercises create-workout log-workout}"
+
+stage_frames() {
+  case "$1" in
+    exercises)
+      echo "exercises-before create-exercise-form create-exercise-filled create-exercise"
+      ;;
+    create-workout)
+      echo "create-workout-form create-workout-exercise create-workout"
+      ;;
+    log-workout)
+      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-finished"
+      ;;
+  esac
+}
+
+EXPECTED_FRAMES=""
+for stage in $STAGES; do
+  EXPECTED_FRAMES="$EXPECTED_FRAMES $(stage_frames "$stage")"
+done
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
+# The pauses are knobs, not constants: a device needs two seconds between a dump
+# and the next look, and a test that drives this script against a stubbed adb
+# needs none. The harness stays testable without a device because the wall clock
+# is an input (coordinator ruling 7810853410).
+POLL="${CAPTURE_POLL_SECONDS:-2}"
+TICK="${CAPTURE_TICK_SECONDS:-1}"
 mkdir -p "$OUT_DIR"
 
 EXERCISE_NAME="Probe Cable Row"
@@ -47,9 +95,170 @@ screen_h() {
 SCREEN_H="$(screen_h)"
 SCREEN_H="${SCREEN_H:-1600}"
 
+# Whether the last dump could read the screen. This is a FILE, not a variable,
+# because every caller reads the tree through command substitution - $(dump) -
+# and a variable dump() sets dies with that subshell. On the first blind run the
+# flag never escaped, so every guard meant to fail fast read 0 and the harness
+# walked nine steps, each dumping ten times and each reporting the same control
+# missing. One read failure wearing nine names is what cost the leg.
+READ_BROKEN_FILE="${TMPDIR:-/tmp}/capture-read-broken-$$"
+printf '0' > "$READ_BROKEN_FILE"
+read_broken() { [ "$(cat "$READ_BROKEN_FILE" 2>/dev/null || echo 0)" = "1" ]; }
+
+# **uiautomator will not dump a window that never goes idle.** A screen with a
+# timer, an animation or a spinner is invisible to it: the dump prints
+# "ERROR: could not get idle state" and writes nothing. The session screen hit
+# this with a one-second tick that re-rendered its whole tree, and the harness
+# spent a run reporting a control missing from a screen whose own frame showed
+# it. The fix there was to scope the re-render; here the rule is that a dump
+# that fails leaves the PREVIOUS screen's XML on the device, and reading that
+# file back is indistinguishable from a screen that has lost its controls. So
+# the file is deleted before every dump, a failed dump reads as empty, and
+# uiautomator's own message is printed instead of discarded.
 dump() {
-  adb shell uiautomator dump /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
-  adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true
+  # A one-node tree is not evidence about a screen, and the rule already in this
+  # script ("an empty tree is not evidence that a control is missing", #240) was
+  # applied to the picker and not to Finish. It belongs to the dump itself, so
+  # every caller gets it: a tree under MIN_NODES is thrown away and taken again,
+  # and the caller sees the last attempt with the count in the log either way.
+  MIN_NODES=3
+  attempt=0
+  while :; do
+    attempt=$((attempt + 1))
+    adb shell rm -f /sdcard/window.xml < /dev/null > /dev/null 2>&1 || true
+    said="$(adb shell uiautomator dump --compressed /sdcard/window.xml < /dev/null 2>&1 || true)"
+    case "$said" in
+      *ERROR*|*error*)
+        echo "capture-create-flows: uiautomator dump: $(printf '%s' "$said" | tr '\n' ' ')" >&2
+        ;;
+    esac
+    tree="$(adb shell cat /sdcard/window.xml < /dev/null 2>&1 || true)"
+    # Count NODES, not lines: a uiautomator dump is one line, so `grep -c`
+    # answers 1 for every tree ever returned and the harness calls a readable
+    # screen unreadable. That is how the first blind run reported "1 node(s)"
+    # on screens the app was drawing normally (#241).
+    nodes="$(printf '%s' "$tree" | grep -o '<node' | wc -l | tr -d ' ')"
+    if [ "${nodes:-0}" -ge "$MIN_NODES" ]; then
+      printf '0' > "$READ_BROKEN_FILE"
+      printf '%s' "$tree"
+      return 0
+    fi
+    echo "capture-create-flows: the dump returned ${nodes:-0} node(s), which is not evidence about a screen; re-dumping (attempt $attempt)" >&2
+    if [ "$attempt" -ge 2 ]; then
+      # Stop here rather than walking nine more steps that will each report a
+      # missing control: one read failure wearing nine names is what cost the
+      # last hour (#240). The two lines below decide whether it is the app or
+      # the harness, and they cost a second.
+      printf '1' > "$READ_BROKEN_FILE"
+      echo "capture-create-flows: the harness cannot read the screen: ${nodes:-0} node(s) after 3 dumps" >&2
+      echo "capture-create-flows: mCurrentFocus, and the enabled accessibility services:" >&2
+      adb shell dumpsys window < /dev/null 2>/dev/null | grep -m2 'mCurrentFocus' >&2 || true
+      adb shell settings get secure enabled_accessibility_services < /dev/null >&2 2>/dev/null || true
+      printf '%s' "$tree"
+      return 0
+    fi
+    # The second consecutive thin tree is the dumper wedged, not the screen: kill
+    # it so the next call starts a fresh process instead of inheriting a stuck
+    # one. A restarted dumper costs a second; nine steps reporting missing
+    # controls cost a leg.
+    adb shell pkill -f uiautomator < /dev/null > /dev/null 2>&1 || true
+    sleep "$TICK"
+  done
+}
+
+# Cached bounds: the tree finds the tap, the log proves it (#240).
+#
+# When every dump comes back root-only the screen is still there - the app logs
+# prove it - so the harness remembers where a control last was and taps that,
+# with two rules that keep a stale coordinate from becoming a wrong tap: a cached
+# centre is used ONLY when the dump is root-only (never when a readable tree says
+# the control is absent), and the whole cache is dropped on navigation, because a
+# coordinate from the previous screen points at something else on the next one.
+declare -A CACHED_BOUNDS=()
+cache_bounds() { CACHED_BOUNDS["$1"]="$2"; }
+cached_bounds() { printf '%s' "${CACHED_BOUNDS[$1]:-}"; }
+clear_bounds_cache() { CACHED_BOUNDS=(); }
+
+# A step that needed more than one attempt is reported, not absorbed: a retry can
+# turn a genuine product defect into a pass, so the evidence has to say which
+# steps only passed on the second or third try (#240).
+RETRIED=""
+note_retry() {
+  case " $RETRIED " in
+    *" $1 "*) ;;
+    *) RETRIED="$RETRIED $1" ;;
+  esac
+  echo "capture-create-flows: '$1' needed $2 attempts" >&2
+}
+
+# How many times a line has appeared, so a tap can be judged by a NEW one rather
+# than by a line an earlier step left in the buffer.
+log_count() { adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF "$1" || true; }
+# The count has to be taken BEFORE the action that logs the line, so the caller
+# passes it in. Taken inside, after the tap, the baseline already holds the line
+# the tap just produced - the app logs synchronously - so the wait looks for a
+# second occurrence that never comes and reports a tap that landed as one that
+# landed on nothing. Run 50604649928 did exactly that twice: en light and ar dark
+# both logged `session: finished` and both were told they had not (#241).
+wait_for_log() {
+  local pattern="$1" name="$2" before="$3"
+  if [ -z "$before" ]; then
+    echo "capture-create-flows: wait_for_log needs the count from before the action; pass it as the third argument" >&2
+    return 2
+  fi
+  for _ in $(seq 1 20); do
+    if [ "$(log_count "$pattern")" -gt "${before:-0}" ]; then
+      echo "the $name tap landed: the app logged '$pattern'"
+      return 0
+    fi
+    sleep "$TICK"
+  done
+  echo "capture-create-flows: the $name tap produced no '$pattern' line, so it landed on nothing" >&2
+  return 1
+}
+
+# uiautomator cannot dump a window while the keyboard is animating in: the
+# window is focused (mCurrentFocus named the activity twenty-four times over
+# while every dump returned one node) and the read still fails. So after a tap
+# that raises the IME, wait until the keyboard reports itself shown before the
+# first dump (#240).
+wait_for_ime() {
+  for _ in $(seq 1 20); do
+    shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null | grep -m1 'mInputShown=' | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
+    if [ "$shown" = "true" ]; then
+      echo "the keyboard is shown; dumping"
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "capture-create-flows: the keyboard never reported itself shown; dumping anyway" >&2
+  return 0
+}
+# A dump is only evidence if something in it changed. An active session runs a
+# live timer, so two dumps a second apart must show a different elapsed value:
+# if they show the same one, the second read was the first dump's file and not
+# the screen. That is the difference between "the control is not on the screen"
+# and "the harness is looking at a screen that is no longer there", and the dump
+# itself settles it without trusting uiautomator's error output.
+# Every active-session capture from here on has a running timer, so this check
+# belongs to the harness rather than to one path.
+dump_advances() {
+  local first second a b
+  first="$(dump)"
+  sleep "$POLL"
+  second="$(dump)"
+  a="$(printf '%s' "$first" | grep -o 'text="[0-9][0-9]*:[0-9][0-9]"' | head -1)"
+  b="$(printf '%s' "$second" | grep -o 'text="[0-9][0-9]*:[0-9][0-9]"' | head -1)"
+  if [ -z "$a" ] && [ -z "$b" ]; then
+    echo "capture-create-flows: no elapsed timer in either dump, so freshness is unproven ($1)" >&2
+    return 2
+  fi
+  if [ "$a" = "$b" ]; then
+    echo "capture-create-flows: the elapsed timer read $a in both dumps, two seconds apart: the dump is stale, not the screen ($1)" >&2
+    return 1
+  fi
+  echo "the dump is live: the session timer moved $a -> $b ($1)"
+  return 0
 }
 # Select by testID, not by label. A label is copy: it changes with the locale,
 # and #231 translating the chips broke every Arabic leg of this harness the day
@@ -74,26 +283,66 @@ visible() {
 }
 swipe_up() { adb shell input swipe 360 1300 360 500 300 < /dev/null > /dev/null 2>&1 || true; sleep 1; }
 tap_id() {
-  name="$1"; id="$2"
+  local name="$1" id="$2"
   for _ in $(seq 1 10); do
+    if read_broken; then
+      # Root-only dump: the screen is there (the app is logging) but cannot be
+      # read, so tap where the control was and let the caller prove it by the
+      # log line the tap should produce.
+      b="$(cached_bounds "$id")"
+      if [ -n "$b" ]; then
+        echo "capture-create-flows: the screen cannot be read; tapping '$id' at its last known bounds [$b] ($name)" >&2
+        tap_center "$b"
+        return 0
+      fi
+      echo "capture-create-flows: stopping: the screen cannot be read and '$id' has no cached bounds, so it is unverified rather than missing ($name)" >&2
+      return 1
+    fi
     tree="$(dump)"
     if b="$(bounds_for_id "$tree" "$id")"; then
       if [ -n "$b" ]; then
+        cache_bounds "$id" "$b"
         if visible "$b"; then tap_center "$b"; return 0; fi
         swipe_up
         continue
       fi
     fi
-    sleep 2
+    sleep "$POLL"
   done
+  # An empty tree is not evidence that anything is missing. Say that, rather
+  # than reporting the lookup's own message against a screen nobody saw: the
+  # sentence below is the difference between twenty minutes spent looking at
+  # the app and twenty seconds spent looking at the harness.
+  if ! printf '%s' "${tree:-}" | grep -q '<node'; then
+    echo "capture-create-flows: the dump failed and the tree was empty, so this is NOT evidence that '$id' is missing ($name)" >&2
+    echo "capture-create-flows: uiautomator will not dump a window that never goes idle - a timer, an animation or a spinner makes a screen invisible to it unless its re-render is scoped" >&2
+    # Does the view hierarchy name the testIDs and give bounds? A fallback
+    # dumper is only worth building if it answers both: ids without bounds
+    # cannot be tapped. One probe answers it here rather than in a design
+    # document.
+    echo "capture-create-flows: whether dumpsys activity top names testIDs or bounds:" >&2
+    adb shell dumpsys activity top -a < /dev/null 2>&1 | grep -E 'mID=|bounds=|id/' | head -8 >&2 || true
+    echo "capture-create-flows: the accessibility events for five seconds, which name the emitter instead of leaving it to be guessed:" >&2
+    adb shell "timeout 5 uiautomator events" < /dev/null 2>&1 | tail -30 >&2 || true
+    return 1
+  fi
   echo "capture-create-flows: no control with testID '$id' on screen ($name)" >&2
-  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | head -20 >&2 || true
+  # Every distinct id, not the first twenty: the twenty this printed last time
+  # stopped exactly one node short of the strip that would have said whether the
+  # tree was the session screen or a stale one from before it.
+  dump_advances "$name" || true
+  echo "capture-create-flows: the tree has $(printf '%s' "${tree:-}" | grep -o '<node' | wc -l | tr -d ' ') nodes" >&2
+  printf '%s' "${tree:-}" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
   return 1
 }
 # Controls that sit below the fold: scroll until the testID is there.
 tap_id_in_list() {
-  name="$1"; id="$2"
+  local name="$1" id="$2"
   for _ in $(seq 1 8); do
+    if read_broken; then
+      echo "capture-create-flows: stopping: the screen cannot be read, so '$id' is unverified rather than missing ($name)" >&2
+      return 1
+    fi
     tree="$(dump)"
     b="$(bounds_for_id "$tree" "$id")"
     if [ -n "$b" ] && visible "$b"; then tap_center "$b"; return 0; fi
@@ -106,6 +355,7 @@ tap_id_in_list() {
 # The templates section sits below the workout screen on the Workout tab, so
 # the created row can be in the tree only after a scroll.
 text_in_view() {
+  local tree
   for _ in $(seq 1 6); do
     tree="$(dump)"
     if printf '%s' "$tree" | grep -q "text=\"$1\""; then return 0; fi
@@ -124,55 +374,275 @@ chip_selected_by_id() {
     | grep -q 'selected="true"'
 }
 select_chip() {
-  name="$1"; id="$2"
+  local name="$1" id="$2" attempt
   for attempt in 1 2 3; do
     tap_id "$name (attempt $attempt)" "$id" || continue
-    sleep 2
+    sleep "$POLL"
     if chip_selected_by_id "$id"; then
+      [ "$attempt" -gt 1 ] && note_retry "$name" "$attempt"
       echo "selected $name: $id is selected"
       return 0
     fi
     echo "capture-create-flows: $id did not take the press (attempt $attempt)" >&2
   done
   echo "capture-create-flows: could not select '$name' ($id)" >&2
-  dump | grep -o 'resource-id="[^"]*"' | head -30 >&2 || true
+  dump | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
+  return 1
+}
+# The text a node currently shows.
+text_of() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | head -1 \
+    | sed -n 's/.*text="\([^"]*\)".*/\1/p'
+}
+# A tap that follows the keyboard closing is consumed by the blur: open_picker
+# has retried three times since it was written for exactly that reason, and
+# Complete set and Finish never did. Tap, check what the screen says, tap again.
+# A control that renders a moment after the screen settles is not absent. The row
+# under an exercise appears when the picker closes, and a single sample lands in
+# that gap: in run 50600842490 the pre-check missed 'workout-exercise-0-add-set'
+# 2.1s after the frame was shot, and the next dump 2.1s later had it - 59 nodes
+# and 59 ids, so the tree was never thin, the control simply was not drawn yet.
+#
+# Bounded on purpose: twenty samples a TICK apart (1s on a device, so at most
+# twenty seconds), and the expiry path is the same loud failure with the whole
+# tree printed. Six was too short: run 50604649928 measured 8s to draw the
+# session screen's Complete set control on a cold emulator, and the en dark leg's
+# control landed about 2s after the sixth sample expired. Twenty seconds costs
+# seconds against a thirty-minute leg; a false red costs the whole leg.
+WAIT_SAMPLES=20
+tap_until() {
+  local name="$1" id="$2" check="$3" attempt seen
+  for attempt in 1 2 3; do
+    # On a broken read the tree cannot say whether the control is there, so the
+    # pre-check would answer "not on screen" and skip the cached-bounds path in
+    # tap_id - which is exactly the failure this harness had on its first blind
+    # run. The log check is the judge instead (#240).
+    if ! read_broken; then
+      # A control that is already gone is the outcome of the tap, not a reason to
+      # tap again: Finish removes itself when the session closes, so a retry that
+      # cannot find the control it already removed is the harness arguing with its
+      # own success.
+      seen=1
+      for _ in $(seq 1 "$WAIT_SAMPLES"); do
+        if id_present "$id"; then seen=0; break; fi
+        # An unreadable sample is not an absent control either: hand the tap to
+        # tap_id, which knows about the bounds cache.
+        if read_broken; then seen=2; break; fi
+        sleep "$TICK"
+      done
+      if [ "$seen" = 1 ] && ! id_present "$id"; then
+        if "$check"; then
+          echo "the $name control is gone and the check passed (attempt $attempt)"
+          return 0
+        fi
+        echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
+        # The screen is readable and the id is not in it. Three different fixes
+        # hide behind that: the id is absent, it is named differently, or the
+        # dumper dropped the node it sits on. Print EVERY resource-id in the
+        # tree, not the ones near where the control should be, and the log says
+        # which. Run 50597525531 reported "Add set is not on screen" while the
+        # frame showed Barbell Squat with Add set directly under it (#241).
+        tree="$(dump)"
+        echo "capture-create-flows: the tree has $(printf '%s' "$tree" | grep -o '<node' | wc -l | tr -d ' ') node(s) and $(printf '%s' "$tree" | grep -o 'resource-id=' | wc -l | tr -d ' ') of them carry an id; every id in it:" >&2
+        printf '%s' "$tree" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
+        return 1
+      fi
+    fi
+    tap_id "$name" "$id" || return 1
+    sleep 3
+    if "$check"; then
+      [ "$attempt" -gt 1 ] && note_retry "$name" "$attempt"
+      echo "the $name tap took (attempt $attempt)"
+      return 0
+    fi
+    if ! read_broken && ! id_present "$id"; then
+      echo "the $name tap took: the control is gone (attempt $attempt)"
+      return 0
+    fi
+    echo "capture-create-flows: $name did not take (attempt $attempt)" >&2
+    sleep "$POLL"
+  done
+  echo "capture-create-flows: $name never took after 3 attempts" >&2
+  return 1
+}
+# The strip's acceptance is two independent artefacts (#240): the app's own line,
+# printed where the values are derived from the same summary the strip draws, and
+# the PNG of that frame. The tree is used only to find something to tap, because
+# a blinking caret in a focused field can break uiautomator - and that must not be
+# able to fail a product assertion.
+strip_log() {
+  adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
+    | grep -o '\[workout\] strip: .*' \
+    | tail -1
+}
+set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
+# The earliest signal that a set row exists at all is the strip, not the field
+# inside it: one set and none completed reads 0/1. When the write path was
+# broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
+# does not depend on the value in any field.
+set_row_exists() { strip_log | grep -q 'sets=0/1'; }
+# Closure, as the screen a person sees: the tab is back to its empty state and
+# nothing the session owns is on it. A single testID is not enough - the Start
+# button can sit in the tree under the save-as-template prompt - so this asserts
+# the empty state and the absence of every session control, which can only be
+# true once the session is genuinely gone (#240).
+# The finish flow mounts the save-as-template prompt over the workout tab, and a
+# modal is its own window: while it is up the tab is not the tree, so
+# session_is_closed cannot see the empty state and reports a session that has
+# closed as one that has not (run 50604649928, en light). Dismiss it by its own
+# control and the assertion has something that cannot be covered to look at.
+# Before #241's testIDs are in the app the id is absent and the closure check
+# below fails loudly with its named clause - it does not pass on a screen it
+# could not read.
+dismiss_save_as_template_prompt() {
+  if id_present save-workout-as-template-dismiss; then
+    tap_id "Not now (save as template)" save-workout-as-template-dismiss || true
+    echo "the save-as-template prompt was up and is dismissed"
+  else
+    echo "the save-as-template prompt is not in the tree; nothing to dismiss"
+  fi
+}
+session_is_closed() {
+  local tree start finish addset weight
+  # One dump, so every clause is about the same instant: four dumps in a row
+  # assert four different screens and cannot say which clause failed. When the
+  # save-as-template prompt mounts over the tab, the tab is no longer the tree,
+  # so this now names the clause instead of reporting "did not close" (#241).
+  tree="$(dump | tr '<' '\n')"
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-start-empty"'; then start=present; else start=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-finish"'; then finish=present; else finish=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-exercise-0-add-set"'; then addset=present; else addset=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-set-0-0-weightKg"'; then weight=present; else weight=absent; fi
+  if [ "$start" = present ] && [ "$finish" = absent ] && [ "$addset" = absent ] && [ "$weight" = absent ]; then
+    return 0
+  fi
+  echo "capture-create-flows: the session is not closed: workout-start-empty=$start workout-finish=$finish workout-exercise-0-add-set=$addset workout-set-0-0-weightKg=$weight" >&2
   return 1
 }
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
 # picker - and a placeholder is copy.
+# Type a string one character at a time. "%s" is this script's escape for a
+# space, and it is only an escape when the whole string goes to `input text` at
+# once: sent character by character it arrives as a percent and an s, which is
+# exactly what run 50592166739 typed into the create form ('Probe%sCable%sRow').
+# A space is the space key.
+type_chars() {
+  local escaped="$1" typed=0 ch
+  while [ "$typed" -lt "${#escaped}" ]; do
+    ch="${escaped:$typed:1}"
+    if [ "$ch" = "%" ]; then
+      adb shell input keyevent 62 < /dev/null > /dev/null 2>&1 || true
+      typed=$((typed + 2))
+    else
+      adb shell input text "$ch" < /dev/null > /dev/null 2>&1 || true
+      typed=$((typed + 1))
+    fi
+  done
+}
+
 type_into_id() {
-  id="$1"; text="$2"
+  local id="$1" text="$2" attempt focus_try
   escaped="${text// /%s}"
-  for _ in $(seq 1 10); do
-    tree="$(dump)"
-    b="$(bounds_for_id "$tree" "$id")"
-    if [ -n "$b" ]; then
-      tap_center "$b"; sleep 1
-      adb shell input text "$escaped" < /dev/null > /dev/null
-      sleep 1
-      adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
-      sleep 2
+  for attempt in 1 2 3; do
+    if read_broken; then
+      # A root-only dump cannot find the field, but the app can still be typed
+      # into at the place the field last was. The read-back below is impossible
+      # here, so the commit is proved by the app's own "[workout] set:" line -
+      # which the caller waits for (#240).
+      b="$(cached_bounds "$id")"
+      if [ -z "$b" ]; then
+        echo "capture-create-flows: stopping: the screen cannot be read and '$id' has no cached bounds, so it is unverified rather than empty" >&2
+        return 1
+      fi
+      echo "capture-create-flows: the screen cannot be read; typing into '$id' at its last known bounds [$b]" >&2
+      tap_center "$b"
+      sleep "$TICK"
+      wait_for_ime
+      for _ in $(seq 1 8); do
+        adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
+      done
+      type_chars "$escaped"
+      sleep "$TICK"
+      echo "capture-create-flows: typed '$text' into '$id' without reading it back (the screen is unreadable); the log line is the proof" >&2
       return 0
     fi
-    sleep 2
+    tree="$(dump)"
+    b="$(bounds_for_id "$tree" "$id")"
+    if [ -z "$b" ]; then
+      sleep "$POLL"
+      continue
+    fi
+    tap_center "$b"; sleep "$TICK"
+    wait_for_ime
+    # adb input text goes to whatever holds focus, so the question is not "is
+    # something focused" but "is the target the focused node". Run 50558154870
+    # typed into custom-exercise-name and read back an empty field while the
+    # picker's search field - auto-focused on arrival - took text fine in the
+    # same leg. Either the tap was eaten by the blur, focus was still on the
+    # field behind this screen, or a focused field dropped the input; naming the
+    # field that actually holds focus is what tells those apart.
+    focus_try=1
+    until id_focused "$id"; do
+      if [ "$focus_try" -ge 3 ]; then
+        echo "capture-create-flows: '$id' never took focus after 3 taps; the focused node is '$(focused_id)'" >&2
+        return 1
+      fi
+      focus_try=$((focus_try + 1))
+      note_retry "focus $id" "$focus_try"
+      tap_center "$b"; sleep "$TICK"
+      wait_for_ime
+    done
+    # Clear whatever is there, so a retry types into an empty field rather than
+    # appending to a half-typed one. Eight deletes was a guess that held only
+    # for short values: a fifteen-character name kept seven characters and the
+    # retry appended to them. Ask the field how long it is.
+    present="$(text_of "$id")"
+    for _ in $(seq 0 $(( ${#present} + 1 ))); do
+      adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
+    done
+    # One character at a time, about the rate a person types: a single
+    # `input text` of the whole string delivers every character at once and
+    # hides exactly the failure this harness exists to catch - two writes
+    # overlapping because nothing serialised them (#240).
+    type_chars "$escaped"
+    sleep "$TICK"
+    adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
+    sleep "$POLL"
+    # Read it back. `input text` can drop a character against a field that is
+    # still settling, and a value nobody checked surfaces three assertions
+    # later as a wrong volume - which reads like a broken repository.
+    got="$(text_of "$id")"
+    if [ "$got" = "$text" ]; then
+      [ "$attempt" -gt 1 ] && note_retry "typing $id" "$attempt"
+      echo "the field $id reads '$got'"
+      return 0
+    fi
+    echo "capture-create-flows: the field $id reads '$got' after typing '$text' (attempt $attempt)" >&2
   done
-  echo "capture-create-flows: no field with testID '$id' on screen" >&2
+  echo "capture-create-flows: no field with testID '$id' took '$text'" >&2
   return 1
 }
 # The tap that follows the keyboard closing is consumed by the blur, so a tap on
 # "Add exercise" can land and do nothing. Verify the picker is there before
 # typing into it.
 open_picker() {
+  local attempt
   for attempt in 1 2 3; do
     tap_id "Add exercise (attempt $attempt)" template-add-exercise || return 1
-    sleep 2
+    sleep "$POLL"
     if bounds_for_id "$(dump)" picker-close | grep -q .; then
+      # "$name" here was tap_seeded_row's, which is unset in this function: under
+      # `set -u` the retry killed the leg instead of reporting itself, and only on
+      # the second attempt, which is why no head ever showed it.
+      [ "$attempt" -gt 1 ] && note_retry "Add exercise" "$attempt"
       echo "the exercise picker is open"
       return 0
     fi
     echo "capture-create-flows: Add exercise did not open the picker (attempt $attempt)" >&2
-    sleep 2
+    sleep "$POLL"
   done
   echo "capture-create-flows: the exercise picker never opened" >&2
   return 1
@@ -181,7 +651,7 @@ open_picker() {
 # exercise name, which the catalogue ruling left in English in both locales. A
 # marker that is data is not a marker that is copy.
 tap_seeded_row() {
-  name="$1"
+  local name="$1"
   for _ in $(seq 1 8); do
     tree="$(dump)"
     b="$(printf '%s' "$tree" | tr '<' '\n' \
@@ -199,13 +669,27 @@ tap_seeded_row() {
 tap_picker_row() {
   for attempt in 1 2 3; do
     tap_seeded_row "Barbell Squat" || return 1
-    sleep 2
+    sleep "$POLL"
     if ! bounds_for_id "$(dump)" picker-close | grep -q .; then
+      [ "$attempt" -gt 1 ] && note_retry "picker row tap" "$attempt"
       echo "the picker closed after the row tap"
       return 0
     fi
     echo "capture-create-flows: the row tap did not close the picker (attempt $attempt)" >&2
-    sleep 2
+    # The picker is still open, and two different things look identical from
+    # here: the tap missed the row, or the tap landed and the app ignored it.
+    # Print what the picker holds, where the row is now, and whether the session
+    # gained an exercise - so the next log names the owner instead of leaving it
+    # to a guess (#241, run 50597525531: the row tap needed two attempts and the
+    # session did end up with Barbell Squat, so the first tap was lost).
+    tree="$(dump)"
+    row_bounds="$(printf '%s' "$tree" | tr '<' '\n' \
+      | grep -F 'text="Barbell Squat"' | head -1 \
+      | sed -n 's/.*bounds="\(\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\)".*/\1/p')"
+    echo "capture-create-flows: the picker after the tap: ids=$(printf '%s' "$tree" | grep -o 'resource-id="picker-[^"]*"' | sort -u | tr '\n' ' ')" >&2
+    echo "capture-create-flows:   the row 'Barbell Squat' is at ${row_bounds:-<not in the tree>}; texts=$(printf '%s' "$tree" | grep -o 'text="[^"]*"' | head -10 | tr '\n' ' ')" >&2
+    echo "capture-create-flows:   the session's exercise ids: $(printf '%s' "$tree" | grep -o 'resource-id="workout-exercise-[^"]*"' | sort -u | tr '\n' ' ')" >&2
+    sleep "$POLL"
   done
   echo "capture-create-flows: the picker never closed after a row tap" >&2
   return 1
@@ -217,8 +701,27 @@ id_enabled() {
     | grep -F "resource-id=\"$1\"" \
     | grep -q 'enabled="true"'
 }
+# The focused node, by testID. A field can be on screen with bounds and still not
+# be the one receiving keys: adb input text goes to whatever holds focus.
+focused_id() {
+  dump | tr '<' '\n' \
+    | grep 'focused="true"' \
+    | head -1 \
+    | sed -n 's/.*resource-id="\([^"]*\)".*/\1/p'
+}
+id_focused() {
+  [ "$(focused_id)" = "$1" ]
+}
 id_present() {
   dump | tr '<' '\n' | grep -qF "resource-id=\"$1\""
+}
+# The text a node carries, by testID. uiautomator writes text before
+# resource-id on the same node, so the first matching line has both.
+text_for_id() {
+  dump | tr '<' '\n' \
+    | grep -F "resource-id=\"$1\"" \
+    | head -1 \
+    | sed -n 's/.*text="\([^"]*\)".*/\1/p'
 }
 # The created exercise as a row in the list. The row's text is the name the user
 # typed plus a locale-dependent suffix, and the list's search field is left
@@ -230,78 +733,59 @@ exercise_row_present() {
     | grep -v 'class="android.widget.EditText"' \
     | grep -q .
 }
-shoot() { adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"; echo "captured $1"; }
+shoot() {
+  adb exec-out screencap -p < /dev/null > "$OUT_DIR/$1-${LOCALE}-${SCHEME}.png"
+  echo "$1" >> "$SHOT_FRAMES"
+  echo "captured $1"
+}
 open() { adb shell am start -W -a android.intent.action.VIEW -d "$1" < /dev/null > /dev/null 2>&1 || true; sleep "$SETTLE"; }
 # Each path starts from a cold app: a form left open by the previous path stays
 # on the stack, and a deep link then pushes the next screen on top of it, so the
 # frame after a Save shows the old form instead of the result.
-cold_start() { adb shell am force-stop com.avuny.workout < /dev/null > /dev/null 2>&1 || true; sleep 1; open "$1"; }
+cold_start() {
+  clear_bounds_cache
+  adb shell am force-stop com.avuny.workout < /dev/null > /dev/null 2>&1 || true
+  sleep "$TICK"
+  open "$1"
+}
 
 fail=0
+SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
+: > "$SHOT_FRAMES"
 
-cold_start "workout://exercises"
-shoot "exercises-before"
-if tap_id "New custom exercise" exercises-create; then
-  sleep "$SETTLE"
-  shoot "create-exercise-form"
-  if type_into_id custom-exercise-name "$EXERCISE_NAME"; then
-    if select_chip "equipment" "chip-equipment-$EXERCISE_EQUIPMENT" \
-      && select_chip "primary muscle" "chip-primary-muscle-$EXERCISE_MUSCLE" \
-      && select_chip "type" "chip-type-$EXERCISE_TYPE"; then
-      shoot "create-exercise-filled"
-      if id_enabled custom-exercise-save; then
-        echo "the save control is enabled with all four required fields filled"
-      else
-        echo "capture-create-flows: the save control is NOT enabled although name, equipment, primary muscle and type are all selected" >&2
-      fi
-      if tap_id "Save" custom-exercise-save; then
-        sleep "$SETTLE"
-        shoot "create-exercise"
-        # Three states look alike in the tree, and each one fooled an earlier
-        # version of this check: the form holds the typed name in its own field;
-        # the list carries its own "New custom exercise" button; the list's
-        # search field is left holding the name after a save. So the form is
-        # identified by its own testID, and the row by the name as a prefix on a
-        # node that is not an EditText - the row's text is the user's data.
-        if id_present custom-exercise-form; then
-          echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
-          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
-          fail=1
-        elif ! exercise_row_present; then
-          echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
-          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
-          fail=1
+# Each stage is a function so one can be driven on its own: a harness change
+# costs a minute instead of the whole matrix.
+stage_exercises() {
+  cold_start "workout://exercises"
+  shoot "exercises-before"
+  if tap_id "New custom exercise" exercises-create; then
+    sleep "$SETTLE"
+    shoot "create-exercise-form"
+    if type_into_id custom-exercise-name "$EXERCISE_NAME"; then
+      if select_chip "equipment" "chip-equipment-$EXERCISE_EQUIPMENT" \
+        && select_chip "primary muscle" "chip-primary-muscle-$EXERCISE_MUSCLE" \
+        && select_chip "type" "chip-type-$EXERCISE_TYPE"; then
+        shoot "create-exercise-filled"
+        if id_enabled custom-exercise-save; then
+          echo "the save control is enabled with all four required fields filled"
+        else
+          echo "capture-create-flows: the save control is NOT enabled although name, equipment, primary muscle and type are all selected" >&2
         fi
-      else fail=1; fi
-    else fail=1; fi
-  else fail=1; fi
-else fail=1; fi
-
-echo "create-workout ($LOCALE/$SCHEME)"
-cold_start "workout://workout"
-if tap_id_in_list "Create template" templates-create; then
-  sleep "$SETTLE"
-  shoot "create-workout-form"
-  if type_into_id template-title "$WORKOUT_NAME"; then
-    if open_picker; then
-      # The picker is virtualised and a custom exercise now sits at the top of
-      # it, so scrolling for the seeded row ran out of swipes. Filter to it
-      # instead, through the field's testID.
-      type_into_id picker-search "Barbell" || true
-      sleep "$SETTLE"
-      if tap_picker_row; then
-        sleep "$SETTLE"
-        shoot "create-workout-exercise"
-        # Adding an exercise grows the editor, so the save can be below the fold
-        # and absent from the tree entirely.
-        if tap_id_in_list "Save template" template-save; then
+        if tap_id "Save" custom-exercise-save; then
           sleep "$SETTLE"
-          cold_start "workout://workout"
-          if text_in_view "$WORKOUT_NAME"; then
-            shoot "create-workout"
-          else
-            shoot "create-workout"
-            echo "capture-create-flows: '$WORKOUT_NAME' is not on the Workout tab after Save" >&2
+          shoot "create-exercise"
+          # Three states look alike in the tree, and each one fooled an earlier
+          # version of this check: the form holds the typed name in its own field;
+          # the list carries its own "New custom exercise" button; the list's
+          # search field is left holding the name after a save. So the form is
+          # identified by its own testID, and the row by the name as a prefix on a
+          # node that is not an EditText - the row's text is the user's data.
+          if id_present custom-exercise-form; then
+            echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
+            printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+            fail=1
+          elif ! exercise_row_present; then
+            echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
             printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
             fail=1
           fi
@@ -309,10 +793,170 @@ if tap_id_in_list "Create template" templates-create; then
       else fail=1; fi
     else fail=1; fi
   else fail=1; fi
-else fail=1; fi
+}
+
+stage_create_workout() {
+  echo "create-workout ($LOCALE/$SCHEME)"
+  cold_start "workout://workout"
+  if tap_id_in_list "Create template" templates-create; then
+    sleep "$SETTLE"
+    shoot "create-workout-form"
+    if type_into_id template-title "$WORKOUT_NAME"; then
+      if open_picker; then
+        # The picker is virtualised and a custom exercise now sits at the top of
+        # it, so scrolling for the seeded row ran out of swipes. Filter to it
+        # instead, through the field's testID.
+        type_into_id picker-search "Barbell" || true
+        sleep "$SETTLE"
+        if tap_picker_row; then
+          sleep "$SETTLE"
+          shoot "create-workout-exercise"
+          # Adding an exercise grows the editor, so the save can be below the fold
+          # and absent from the tree entirely.
+          if tap_id_in_list "Save template" template-save; then
+            sleep "$SETTLE"
+            cold_start "workout://workout"
+            if text_in_view "$WORKOUT_NAME"; then
+              shoot "create-workout"
+            else
+              shoot "create-workout"
+              echo "capture-create-flows: '$WORKOUT_NAME' is not on the Workout tab after Save" >&2
+              printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+              fail=1
+            fi
+          else fail=1; fi
+        else fail=1; fi
+      else fail=1; fi
+    else fail=1; fi
+  else fail=1; fi
+}
+
+stage_log_workout() {
+  echo "log-workout ($LOCALE/$SCHEME)"
+  cold_start "workout://workout"
+  if tap_id "Start empty workout" workout-start-empty; then
+    sleep "$SETTLE"
+    shoot "log-session-empty"
+    if tap_id "Add exercise" workout-add-exercise; then
+      sleep "$SETTLE"
+      type_into_id picker-search "Barbell" || true
+      sleep "$SETTLE"
+      if tap_picker_row; then
+        sleep "$SETTLE"
+        shoot "log-session-exercise"
+        if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
+          sleep "$TICK"
+          typed_before="$(log_count "[workout] set: id=")"
+          if type_into_id workout-set-0-0-weightKg "80" \
+            && type_into_id workout-set-0-0-reps "12"; then
+            wait_for_log "[workout] set: id=" "typing the weight" "$typed_before" || fail=1
+            shoot "log-session-typed"
+            # The keyboard is still up. One tap, no retry: if it does not land,
+            # the keyboard is swallowing it, which is a person pressing Complete
+            # set and getting nothing - not a harness quirk (#240).
+            # keyboardShouldPersistTaps="handled" on the session list is what
+            # makes this pass; the retrying tap below used to hide it.
+            tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
+            sleep "$POLL"
+            if ! set_is_completed; then
+              echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              fail=1
+            fi
+            if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
+              sleep "$SETTLE"
+              shoot "log-session-logged"
+              # The interaction rule, asserted from the app's own line: one
+              # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
+              # this frame is the independent check that the pixels agree with it.
+              strip_line="$(strip_log)"
+              echo "capture-create-flows: the strip line reads: $strip_line"
+              case "$strip_line" in
+                *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
+                *)
+                  echo "capture-create-flows: the strip line reads '$strip_line' after a completed 80x12 set, expected sets=1/1 volume=960" >&2
+                  fail=1
+                  ;;
+              esac
+              finished_before="$(log_count "[workout] session: finished")"
+              if tap_until "Finish" workout-finish session_is_closed; then
+                wait_for_log "[workout] session: finished" "Finish" "$finished_before" || fail=1
+                sleep "$SETTLE"
+                dismiss_save_as_template_prompt
+                sleep "$TICK"
+                shoot "log-session-finished"
+                # Finishing closes the session, so the tab is back to its empty
+                # state. That is the loop closing, and it costs one assertion.
+                # Taken after the save-as-template prompt has had time to draw:
+                # read too early, the dump still shows the session and the
+                # assertion fails against a screen that has already closed.
+                sleep "$SETTLE"
+                if ! session_is_closed; then
+                  echo "capture-create-flows: the session did not close after Finish" >&2
+                  fail=1
+                fi
+              else fail=1; fi
+            else fail=1; fi
+          else fail=1; fi
+        else fail=1; fi
+      else fail=1; fi
+    else fail=1; fi
+  else fail=1; fi
+}
+
+for stage in $STAGES; do
+  case "$stage" in
+    exercises) stage_exercises ;;
+    create-workout) stage_create_workout ;;
+    log-workout) stage_log_workout ;;
+    *)
+      echo "capture-create-flows: unknown stage '$stage' (exercises, create-workout, log-workout)" >&2
+      exit 2
+      ;;
+  esac
+done
+
+# The app's own log, so a failed write names its error instead of leaving a
+# sentence on the screen and nothing anywhere else.
+echo "capture-create-flows: the app's last log lines:" >&2
+# The tag filter alone, then the raw tail: a grep that also matched "avuny"
+# pulled in the accessibility dumper's own lines and the tail dropped every app
+# line with them, which cost a run and told nobody anything.
+adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | tail -60 >&2 || true
+echo "capture-create-flows: and the raw tail, in case the app logs under another tag:" >&2
+adb logcat -d -t 120 < /dev/null 2>&1 | tail -40 >&2 || true
+
+# The coverage check (#260): every promised frame was shot, and nothing was
+# shot that the promise does not name. A leg that reports success with a
+# shorter set than it promised is the bug this exists to catch.
+missing=""
+for frame in $EXPECTED_FRAMES; do
+  grep -qx "$frame" "$SHOT_FRAMES" 2>/dev/null || missing="$missing $frame"
+done
+unexpected=""
+while IFS= read -r shot; do
+  [ -n "$shot" ] || continue
+  case " $(echo $EXPECTED_FRAMES) " in
+    *" $shot "*) ;;
+    *) unexpected="$unexpected $shot" ;;
+  esac
+done < "$SHOT_FRAMES"
+if [ -n "$missing" ]; then
+  echo "capture-create-flows: frames this leg promises but did not shoot:$missing" >&2
+  fail=1
+fi
+if [ -n "$unexpected" ]; then
+  echo "capture-create-flows: frames shot but not in the manifest (add them to EXPECTED_FRAMES):$unexpected" >&2
+  fail=1
+fi
+echo "capture-create-flows: $(wc -l < "$SHOT_FRAMES" | tr -d ' ') frames shot, $(echo $EXPECTED_FRAMES | wc -w | tr -d ' ') promised"
+RETRY_FILE="$OUT_DIR/.retries-${LOCALE}-${SCHEME}"
+printf '%s\n' "${RETRIED# }" > "$RETRY_FILE"
+if [ -n "${RETRIED# }" ]; then
+  echo "capture-create-flows: steps that needed a retry:${RETRIED} (evidence for this leg includes retried steps)" >&2
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "capture-create-flows: a step failed; the frames it did take are in $OUT_DIR" >&2
   exit 1
 fi
-echo "capture-create-flows: both paths completed and both rows are in their lists"
+echo "capture-create-flows: all three paths completed, both rows are in their lists, and the logged set moved the strip"
