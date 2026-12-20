@@ -46,7 +46,6 @@ const INLINE_STYLE_ALLOWLIST = [
   'src/features/workout-templates/components/template-list-view.tsx',
   'src/features/workouts/components/exercise-picker-view.tsx',
   'src/features/workouts/components/workout-view.tsx',
-  'src/ui/font-gate.tsx',
   'src/ui/form.tsx',
   'src/ui/kit/auth-header.tsx',
   'src/ui/kit/auth-input.tsx',
@@ -62,7 +61,7 @@ const INLINE_STYLE_ALLOWLIST = [
   'src/ui/kit/text-field.tsx',
   'src/ui/skeleton.tsx',
 ];
-const INLINE_STYLE_ALLOWLIST_SIZE = 33;
+const INLINE_STYLE_ALLOWLIST_SIZE = 32;
 
 const INLINE_STYLE = /\bstyle=\{\{/;
 const packageRoot = join(process.cwd());
