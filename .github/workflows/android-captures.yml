@@ -601,3 +601,5 @@ jobs:
             captures-small/*.png.ime.json
           if-no-files-found: error
 
+
+# supersession demonstration B (#270) - removed before ready
