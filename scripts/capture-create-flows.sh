@@ -51,6 +51,40 @@ OUT_DIR="${OUT_DIR:-captures}"
 # harness change costs a minute rather than a leg.
 STAGES="${STAGES:-exercises create-workout log-workout}"
 
+# A system dialog is not the app and the harness cannot see it. On en light at
+# 26fc205 the IME raised "Allow Android Keyboard (AOSP) to access your
+# contacts?", the dump returned the dialog's window, and every session control
+# read as absent while the pixels showed the session intact behind it. A dump
+# cannot tell "gone" from "covered" (#271).
+#
+# So the IME's contacts access is settled before the flow rather than answered
+# when it appears: denying it stops the dialog being raised at all. Deny rather
+# than grant - the harness types through the IME and needs no contacts.
+settle_ime_permissions() {
+  local ime
+  ime="$(adb shell settings get secure default_input_method < /dev/null 2>/dev/null \
+    | tr -d '\r' | cut -d/ -f1)"
+  [ -n "$ime" ] || ime="com.android.inputmethod.latin"
+  adb shell appops set "$ime" READ_CONTACTS deny < /dev/null > /dev/null 2>&1 || true
+  adb shell pm revoke "$ime" android.permission.READ_CONTACTS < /dev/null > /dev/null 2>&1 || true
+  echo "the IME's contacts access is denied, so the permission dialog is not raised ($ime)"
+}
+
+# And asserted, not assumed: if a system window is in the foreground the app's
+# controls are not what a dump will return, and every absence after that is a
+# statement about the dialog. Prints the window it found and fails the step.
+assert_app_in_foreground() {
+  local focus pkg
+  focus="$(adb shell dumpsys window < /dev/null 2>/dev/null \
+    | grep -m1 'mCurrentFocus' || true)"
+  pkg="$(printf '%s' "$focus" | sed -n 's/.* mCurrentFocus=.* \([A-Za-z0-9_.]*\)\/[A-Za-z0-9_.]*}.*/\1/p')"
+  case "$pkg" in
+    ""|*"avuny"*|*"workout"*) echo "the app holds the foreground: $focus"; return 0 ;;
+  esac
+  echo "capture-create-flows: a window other than the app holds the foreground, so a dump returns that window and not the app's controls: $focus" >&2
+  return 1
+}
+
 stage_frames() {
   case "$1" in
     exercises)
@@ -66,6 +100,9 @@ stage_frames() {
 }
 
 EXPECTED_FRAMES=""
+settle_ime_permissions
+assert_app_in_foreground || fail=1
+
 for stage in $STAGES; do
   EXPECTED_FRAMES="$EXPECTED_FRAMES $(stage_frames "$stage")"
 done
