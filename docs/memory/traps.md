@@ -48,8 +48,11 @@ write. The screen had already rendered the keystroke, so the field looked right.
 
 ### One queue at the connection; a transaction holds it for its whole body.
 
-**Rule:** every statement goes through `db/connection-queue.ts`, and a
-transaction takes that queue for its body.
+**Rule:** every statement goes through one queue at the connection, and a
+transaction takes that queue for its body. `db/connection-queue.ts` and its guard
+`db/connection-queue.test.ts` land with #293 (`feat/292-connection-queue`) and are
+not on `dev` yet, where the workouts store serialises its own writes and nothing
+else does.
 
 **The three guarantees, which are not each other.** The workouts store has its
 own write queue at the store boundary, and it orders **calls**: a keystroke's
@@ -230,3 +233,7 @@ invented. **It was found inside the harness written the same evening to catch
 this class**, which is the argument for the rule rather than against the tool:
 the instrument is written by the same hands and needs the same scepticism as the
 thing it measures.
+
+**Where the fix landed:** `read_back_set_row` reads the row from the app's own
+logged read-back (#266) instead of pulling the file, and separates the three
+states - #296 (`fix/harness-no-inferred-cause`, `888bd53`).

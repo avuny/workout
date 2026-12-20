@@ -4,13 +4,13 @@ Traps that fail without saying so, and what enforces each. The stories are in
 `docs/memory/traps.md`, in the same order and the same twelve; this file is the
 part that can be quoted in a review.
 
-**Where a rule names a file, the rule says which head carries it.** Several of
-these rules are enforced by code that is not on `dev` yet: the connection split
-and its guard land with #266 (`feat/240-product`), the connection queue and its
-guard with #293 (`feat/292-connection-queue`), and the harness functions with
-#296 (`fix/harness-no-inferred-cause`). A rules file that states present-tense
-enforcement by files the reader cannot open is itself the trap it describes, so
-each of those rules names the branch it lands on and what `dev` does today.
+**Where a rule names a file, the rule says which head carries it.** Eight of
+these rules name enforcement that is not on `dev` yet: rule 1 lands with #266
+(`feat/240-product`), rules 2 and 3 with #293 (`feat/292-connection-queue`), and
+rules 6, 7, 9, 10 and 12 with #296 (`fix/harness-no-inferred-cause`). A rules file
+that states present-tense enforcement by files the reader cannot open is itself
+the trap it describes, so each of those rules names the branch it lands on and
+what `dev` does today.
 
 ## Rules
 
@@ -30,10 +30,12 @@ each of those rules names the branch it lands on and what `dev` does today.
    connection queue. No one of the three implies the others.
 
 3. **A transaction body uses the handle the transaction hands it.** Enforced by
-   the template-store, exercise-store and image-cache cases in
-   `db/connection-queue.test.ts` (#293), which hang and time out if a body reaches
-   for the outer handle. The entitlement-write and carousel-cache cases in the
-   same suite fail with `null` if the queue is removed.
+   the three cases in `db/connection-queue.test.ts` (#293,
+   `feat/292-connection-queue`): a statement issued while a transaction is open
+   waits for it and survives its rollback, and the template store's and the
+   exercise store's transactions run without deadlocking the queue. Each hangs and
+   times out if a body reaches for the outer handle, and the first fails with
+   `null` if the queue is removed.
 
 4. **A mock forwards the props the code under test is found by.** A screen test
    that asserts a press must find the control by id first; a mock that drops
@@ -50,8 +52,9 @@ each of those rules names the branch it lands on and what `dev` does today.
    any conclusion; a printed cause names the line that supports it; a failed
    measurement says `unknown` rather than implying the negative. Enforced in the
    harness by message shape - `scripts/capture-create-flows.sh` prints counts
-   before and after a tap and whether the control was in the dump - and by review
-   everywhere else.
+   before and after a tap and whether the control was in the dump, which lands
+   with #296 (`fix/harness-no-inferred-cause`); `note_retry`, which reports a step
+   that only passed on a retry, is on `dev`. Review everywhere else.
 
 7. **Evidence order for a write path:** a line proving the path ran, then the
    absence of the error on that path, then the stored row read back. A grep for an
