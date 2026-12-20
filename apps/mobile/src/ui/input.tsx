@@ -9,16 +9,23 @@ export interface InputProps extends TextInputProps {
 }
 
 /**
- * Text field with its label, hint and error in one component, so a
- * screen cannot ship a field without an accessible label or an error
- * that is only a colour change. `accessibilityState.invalid` and the
+ * Text field with its label, hint and error in one component (#250:
+ * class layer), so a screen cannot ship a field without an accessible
+ * label or an error that is only a colour change. gap-1 is spacing.xs;
+ * the field is min-h-11 with px-3 (spacing.md) / py-2 (spacing.sm),
+ * rounded-md, the hairline border in border-destructive when there is
+ * an error and border-border otherwise, bg-card and text-foreground —
+ * the values the token style object carried. A caller `className` is
+ * appended and a caller `style` still wins over the classes, as it won
+ * over the token object. The placeholder colour cannot take a class,
+ * so it still reads the theme. `accessibilityState.invalid` and the
  * error text both carry the failure, which is what makes the state
  * assertable in a render test.
  */
-export function Input({ label, error = null, hint = null, style, ...rest }: InputProps) {
+export function Input({ label, error = null, hint = null, style, className, ...rest }: InputProps) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xs }}>
+    <View className="gap-1">
       <Text variant="body" tone="muted">
         {label}
       </Text>
@@ -27,19 +34,8 @@ export function Input({ label, error = null, hint = null, style, ...rest }: Inpu
         accessibilityLabel={label}
         aria-invalid={error !== null}
         placeholderTextColor={theme.color.mutedForeground}
-        style={[
-          {
-            minHeight: 44,
-            paddingHorizontal: theme.spacing.md,
-            paddingVertical: theme.spacing.sm,
-            borderRadius: theme.radius.md,
-            borderWidth: theme.border.hairline,
-            borderColor: error ? theme.color.destructive : theme.color.border,
-            backgroundColor: theme.color.card,
-            color: theme.color.foreground,
-          },
-          style,
-        ]}
+        className={`min-h-11 rounded-md border bg-card px-3 py-2 text-foreground ${error ? 'border-destructive' : 'border-border'} ${className ?? ''}`}
+        style={style}
       />
       {error ? (
         <Text variant="caption" tone="danger">

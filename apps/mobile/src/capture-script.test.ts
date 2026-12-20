@@ -507,14 +507,22 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     'utf8',
   );
 
-  it('keeps EXPECTED_FRAMES equal to the set of frames the script shoots', () => {
-    const promised = (
-      script.match(/^EXPECTED_FRAMES="\n([\s\S]*?)\n"$/m)?.[1] ?? ''
-    )
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .sort();
+  it('keeps every stage frame list equal to the frames the script shoots', () => {
+    // The promise is per stage now, because a leg can run one stage (#241). The
+    // union is still the coverage claim, and it still has to be exactly what the
+    // script shoots: a frame promised and never shot fails a leg, and a frame
+    // shot but unlisted fails the manifest check.
+    const promised = [
+      ...new Set(
+        [
+          ...script.matchAll(
+            /^\s*(?:exercises|create-workout|log-workout)\)\n\s*echo "([^"]+)"/gm,
+          ),
+        ]
+          .flatMap((m) => m[1].split(' '))
+          .filter(Boolean),
+      ),
+    ].sort();
     const shot = [
       ...new Set(
         [...script.matchAll(/^\s*shoot "([^"]+)"/gm)].map((m) => m[1]),
@@ -523,6 +531,175 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
 
     expect(promised.length).toBeGreaterThan(0);
     expect(promised).toEqual(shot);
+  });
+
+  it('can drive one stage instead of the whole matrix', () => {
+    // A harness change should cost a minute, not a leg: STAGES selects the
+    // stages, and every stage in the default list has a function to run.
+    const defaultStages =
+      script.match(/^STAGES="\$\{STAGES:-([^}]+)\}"/m)?.[1] ?? '';
+    const stages = defaultStages.split(' ').filter(Boolean);
+    expect(stages).toEqual(['exercises', 'create-workout', 'log-workout']);
+    for (const stage of stages) {
+      const fn = `stage_${stage.replace('-', '_')}`;
+      expect(script).toContain(`${fn}()`);
+      expect(script).toMatch(new RegExp(`^\\s*${stage}\\) ${fn} ;;`, 'm'));
+    }
+    expect(script).toContain('unknown stage');
+  });
+
+  it('reports a retried step instead of absorbing it', () => {
+    // A retry can turn a genuine product defect into a pass, so the evidence
+    // says which steps only passed on the second or third try.
+    expect(script).toContain('note_retry()');
+    expect(script).toContain('steps that needed a retry');
+    expect(script).toMatch(/note_retry "\$name" "\$attempt"/);
+  });
+
+  it('does not let the tree short-circuit the cache on a broken read', () => {
+    // The first blind run failed because tap_until asked id_present first, which
+    // dumps, which was broken - so it reported "not on screen" and never reached
+    // the cached-bounds path in tap_id.
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(
+      from,
+      script.indexOf('\nset_is_completed()', from),
+    );
+    expect(tapUntil).toMatch(/if ! read_broken; then/);
+  });
+
+  it('says whether the picker row tap missed or was ignored', () => {
+    // The picker stays open for two different reasons - the tap missed the row,
+    // or the tap landed and the app ignored it - and they belong to different
+    // owners. The failure path prints the picker's ids, where the row is now and
+    // whether the session gained an exercise (#241).
+    const from = script.indexOf('tap_picker_row() {');
+    const tapPickerRow = script.slice(from, script.indexOf('\ntap_seeded_row()', from));
+    expect(tapPickerRow).toContain('the picker after the tap');
+    expect(tapPickerRow).toContain("the row 'Barbell Squat' is at");
+    expect(tapPickerRow).toContain("the session's exercise ids");
+  });
+
+  it('waits for a control that renders late, but only for a bounded time', () => {
+    // Run 50600842490: the pre-check missed workout-exercise-0-add-set 2.1s after
+    // the frame, and the next dump 2.1s later had it with 59 nodes and 59 ids -
+    // the control was being drawn, not missing. Run 50604649928 measured how
+    // long that can take on a cold session screen: the en dark leg's Complete set
+    // control landed about 2s after the sixth sample expired, and the drawn tree
+    // took 8s. Twenty samples a TICK apart is the ceiling, and it still fails
+    // loudly with the whole tree when it expires.
+    expect(script).toContain('WAIT_SAMPLES=20');
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toMatch(/for _ in \$\(seq 1 "\$WAIT_SAMPLES"\)/);
+    expect(tapUntil).toContain('if read_broken; then seen=2; break; fi');
+    expect(tapUntil).toContain('every id in it:');
+  });
+
+  it('takes the log count before the action that logs the line', () => {
+    // wait_for_log read its own baseline after the tap, so a line the app writes
+    // synchronously with the tap was already counted and the wait looked for a
+    // second one that never comes. Run 50604649928 failed twice on it - en light
+    // and ar dark both had `session: finished` in the buffer the whole time -
+    // and the diagnostic dump printed the line in the same block as the claim
+    // that it was absent.
+    const fn = script.slice(
+      script.indexOf('wait_for_log() {'),
+      script.indexOf('\n# uiautomator cannot dump'),
+    );
+    expect(fn).toContain('before="$3"');
+    expect(fn).not.toMatch(/before="\$\(log_count/);
+    expect(fn).toContain('needs the count from before the action');
+    // Both call sites count first, then act.
+    const typedBefore = script.indexOf(
+      'typed_before="$(log_count "[workout] set: id=")"',
+    );
+    const typesWeight = script.indexOf('type_into_id workout-set-0-0-weightKg');
+    expect(typedBefore).toBeGreaterThan(0);
+    expect(typedBefore).toBeLessThan(typesWeight);
+    const finishedBefore = script.indexOf(
+      'finished_before="$(log_count "[workout] session: finished")"',
+    );
+    const tapsFinish = script.indexOf('tap_until "Finish"');
+    expect(finishedBefore).toBeGreaterThan(0);
+    expect(finishedBefore).toBeLessThan(tapsFinish);
+  });
+
+  it('dismisses the save-as-template prompt before asserting the session closed', () => {
+    // The prompt is a modal window, so while it is up the workout tab is not the
+    // tree: session_is_closed looked for workout-start-empty, could not see it,
+    // and reported a session that had closed as one that had not (run
+    // 50604649928, en light). The prompt is dismissed by its own control, and
+    // the dismissal comes before the frame and before the assertion.
+    const fn = script.slice(
+      script.indexOf('dismiss_save_as_template_prompt() {'),
+      script.indexOf('\nsession_is_closed() {'),
+    );
+    expect(fn).toContain('save-workout-as-template-dismiss');
+    expect(fn).toContain('id_present');
+    const dismiss = script.indexOf('dismiss_save_as_template_prompt\n');
+    const frame = script.indexOf('shoot "log-session-finished"');
+    const closure = script.indexOf('the session did not close after Finish');
+    expect(dismiss).toBeGreaterThan(0);
+    expect(dismiss).toBeLessThan(frame);
+    expect(frame).toBeLessThan(closure);
+  });
+
+  it('names which clause of the closure predicate failed', () => {
+    // "the session did not close" over four separate dumps cannot say whether
+    // the empty state was covered, or a session control came back. One dump,
+    // every clause reported with its value.
+    const fn = script.slice(
+      script.indexOf('session_is_closed() {'),
+      script.indexOf('\n# Type into the field'),
+    );
+    expect(fn).toContain('workout-start-empty=$start');
+    expect(fn).toContain('workout-finish=$finish');
+    expect(fn).toContain('workout-exercise-0-add-set=$addset');
+    expect(fn).toContain('workout-set-0-0-weightKg=$weight');
+  });
+
+  it('prints every id in the tree when a control is missing from a readable one', () => {
+    // "Add set is not on screen" while the frame showed it: three different
+    // fixes hide behind that sentence - the id is absent, it is named
+    // differently, or the dumper dropped the node - and printing every id is
+    // what tells them apart (#241, run 50597525531).
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toContain('every id in it:');
+    expect(tapUntil).toContain("sort -u >&2");
+    expect(tapUntil).toContain('node(s) and');
+  });
+
+  it('never reports a retry with a variable its own function does not declare', () => {
+    // open_picker reported note_retry "$name" where $name was tap_seeded_row's.
+    // Under `set -u` the second attempt killed the leg instead of retrying, and
+    // because it only runs on attempt > 1 no head ever showed it: run
+    // 50594346329 died on "Add exercise did not open the picker (attempt 1)"
+    // with nothing after it. The rule is checked across every helper.
+    const helpers = [...script.matchAll(/^([a-z_]+)\(\) \{\n([\s\S]*?)^\}/gm)];
+    expect(helpers.length).toBeGreaterThan(10);
+    const offenders = helpers
+      .filter(([, , body]) => /note_retry "\$name"/.test(body ?? ''))
+      .filter(([, , body]) => !/^\s*local [^\n]*\bname\b/m.test(body ?? ''))
+      .map(([, name]) => name);
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps the read flag outside the subshell that reads the tree', () => {
+    // dump() is always called as $(dump), so a variable it sets dies with the
+    // subshell: on the first blind run the flag never escaped, every fail-fast
+    // guard read 0, and the harness dumped ten times per step for nine steps.
+    // The flag is a file for that reason, and this fails if it becomes a
+    // variable again.
+    expect(script).toContain('READ_BROKEN_FILE=');
+    expect(script).toContain('read_broken()');
+    expect(script).not.toMatch(/^\s*READ_BROKEN=/m);
+    const dump = script.slice(
+      script.indexOf('dump() {'),
+      script.indexOf('# Cached bounds'),
+    );
+    expect(dump).toContain('> "$READ_BROKEN_FILE"');
   });
 
   it('fails the leg when a promised frame was not shot', () => {

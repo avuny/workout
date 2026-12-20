@@ -30,13 +30,17 @@ export function AuthHeader({
   brand?: string;
   testID?: string;
 }): ReactNode {
-  const { palette, size, type, radius, spacing } = useRestyle();
+  const { palette, size, type, radius } = useRestyle();
   const { height } = useWindowDimensions();
   const heroHeight = Math.round(height * size.heroRatio);
   return (
     <View
       testID={testID}
-      style={{ height: heroHeight, backgroundColor: palette.hero, overflow: 'hidden' }}
+      // #250: shell on the class layer — bg-restyle-hero the hero fill,
+      // overflow-hidden; height stays a style object (28% of the screen is
+      // caller-sized geometry, no class carries it).
+      className="overflow-hidden bg-restyle-hero"
+      style={{ height: heroHeight }}
     >
       <Svg
         style={{ position: 'absolute', left: -heroHeight * 0.4, top: -heroHeight * 0.5 }}
@@ -52,28 +56,16 @@ export function AuthHeader({
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow)" />
       </Svg>
-      <View
-        style={{
-          flex: 1,
-          justifyContent: 'flex-end',
-          paddingHorizontal: spacing.screen,
-          paddingBottom: spacing.screen,
-          gap: spacing.gap,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.gap }}>
+      {/* px-6/pb-6 spacing.screen 24, gap-2 spacing.gap 8. */}
+      <View className="flex-1 justify-end gap-2 px-6 pb-6">
+        <View className="flex-row items-center gap-2">
           <View
             testID="auth-header-logo-tile"
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: radius.logo,
-              borderWidth: 1,
-              borderColor: palette.heroTileBorder,
-              backgroundColor: palette.heroTileFill,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            // h-7/w-7 the 28pt tile, border the 1pt hero-tile border;
+            // radius.logo 14 has no radius class (sm 10, md 12, lg 16), so
+            // it stays a style object rather than moving the corner.
+            className="h-7 w-7 items-center justify-center border border-restyle-hero-tile-border bg-restyle-hero-tile-fill"
+            style={{ borderRadius: radius.logo }}
           >
             <Text style={{ ...type.label, color: palette.accentTo }}>A</Text>
           </View>

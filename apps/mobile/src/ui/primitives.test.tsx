@@ -87,12 +87,7 @@ vi.mock('react-native', () => {
 });
 
 const { Badge, Button, Card, Input, Separator, Skeleton, Text, ThemeProvider } = await import('./index');
-const { darkPalette, lightPalette, radius, type } = await import('./tokens');
-
-const rgb = (hex: string): string => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-};
+const { darkPalette, lightPalette } = await import('./tokens');
 
 function inTheme(ui: ReactNode, scheme: 'light' | 'dark' = 'light') {
   return render(<ThemeProvider scheme={scheme}>{ui}</ThemeProvider>);
@@ -118,21 +113,60 @@ describe('tokens', () => {
 });
 
 describe('Text', () => {
-  it('takes size, line height and colour from the theme', () => {
+  // #250: size/line-height and colour are read from the class layer
+  // (text-<variant> from the --text-* scale, text-<role> for the tone);
+  // theme-parity pins those declarations to the token values, and captures
+  // prove the rendered pixel in both schemes.
+  it('takes size, line height and colour from the class layer', () => {
     inTheme(<Text variant="heading">Today</Text>);
-    const node = screen.getByText('Today');
-    expect(node.style.fontSize).toBe(`${type.heading}px`);
-    expect(node.style.color).toBe(rgb(lightPalette.foreground));
+    expect(screen.getByText('Today').className).toContain('text-heading');
+    expect(screen.getByText('Today').className).toContain('text-foreground');
   });
 
-  it('follows the palette into dark mode', () => {
+  it('names the same foreground role in dark mode, where the palette swaps', () => {
     inTheme(<Text>Today</Text>, 'dark');
-    expect(screen.getByText('Today').style.color).toBe(rgb(darkPalette.foreground));
+    expect(screen.getByText('Today').className).toContain('text-body');
+    expect(screen.getByText('Today').className).toContain('text-foreground');
   });
 
-  it('muted tone uses the muted colour, not an opacity trick', () => {
+  it('muted tone uses the muted role, not an opacity trick', () => {
     inTheme(<Text tone="muted">Hint</Text>);
-    expect(screen.getByText('Hint').style.color).toBe(rgb(lightPalette.mutedForeground));
+    expect(screen.getByText('Hint').className).toContain('text-muted-foreground');
+  });
+
+  it('tone and variant win over a caller colour/size class, as the token style did', () => {
+    // Onboarding body/Skip shape: a muted colour class with no tone rendered
+    // foreground before the conversion, because the style object overrode
+    // the class. Class order alone did not restore that in uniwind (head
+    // aa7213f moved the same onboarding pixels), so caller colour/size
+    // classes are stripped and tone/variant are the only source (#250).
+    inTheme(
+      <Text className="text-center text-muted-foreground text-sm underline">
+        Skip
+      </Text>,
+    );
+    const className = screen.getByText('Skip').className;
+    expect(className).not.toContain('text-muted-foreground');
+    expect(className).not.toContain('text-sm');
+    expect(className).toContain('text-center');
+    expect(className).toContain('underline');
+    expect(className.trimEnd().endsWith('text-body text-foreground')).toBe(true);
+  });
+
+  it('every tone names its role class', () => {
+    const tones = {
+      default: 'text-foreground',
+      muted: 'text-muted-foreground',
+      danger: 'text-destructive',
+      success: 'text-success',
+      primary: 'text-primary',
+      onPrimary: 'text-primary-foreground',
+    } as const;
+    for (const [tone, role] of Object.entries(tones)) {
+      inTheme(<Text tone={tone as keyof typeof tones}>{tone}</Text>);
+      expect(screen.getByText(tone).className).toContain(role);
+      cleanup();
+    }
   });
 });
 
@@ -163,14 +197,23 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('primary variant paints the light primary colour', () => {
+  it('primary variant paints the primary role from the class layer', () => {
+    // #250: bg-primary reads the role global.css declares in both
+    // schemes; captures prove the rendered pixel in light and dark.
     inTheme(<Button title="Save" onPress={() => {}} />);
-    expect(screen.getByRole('button').style.backgroundColor).toBe(rgb(lightPalette.primary));
+    const node = screen.getByRole('button');
+    expect(node.className).toContain('bg-primary');
+    expect(node.className).toContain('min-h-11');
+    expect(node.className).toContain('rounded-md');
+    expect(node.className).toContain('px-4');
   });
 
-  it('primary variant paints the dark primary colour in dark mode', () => {
-    inTheme(<Button title="Save" onPress={() => {}} />, 'dark');
-    expect(screen.getByRole('button').style.backgroundColor).toBe(rgb(darkPalette.primary));
+  it('secondary variant carries the muted fill and hairline border; inert dims', () => {
+    inTheme(<Button title="Save" onPress={() => {}} variant="secondary" disabled />);
+    const node = screen.getByRole('button');
+    expect(node.className).toContain('bg-muted');
+    expect(node.className).toContain('border-border');
+    expect(node.className).toContain('opacity-60');
   });
 });
 
@@ -186,14 +229,19 @@ describe('Input', () => {
     expect(screen.getByLabelText('Email').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('uses the danger border when there is an error', () => {
+  it('uses the danger border role when there is an error', () => {
+    // #250: border-destructive / border-border from the class layer;
+    // captures prove the rendered pixel.
     inTheme(<Input label="Email" value="" onChangeText={() => {}} error="Bad" />);
-    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.destructive));
+    const field = screen.getByLabelText('Email');
+    expect(field.className).toContain('border-destructive');
+    expect(field.className).toContain('bg-card');
+    expect(field.className).toContain('min-h-11');
   });
 
-  it('uses the plain border when there is only a hint', () => {
+  it('uses the plain border role when there is only a hint', () => {
     inTheme(<Input label="Email" value="" onChangeText={() => {}} hint="We never share it" />);
-    expect(screen.getByLabelText('Email').style.borderColor).toBe(rgb(lightPalette.border));
+    expect(screen.getByLabelText('Email').className).toContain('border-border');
   });
 });
 
@@ -201,20 +249,26 @@ describe('surfaces', () => {
   it('Card uses the surface colour and the large radius', () => {
     inTheme(<Card testID="card" />);
     const card = screen.getByTestId('card');
-    expect(card.style.backgroundColor).toBe(rgb(lightPalette.card));
-    expect(card.style.borderRadius).toBe(`${radius.lg}px`);
+    // #250: bg-card / rounded-lg / border-border / p-4 (spacing.lg) /
+    // gap-2 (spacing.sm) from the class layer; captures prove the pixel.
+    expect(card.className).toContain('bg-card');
+    expect(card.className).toContain('rounded-lg');
+    expect(card.className).toContain('border-border');
+    expect(card.className).toContain('p-4');
+    expect(card.className).toContain('gap-2');
   });
 
   it('Badge paints the danger pair for a danger tone', () => {
     inTheme(<Badge label="Expired" tone="danger" />);
-    expect(screen.getByText('Expired').style.color).toBe(rgb(lightPalette.destructive));
+    expect(screen.getByText('Expired').className).toContain('text-destructive');
   });
 
   it('Separator is a hairline in the border colour', () => {
     const { container } = inTheme(<Separator />);
     const line = container.firstElementChild as HTMLElement;
-    expect(line.style.height).toBe('1px');
-    expect(line.style.backgroundColor).toBe(rgb(lightPalette.border));
+    // #250: the hairline is read from the class layer (h-px = border.hairline,
+    // bg-border = the border role); captures prove the rendered pixel.
+    expect(line.className).toBe('bg-border h-px');
   });
 
   it('Skeleton exposes a progressbar role rather than silent emptiness', () => {

@@ -46,7 +46,7 @@ export function SegmentedTabs<T extends string>({
   reduceMotion?: boolean;
   testID?: string;
 }): ReactNode {
-  const { palette, radius, type, spacing } = useRestyle();
+  const { palette, type, spacing } = useRestyle();
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(
     0,
@@ -78,27 +78,23 @@ export function SegmentedTabs<T extends string>({
       accessibilityRole="tablist"
       testID={testID}
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
-      style={{
-        height: 48,
-        borderRadius: radius.pill,
-        backgroundColor: palette.field,
-        padding,
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}
+      // #250: shell on the class layer — h-12 is the 48pt track,
+      // rounded-pill radius.pill, bg-restyle-field the track fill and p-1
+      // spacing.unit, the values the style object carried.
+      className="h-12 flex-row items-center rounded-pill bg-restyle-field p-1"
     >
       {options.length > 1 && segmentWidth > 0 ? (
         <Animated.View
           testID="segmented-tabs-indicator"
           pointerEvents="none"
+          // #250: shell on the class layer — the 4pt insets are
+          // spacing.unit, rounded-pill radius.pill, bg-restyle-sheet the
+          // pill fill. The measured segment width, the shadow and the
+          // animated transform stay in the style object: no class carries
+          // a measured width or this shadow.
+          className="absolute bottom-1 left-1 top-1 rounded-pill bg-restyle-sheet"
           style={{
-            position: 'absolute',
-            left: padding,
-            top: padding,
-            bottom: padding,
             width: segmentWidth,
-            borderRadius: radius.pill,
-            backgroundColor: palette.sheet,
             shadowColor: palette.shadow,
             shadowOpacity: 0.08,
             shadowRadius: 6,
@@ -128,7 +124,7 @@ export function SegmentedTabs<T extends string>({
                 .catch(() => undefined);
               onChange(option.value);
             }}
-            style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' }}
+            className="h-full flex-1 items-center justify-center"
           >
             <Text
               style={{

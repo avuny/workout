@@ -103,6 +103,19 @@ Evidence for this unit is the exact-head CI plus the inversion proof (a new
 file with an inline style object goes red, then is removed) named in its PR,
 not this note.
 
+Update (global.css authored, #249, agent-025): the direction reversed -
+`apps/mobile/global.css` is now the authored theme file (colour roles
+including the auth restyle set as `--color-restyle-*`, radius, and the
+five-step type scale as `--text-*`), `src/ui/tokens.generated.ts` is
+generated from it by `scripts/generate-tokens.mjs` (`pnpm theme:generate`),
+and `ThemeProvider` builds its colour object from uniwind's
+`useCSSVariable`, so `theme.color.primary` and `bg-primary` read the same
+declaration. The parity test flipped with it and widened to radius and
+type, which is how the `--radius-sm` 10px / `radius.sm` 8 disagreement was
+reconciled (CSS value won; nothing read the token, so no frame moves).
+Generated palettes match the previous `tokens.ts` values exactly; exact-head
+captures en/ar x light/dark are owed on the PR, not claimed here.
+
 ## The rule this module sets
 
 A component names a role, never a value. `text-foreground` is right;
@@ -209,3 +222,17 @@ at-least-two-values interpolate contract), so the indicator path is reached
 in tests and both new cases fail against the pre-fix component. Evidence is
 the exact-head CI and the quoted local runs in the PR, not this note; no
 screen changes, so no new captures.
+
+Update (avatar-chip + select accessibility, #282, avuny-agent-033): owner-directed
+first slice of the one-place component plan. `AvatarChip` no longer hardcodes
+English accessibility labels: `selectLabel`/`removeLabel` are required copy
+props, the Log In caller passes `common.useSavedAccount` /
+`common.removeSavedAccount` from the catalogue (English source, Arabic falls
+back until translated), and the remove target is a real 44x44pt box
+(`min-h-11`/`min-w-11`) instead of a glyph with `hitSlop`. `FormSelect` now
+reports its expanded state on the trigger, the backdrop is a labelled button
+sibling of the sheet rather than its parent, and the option list scrolls
+inside a height-capped sheet (`max-h-96` sheet, `max-h-80` scroll region) so
+a long list cannot run off-screen. No logic, routing or selection behaviour
+changed. Evidence is the exact-head tests, CI and en/ar x light/dark captures
+named in the PR, not this note.

@@ -90,3 +90,26 @@ describe('StoreField', () => {
     );
   });
 });
+
+/**
+ * #271, through the store-backed field: the testID belongs on the INPUT.
+ *
+ * `TextField` renders `StoreField`, and the harness taps the centre of whatever
+ * carries the id. StoreField spreads the remaining TextInputProps, so the id
+ * reaches the input - and this is the test that keeps it that way, because the
+ * day it starts destructuring `testID` to put it on a wrapper, every driven form
+ * goes back to tapping a label.
+ */
+describe('the id reaches the input through the store-backed field (#271)', () => {
+  it('puts a testID on the input element', () => {
+    render(
+      <StoreField
+        testID="workout-set-0-0-weightKg"
+        value=""
+        onChangeText={() => undefined}
+      />,
+    );
+    const field = screen.getByTestId('workout-set-0-0-weightKg');
+    expect(field.tagName).toBe('INPUT');
+  });
+});

@@ -1,7 +1,6 @@
 import { Pressable, View } from 'react-native';
 
 import { Text } from '../text';
-import { useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
 
 /**
@@ -21,19 +20,11 @@ export function Segmented<T extends string>({
   onChange: (next: T) => void;
   testID?: string;
 }) {
-  const theme = useTheme();
   return (
     <View
       accessibilityRole="tablist"
       testID={testID}
-      style={{
-        flexDirection: 'row',
-        height: 44,
-        borderRadius: theme.radius.pill,
-        backgroundColor: theme.color.muted,
-        padding: 4,
-        gap: 4,
-      }}
+      className="h-11 flex-row gap-1 rounded-pill bg-muted p-1"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -43,20 +34,18 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(option.value)}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: theme.radius.pill,
-              backgroundColor: active ? theme.color.card : 'transparent',
-            }}
+            className={`flex-1 items-center justify-center rounded-pill ${
+              active ? 'bg-card' : 'bg-transparent'
+            }`}
           >
+            {/* Label type is spec body 15/22 at weight 700/600; no type
+                role carries those weights and a font-bold class would lose
+                to the style object (uniwind puts style last), so the label
+                keeps its style object pending the coordinator ruling on
+                weight-variant type (#250). Colour rides the tone. */}
             <Text
-              style={{
-                ...typeStyle('body'),
-                fontWeight: active ? '700' : '600',
-                color: active ? theme.color.foreground : theme.color.mutedForeground,
-              }}
+              tone={active ? 'default' : 'muted'}
+              style={{ ...typeStyle('body'), fontWeight: active ? '700' : '600' }}
             >
               {option.label}
             </Text>

@@ -1,23 +1,17 @@
 import { View, type ViewProps } from 'react-native';
-import { useTheme } from './theme';
 
-/** Surface container: one radius, one border, one background. */
-export function Card({ style, ...rest }: ViewProps) {
-  const theme = useTheme();
+/**
+ * Surface container: one radius, one border, one background (#250: class
+ * layer). bg-card / rounded-lg / border-border read the roles global.css
+ * declares; p-4 is spacing.lg (16) and gap-2 is spacing.sm (8), the values
+ * the token style object carried. A caller `style` still wins over the
+ * classes, as it won over the token object.
+ */
+export function Card({ className, ...rest }: ViewProps) {
   return (
     <View
       {...rest}
-      style={[
-        {
-          backgroundColor: theme.color.card,
-          borderRadius: theme.radius.lg,
-          borderWidth: theme.border.hairline,
-          borderColor: theme.color.border,
-          padding: theme.spacing.lg,
-          gap: theme.spacing.sm,
-        },
-        style,
-      ]}
+      className={`bg-card rounded-lg border border-border p-4 gap-2 ${className ?? ''}`}
     />
   );
 }

@@ -12,6 +12,11 @@ import { useTheme } from './theme';
  * Copy is required, never defaulted (#131): the primitive layer stays
  * decoupled from i18n, so a container passes already-translated strings
  * (the extracted defaults live in the catalogue as `common.*`).
+ *
+ * (#250: class layer — gap-3 is spacing.md, gap-2 spacing.sm, p-6
+ * spacing.xl, pt-2 spacing.sm, bg-background the background role the
+ * token style object carried. The spinner colour cannot take a class
+ * and still reads the theme.)
  */
 export function LoadingScreen({ message }: { message: string }) {
   const theme = useTheme();
@@ -19,14 +24,7 @@ export function LoadingScreen({ message }: { message: string }) {
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={message}
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.md,
-        padding: theme.spacing.xl,
-        backgroundColor: theme.color.background,
-      }}
+      className="flex-1 items-center justify-center gap-3 bg-background p-6"
     >
       <ActivityIndicator size="large" color={theme.color.primary} />
       <Text variant="body" tone="muted">
@@ -47,17 +45,10 @@ export function EmptyStateView({
   actionLabel?: string;
   onAction?: () => void;
 }) {
-  const theme = useTheme();
   return (
     <View
       accessibilityLabel={title}
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.sm,
-        padding: theme.spacing.xl,
-      }}
+      className="flex-1 items-center justify-center gap-2 p-6"
     >
       <Text variant="title">{title}</Text>
       {body ? (
@@ -66,7 +57,7 @@ export function EmptyStateView({
         </Text>
       ) : null}
       {actionLabel && onAction ? (
-        <View style={{ paddingTop: theme.spacing.sm }}>
+        <View className="pt-2">
           <Button title={actionLabel} onPress={onAction} />
         </View>
       ) : null}
@@ -85,18 +76,11 @@ export function ErrorStateView({
   retryLabel: string;
   onRetry: () => void;
 }) {
-  const theme = useTheme();
   return (
     <View
       accessibilityRole="alert"
       accessibilityLabel={title}
-      style={{
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.sm,
-        padding: theme.spacing.xl,
-      }}
+      className="flex-1 items-center justify-center gap-2 p-6"
     >
       <Text variant="title" tone="danger">
         {title}
@@ -106,7 +90,7 @@ export function ErrorStateView({
           {body}
         </Text>
       ) : null}
-      <View style={{ paddingTop: theme.spacing.sm }}>
+      <View className="pt-2">
         <Button title={retryLabel} onPress={onRetry} variant="secondary" />
       </View>
     </View>

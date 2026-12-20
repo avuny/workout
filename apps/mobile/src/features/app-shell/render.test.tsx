@@ -23,8 +23,12 @@ vi.mock('react-native', () => {
   return {
     StyleSheet: { create: (styles: unknown) => styles },
     useColorScheme: () => 'dark',
-    View: ({ style, children }: AnyProps) => <div style={flatten(style)}>{children}</div>,
-    Text: ({ style, children }: AnyProps) => <span style={flatten(style)}>{children}</span>,
+    View: ({ style, children, className }: AnyProps) => (
+      <div className={className as string} style={flatten(style)}>{children}</div>
+    ),
+    Text: ({ style, children, className }: AnyProps) => (
+      <span className={className as string} style={flatten(style)}>{children}</span>
+    ),
   };
 });
 vi.mock('@expo/vector-icons/Ionicons', () => ({ default: () => null }));
@@ -34,13 +38,6 @@ const { translate } = await import('../../i18n/translate');
 const { TabBarIcon } = await import('./tab-icon');
 const { ACTIVE_TINT, INACTIVE_TINT, TABS } = await import('./tabs');
 const { ThemeProvider } = await import('../../ui/theme');
-const { darkPalette } = await import('../../ui/tokens');
-
-const rgb = (hex: string): string => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-};
-
 afterEach(cleanup);
 
 function GlyphProbe(props: { name: string; size: number; color: string }) {
@@ -60,8 +57,10 @@ describe('app shell renders (#25)', () => {
         <MeasureEmptyState />
       </ThemeProvider>,
     );
-    expect(screen.getByText(translate('en', 'measure.emptyTitle')).style.color).toBe(rgb(darkPalette.foreground));
-    expect(screen.getByText(translate('en', 'measure.emptyBody')).style.color).toBe(rgb(darkPalette.mutedForeground));
+    // #250: role classes carry the colours; global.css swaps their values
+    // in dark, pinned to darkPalette by theme-parity.
+    expect(screen.getByText(translate('en', 'measure.emptyTitle')).className).toContain('text-foreground');
+    expect(screen.getByText(translate('en', 'measure.emptyBody')).className).toContain('text-muted-foreground');
   });
 
   it('renders every tab glyph, with the active tint only on the focused tab', () => {

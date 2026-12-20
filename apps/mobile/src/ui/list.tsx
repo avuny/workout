@@ -2,13 +2,14 @@ import { Pressable, View, type ViewProps } from 'react-native';
 import { Card } from './card';
 import { Separator } from './separator';
 import { Text } from './text';
-import { useTheme } from './theme';
 
 /**
  * List shells (#65 slice 2), adapted from the books `data-list` card and
  * menu patterns: a titled row with an optional trailing slot, a group
  * that draws separators between rows, and a menu row that looks
- * pressable because it is.
+ * pressable because it is. (#250: class layer — gap-3 is spacing.md,
+ * gap-1 spacing.xs, gap-2 spacing.sm, px-3 spacing.md, min-h-11 the
+ * 44pt touch target the token style object carried.)
  */
 export function DataListCard({
   title,
@@ -23,10 +24,9 @@ export function DataListCard({
   onPress?: () => void;
   accessibilityLabel?: string;
 }) {
-  const theme = useTheme();
   const body = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
-      <View style={{ flex: 1, gap: theme.spacing.xs }}>
+    <View className="flex-row items-center gap-3">
+      <View className="flex-1 gap-1">
         <Text variant="title">{title}</Text>
         {subtitle ? (
           <Text variant="body" tone="muted">
@@ -53,13 +53,12 @@ export function DataListCard({
   );
 }
 
-export function DataList({ children, ...rest }: ViewProps) {
-  const theme = useTheme();
+export function DataList({ children, className, ...rest }: ViewProps) {
   const items = Array.isArray(children) ? children : [children];
   return (
-    <View {...rest} style={{ gap: theme.spacing.sm }}>
+    <View {...rest} className={`gap-2 ${className ?? ''}`}>
       {items.map((child, index) => (
-        <View key={index} style={{ gap: theme.spacing.sm }}>
+        <View key={index} className="gap-2">
           {child}
           {index < items.length - 1 ? <Separator /> : null}
         </View>
@@ -78,20 +77,12 @@ export function DataListMenuRow({
   detail?: string | null;
   onPress: () => void;
 }) {
-  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={{
-        minHeight: 44,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: theme.spacing.md,
-        paddingHorizontal: theme.spacing.md,
-      }}
+      className="min-h-11 flex-row items-center justify-between gap-3 px-3"
     >
       <Text variant="body">{label}</Text>
       {detail ? (

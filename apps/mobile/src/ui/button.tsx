@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Text } from './text';
 import { useTheme } from './theme';
 
@@ -13,11 +13,22 @@ export interface ButtonProps {
   testID?: string;
 }
 
+const VARIANT_CLASS: Record<ButtonVariant, string> = {
+  primary: 'bg-primary',
+  secondary: 'bg-muted border border-border',
+  ghost: 'bg-transparent',
+};
+
 /**
- * Button primitive. Minimum 44pt touch target, a visible disabled and
- * loading state, and one place where each variant's colours are
- * decided. `accessibilityState` carries the disabled flag so the
- * state is assertable in a render test rather than only visible.
+ * Button primitive (#250: class layer). Minimum 44pt touch target
+ * (min-h-11), a visible disabled and loading state (opacity-60 when
+ * inert), and one place where each variant's colours are decided:
+ * bg-primary / bg-muted with the hairline border / transparent, the
+ * roles the token style object carried. rounded-md is radius.md,
+ * px-4 is spacing.lg, gap-2 is spacing.sm. The spinner colour is the
+ * one surface that cannot take a class, so it still reads the theme.
+ * `accessibilityState` carries the disabled flag so the state is
+ * assertable in a render test rather than only visible.
  */
 export function Button({
   title,
@@ -29,12 +40,6 @@ export function Button({
 }: ButtonProps) {
   const theme = useTheme();
   const inert = disabled || loading;
-  const background =
-    variant === 'primary'
-      ? theme.color.primary
-      : variant === 'secondary'
-        ? theme.color.muted
-        : 'transparent';
   const textTone = variant === 'primary' ? 'onPrimary' : 'default';
   return (
     <Pressable
@@ -43,35 +48,19 @@ export function Button({
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
-      style={[
-        styles.base,
-        {
-          backgroundColor: background,
-          borderRadius: theme.radius.md,
-          paddingHorizontal: theme.spacing.lg,
-          borderWidth: variant === 'secondary' ? theme.border.hairline : 0,
-          borderColor: theme.color.border,
-          opacity: inert ? 0.6 : 1,
-        },
-      ]}
+      className={`min-h-11 justify-center rounded-md px-4 ${VARIANT_CLASS[variant]} ${inert ? 'opacity-60' : ''}`}
     >
-      <View style={styles.row}>
+      <View className="flex-row items-center justify-center gap-2">
         {loading ? (
           <ActivityIndicator
             size="small"
             color={variant === 'primary' ? theme.color.primaryForeground : theme.color.foreground}
           />
         ) : null}
-        <Text variant="title" tone={textTone} style={styles.label}>
+        <Text variant="title" tone={textTone} className="font-semibold">
           {title}
         </Text>
       </View>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  base: { minHeight: 44, justifyContent: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  label: { fontWeight: '600' },
-});
