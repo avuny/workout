@@ -72,3 +72,35 @@ describe('workout.db is opened in exactly one place', () => {
     );
   });
 });
+
+/**
+ * The transaction path is a connection too, and it was the second one.
+ *
+ * `atomically` used `withExclusiveTransactionAsync`, which opens a second
+ * connection to `workout.db`, runs the transaction on it and closes it when the
+ * callback returns. On device that produced a use-after-release on the write
+ * path, at the first tap after typing:
+ *
+ *   [workout] write failed  Error: Call to function
+ *   'NativeDatabase.prepareAsync' has been rejected.
+ *   Caused by: Cannot use shared object that was already released
+ *
+ * A statement was still in flight on a connection the transaction had closed.
+ * The store runs its transactions on the one connection now, and this test is
+ * what keeps it that way: the exclusive API is a second connection under another
+ * name, so its presence in `src/` is the defect.
+ */
+describe('one connection means one connection, transactions included (#240)', () => {
+  it('never opens a second connection for a transaction', () => {
+    const offenders = sources(join(APP_ROOT, 'src'))
+      .filter((file) => !/\.test\.[tj]sx?$/.test(file))
+      .filter((file) =>
+        stripComments(readFileSync(file, 'utf8')).includes(
+          'withExclusiveTransactionAsync',
+        ),
+      )
+      .map((file) => relative(APP_ROOT, file))
+      .sort();
+    expect(offenders).toEqual([]);
+  });
+});

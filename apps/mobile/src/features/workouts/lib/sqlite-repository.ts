@@ -107,13 +107,6 @@ export interface WorkoutsSqliteDb {
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
-  /**
-   * A transaction on its own connection, so no other query can land inside it
-   * (expo-sqlite 16.0.10). The body must run its statements on `txn`.
-   */
-  withExclusiveTransactionAsync(
-    task: (txn: WorkoutsSqliteDb) => Promise<void>,
-  ): Promise<void>;
 }
 
 export interface SqliteWorkoutRepository
@@ -372,18 +365,33 @@ export function createSqliteWorkoutRepository(
   const isoNow = () => now().toISOString();
 
   /**
-   * Runs a multi-statement write atomically, on its own connection. The
-   * exclusive API (expo-sqlite 16.0.10) puts the body's statements on a
-   * separate connection, so a query from anywhere else cannot land between
-   * them; `busy_timeout` is what makes a reader on the main connection wait for
-   * it instead of failing with "database is locked".
+   * Runs a multi-statement write atomically, on the one connection.
+   *
+   * This used to run on `withExclusiveTransactionAsync`, which opens a SECOND
+   * connection to `workout.db`, runs the transaction on it and closes it when
+   * the callback returns. On a device that produced a use-after-release: the
+   * write path logged
+   *
+   *   [workout] write failed  Error: Call to function
+   *   'NativeDatabase.prepareAsync' has been rejected.
+   *   Caused by: Cannot use shared object that was already released
+   *
+   * on the first tap after typing, and the set only landed on a retry (run at
+   * the integration head, en light, 15:03:43Z). A statement was still in flight
+   * on a connection the transaction had already closed.
+   *
+   * Nothing is lost by not opening it: every write in this store is already
+   * serialised by the queue below, and every read waits for that queue before it
+   * answers, so no query can land inside the transaction either way. One
+   * connection means one connection - the rule `db/sqlite.ts` states, now
+   * including transactions.
    */
   async function atomically(
     task: (tx: WorkoutsSqliteDb) => Promise<void>,
   ): Promise<void> {
-    await db.withExclusiveTransactionAsync(async (tx) => {
-      await tx.execAsync('PRAGMA busy_timeout = 5000;');
-      await task(tx);
+    await db.withTransactionAsync(async () => {
+      await db.execAsync('PRAGMA busy_timeout = 5000;');
+      await task(db);
     });
   }
 

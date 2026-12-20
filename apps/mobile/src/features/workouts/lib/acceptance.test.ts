@@ -55,19 +55,6 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
         throw error;
       }
     },
-    // The real engine opens a separate connection for this; the adapter keeps
-    // the same shape (statements run on the handle it hands back) and the same
-    // failure mode: a second BEGIN while this one is open throws.
-    async withExclusiveTransactionAsync(task) {
-      db.exec('BEGIN IMMEDIATE;');
-      try {
-        await task(adapter(db));
-        db.exec('COMMIT;');
-      } catch (error) {
-        db.exec('ROLLBACK;');
-        throw error;
-      }
-    },
   };
 }
 

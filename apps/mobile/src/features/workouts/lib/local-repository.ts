@@ -21,8 +21,6 @@ function fromHandle(handle: SQLiteDatabase): WorkoutsSqliteDb {
     getFirstAsync: (sql, params) =>
       handle.getFirstAsync(sql, [...(params ?? [])] as never[]),
     withTransactionAsync: (task) => handle.withTransactionAsync(task),
-    withExclusiveTransactionAsync: (task) =>
-      handle.withExclusiveTransactionAsync((txn) => task(fromHandle(txn))),
   };
 }
 

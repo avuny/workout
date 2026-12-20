@@ -135,16 +135,6 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
         throw error;
       }
     },
-    async withExclusiveTransactionAsync(task) {
-      db.exec('BEGIN IMMEDIATE;');
-      try {
-        await task(adapter(db));
-        db.exec('COMMIT;');
-      } catch (error) {
-        db.exec('ROLLBACK;');
-        throw error;
-      }
-    },
   };
 }
 
