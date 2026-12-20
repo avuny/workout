@@ -85,6 +85,9 @@ jobs:
               exit 2
               ;;
           esac
+          # Record the attempted stage before the guard below can fail, so
+          # the summary names it instead of printing stage ''.
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
           # The selector is the harness's STAGES variable. A ref whose
           # harness does not carry it yet (on dev it arrives with the #241
           # stack; settings with #271) would run every path while this
@@ -97,7 +100,6 @@ jobs:
             echo "capture-smoke: stage '$stage' is not in scripts/capture-create-flows.sh on this ref yet. Failing rather than substituting another stage." >&2
             exit 1
           fi
-          echo "stage=$stage" >> "$GITHUB_OUTPUT"
           echo "capture-smoke: stage '$stage' (smoke, one stage, en/light, pixel_6 - not the full matrix)" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: pnpm/action-setup@v4
