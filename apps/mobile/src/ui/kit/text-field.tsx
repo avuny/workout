@@ -63,7 +63,13 @@ export function TextField({
         ? theme.color.destructive
         : theme.color.mutedForeground;
   return (
-    <View style={{ gap: 8 }} testID={testID}>
+    // The testID names the INPUT, not this box. A driver that taps "the field"
+    // taps the centre of whatever carries the id, and the centre of this box is
+    // the label: the tap focused nothing, no node with the id could ever report
+    // focused="true", and the harness read back an empty field three times on
+    // two screens (#271, run 50562302719). The box gets a derived id so a test
+    // that needs the geometry can still address it.
+    <View style={{ gap: 8 }} testID={testID ? `${testID}-field` : undefined}>
       <Text style={{ ...typeStyle('label'), color: theme.color.foreground }}>
         {label}
         {required ? ' *' : ''}
@@ -71,6 +77,7 @@ export function TextField({
       <View style={{ justifyContent: 'center' }}>
         <StoreField
           {...rest}
+          testID={testID}
           accessibilityLabel={label}
           secureTextEntry={rest.secureTextEntry && !revealed}
           onFocus={(event) => {
