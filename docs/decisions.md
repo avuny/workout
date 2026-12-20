@@ -1,4 +1,4 @@
-# Decisions 
+# Decisions
 
 - Scaffold mirrors books stack: pnpm/Turbo, Hono, Drizzle, Zod contracts, Expo mobile,
   Vite platform admin. No web app.
