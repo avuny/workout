@@ -70,10 +70,12 @@ const hostsAnInput = files
 /**
  * The routes are the exception the scan cannot see: `app/template-editor.tsx`
  * owns the ScrollView that hosts the editor's title field, but the field itself
- * is rendered by the child component. It is listed here so the guard covers it,
- * and it is the reason the scan's own list is compared rather than trusted.
+ * is rendered by the child component. `app/(tabs)/workout.tsx` is the same shape
+ * and is the one that mattered (#267): its ScrollView hosts the whole session,
+ * including the set fields, and the default "never" there ate the first tap
+ * after typing while the inner scroller's prop looked like it had fixed it.
  */
-const ROUTES = ['app/template-editor.tsx'];
+const ROUTES = ['app/template-editor.tsx', 'app/(tabs)/workout.tsx'];
 const KNOWN = [...hostsAnInput, ...ROUTES].sort();
 
 describe('every scroll container that hosts a text input keeps taps alive (#268)', () => {
@@ -81,6 +83,7 @@ describe('every scroll container that hosts a text input keeps taps alive (#268)
     // Both sides are literal on purpose: a screen that adds a field inside a
     // list has to come here and say so.
     expect(KNOWN).toEqual([
+      'app/(tabs)/workout.tsx',
       'app/template-editor.tsx',
       'src/features/auth/screens/auth-screen.tsx',
       'src/features/exercises/components/custom-exercise-form-view.tsx',
