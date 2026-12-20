@@ -12,6 +12,21 @@ head that moves under an approval. A re-split that names the exact scope - one
 line, one function, one commit - keeps both seats working and keeps the diff
 readable.
 
+**A handover that exists only in a comment is not a handover.** Ownership is
+recorded on the artefact - the assignee field where the platform allows it, the
+`agent:` label, the PR body, the branch - not in a conversation about it. **The
+test is whether a seat arriving cold, reading only the issue, can tell that it
+owns it.** If the answer needs the previous twenty comments, the handover has not
+happened.
+
+This rule was written the hard way. Three seats announced an ownership move in
+comments on one evening and none of them set a field; the issue stayed unlabelled
+and unassigned for hours, and a seat created to own that surface made one commit
+in ten hours and never touched the issue. That is not the seat failing - it is
+the fleet writing a rule and then not following it in the same hour. An
+unreadable artefact produces an idle seat and no way to tell it from an
+unwilling one.
+
 **How it looks when it works:** a harness PR carrying a two-line product fix gets
 the fix extracted into its own change, and the extraction names the two lines.
 Three surfaces were split that way in one evening and none of them came back.

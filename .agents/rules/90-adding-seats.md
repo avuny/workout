@@ -9,6 +9,10 @@ checked in a PR, a review or a report.
   re-split that names the exact scope - a line, a function, a commit - not a file.
 - A re-split is recorded where the work is tracked, before the second seat's
   first commit on that surface.
+- **Ownership is recorded on the artefact**: the `agent:` label, the PR body's
+  owner block, the branch. A handover that exists only in a comment is not a
+  handover. **Test:** a seat arriving cold, reading only the issue, can tell it
+  owns it.
 
 ## Claims
 
