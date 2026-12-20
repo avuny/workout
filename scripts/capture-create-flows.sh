@@ -58,16 +58,45 @@ STAGES="${STAGES:-exercises create-workout log-workout}"
 # cannot tell "gone" from "covered" (#271).
 #
 # So the IME's contacts access is settled before the flow rather than answered
-# when it appears: denying it stops the dialog being raised at all. Deny rather
-# than grant - the harness types through the IME and needs no contacts.
+# when it appears. Denying it did not work: at 9d53017 the harness printed that
+# the IME's contacts access was denied (appops set ... deny, pm revoke) and the
+# dialog was raised anyway, over an intact session. A runtime permission dialog
+# is raised because the permission is not held, and an appop is not the grant
+# state it reads, so the appop left it something to ask for.
+#
+# Grant instead: with READ_CONTACTS already held, the IME's request returns
+# granted and there is nothing to raise. The harness types through the IME and
+# needs no contacts itself, so the grant costs the run nothing, and it is
+# deterministic - no dialog to find, nothing to tap, no dump that has to tell
+# "gone" from "covered".
+#
+# And the result is asserted, not the intent: the grant is read back from the
+# package, and a package that holds the permission or never requests it is the
+# only pass. A message that says the dialog "is not raised" because a command
+# was issued is the claim that failed at 9d53017.
 settle_ime_permissions() {
-  local ime
+  local ime pkg state
   ime="$(adb shell settings get secure default_input_method < /dev/null 2>/dev/null \
-    | tr -d '\r' | cut -d/ -f1)"
-  [ -n "$ime" ] || ime="com.android.inputmethod.latin"
-  adb shell appops set "$ime" READ_CONTACTS deny < /dev/null > /dev/null 2>&1 || true
-  adb shell pm revoke "$ime" android.permission.READ_CONTACTS < /dev/null > /dev/null 2>&1 || true
-  echo "the IME's contacts access is denied, so the permission dialog is not raised ($ime)"
+    | tr -d '\r')"
+  case "$ime" in
+    ""|null) ime="com.android.inputmethod.latin" ;;
+  esac
+  pkg="${ime%%/*}"
+  adb shell pm grant "$pkg" android.permission.READ_CONTACTS < /dev/null > /dev/null 2>&1 || true
+  state="$(adb shell dumpsys package "$pkg" < /dev/null 2>/dev/null \
+    | grep -m1 'android.permission.READ_CONTACTS' | tr -d '\r' || true)"
+  case "$state" in
+    *granted=true*)
+      echo "the IME holds READ_CONTACTS, so its contacts request returns granted and raises no dialog ($pkg)"
+      return 0
+      ;;
+    "")
+      echo "the IME does not request READ_CONTACTS, so it has no contacts dialog to raise ($pkg)"
+      return 0
+      ;;
+  esac
+  echo "capture-create-flows: the IME requests READ_CONTACTS and does not hold it after the grant, so its permission dialog can be raised over the app and a dump will return the dialog rather than the app's controls: $pkg -> $state" >&2
+  return 1
 }
 
 # And asserted, not assumed: if a system window is in the foreground the app's
@@ -100,8 +129,14 @@ stage_frames() {
 }
 
 EXPECTED_FRAMES=""
-settle_ime_permissions
-assert_app_in_foreground || fail=1
+# Both checks below run before the leg's failure accumulator exists, and that
+# accumulator is reset to 0 when the stages start. So their results are held
+# here and folded in at the reset: the `fail=1` this used to set at startup was
+# overwritten a few hundred lines later, and the leg went green with a broken
+# instrument - a check whose result is discarded is not a check.
+SETUP_FAIL=0
+settle_ime_permissions || SETUP_FAIL=1
+assert_app_in_foreground || SETUP_FAIL=1
 
 for stage in $STAGES; do
   EXPECTED_FRAMES="$EXPECTED_FRAMES $(stage_frames "$stage")"
@@ -885,7 +920,7 @@ cold_start() {
   open "$1"
 }
 
-fail=0
+fail=$SETUP_FAIL
 SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
 : > "$SHOT_FRAMES"
 
