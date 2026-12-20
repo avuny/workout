@@ -134,7 +134,7 @@ stage_frames() {
       echo "create-workout-form create-workout-exercise create-workout"
       ;;
     log-workout)
-      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-finished"
+      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-save-template log-session-finished"
       ;;
   esac
 }
@@ -695,12 +695,41 @@ set_row_exists() { strip_matches 'sets=0/1'; }
 # below fails loudly with its named clause - it does not pass on a screen it
 # could not read.
 dismiss_save_as_template_prompt() {
-  if id_present save-workout-as-template-dismiss; then
-    tap_id "Not now (save as template)" save-workout-as-template-dismiss || true
-    echo "the save-as-template prompt was up and is dismissed"
-  else
-    echo "the save-as-template prompt is not in the tree; nothing to dismiss"
-  fi
+  # The prompt is state set in an effect after the session, the entitlements and
+  # the repository resolve, so it can mount seconds after Finish. Deciding once
+  # that it is absent recorded nothing and dismissed nothing at 730bae9: the
+  # check said "not in the tree" four seconds after Finish and the frame, shot
+  # thirteen seconds after, showed it painted across the hub - which is how an
+  # unstyled prompt (#257) ended up in the visual record by accident.
+  #
+  # So it waits, to a deadline, and says which of the two happened. "Had not
+  # appeared within N seconds" is a fact about the window that was watched; it
+  # is not the claim that the prompt does not exist.
+  local deadline start waited
+  deadline="${CAPTURE_PROMPT_DEADLINE_SECONDS:-20}"
+  start="$(date +%s)"
+  while :; do
+    if id_present save-workout-as-template-dismiss; then
+      waited=$(( $(date +%s) - start ))
+      # The frame is deliberate: this prompt is the one moment the app asks
+      # whether to keep the session, and it is in the record on purpose rather
+      # than because it arrived too late to be dismissed (#257).
+      shoot "log-session-save-template"
+      tap_id "Not now (save as template)" save-workout-as-template-dismiss || true
+      echo "the save-as-template prompt was up after ${waited}s, is in log-session-save-template, and is dismissed"
+      return 0
+    fi
+    waited=$(( $(date +%s) - start ))
+    if [ "$waited" -ge "$deadline" ]; then
+      # The frame is still shot, so the coverage claim holds, and the message
+      # says what it therefore shows: the hub in the window the prompt did not
+      # appear in.
+      shoot "log-session-save-template"
+      echo "the save-as-template prompt had not appeared within ${deadline}s of Finish, so log-session-save-template shows the hub in that window and nothing was dismissed"
+      return 0
+    fi
+    sleep "$TICK"
+  done
 }
 session_is_closed() {
   local tree start finish addset weight

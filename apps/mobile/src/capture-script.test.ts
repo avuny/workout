@@ -703,6 +703,28 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(two.out).toContain('rows=2');
   });
 
+  it('waits for the save-as-template prompt instead of deciding once that it is absent', () => {
+    // At 730bae9 the prompt mounted late - it is state set after the session,
+    // entitlements and repository resolve - so the check found nothing at 4s and
+    // the frame at 13s showed it painted across the hub. A single look is not a
+    // measurement of a prompt that arrives late.
+    const fn =
+      script.match(/^dismiss_save_as_template_prompt\(\) \{[\s\S]*?^\}/m)?.[0] ??
+      '';
+    expect(fn).toContain('save-workout-as-template-dismiss');
+    expect(fn).toContain('CAPTURE_PROMPT_DEADLINE_SECONDS');
+    expect(fn).toMatch(/while :/);
+    // And it reports the window it watched, rather than claiming absence.
+    expect(fn).not.toContain('is not in the tree; nothing to dismiss');
+    expect(fn).toContain('within ${deadline}s');
+    // And the prompt is recorded deliberately, before it is dismissed, so the
+    // state a person sees is in the frame set on purpose (#257).
+    expect(fn).toContain('shoot "log-session-save-template"');
+    const frames =
+      script.match(/log-workout\)\n\s*echo "([^"]+)"/)?.[1] ?? '';
+    expect(frames).toContain('log-session-save-template');
+  });
+
   it('reports a retried step instead of absorbing it', () => {
     // A retry can turn a genuine product defect into a pass, so the evidence
     // says which steps only passed on the second or third try.
