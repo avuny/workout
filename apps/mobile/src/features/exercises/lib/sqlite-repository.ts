@@ -77,7 +77,14 @@ export interface ExercisesSqliteDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
-  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  /**
+   * A transaction on the connection, handing its body the handle that bypasses
+   * the connection queue: a statement on the queued connection from inside the
+   * transaction would wait for the queue the transaction is holding (#292).
+   */
+  withTransactionAsync(
+    task: (tx: ExercisesSqliteDb) => Promise<void>,
+  ): Promise<void>;
 }
 
 export interface SqliteExerciseRepository extends ExerciseRepository {
@@ -177,15 +184,17 @@ function catalogRowParams(row: LocalExercise): unknown[] {
 export function createSqliteExerciseRepository(
   db: ExercisesSqliteDb,
 ): SqliteExerciseRepository {
-  async function listAll(): Promise<LocalExercise[]> {
-    const rows = await db.getAllAsync<ExerciseRow>(
+  async function listAll(handle: ExercisesSqliteDb = db): Promise<LocalExercise[]> {
+    const rows = await handle.getAllAsync<ExerciseRow>(
       'SELECT * FROM exercises ORDER BY name COLLATE NOCASE ASC;',
     );
     return rows.map(rowToExercise);
   }
 
-  async function readCatalogVersion(): Promise<number> {
-    const row = await db.getFirstAsync<{ version: number }>(
+  async function readCatalogVersion(
+    handle: ExercisesSqliteDb = db,
+  ): Promise<number> {
+    const row = await handle.getFirstAsync<{ version: number }>(
       'SELECT version FROM catalog_state WHERE id = 1;',
     );
     return row?.version ?? 0;
@@ -194,8 +203,9 @@ export function createSqliteExerciseRepository(
   async function writeCatalogVersion(
     version: number,
     now: string,
+    handle: ExercisesSqliteDb = db,
   ): Promise<void> {
-    await db.runAsync(
+    await handle.runAsync(
       `INSERT INTO catalog_state (id, version, updated_at) VALUES (1, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          version = MAX(catalog_state.version, excluded.version),
@@ -211,15 +221,15 @@ export function createSqliteExerciseRepository(
 
     async ensureCatalogSeeded(now) {
       let seeded = 0;
-      await db.withTransactionAsync(async () => {
-        const existing = await listAll();
+      await db.withTransactionAsync(async (tx) => {
+        const existing = await listAll(tx);
         const plan = planCatalogSeed(existing, CATALOG_SEED);
         for (const row of plan) {
-          await db.runAsync(UPSERT_CATALOG_ROW_SQL, catalogRowParams(row));
+          await tx.runAsync(UPSERT_CATALOG_ROW_SQL, catalogRowParams(row));
         }
         seeded = plan.length;
         if (seeded > 0) {
-          await writeCatalogVersion(CATALOG_SEED_VERSION, now);
+          await writeCatalogVersion(CATALOG_SEED_VERSION, now, tx);
         }
       });
       return seeded;
@@ -229,24 +239,24 @@ export function createSqliteExerciseRepository(
 
     async applyCatalogDelta(delta, appliedAt) {
       let plan: CatalogDeltaPlan | undefined;
-      await db.withTransactionAsync(async () => {
-        const existing = await listAll();
+      await db.withTransactionAsync(async (tx) => {
+        const existing = await listAll(tx);
         // Stale/duplicate deltas no-op against the stored version.
-        plan = planCatalogDelta(existing, delta, await readCatalogVersion());
+        plan = planCatalogDelta(existing, delta, await readCatalogVersion(tx));
         for (const row of plan.upserts) {
-          await db.runAsync(UPSERT_CATALOG_ROW_SQL, catalogRowParams(row));
+          await tx.runAsync(UPSERT_CATALOG_ROW_SQL, catalogRowParams(row));
         }
         for (const id of plan.deleteIds) {
           // Tombstone catalog rows only; a custom row with the same ID
           // is never deleted by a catalog delta.
-          await db.runAsync(
+          await tx.runAsync(
             `UPDATE exercises
              SET deleted_at = ?, updated_at = ?
              WHERE id = ? AND is_custom = 0;`,
             [appliedAt, appliedAt, id],
           );
         }
-        await writeCatalogVersion(plan.nextVersion, appliedAt);
+        await writeCatalogVersion(plan.nextVersion, appliedAt, tx);
       });
       return plan!;
     },
@@ -363,14 +373,14 @@ export function createSqliteExerciseRepository(
       if (!plan.cacheIncoming) {
         return { cached: false, evictedExerciseIds: [] };
       }
-      await db.withTransactionAsync(async () => {
+      await db.withTransactionAsync(async (tx) => {
         for (const id of plan.evictExerciseIds) {
-          await db.runAsync(
+          await tx.runAsync(
             'DELETE FROM exercise_image_cache WHERE exercise_id = ?;',
             [id],
           );
         }
-        await db.runAsync(
+        await tx.runAsync(
           `INSERT INTO exercise_image_cache (
              exercise_id, asset_url, local_uri, byte_size, last_accessed_at
            ) VALUES (?, ?, ?, ?, ?)

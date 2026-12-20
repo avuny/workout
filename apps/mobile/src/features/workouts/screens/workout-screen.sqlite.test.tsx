@@ -91,8 +91,16 @@ vi.mock('react-native', () => ({
     children?: React.ReactNode;
     disabled?: boolean;
     onPress?: () => void;
+    testID?: string;
   }) => (
-    <button disabled={props.disabled} onClick={props.onPress}>
+    // testID is forwarded: without it no pressable control in this file can be
+    // found by its id, which is how a screen test passes while never pressing
+    // the control it claims to test.
+    <button
+      data-testid={props.testID}
+      disabled={props.disabled}
+      onClick={props.onPress}
+    >
       {props.children}
     </button>
   ),
@@ -144,7 +152,7 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
     async withTransactionAsync(task) {
       db.exec('BEGIN;');
       try {
-        await task();
+        await task(adapter(db));
         db.exec('COMMIT;');
       } catch (error) {
         db.exec('ROLLBACK;');
@@ -285,6 +293,40 @@ describe('a store-backed field on a real database', () => {
         .querySelector('[data-persist-taps]')
         ?.getAttribute('data-persist-taps'),
     ).toBe('handled');
+
+    db.close();
+  });
+  // #266's own body admits this one: "the finish, the session closing ... proven
+  // by frame only, not by a green assertion". A frame shows a screen existed, not
+  // that the tap finished the workout.
+  it('finishes the session on one tap and hands back the finished workout', async () => {
+    const { db, repository, workoutId } = await activeSession();
+    const onFinished = vi.fn();
+    render(
+      <WorkoutScreen
+        repository={repository}
+        pickerSource={repository}
+        ownerUserId={null}
+        entitlements={null}
+        locale="en"
+        onFinished={onFinished}
+      />,
+    );
+
+    fireEvent.click(await screen.findByTestId('workout-finish'));
+
+    await waitFor(() => expect(onFinished).toHaveBeenCalledTimes(1));
+    const detail = onFinished.mock.calls[0][0];
+    expect(detail.workout.id).toBe(workoutId);
+    expect(detail.workout.status).toBe('finished');
+    expect(detail.workout.finishedAt).not.toBeNull();
+
+    // The store, not only the callback: a finished status that never reached
+    // the row would show a closed screen over a session still open.
+    const saved = await repository.getWorkout(workoutId);
+    expect(saved?.workout.status).toBe('finished');
+    expect(saved?.workout.finishedAt).not.toBeNull();
+    expect(saved?.exercises[0].sets[0]).toMatchObject({ weightKg: 60, reps: 8 });
 
     db.close();
   });

@@ -34,7 +34,7 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutTemplateDb {
     async withTransactionAsync(task) {
       db.exec('BEGIN');
       try {
-        await task();
+        await task(adapter(db));
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');

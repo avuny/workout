@@ -106,7 +106,14 @@ export interface WorkoutsSqliteDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
-  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  /**
+   * A transaction on the connection, handing its body the handle that bypasses
+   * the connection queue: the statements inside a transaction are already in it,
+   * so queueing them would deadlock them behind it (#292).
+   */
+  withTransactionAsync(
+    task: (tx: WorkoutsSqliteDb) => Promise<void>,
+  ): Promise<void>;
 }
 
 export interface SqliteWorkoutRepository
