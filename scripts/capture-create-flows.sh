@@ -876,12 +876,25 @@ stage_log_workout() {
               # legs the cause this used to print was wrong, and a wrong cause is
               # what everyone quotes afterwards (#267, #271).
               set_lines_now="$(log_count '[workout] set: id=')"
+              # A fresh dump, taken while composing this message - two dumps a
+              # second apart are two observations and the wording must not imply
+              # one.
               if dump | grep -qF 'resource-id="workout-set-0-0-complete"'; then
-                control_state="present in the dump after the tap"
+                control_state="present in a fresh dump taken while composing this message"
               else
-                control_state="absent from the dump after the tap"
+                control_state="absent from a fresh dump taken while composing this message"
               fi
+              # The app's own failure line, when it is there: the count delta says
+              # whether the app logged a write, this says why it did not. Quoted,
+              # with no conclusion drawn beyond it (#271).
+              app_write_failure="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
+                | grep -F '[workout] write failed' | tail -1 || true)"
               echo "capture-create-flows: the first tap after typing did not complete the set. observed: '[workout] set: id=' count ${typed_after} -> ${set_lines_now} (no new line means the app did not log a write); keyboard mInputShown=${keyboard_at_tap} at the tap; control workout-set-0-0-complete ${control_state}" >&2
+              if [ -n "$app_write_failure" ]; then
+                echo "capture-create-flows: the app reported a write failure: ${app_write_failure}" >&2
+              else
+                echo "capture-create-flows: the app logged no '[workout] write failed' line" >&2
+              fi
               fail=1
             fi
             if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
