@@ -507,14 +507,22 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     'utf8',
   );
 
-  it('keeps EXPECTED_FRAMES equal to the set of frames the script shoots', () => {
-    const promised = (
-      script.match(/^EXPECTED_FRAMES="\n([\s\S]*?)\n"$/m)?.[1] ?? ''
-    )
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .sort();
+  it('keeps every stage frame list equal to the frames the script shoots', () => {
+    // The promise is per stage now, because a leg can run one stage (#241). The
+    // union is still the coverage claim, and it still has to be exactly what the
+    // script shoots: a frame promised and never shot fails a leg, and a frame
+    // shot but unlisted fails the manifest check.
+    const promised = [
+      ...new Set(
+        [
+          ...script.matchAll(
+            /^\s*(?:exercises|create-workout|log-workout)\)\n\s*echo "([^"]+)"/gm,
+          ),
+        ]
+          .flatMap((m) => m[1].split(' '))
+          .filter(Boolean),
+      ),
+    ].sort();
     const shot = [
       ...new Set(
         [...script.matchAll(/^\s*shoot "([^"]+)"/gm)].map((m) => m[1]),
@@ -523,6 +531,42 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
 
     expect(promised.length).toBeGreaterThan(0);
     expect(promised).toEqual(shot);
+  });
+
+  it('can drive one stage instead of the whole matrix', () => {
+    // A harness change should cost a minute, not a leg: STAGES selects the
+    // stages, and every stage in the default list has a function to run.
+    const defaultStages =
+      script.match(/^STAGES="\$\{STAGES:-([^}]+)\}"/m)?.[1] ?? '';
+    const stages = defaultStages.split(' ').filter(Boolean);
+    expect(stages).toEqual(['exercises', 'create-workout', 'log-workout']);
+    for (const stage of stages) {
+      const fn = `stage_${stage.replace('-', '_')}`;
+      expect(script).toContain(`${fn}()`);
+      expect(script).toMatch(new RegExp(`^\\s*${stage}\\) ${fn} ;;`, 'm'));
+    }
+    expect(script).toContain('unknown stage');
+  });
+
+  it('reports a retried step instead of absorbing it', () => {
+    // A retry can turn a genuine product defect into a pass, so the evidence
+    // says which steps only passed on the second or third try.
+    expect(script).toContain('note_retry()');
+    expect(script).toContain('steps that needed a retry');
+    expect(script).toMatch(/note_retry "\$name" "\$attempt"/);
+  });
+
+  it('does not let the tree short-circuit the cache on a broken read', () => {
+    // The first blind run failed because tap_until asked id_present first, which
+    // dumps, which was broken - so it reported "not on screen" and never reached
+    // the cached-bounds path in tap_id.
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(
+      from,
+      script.indexOf('\nset_is_completed()', from),
+    );
+    expect(tapUntil).toContain('READ_BROKEN');
+    expect(tapUntil).toMatch(/if \[ "\$\{READ_BROKEN:-0\}" != "1" \]; then/);
   });
 
   it('fails the leg when a promised frame was not shot', () => {

@@ -44,20 +44,31 @@ OUT_DIR="${OUT_DIR:-captures}"
 # green leg used to mean "the steps that ran passed", not "the flows were
 # captured". Adding a flow means adding its frames here in the same commit; a
 # frame that cannot be shot is red, whatever the steps returned.
-EXPECTED_FRAMES="
-exercises-before
-create-exercise-form
-create-exercise-filled
-create-exercise
-create-workout-form
-create-workout-exercise
-create-workout
-log-session-empty
-log-session-exercise
-log-session-typed
-log-session-logged
-log-session-finished
-"
+# Every frame each stage promises, and the stages a leg runs. The union is the
+# coverage claim (#260): a leg that reports success with a shorter set than the
+# stages it ran promised is the bug. STAGES selects a subset - "STAGES=log-workout
+# ./scripts/capture-create-flows.sh" drives one stage instead of the matrix, so a
+# harness change costs a minute rather than a leg.
+STAGES="${STAGES:-exercises create-workout log-workout}"
+
+stage_frames() {
+  case "$1" in
+    exercises)
+      echo "exercises-before create-exercise-form create-exercise-filled create-exercise"
+      ;;
+    create-workout)
+      echo "create-workout-form create-workout-exercise create-workout"
+      ;;
+    log-workout)
+      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-finished"
+      ;;
+  esac
+}
+
+EXPECTED_FRAMES=""
+for stage in $STAGES; do
+  EXPECTED_FRAMES="$EXPECTED_FRAMES $(stage_frames "$stage")"
+done
 SETTLE="${CAPTURE_SETTLE_SECONDS:-4}"
 mkdir -p "$OUT_DIR"
 
@@ -147,6 +158,18 @@ declare -A CACHED_BOUNDS=()
 cache_bounds() { CACHED_BOUNDS["$1"]="$2"; }
 cached_bounds() { printf '%s' "${CACHED_BOUNDS[$1]:-}"; }
 clear_bounds_cache() { CACHED_BOUNDS=(); }
+
+# A step that needed more than one attempt is reported, not absorbed: a retry can
+# turn a genuine product defect into a pass, so the evidence has to say which
+# steps only passed on the second or third try (#240).
+RETRIED=""
+note_retry() {
+  case " $RETRIED " in
+    *" $1 "*) ;;
+    *) RETRIED="$RETRIED $1" ;;
+  esac
+  echo "capture-create-flows: '$1' needed $2 attempts" >&2
+}
 
 # How many times a line has appeared, so a tap can be judged by a NEW one rather
 # than by a line an earlier step left in the buffer.
@@ -346,32 +369,39 @@ text_of() {
 tap_until() {
   name="$1"; id="$2"; check="$3"
   for attempt in 1 2 3; do
-    # A control that is already gone is the outcome of the tap, not a reason to
-    # tap again: Finish removes itself when the session closes, so a retry that
-    # cannot find the control it already removed is the harness arguing with its
-    # own success (#240).
-    if ! id_present "$id"; then
-      if "$check"; then
-        echo "the $name control is gone and the check passed (attempt $attempt)"
-        return 0
+    # On a broken read the tree cannot say whether the control is there, so the
+    # pre-check would answer "not on screen" and skip the cached-bounds path in
+    # tap_id - which is exactly the failure this harness had on its first blind
+    # run. The log check is the judge instead (#240).
+    if [ "${READ_BROKEN:-0}" != "1" ]; then
+      # A control that is already gone is the outcome of the tap, not a reason to
+      # tap again: Finish removes itself when the session closes, so a retry that
+      # cannot find the control it already removed is the harness arguing with its
+      # own success.
+      if ! id_present "$id"; then
+        if "$check"; then
+          echo "the $name control is gone and the check passed (attempt $attempt)"
+          return 0
+        fi
+        echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
+        return 1
       fi
-      echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
-      return 1
     fi
     tap_id "$name" "$id" || return 1
     sleep 3
     if "$check"; then
+      [ "$attempt" -gt 1 ] && note_retry "$name" "$attempt"
       echo "the $name tap took (attempt $attempt)"
       return 0
     fi
-    if ! id_present "$id"; then
+    if [ "${READ_BROKEN:-0}" != "1" ] && ! id_present "$id"; then
       echo "the $name tap took: the control is gone (attempt $attempt)"
       return 0
     fi
     echo "capture-create-flows: $name did not take (attempt $attempt)" >&2
     sleep 2
   done
-  echo "capture-create-flows: $name never took; the strip shows Sets '$(text_of workout-strip-sets)'" >&2
+  echo "capture-create-flows: $name never took after 3 attempts" >&2
   return 1
 }
 # The strip's acceptance is two independent artefacts (#240): the app's own line,
@@ -570,69 +600,39 @@ fail=0
 SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
 : > "$SHOT_FRAMES"
 
-cold_start "workout://exercises"
-shoot "exercises-before"
-if tap_id "New custom exercise" exercises-create; then
-  sleep "$SETTLE"
-  shoot "create-exercise-form"
-  if type_into_id custom-exercise-name "$EXERCISE_NAME"; then
-    if select_chip "equipment" "chip-equipment-$EXERCISE_EQUIPMENT" \
-      && select_chip "primary muscle" "chip-primary-muscle-$EXERCISE_MUSCLE" \
-      && select_chip "type" "chip-type-$EXERCISE_TYPE"; then
-      shoot "create-exercise-filled"
-      if id_enabled custom-exercise-save; then
-        echo "the save control is enabled with all four required fields filled"
-      else
-        echo "capture-create-flows: the save control is NOT enabled although name, equipment, primary muscle and type are all selected" >&2
-      fi
-      if tap_id "Save" custom-exercise-save; then
-        sleep "$SETTLE"
-        shoot "create-exercise"
-        # Three states look alike in the tree, and each one fooled an earlier
-        # version of this check: the form holds the typed name in its own field;
-        # the list carries its own "New custom exercise" button; the list's
-        # search field is left holding the name after a save. So the form is
-        # identified by its own testID, and the row by the name as a prefix on a
-        # node that is not an EditText - the row's text is the user's data.
-        if id_present custom-exercise-form; then
-          echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
-          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
-          fail=1
-        elif ! exercise_row_present; then
-          echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
-          printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
-          fail=1
+# Each stage is a function so one can be driven on its own: a harness change
+# costs a minute instead of the whole matrix.
+stage_exercises() {
+  cold_start "workout://exercises"
+  shoot "exercises-before"
+  if tap_id "New custom exercise" exercises-create; then
+    sleep "$SETTLE"
+    shoot "create-exercise-form"
+    if type_into_id custom-exercise-name "$EXERCISE_NAME"; then
+      if select_chip "equipment" "chip-equipment-$EXERCISE_EQUIPMENT" \
+        && select_chip "primary muscle" "chip-primary-muscle-$EXERCISE_MUSCLE" \
+        && select_chip "type" "chip-type-$EXERCISE_TYPE"; then
+        shoot "create-exercise-filled"
+        if id_enabled custom-exercise-save; then
+          echo "the save control is enabled with all four required fields filled"
+        else
+          echo "capture-create-flows: the save control is NOT enabled although name, equipment, primary muscle and type are all selected" >&2
         fi
-      else fail=1; fi
-    else fail=1; fi
-  else fail=1; fi
-else fail=1; fi
-
-echo "create-workout ($LOCALE/$SCHEME)"
-cold_start "workout://workout"
-if tap_id_in_list "Create template" templates-create; then
-  sleep "$SETTLE"
-  shoot "create-workout-form"
-  if type_into_id template-title "$WORKOUT_NAME"; then
-    if open_picker; then
-      # The picker is virtualised and a custom exercise now sits at the top of
-      # it, so scrolling for the seeded row ran out of swipes. Filter to it
-      # instead, through the field's testID.
-      type_into_id picker-search "Barbell" || true
-      sleep "$SETTLE"
-      if tap_picker_row; then
-        sleep "$SETTLE"
-        shoot "create-workout-exercise"
-        # Adding an exercise grows the editor, so the save can be below the fold
-        # and absent from the tree entirely.
-        if tap_id_in_list "Save template" template-save; then
+        if tap_id "Save" custom-exercise-save; then
           sleep "$SETTLE"
-          cold_start "workout://workout"
-          if text_in_view "$WORKOUT_NAME"; then
-            shoot "create-workout"
-          else
-            shoot "create-workout"
-            echo "capture-create-flows: '$WORKOUT_NAME' is not on the Workout tab after Save" >&2
+          shoot "create-exercise"
+          # Three states look alike in the tree, and each one fooled an earlier
+          # version of this check: the form holds the typed name in its own field;
+          # the list carries its own "New custom exercise" button; the list's
+          # search field is left holding the name after a save. So the form is
+          # identified by its own testID, and the row by the name as a prefix on a
+          # node that is not an EditText - the row's text is the user's data.
+          if id_present custom-exercise-form; then
+            echo "capture-create-flows: the form is still open after Save, so nothing was created" >&2
+            printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+            fail=1
+          elif ! exercise_row_present; then
+            echo "capture-create-flows: '$EXERCISE_NAME' is not a row in the list after Save" >&2
             printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
             fail=1
           fi
@@ -640,73 +640,123 @@ if tap_id_in_list "Create template" templates-create; then
       else fail=1; fi
     else fail=1; fi
   else fail=1; fi
-else fail=1; fi
+}
 
-echo "log-workout ($LOCALE/$SCHEME)"
-cold_start "workout://workout"
-if tap_id "Start empty workout" workout-start-empty; then
-  sleep "$SETTLE"
-  shoot "log-session-empty"
-  if tap_id "Add exercise" workout-add-exercise; then
+stage_create_workout() {
+  echo "create-workout ($LOCALE/$SCHEME)"
+  cold_start "workout://workout"
+  if tap_id_in_list "Create template" templates-create; then
     sleep "$SETTLE"
-    type_into_id picker-search "Barbell" || true
-    sleep "$SETTLE"
-    if tap_picker_row; then
-      sleep "$SETTLE"
-      shoot "log-session-exercise"
-      if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
-        sleep 1
-        if type_into_id workout-set-0-0-weightKg "80" \
-          && type_into_id workout-set-0-0-reps "12"; then
-          wait_for_log "[workout] set: id=" "typing the weight" || fail=1
-          shoot "log-session-typed"
-          # The keyboard is still up. One tap, no retry: if it does not land,
-          # the keyboard is swallowing it, which is a person pressing Complete
-          # set and getting nothing - not a harness quirk (#240).
-          # keyboardShouldPersistTaps="handled" on the session list is what
-          # makes this pass; the retrying tap below used to hide it.
-          tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
-          sleep 2
-          if ! set_is_completed; then
-            echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
-            fail=1
-          fi
-          if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
+    shoot "create-workout-form"
+    if type_into_id template-title "$WORKOUT_NAME"; then
+      if open_picker; then
+        # The picker is virtualised and a custom exercise now sits at the top of
+        # it, so scrolling for the seeded row ran out of swipes. Filter to it
+        # instead, through the field's testID.
+        type_into_id picker-search "Barbell" || true
+        sleep "$SETTLE"
+        if tap_picker_row; then
+          sleep "$SETTLE"
+          shoot "create-workout-exercise"
+          # Adding an exercise grows the editor, so the save can be below the fold
+          # and absent from the tree entirely.
+          if tap_id_in_list "Save template" template-save; then
             sleep "$SETTLE"
-            shoot "log-session-logged"
-            # The interaction rule, asserted from the app's own line: one
-            # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
-            # this frame is the independent check that the pixels agree with it.
-            strip_line="$(strip_log)"
-            echo "capture-create-flows: the strip line reads: $strip_line"
-            case "$strip_line" in
-              *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
-              *)
-                echo "capture-create-flows: the strip line reads '$strip_line' after a completed 80x12 set, expected sets=1/1 volume=960" >&2
-                fail=1
-                ;;
-            esac
-            if tap_until "Finish" workout-finish session_is_closed; then
-              wait_for_log "[workout] session: finished" "Finish" || fail=1
+            cold_start "workout://workout"
+            if text_in_view "$WORKOUT_NAME"; then
+              shoot "create-workout"
+            else
+              shoot "create-workout"
+              echo "capture-create-flows: '$WORKOUT_NAME' is not on the Workout tab after Save" >&2
+              printf '%s' "$(dump)" | grep -o 'text="[^"]*"' | head -40 >&2 || true
+              fail=1
+            fi
+          else fail=1; fi
+        else fail=1; fi
+      else fail=1; fi
+    else fail=1; fi
+  else fail=1; fi
+}
+
+stage_log_workout() {
+  echo "log-workout ($LOCALE/$SCHEME)"
+  cold_start "workout://workout"
+  if tap_id "Start empty workout" workout-start-empty; then
+    sleep "$SETTLE"
+    shoot "log-session-empty"
+    if tap_id "Add exercise" workout-add-exercise; then
+      sleep "$SETTLE"
+      type_into_id picker-search "Barbell" || true
+      sleep "$SETTLE"
+      if tap_picker_row; then
+        sleep "$SETTLE"
+        shoot "log-session-exercise"
+        if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
+          sleep 1
+          if type_into_id workout-set-0-0-weightKg "80" \
+            && type_into_id workout-set-0-0-reps "12"; then
+            wait_for_log "[workout] set: id=" "typing the weight" || fail=1
+            shoot "log-session-typed"
+            # The keyboard is still up. One tap, no retry: if it does not land,
+            # the keyboard is swallowing it, which is a person pressing Complete
+            # set and getting nothing - not a harness quirk (#240).
+            # keyboardShouldPersistTaps="handled" on the session list is what
+            # makes this pass; the retrying tap below used to hide it.
+            tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
+            sleep 2
+            if ! set_is_completed; then
+              echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              fail=1
+            fi
+            if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
               sleep "$SETTLE"
-              shoot "log-session-finished"
-              # Finishing closes the session, so the tab is back to its empty
-              # state. That is the loop closing, and it costs one assertion.
-              # Taken after the save-as-template prompt has had time to draw:
-              # read too early, the dump still shows the session and the
-              # assertion fails against a screen that has already closed.
-              sleep "$SETTLE"
-              if ! session_is_closed; then
-                echo "capture-create-flows: the session did not close after Finish" >&2
-                fail=1
-              fi
+              shoot "log-session-logged"
+              # The interaction rule, asserted from the app's own line: one
+              # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
+              # this frame is the independent check that the pixels agree with it.
+              strip_line="$(strip_log)"
+              echo "capture-create-flows: the strip line reads: $strip_line"
+              case "$strip_line" in
+                *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
+                *)
+                  echo "capture-create-flows: the strip line reads '$strip_line' after a completed 80x12 set, expected sets=1/1 volume=960" >&2
+                  fail=1
+                  ;;
+              esac
+              if tap_until "Finish" workout-finish session_is_closed; then
+                wait_for_log "[workout] session: finished" "Finish" || fail=1
+                sleep "$SETTLE"
+                shoot "log-session-finished"
+                # Finishing closes the session, so the tab is back to its empty
+                # state. That is the loop closing, and it costs one assertion.
+                # Taken after the save-as-template prompt has had time to draw:
+                # read too early, the dump still shows the session and the
+                # assertion fails against a screen that has already closed.
+                sleep "$SETTLE"
+                if ! session_is_closed; then
+                  echo "capture-create-flows: the session did not close after Finish" >&2
+                  fail=1
+                fi
+              else fail=1; fi
             else fail=1; fi
           else fail=1; fi
         else fail=1; fi
       else fail=1; fi
     else fail=1; fi
   else fail=1; fi
-else fail=1; fi
+}
+
+for stage in $STAGES; do
+  case "$stage" in
+    exercises) stage_exercises ;;
+    create-workout) stage_create_workout ;;
+    log-workout) stage_log_workout ;;
+    *)
+      echo "capture-create-flows: unknown stage '$stage' (exercises, create-workout, log-workout)" >&2
+      exit 2
+      ;;
+  esac
+done
 
 # The app's own log, so a failed write names its error instead of leaving a
 # sentence on the screen and nothing anywhere else.
@@ -742,6 +792,11 @@ if [ -n "$unexpected" ]; then
   fail=1
 fi
 echo "capture-create-flows: $(wc -l < "$SHOT_FRAMES" | tr -d ' ') frames shot, $(echo $EXPECTED_FRAMES | wc -w | tr -d ' ') promised"
+RETRY_FILE="$OUT_DIR/.retries-${LOCALE}-${SCHEME}"
+printf '%s\n' "${RETRIED# }" > "$RETRY_FILE"
+if [ -n "${RETRIED# }" ]; then
+  echo "capture-create-flows: steps that needed a retry:${RETRIED} (evidence for this leg includes retried steps)" >&2
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo "capture-create-flows: a step failed; the frames it did take are in $OUT_DIR" >&2
