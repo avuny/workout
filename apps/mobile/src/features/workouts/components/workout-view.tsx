@@ -129,7 +129,10 @@ export function WorkoutView(props: WorkoutViewProps) {
 
   const rest = restRemainingSeconds(detail.workout, props.now);
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.title}>{workoutTitle(detail.workout, copy.defaultTitle)}</Text>
       <Text>
         {formatDuration(elapsedSeconds(detail.workout, props.now))}

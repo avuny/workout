@@ -77,6 +77,7 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
       <FlatList
         data={visible}
         keyExtractor={(exercise) => exercise.id}
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
