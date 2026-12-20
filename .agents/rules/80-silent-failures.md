@@ -1,13 +1,14 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same ten; this file is the part
-that can be quoted in a review.
+`docs/memory/traps.md`, in the same order and the same eleven; this file is the
+part that can be quoted in a review.
 
-**Where a rule names a file, the rule says which head carries it.** Three of these
-rules are enforced by code that is not on `dev` yet: the connection split and its
-guard land with #266 (`feat/240-product`), and the connection queue and its guard
-land with #293 (`feat/292-connection-queue`). A rules file that states present-tense
+**Where a rule names a file, the rule says which head carries it.** Several of
+these rules are enforced by code that is not on `dev` yet: the connection split
+and its guard land with #266 (`feat/240-product`), the connection queue and its
+guard with #293 (`feat/292-connection-queue`), and the harness functions with
+#296 (`fix/harness-no-inferred-cause`). A rules file that states present-tense
 enforcement by files the reader cannot open is itself the trap it describes, so
 each of those rules names the branch it lands on and what `dev` does today.
 
@@ -77,6 +78,15 @@ each of those rules names the branch it lands on and what `dev` does today.
     `scripts/capture-create-flows.sh`, both of whose results reach the leg's exit
     code through `SETUP_FAIL`. Both land with #296
     (`fix/harness-no-inferred-cause`); `dev` has neither.
+
+11. **A branch under measurement is frozen until its matrix settles.** No push to
+    it - not a fix, not a doc, not a rebase - while a run on it is in flight: the
+    push cancels the run, and a cancelled run is not a neutral outcome but a
+    verdict that was never reached. If the run is red for an instrument reason,
+    that is the next head, and it gets its own full matrix before the one after
+    it. A cadence faster than the measurement interval produces no measurement.
+    No repo check: it is how a head is chosen, and the run list on the branch is
+    the artefact that shows whether it was followed.
 
 ## In review
 

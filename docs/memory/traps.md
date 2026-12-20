@@ -187,3 +187,23 @@ the set's Complete control - while the frame shot seconds later shows the sessio
 intact with `Sets 1/1, Volume 960 kg` behind an "Allow Android Keyboard to access
 your contacts?" dialog. The log, the code and the picture each said something
 different, and only the picture was right.
+
+### A cadence faster than the measurement produces no measurement.
+
+**Rule:** a branch under measurement is frozen until its matrix settles. No push
+to it - not a fix, not a doc, not a rebase - until the run reports. A red run
+for an instrument reason is the next head, and that head gets its own full
+matrix before the one after it.
+
+**Looks like:** eight capture runs on one integration branch, seven of them
+completed and four of those cancelled, each cancellation landing 33 to 37
+minutes after it started - 33m23s, 32m55s, 34m56s, 36m50s - which is when the
+tall legs finish. One head was re-cut twice before either matrix reported.
+
+**Why it is silent:** a cancelled run reports as nothing. It is not red and not
+green, so it does not appear in a count of failures, and the push that caused it
+looks like progress. Four of seven completed runs cancelled is a process defect
+that reads as activity: each new head was cut to fix something real, and each
+cut destroyed the only verdict that would have said whether the last one worked.
+A branch re-cut faster than its matrix settles can never produce a verdict at
+all.
