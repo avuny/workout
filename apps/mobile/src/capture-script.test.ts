@@ -564,6 +564,145 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
   });
 
+  it('confirms the IME grant from the grant line, not from the declaration', () => {
+    // At 730bae9 every leg printed "does not hold it after the grant" while the
+    // finish frames showed no dialog: the check read the first READ_CONTACTS
+    // line, which is the declaration under requested permissions, and concluded
+    // "not granted" from it. The grant state is a second line.
+    const fn =
+      script.match(/^settle_ime_permissions\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('READ_CONTACTS');
+    const run = (dump: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { case "$*" in *dumpsys*) printf '%s\\n' "$FAKE_DUMP";; *default_input_method*) printf 'com.android.inputmethod.latin/.LatinIME\\n';; esac; }\n${fn}\nsettle_ime_permissions`,
+          ],
+          {
+            env: { ...process.env, FAKE_DUMP: dump },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const declared = '      android.permission.READ_CONTACTS';
+    const granted =
+      '      android.permission.READ_CONTACTS: granted=true, flags=[ USER_SET ]';
+    // The real shape: the declaration comes first, the grant state second.
+    expect(run(`${declared}\n  runtime permissions:\n${granted}`).status).toBe(0);
+    // An app that never asks has nothing to raise.
+    expect(run('      android.permission.INTERNET').status).toBe(0);
+    // Declared with no grant line is a read that did not confirm, and it says
+    // that rather than reporting the permission absent.
+    const unconfirmed = run(declared);
+    expect(unconfirmed.status).not.toBe(0);
+    expect(unconfirmed.out).toContain('cannot confirm');
+    expect(unconfirmed.out).toContain(declared.trim());
+  });
+
+  it('fails the leg when a window other than the app holds the foreground', () => {
+    // The assertion's own failure path, driven through the function the script
+    // actually runs. A check whose result is discarded is not a check - and it
+    // is worse than a missing one, because it appears in the output as a line
+    // that ran. The startup checks used to set `fail` before the leg's
+    // accumulator existed, and the accumulator was reset to 0 after them, so
+    // this assertion could not fail a leg. Its result now travels in
+    // SETUP_FAIL, which is folded in at the reset.
+    const fn =
+      script.match(/^assert_app_in_foreground\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('mCurrentFocus');
+    const run = (focus: string) => {
+      try {
+        execFileSync(
+          'bash',
+          ['-c', `adb() { printf '%s\\n' "$ADB_FOCUS"; }\n${fn}\nassert_app_in_foreground`],
+          {
+            env: { ...process.env, ADB_FOCUS: focus },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return 0;
+      } catch (error) {
+        return (error as { status?: number }).status ?? 1;
+      }
+    };
+    // The launcher, which is what a window that is not the app looks like.
+    expect(run('  mCurrentFocus=Window{abc u0 com.android.launcher3/.Launcher}')).not.toBe(0);
+    // And the pass, so the failure above is the focus and not the harness.
+    expect(run('  mCurrentFocus=Window{abc u0 com.avuny.workout/.MainActivity}')).toBe(0);
+    // Both startup results reach the accumulator, by name.
+    expect(script).toMatch(/^SETUP_FAIL=0$/m);
+    expect(script).toMatch(/^assert_app_in_foreground \|\| SETUP_FAIL=1$/m);
+    expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
+  });
+
+  it('reads the row from the app\'s own store lines, and tells a read failure from an absent row', () => {
+    // At 730bae9 the harness pulled the database with `run-as`, which a release
+    // build refuses, and then printed "the store holds no completed set row"
+    // from a file that was never a database. A check must distinguish "I could
+    // not read it" from "it is not there", so the row is read from the app's own
+    // logged read-back (#266) and the three states are asserted separately.
+    const fn =
+      script.match(/^read_back_set_row\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('[workout] store:');
+    expect(fn).not.toMatch(/adb[^\n]*run-as/);
+    const run = (log: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { printf '%s\\n' "$FAKE_LOG"; }\n${fn}\nread_back_set_row set`,
+          ],
+          {
+            env: { ...process.env, FAKE_LOG: log },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const completed =
+      '[workout] store: session=w1 set=s3 weight=80 reps=12 completed=yes';
+    // The row is there, and the count agrees with it.
+    expect(run(`${completed}\n[workout] store: session=w1 rows=1`).status).toBe(0);
+    // A read failure is named as a read failure, not as an absent row.
+    const readFailed = run('[workout] store: read failed Error: disk I/O error');
+    expect(readFailed.status).not.toBe(0);
+    expect(readFailed.out).toContain('read failure');
+    // No store line at all is a head that cannot produce the verdict, and it
+    // says so rather than reporting an absence.
+    const unmeasurable = run('something else entirely');
+    expect(unmeasurable.status).not.toBe(0);
+    expect(unmeasurable.out).toContain('#266');
+    // A completed read that does not hold the row is the only case that is
+    // allowed to say the row is not there, and it prints what it did read.
+    const absent = run(
+      '[workout] store: session=w1 set=s3 weight=60 reps=10 completed=yes\n[workout] store: session=w1 rows=1',
+    );
+    expect(absent.status).not.toBe(0);
+    expect(absent.out).toContain('no completed 80x12 set row');
+    expect(absent.out).toContain('weight=60');
+    // And the count is read, not assumed: two rows is not one.
+    const two = run(
+      `${completed}\n[workout] store: session=w1 set=s4 weight=80 reps=12 completed=yes\n[workout] store: session=w1 rows=2`,
+    );
+    expect(two.status).not.toBe(0);
+    expect(two.out).toContain('rows=2');
+  });
+
   it('reports a retried step instead of absorbing it', () => {
     // A retry can turn a genuine product defect into a pass, so the evidence
     // says which steps only passed on the second or third try.
