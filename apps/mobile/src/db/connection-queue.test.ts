@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CATALOG_SEED } from '../features/exercises/lib/catalog-seed';
+import { createSqliteExerciseRepository } from '../features/exercises/lib/sqlite-repository';
 import { createSqliteWorkoutTemplateRepository } from '../features/workout-templates/lib/sqlite-repository';
 import type { WorkoutTemplateDb } from '../features/workout-templates/lib/sqlite-repository';
 import { queueHandle } from './connection-queue';
@@ -26,10 +27,10 @@ function transactional(db: InstanceType<typeof DatabaseSync>): Queued {
     async runAsync(sql, params) {
       return db.prepare(sql).run(...(params as never[]));
     },
-    async getAllAsync<T>(sql: string, params: readonly unknown[]) {
+    async getAllAsync<T>(sql: string, params: readonly unknown[] = []) {
       return db.prepare(sql).all(...(params as never[])) as T[];
     },
-    async getFirstAsync<T>(sql: string, params: readonly unknown[]) {
+    async getFirstAsync<T>(sql: string, params: readonly unknown[] = []) {
       return (db.prepare(sql).get(...(params as never[])) as T) ?? null;
     },
     async withTransactionAsync(task) {
@@ -108,6 +109,17 @@ describe('one queue on the one connection (#292)', () => {
     expect(await repository.ensureExamplesSeeded(NOW)).toBeGreaterThan(0);
     expect(await repository.ensureExamplesSeeded(NOW)).toBe(0);
     expect(await repository.list(null)).not.toHaveLength(0);
+    db.close();
+  }, 10000);
+
+  it('runs the exercise store\'s transactions without deadlocking the queue', async () => {
+    const db = new DatabaseSync(join(dir, 'catalog.db'));
+    for (const migration of LOCAL_MIGRATIONS) db.exec(migration.sql);
+    const repository = createSqliteExerciseRepository(queued(db));
+
+    expect(await repository.ensureCatalogSeeded(NOW)).toBe(CATALOG_SEED.length);
+    expect(await repository.ensureCatalogSeeded(NOW)).toBe(0);
+    expect(await repository.catalogVersion()).toBeGreaterThan(0);
     db.close();
   }, 10000);
 });
