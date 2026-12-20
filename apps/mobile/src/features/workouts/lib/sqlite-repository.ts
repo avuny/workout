@@ -388,11 +388,24 @@ export function createSqliteWorkoutRepository(
    */
   async function atomically(
     task: (tx: WorkoutsSqliteDb) => Promise<void>,
+    label = 'txn',
   ): Promise<void> {
-    await db.withTransactionAsync(async () => {
-      await db.execAsync('PRAGMA busy_timeout = 5000;');
-      await task(db);
-    });
+    // Diagnostics, unconditional and temporary (#266): at 022666e the app logged
+    // no `[workout]` line at all on a device, so a grep for the old error cannot
+    // tell a working write from a silent one. These two lines say whether the
+    // transaction was entered and whether it ever resolved; the catch says so
+    // when it throws. They change no behaviour.
+    console.log(`[workout] txn: begin ${label}`);
+    try {
+      await db.withTransactionAsync(async () => {
+        await db.execAsync('PRAGMA busy_timeout = 5000;');
+        await task(db);
+      });
+      console.log(`[workout] txn: end ${label}`);
+    } catch (error) {
+      console.log(`[workout] txn: threw ${label} ${String(error)}`);
+      throw error;
+    }
   }
 
   async function exerciseById(exerciseId: string): Promise<Exercise> {
@@ -557,7 +570,7 @@ export function createSqliteWorkoutRepository(
          WHERE workout_id = ?;`,
         [at, at, workoutId],
       );
-    });
+    }, 'tombstoneWorkout');
   }
 
   function assertActive(workout: Workout): void {
@@ -790,7 +803,7 @@ export function createSqliteWorkoutRepository(
                 at,
               );
           }
-        });
+        }, 'startWorkout');
       } catch (error) {
         // The partial unique index is the backstop for the check above
         // if two starts race; surface it as the same domain error.
@@ -857,7 +870,7 @@ export function createSqliteWorkoutRepository(
           at,
         );
         await touch(tx, workoutId, at);
-      });
+      }, 'addExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -893,7 +906,7 @@ export function createSqliteWorkoutRepository(
         await renumberEntries(tx, workoutId, at);
         if (ownedRest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'removeExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -925,7 +938,7 @@ export function createSqliteWorkoutRepository(
             [row.position, at, row.id],
           );
         await touch(tx, workoutId, at);
-      });
+      }, 'moveExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -948,7 +961,7 @@ export function createSqliteWorkoutRepository(
         );
         await insertSet(tx, workoutExerciseId, siblings.length, normalized, at);
         await touch(tx, workoutId, at);
-      });
+      }, 'addSet');
       return detail(await workoutById(workoutId));
     },
 
@@ -1018,7 +1031,7 @@ export function createSqliteWorkoutRepository(
         await renumberSets(tx, set.workoutExerciseId, at);
         if (ownedRest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'removeSet');
       return detail(await workoutById(workoutId));
     },
 
@@ -1079,7 +1092,7 @@ export function createSqliteWorkoutRepository(
             workoutId,
           ],
         );
-      });
+      }, 'completeSet');
       return detail(await workoutById(workoutId));
     },
 
@@ -1097,7 +1110,7 @@ export function createSqliteWorkoutRepository(
         );
         if (wasLatest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'uncompleteSet');
       return detail(await workoutById(workoutId));
     },
 
