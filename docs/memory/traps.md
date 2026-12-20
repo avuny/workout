@@ -207,3 +207,26 @@ that reads as activity: each new head was cut to fix something real, and each
 cut destroyed the only verdict that would have said whether the last one worked.
 A branch re-cut faster than its matrix settles can never produce a verdict at
 all.
+
+### A check must tell "I could not read it" from "it is not there".
+
+**Rule:** a check that reads a file, a database or a screen reports three states
+and not two: it read the thing and the value is there, it read the thing and the
+value is absent, or it could not read the thing. A read that failed is never
+reported as an absence, and the message says which state it is in.
+
+**Looks like:** a harness pulled the app's database with `adb exec-out run-as`,
+which a release build refuses; the pull left a file that was never a database;
+sqlite3's error on the first query was swallowed by `|| true`; the second query
+returned empty; and the harness printed "the store holds no completed set row
+after a completed 80x12 set". Three failures stacked into one confident sentence
+about the product.
+
+**Why it is silent:** each step is reasonable on its own - a diagnostic query
+that must not abort the leg, an empty result read as a negative, a conclusion
+drawn from a file nobody opened. The stack hides itself, because the message is
+specific and grammatical and it accuses the app of a defect the instrument
+invented. **It was found inside the harness written the same evening to catch
+this class**, which is the argument for the rule rather than against the tool:
+the instrument is written by the same hands and needs the same scepticism as the
+thing it measures.

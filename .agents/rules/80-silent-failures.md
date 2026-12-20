@@ -1,7 +1,7 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same eleven; this file is the
+`docs/memory/traps.md`, in the same order and the same twelve; this file is the
 part that can be quoted in a review.
 
 **Where a rule names a file, the rule says which head carries it.** Several of
@@ -87,6 +87,18 @@ each of those rules names the branch it lands on and what `dev` does today.
     it. A cadence faster than the measurement interval produces no measurement.
     No repo check: it is how a head is chosen, and the run list on the branch is
     the artefact that shows whether it was followed.
+
+12. **A check tells "I could not read it" from "it is not there".** A check that
+    reads a file, a database or a screen reports three states: the value is
+    there, the value is absent, or the read failed - and a read that failed is
+    never reported as an absence. Enforced in the harness by `read_back_set_row`,
+    which reads the row from the app's own logged read-back (#266) and separates
+    the three states: no store line at all means the head cannot produce the
+    verdict, `store: read failed` is a read failure, and only a completed read
+    without the row is an absent row. Lands with #296
+    (`fix/harness-no-inferred-cause`, `888bd53`); the guard in
+    `capture-script.test.ts` turns the read-failure message back into an absence
+    and goes red.
 
 ## In review
 
