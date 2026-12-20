@@ -24,6 +24,9 @@ checked in a PR, a review or a report.
 - A review request states: the exact head, what is being judged, the evidence
   with artefacts, and what would withhold approval.
 - Every rotation names a fallback.
+- **The approvers are a fixed set** (`030`, `032`, `021`, `025`) because the
+  authoring login cannot approve its own work. A new seat adds building capacity,
+  not review capacity, and the document says so before a seat is added.
 
 ## Reports
 

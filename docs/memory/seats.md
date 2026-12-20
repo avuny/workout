@@ -48,6 +48,19 @@ minutes; one who is guessing at the bar has to read everything.
 **And a named fallback.** A rotation with no fallback is a single point of
 failure wearing a rotation's clothes.
 
+### The approval constraint, stated once because it decides how many seats help
+
+These PRs are authored by the `avuny-agent-011` login, and GitHub does not let an
+account approve its own work. **The approvers are therefore a fixed set -
+`030`, `032`, `021`, `025` - structurally, not by preference.** That is a real
+limit on how many seats can usefully be added: **a new seat that cannot approve
+adds builders, not reviewers, and building was never the bottleneck.** Every
+rotation needs a named fallback drawn from that set, because "someone will be
+around" is not a rotation.
+
+This is also the honest answer to "should we add more seats": add them where the
+work is building, and add them knowing the review line does not grow with them.
+
 ## 4. A report states what it is not claiming.
 
 **Why:** a bounded report can be trusted at its word. An unbounded one has to be
