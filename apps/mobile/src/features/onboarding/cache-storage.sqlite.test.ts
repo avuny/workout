@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { queueHandle } from '../../db/connection-queue';
 import {
   cacheDbFrom,
   sqliteCarouselStorage,
@@ -24,10 +25,11 @@ import {
  * on a device, intermittently, while every unit test passed because the suite
  * runs against an in-memory repository with no connections in it.
  *
- * These three cases are the mechanism, the fixed path and the atomicity the fix
- * buys: a second connection is what breaks (1), the cache writing through the
- * store's connection is what works (2), and a cache write now commits or rolls
- * back with the store's transaction instead of standing alone (3).
+ * These three cases are the mechanism, the fixed path and the boundary the fix
+ * must not cross: a second connection is what breaks (1), the cache writing
+ * through the store's connection is what works (2), and a cache write issued
+ * while the store's transaction is open waits for it and survives its rollback
+ * rather than joining it (3, #292).
  */
 
 const dir = mkdtempSync(join(tmpdir(), 'workout-connection-'));
@@ -37,6 +39,30 @@ const SCHEMA = `
   CREATE TABLE sessions (id TEXT PRIMARY KEY);
   CREATE TABLE cache_entries (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT);
 `;
+
+/**
+ * The store's connection as the app hands it out: one queue over every
+ * statement, and a transaction that holds the queue for its whole body. The
+ * `node:sqlite` adapter supplies the BEGIN/COMMIT/ROLLBACK contract expo's
+ * handle has, on the real engine.
+ */
+function queuedHandle(db: InstanceType<typeof DatabaseSync>) {
+  const direct = handle(db);
+  const connection = {
+    ...direct,
+    async withTransactionAsync(task: (tx: CacheDbHandle) => Promise<void>) {
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        await task(direct);
+        db.exec('COMMIT;');
+      } catch (error) {
+        db.exec('ROLLBACK;');
+        throw error;
+      }
+    },
+  };
+  return queueHandle(connection, ['runAsync', 'getFirstAsync']);
+}
 
 function handle(db: InstanceType<typeof DatabaseSync>): CacheDbHandle {
   return {
@@ -118,18 +144,36 @@ describe('one connection owns the transaction', () => {
     store.close();
   });
 
-  it('rolls the cache write back with the store transaction instead of leaving it behind', async () => {
+  // The semantics changed with #292: the queue is on the connection now, so a
+  // cache write waits for the store's transaction instead of joining it. The
+  // old expectation here - that the cache write rolls back with the store - was
+  // written to make a "database is locked" go away, and it encoded the opposite
+  // of the rule we want: a cache write is its own state, not part of the store's
+  // transaction, so it must survive a rollback. Kept rather than deleted so the
+  // change of meaning is visible in the file.
+  it('waits for the store transaction instead of joining it', async () => {
     const file = join(dir, 'rollback.db');
     const store = new DatabaseSync(file);
     store.exec(SCHEMA);
-    const cache = sqliteCarouselStorage(cacheDbFrom(handle(store)));
+    const connection = queuedHandle(store);
+    const cache = sqliteCarouselStorage(cacheDbFrom(connection));
 
-    store.exec('BEGIN IMMEDIATE');
-    store.prepare('INSERT INTO sessions (id) VALUES (?)').run('s1');
-    await cache.setItem('carousel.dismissed', 'yes');
-    store.exec('ROLLBACK');
+    let cacheWrite: Promise<void> | null = null;
+    await connection
+      .withTransactionAsync(async (tx) => {
+        // The body's own statements go through the transaction's direct handle:
+        // a statement on the queued handle would wait for the transaction that
+        // is waiting for it.
+        await tx.runAsync('INSERT INTO sessions (id) VALUES (?)', ['s1']);
+        // Issued while the transaction is open and not awaited here: it is
+        // waiting for the transaction, not running inside it.
+        cacheWrite = cache.setItem('carousel.dismissed', 'yes');
+        throw new Error('the store write failed and its transaction rolls back');
+      })
+      .catch(() => undefined);
+    await cacheWrite;
 
-    expect(await cache.getItem('carousel.dismissed')).toBeNull();
+    expect(await cache.getItem('carousel.dismissed')).toBe('yes');
     const after = new DatabaseSync(file);
     expect(
       after.prepare('SELECT count(*) AS n FROM sessions').get(),
