@@ -601,6 +601,65 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
   });
 
+  it('reads the row from the app\'s own store lines, and tells a read failure from an absent row', () => {
+    // At 730bae9 the harness pulled the database with `run-as`, which a release
+    // build refuses, and then printed "the store holds no completed set row"
+    // from a file that was never a database. A check must distinguish "I could
+    // not read it" from "it is not there", so the row is read from the app's own
+    // logged read-back (#266) and the three states are asserted separately.
+    const fn =
+      script.match(/^read_back_set_row\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('[workout] store:');
+    expect(fn).not.toMatch(/adb[^\n]*run-as/);
+    const run = (log: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { printf '%s\\n' "$FAKE_LOG"; }\n${fn}\nread_back_set_row set`,
+          ],
+          {
+            env: { ...process.env, FAKE_LOG: log },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const completed =
+      '[workout] store: session=w1 set=s3 weight=80 reps=12 completed=yes';
+    // The row is there, and the count agrees with it.
+    expect(run(`${completed}\n[workout] store: session=w1 rows=1`).status).toBe(0);
+    // A read failure is named as a read failure, not as an absent row.
+    const readFailed = run('[workout] store: read failed Error: disk I/O error');
+    expect(readFailed.status).not.toBe(0);
+    expect(readFailed.out).toContain('read failure');
+    // No store line at all is a head that cannot produce the verdict, and it
+    // says so rather than reporting an absence.
+    const unmeasurable = run('something else entirely');
+    expect(unmeasurable.status).not.toBe(0);
+    expect(unmeasurable.out).toContain('#266');
+    // A completed read that does not hold the row is the only case that is
+    // allowed to say the row is not there, and it prints what it did read.
+    const absent = run(
+      '[workout] store: session=w1 set=s3 weight=60 reps=10 completed=yes\n[workout] store: session=w1 rows=1',
+    );
+    expect(absent.status).not.toBe(0);
+    expect(absent.out).toContain('no completed 80x12 set row');
+    expect(absent.out).toContain('weight=60');
+    // And the count is read, not assumed: two rows is not one.
+    const two = run(
+      `${completed}\n[workout] store: session=w1 set=s4 weight=80 reps=12 completed=yes\n[workout] store: session=w1 rows=2`,
+    );
+    expect(two.status).not.toBe(0);
+    expect(two.out).toContain('rows=2');
+  });
+
   it('reports a retried step instead of absorbing it', () => {
     // A retry can turn a genuine product defect into a pass, so the evidence
     // says which steps only passed on the second or third try.

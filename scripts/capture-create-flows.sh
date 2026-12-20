@@ -583,35 +583,51 @@ tap_until() {
 # values are not the ones typed - a summary that agrees with itself is not
 # evidence that anything was stored.
 read_back_set_row() {
-  local db
-  db="$OUT_DIR/workout-$1.db"
-  mkdir -p "$OUT_DIR"
-  # Both of these FAIL the leg rather than warn. A row read-back that silently
-  # does not happen is the defect this whole day was about: a check that reports
-  # success because it never ran. If the tool is missing, install it.
-  if ! adb exec-out run-as com.avuny.workout cat databases/workout.db \
-      < /dev/null > "$db" 2>/dev/null || [ ! -s "$db" ]; then
-    echo "capture-create-flows: could not pull the app's database, so the set row cannot be read back" >&2
+  # The app reads its own rows back through the repository's read path and logs
+  # them - `[workout] store: session=... set=... weight=80 reps=12 completed=yes`
+  # and a `rows=N` line - behind STORE_READ_BACK in sqlite-repository.ts, which
+  # lands with #266 (`feat/240-product`). This is the acceptance: it is a read of
+  # the database through the app's own query, it needs no run-as, and it works on
+  # a release build.
+  #
+  # It replaces a file pull that could not work where it mattered. `run-as` needs
+  # a debuggable app, so on the release build the pull failed - and when it failed
+  # it printed "the store holds no completed set row" from a file that was never a
+  # database. That is a read failure reported as an absence, the sixth instance of
+  # this class and the worst place to find one: inside the instrument built to
+  # catch it.
+  #
+  # So this check distinguishes the three states rather than collapsing them:
+  # no store line at all is a head that cannot produce the verdict, a line saying
+  # `read failed` is a read failure, and only a completed read that does not
+  # contain the row is "the row is not there".
+  local log store_lines set_line rows_line
+  log="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 || true)"
+  store_lines="$(printf '%s\n' "$log" | grep -o '\[workout\] store: .*' || true)"
+  if [ -z "$store_lines" ]; then
+    echo "capture-create-flows: the app logged no [workout] store line, so this head cannot show the row either way - the in-app read-back lands with #266 (feat/240-product) and this build does not carry it. An unmeasurable head is not a red one, and it is not a green one." >&2
     return 1
   fi
-  if ! command -v sqlite3 > /dev/null 2>&1; then
-    echo "capture-create-flows: sqlite3 is not on this runner, so the set row cannot be read back - install it rather than skipping this" >&2
+  case "$store_lines" in
+    *"store: read failed"*)
+      echo "capture-create-flows: the app's own read of the store failed, so this is a read failure and not a missing row:" >&2
+      printf '%s\n' "$store_lines" | grep 'store: read failed' | tail -1 >&2
+      return 1
+      ;;
+  esac
+  set_line="$(printf '%s\n' "$store_lines" | grep -E 'weight=80 reps=12 completed=yes' | tail -1 || true)"
+  rows_line="$(printf '%s\n' "$store_lines" | grep -E 'rows=[0-9]+' | tail -1 || true)"
+  if [ -z "$set_line" ]; then
+    echo "capture-create-flows: the app read the store and no completed 80x12 set row was in it. What it read:" >&2
+    printf '%s\n' "$store_lines" >&2
     return 1
   fi
-  echo "capture-create-flows: the set rows in the store:"
-  sqlite3 "$db" \
-    "SELECT s.id, s.weight_kg, s.reps, s.completed_at IS NOT NULL AS completed FROM workout_sets s ORDER BY s.position;" \
-    >&2 || true
-  local row
-  row="$(sqlite3 "$db" "SELECT weight_kg || 'x' || reps FROM workout_sets WHERE completed_at IS NOT NULL LIMIT 1;")"
-  case "$row" in
-    80.0x12|80x12) echo "the store holds the completed set: $row" ;;
-    "")
-      echo "capture-create-flows: the store holds no completed set row after a completed 80x12 set" >&2
-      return 1 ;;
-    *)
-      echo "capture-create-flows: the store's completed set reads $row, expected 80x12" >&2
-      return 1 ;;
+  case "$rows_line" in
+    "") echo "capture-create-flows: the app logged set rows but no rows= count, so the count cannot be read" >&2
+        return 1 ;;
+    *"rows=1") echo "the app read its own store: $set_line; $rows_line" ;;
+    *) echo "capture-create-flows: the app read $rows_line, expected rows=1" >&2
+       return 1 ;;
   esac
 }
 
@@ -1070,10 +1086,12 @@ stage_log_workout() {
               # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
               # this frame is the independent check that the pixels agree with it.
               strip_line="$(strip_log)"
-              # The strip is the app's own summary. This is the store: the set
-              # row pulled off the device and read with sqlite3, so "the row is
-              # there" is a fact about the database rather than about a string
-              # the app printed (#266).
+              # The strip is the app's own summary. This is the store: the
+              # app's own read of its rows, logged, so "the row is there" is a
+              # fact about the database rather than about a string the UI drew
+              # (#266). The harness does not pull the file - a release build
+              # refuses run-as, and a pull that fails must not read as an absent
+              # row.
               read_back_set_row set || fail=1
               echo "capture-create-flows: the strip line reads: $strip_line"
               case "$strip_line" in
