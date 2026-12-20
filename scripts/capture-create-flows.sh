@@ -222,6 +222,16 @@ wait_for_log() {
 # while every dump returned one node) and the read still fails. So after a tap
 # that raises the IME, wait until the keyboard reports itself shown before the
 # first dump (#240).
+# What the IME reports right now, as a fact to print rather than a cause to
+# infer. "unknown" when the dumpsys line is missing - a measurement that failed
+# is not a measurement that said "down".
+keyboard_state() {
+  local shown
+  shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null \
+    | grep -m1 'mInputShown=' \
+    | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
+  printf '%s' "${shown:-unknown}"
+}
 wait_for_ime() {
   for _ in $(seq 1 20); do
     shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null | grep -m1 'mInputShown=' | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
@@ -851,15 +861,27 @@ stage_log_workout() {
             && type_into_id workout-set-0-0-reps "12"; then
             wait_for_log "[workout] set: id=" "typing the weight" "$typed_before" || fail=1
             shoot "log-session-typed"
-            # The keyboard is still up. One tap, no retry: if it does not land,
-            # the keyboard is swallowing it, which is a person pressing Complete
-            # set and getting nothing - not a harness quirk (#240).
-            # keyboardShouldPersistTaps="handled" on the session list is what
-            # makes this pass; the retrying tap below used to hide it.
+            # The keyboard is still up. One tap, no retry, so the leg exercises
+            # a person pressing Complete set with the IME open rather than the
+            # harness's retry (#240, #267). What the tap did is judged by the
+            # app's own line below, not by this comment.
+            # The count is taken before the tap so the message can say whether a
+            # NEW line appeared, not whether the pattern exists anywhere.
+            typed_after="$(log_count '[workout] set: id=')"
+            keyboard_at_tap="$(keyboard_state)"
             tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
             sleep "$POLL"
             if ! set_is_completed; then
-              echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              # What was observed, and the facts around it. No cause: on all four
+              # legs the cause this used to print was wrong, and a wrong cause is
+              # what everyone quotes afterwards (#267, #271).
+              set_lines_now="$(log_count '[workout] set: id=')"
+              if dump | grep -qF 'resource-id="workout-set-0-0-complete"'; then
+                control_state="present in the dump after the tap"
+              else
+                control_state="absent from the dump after the tap"
+              fi
+              echo "capture-create-flows: the first tap after typing did not complete the set. observed: '[workout] set: id=' count ${typed_after} -> ${set_lines_now} (no new line means the app did not log a write); keyboard mInputShown=${keyboard_at_tap} at the tap; control workout-set-0-0-complete ${control_state}" >&2
               fail=1
             fi
             if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
