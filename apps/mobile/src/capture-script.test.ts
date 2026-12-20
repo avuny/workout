@@ -565,8 +565,23 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
       from,
       script.indexOf('\nset_is_completed()', from),
     );
-    expect(tapUntil).toContain('READ_BROKEN');
-    expect(tapUntil).toMatch(/if \[ "\$\{READ_BROKEN:-0\}" != "1" \]; then/);
+    expect(tapUntil).toMatch(/if ! read_broken; then/);
+  });
+
+  it('keeps the read flag outside the subshell that reads the tree', () => {
+    // dump() is always called as $(dump), so a variable it sets dies with the
+    // subshell: on the first blind run the flag never escaped, every fail-fast
+    // guard read 0, and the harness dumped ten times per step for nine steps.
+    // The flag is a file for that reason, and this fails if it becomes a
+    // variable again.
+    expect(script).toContain('READ_BROKEN_FILE=');
+    expect(script).toContain('read_broken()');
+    expect(script).not.toMatch(/^\s*READ_BROKEN=/m);
+    const dump = script.slice(
+      script.indexOf('dump() {'),
+      script.indexOf('# Cached bounds'),
+    );
+    expect(dump).toContain('> "$READ_BROKEN_FILE"');
   });
 
   it('fails the leg when a promised frame was not shot', () => {
