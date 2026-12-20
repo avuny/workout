@@ -138,3 +138,23 @@ not.
 toggles, tap once, settle, read - and tap again only when the state is still
 wrong, which makes the second tap a new action rather than a repeat. A check that
 retries must also say whether its action is idempotent.
+
+### A dump cannot tell "gone" from "covered". Say which window you read.
+
+**Looks like:** every control of a screen reported absent, from a check that had
+just seen them - and a screen that is in fact intact behind something else.
+**Why it is silent:** a UI dump returns the window in the foreground. If a system
+dialog, a permission prompt or another app is on top, the app's controls are
+absent from the dump for a reason that has nothing to do with the app, and every
+absence after that is a statement about the dialog rather than about the screen.
+**Rule:** a check that reads the screen says which window it read, and asserts the
+app holds the foreground before it treats an absence as the app's. Where a system
+prompt can be raised, settle it before the flow rather than answering it when it
+appears.
+
+**The worked example is a picture, not a log:** a leg reported `workout-finish`,
+`workout-set-0-0-weightKg`, `workout-start-empty` and `workout-exercise-0-add-set`
+all absent; the frame shot seconds later shows the session intact with
+`Sets 1/1, Volume 960 kg` behind an "Allow Android Keyboard to access your
+contacts?" dialog. The log, the code and the picture each said something
+different, and only the picture was right.
