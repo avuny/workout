@@ -13,6 +13,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // No globals in this config, so testing-library's auto-cleanup does not run.
 afterEach(cleanup);
 
+// The keyboard is up or down, which jsdom has no IME to tell us. The ScrollView
+// mock below uses it to apply the platform rule #268 is about.
+const keyboard = vi.hoisted(() => ({ up: false }));
+
 vi.mock('react-native', () => ({
   // Host elements that drop style: the themed Text passes a style array,
   // which react-dom cannot set.
@@ -40,8 +44,33 @@ vi.mock('react-native', () => ({
       {children as never}
     </button>
   ),
-  ScrollView: ({ children }: { children?: unknown }) => (
-    <div>{children as never}</div>
+  ScrollView: ({
+    children,
+    keyboardShouldPersistTaps,
+  }: {
+    children?: unknown;
+    keyboardShouldPersistTaps?: string;
+  }) => (
+    // The platform rule, encoded: while the keyboard is up, a tap inside a
+    // scroll view is consumed by the keyboard dismissing itself unless the
+    // container asks for taps to be kept. With the default ("never") the first
+    // tap after typing reaches nothing, which is the defect in #268.
+    <div
+      data-persist={keyboardShouldPersistTaps ?? 'never'}
+      onClickCapture={(event) => {
+        if (!keyboard.up) return;
+        keyboard.up = false;
+        if (
+          keyboardShouldPersistTaps === 'handled' ||
+          keyboardShouldPersistTaps === 'always'
+        ) {
+          return;
+        }
+        event.stopPropagation();
+      }}
+    >
+      {children as never}
+    </div>
   ),
   TextInput: 'input',
   StyleSheet: { create: (styles: unknown) => styles },
@@ -176,6 +205,7 @@ function view(
   options: {
     detail?: ReturnType<typeof detail> | null;
     onStart?: () => void;
+    onToggleSetComplete?: (set: unknown) => void;
     weightUnit?: 'kg' | 'lb';
     /** Render without the frozen clock, the way the screen does. */
     live?: boolean;
@@ -202,7 +232,7 @@ function view(
       onSetFieldChange={() => undefined}
       onSkipRest={() => undefined}
       onStart={options.onStart ?? (() => undefined)}
-      onToggleSetComplete={() => undefined}
+      onToggleSetComplete={options.onToggleSetComplete ?? (() => undefined)}
       onWeightUnitChange={() => undefined}
       weightUnit={options.weightUnit ?? 'kg'}
     />
@@ -264,5 +294,31 @@ describe('workout session loop (#240)', () => {
     // 960 kg in pounds, to one decimal, labelled with the lb copy: the same
     // rule History follows, so the session and the record cannot disagree.
     expect(strip('workout-strip-volume')).toBe('2116.4 lb');
+  });
+});
+
+/**
+ * #268, the criterion a reviewer can read and believe: type a weight, tap
+ * Complete set once, and the set completes. No dismissal step, no second tap.
+ *
+ * The keyboard is up after typing - jsdom has no IME, so the test says so - and
+ * the ScrollView mock applies the platform rule: a tap inside the scroll view
+ * while the keyboard is up is consumed by the keyboard's dismissal unless the
+ * container carries `keyboardShouldPersistTaps="handled"`. So this fails, by
+ * name, if the session list loses that prop or sets it to "never".
+ */
+describe('the session screen keeps the first tap after typing (#268)', () => {
+  it('completes the set on one tap with the keyboard up', () => {
+    const onToggleSetComplete = vi.fn();
+    render(view({ detail: detail(false), onToggleSetComplete }));
+    // The set's measurement input. It has no testID of its own on this branch
+    // (the kit puts the id on the box around the input - #271, fixed separately),
+    // so the row's only input is addressed as one.
+    const field = document.querySelector('input') as HTMLInputElement | null;
+    expect(field).not.toBeNull();
+    fireEvent.change(field!, { target: { value: '80' } });
+    keyboard.up = true;
+    screen.getByTestId('workout-set-0-0-complete').click();
+    expect(onToggleSetComplete).toHaveBeenCalledTimes(1);
   });
 });
