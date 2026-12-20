@@ -292,6 +292,29 @@ visible() {
   [ "$y1" -gt 0 ] && [ "$y2" -lt "$(( SCREEN_H - 60 ))" ]
 }
 swipe_up() { adb shell input swipe 360 1300 360 500 300 < /dev/null > /dev/null 2>&1 || true; sleep 1; }
+# A toggle needs a different retry from a button. `Complete set` toggles: tapping
+# it a second time UNCOMPLETES the set the first tap completed. The strip line
+# lags the tap, so a retry judged on the line arrives while the app has already
+# done the right thing and inverts it - en dark and ar light both read sets=0/1
+# at 26fc205 for exactly that reason, with `uncompleteSet` in the log twelve to
+# twenty-two seconds after `completeSet`.
+#
+# So: tap, settle, read. If the state is right, stop - do not retry. If it is
+# wrong, the next tap is a second action rather than a repeat, and the settle is
+# what makes the read trustworthy.
+tap_toggle_until() {
+  local name="$1" id="$2" check="$3" attempt
+  for attempt in 1 2 3; do
+    tap_id "$name" "$id" || true
+    sleep "$SETTLE"
+    if "$check"; then
+      echo "the $name tap took (attempt $attempt)"
+      return 0
+    fi
+    echo "capture-create-flows: the $name tap left the state unmet (attempt $attempt); this control toggles, so the next tap is a second action, not a retry" >&2
+  done
+  return 1
+}
 tap_id() {
   local name="$1" id="$2"
   for _ in $(seq 1 10); do
@@ -897,7 +920,12 @@ stage_log_workout() {
               fi
               fail=1
             fi
-            if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
+            complete_ok=0
+            if set_is_completed; then complete_ok=1; fi
+            if [ "$complete_ok" = 0 ]; then
+              if tap_toggle_until "Complete set" workout-set-0-0-complete set_is_completed; then complete_ok=1; fi
+            fi
+            if [ "$complete_ok" = 1 ]; then
               sleep "$SETTLE"
               shoot "log-session-logged"
               # The interaction rule, asserted from the app's own line: one
