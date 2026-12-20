@@ -63,10 +63,16 @@ export function TextField({
         : theme.color.mutedForeground;
   const borderClass = error ? 'border-destructive' : focused ? 'border-ring' : 'border-input-border';
   return (
+    // The testID names the INPUT, not this box. A driver that taps "the field"
+    // taps the centre of whatever carries the id, and the centre of this box is
+    // the label: the tap focused nothing, no node with the id could ever report
+    // focused="true", and the harness read back an empty field three times on
+    // two screens (#271, run 50562302719). The box gets a derived id so a test
+    // that needs the geometry can still address it.
     // #250: shell on the class layer — gap-2 the 8pt label gap,
     // justify-center on the field row; label/helper type and colour stay
     // typeStyle objects, as in the earlier kit steps.
-    <View className="gap-2" testID={testID}>
+    <View className="gap-2" testID={testID ? `${testID}-field` : undefined}>
       <Text style={{ ...typeStyle('label'), color: theme.color.foreground }}>
         {label}
         {required ? ' *' : ''}
@@ -74,6 +80,7 @@ export function TextField({
       <View className="justify-center">
         <TextInput
           {...rest}
+          testID={testID}
           accessibilityLabel={label}
           secureTextEntry={rest.secureTextEntry && !revealed}
           onFocus={(event) => {

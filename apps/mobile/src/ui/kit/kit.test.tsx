@@ -61,8 +61,12 @@ vi.mock('react-native', () => {
       <span aria-label={accessibilityLabel} data-testid="brand-mark-image" />
     ),
     Text: box('span'),
-    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, autoFocus, ...rest }: AnyProps) => (
+    // testID becomes data-testid, the way the box helper does it: the real
+    // platform exposes testID to the accessibility tree, and a mock that drops
+    // it cannot tell an input from the box around it (#271).
+    TextInput: ({ style, accessibilityLabel, onChangeText, onFocus, onBlur, autoFocus, testID, ...rest }: AnyProps) => (
       <input
+        data-testid={testID as string}
         aria-label={accessibilityLabel as string}
         data-autofocus={autoFocus === undefined ? undefined : String(autoFocus)}
         data-style={JSON.stringify(style)}
@@ -318,6 +322,24 @@ describe('design kit', () => {
     rerender(<TextField label="Email address" error="Enter a valid email" />);
     expect(screen.getByText('Enter a valid email')).toBeDefined();
     expect(screen.getByLabelText('Email address').className).toContain('border-destructive');
+  });
+
+  it('puts the testID on the input, not on the box around it', () => {
+    // #271, run 50562302719: the harness taps the centre of whatever carries the
+    // testID. While that was the wrapper, the centre was the label, the tap
+    // focused nothing, and no node with the id could ever report focused="true",
+    // so two form fields read back empty on every run and every leg was red.
+    // A device driver can only type into a node that is the input.
+    const onChangeText = vi.fn();
+    render(
+      <TextField label="Name" testID="custom-exercise-name" onChangeText={onChangeText} />,
+    );
+    const field = screen.getByTestId('custom-exercise-name');
+    expect(field.tagName).toBe('INPUT');
+    fireEvent.change(field, { target: { value: 'Probe Cable Row' } });
+    expect(onChangeText).toHaveBeenCalledWith('Probe Cable Row');
+    // The box keeps a derived id, so a test that needs its geometry still can.
+    expect(screen.getByTestId('custom-exercise-name-field').tagName).toBe('DIV');
   });
 
   it('renders the brand mark as the mockup rounded square, not a circle', () => {
