@@ -390,8 +390,19 @@ text_of() {
 # A tap that follows the keyboard closing is consumed by the blur: open_picker
 # has retried three times since it was written for exactly that reason, and
 # Complete set and Finish never did. Tap, check what the screen says, tap again.
+# A control that renders a moment after the screen settles is not absent. The row
+# under an exercise appears when the picker closes, and a single sample lands in
+# that gap: in run 50600842490 the pre-check missed 'workout-exercise-0-add-set'
+# 2.1s after the frame was shot, and the next dump 2.1s later had it - 59 nodes
+# and 59 ids, so the tree was never thin, the control simply was not drawn yet.
+#
+# Bounded on purpose: six samples a TICK apart (1s on a device, so at most six
+# seconds), and the expiry path is the same loud failure with the whole tree
+# printed. A longer wait would only move the point at which a genuinely missing
+# control is reported late.
+WAIT_SAMPLES=6
 tap_until() {
-  local name="$1" id="$2" check="$3" attempt
+  local name="$1" id="$2" check="$3" attempt seen
   for attempt in 1 2 3; do
     # On a broken read the tree cannot say whether the control is there, so the
     # pre-check would answer "not on screen" and skip the cached-bounds path in
@@ -402,7 +413,15 @@ tap_until() {
       # tap again: Finish removes itself when the session closes, so a retry that
       # cannot find the control it already removed is the harness arguing with its
       # own success.
-      if ! id_present "$id"; then
+      seen=1
+      for _ in $(seq 1 "$WAIT_SAMPLES"); do
+        if id_present "$id"; then seen=0; break; fi
+        # An unreadable sample is not an absent control either: hand the tap to
+        # tap_id, which knows about the bounds cache.
+        if read_broken; then seen=2; break; fi
+        sleep "$TICK"
+      done
+      if [ "$seen" = 1 ] && ! id_present "$id"; then
         if "$check"; then
           echo "the $name control is gone and the check passed (attempt $attempt)"
           return 0

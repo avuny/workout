@@ -580,6 +580,19 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(tapPickerRow).toContain("the session's exercise ids");
   });
 
+  it('waits for a control that renders late, but only for a bounded time', () => {
+    // Run 50600842490: the pre-check missed workout-exercise-0-add-set 2.1s after
+    // the frame, and the next dump 2.1s later had it with 59 nodes and 59 ids -
+    // the control was being drawn, not missing. The wait is six samples a TICK
+    // apart, and it still fails loudly with the whole tree when it expires.
+    expect(script).toContain('WAIT_SAMPLES=6');
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toMatch(/for _ in \$\(seq 1 "\$WAIT_SAMPLES"\)/);
+    expect(tapUntil).toContain('if read_broken; then seen=2; break; fi');
+    expect(tapUntil).toContain('every id in it:');
+  });
+
   it('prints every id in the tree when a control is missing from a readable one', () => {
     // "Add set is not on screen" while the frame showed it: three different
     // fixes hide behind that sentence - the id is absent, it is named
