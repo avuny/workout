@@ -408,6 +408,15 @@ tap_until() {
           return 0
         fi
         echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
+        # The screen is readable and the id is not in it. Three different fixes
+        # hide behind that: the id is absent, it is named differently, or the
+        # dumper dropped the node it sits on. Print EVERY resource-id in the
+        # tree, not the ones near where the control should be, and the log says
+        # which. Run 50597525531 reported "Add set is not on screen" while the
+        # frame showed Barbell Squat with Add set directly under it (#241).
+        tree="$(dump)"
+        echo "capture-create-flows: the tree has $(printf '%s' "$tree" | grep -o '<node' | wc -l | tr -d ' ') node(s) and $(printf '%s' "$tree" | grep -o 'resource-id=' | wc -l | tr -d ' ') of them carry an id; every id in it:" >&2
+        printf '%s' "$tree" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
         return 1
       fi
     fi

@@ -568,6 +568,18 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(tapUntil).toMatch(/if ! read_broken; then/);
   });
 
+  it('prints every id in the tree when a control is missing from a readable one', () => {
+    // "Add set is not on screen" while the frame showed it: three different
+    // fixes hide behind that sentence - the id is absent, it is named
+    // differently, or the dumper dropped the node - and printing every id is
+    // what tells them apart (#241, run 50597525531).
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toContain('every id in it:');
+    expect(tapUntil).toContain("sort -u >&2");
+    expect(tapUntil).toContain('node(s) and');
+  });
+
   it('never reports a retry with a variable its own function does not declare', () => {
     // open_picker reported note_retry "$name" where $name was tap_seeded_row's.
     // Under `set -u` the second attempt killed the leg instead of retrying, and
