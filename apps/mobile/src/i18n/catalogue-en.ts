@@ -31,7 +31,8 @@ export const en = {
   'common.distanceM': '{value} m',
 
   'measure.emptyTitle': 'Nothing measured yet',
-  'measure.emptyBody': 'Body measures land here once the Measure slice is scoped.',
+  'measure.emptyBody':
+    'Body measures land here once the Measure slice is scoped.',
 
   'tabs.profile': 'Profile',
   'tabs.history': 'History',
@@ -152,14 +153,12 @@ export const en = {
     'An account with this email already exists. Try signing in instead.',
   'auth.errors.usernameAlreadyTaken':
     'That username is already taken. Choose another.',
-  'auth.errors.invalidCredentials':
-    'Email, username or password is incorrect.',
+  'auth.errors.invalidCredentials': 'Email, username or password is incorrect.',
   'auth.errors.rateLimited': 'Too many attempts. Try again later.',
   'auth.errors.unauthorized': 'Sign in to continue.',
   'auth.errors.forbidden': 'You do not have permission to do that.',
   'auth.errors.otpInvalid': 'The code is incorrect. Please try again.',
-  'auth.errors.otpExpired':
-    'This code has expired. Please request a new one.',
+  'auth.errors.otpExpired': 'This code has expired. Please request a new one.',
   'auth.errors.otpAttemptsExceeded':
     'Too many incorrect attempts. The code is no longer valid.',
   'auth.errors.otpResendTooSoon': 'Please wait before requesting a new code.',
@@ -237,6 +236,7 @@ export const en = {
   'workout.loading': 'Loading workout…',
   'workout.empty': 'No workout in progress.',
   'workout.start': 'Start workout',
+  'workout.startEmpty': 'Start Empty Workout',
   'workout.addExercise': 'Add exercise',
   'workout.addSet': 'Add set',
   'workout.remove': 'Remove',
@@ -257,6 +257,9 @@ export const en = {
   'workout.reps': 'Reps',
   'workout.durationSeconds': 'Seconds',
   'workout.distanceMeters': 'Metres',
+  'workout.strip.duration': 'Duration',
+  'workout.strip.volume': 'Volume',
+  'workout.strip.sets': 'Sets',
   'workout.picker.title': 'Add exercise',
   'workout.picker.searchPlaceholder': 'Search exercises',
   'workout.picker.loading': 'Loading exercises…',

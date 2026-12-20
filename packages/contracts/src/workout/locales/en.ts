@@ -17,6 +17,7 @@ export const workoutsEn: {
     loading: 'Loading workout…',
     empty: 'No workout in progress.',
     start: 'Start workout',
+    startEmpty: 'Start Empty Workout',
     addExercise: 'Add exercise',
     addSet: 'Add set',
     remove: 'Remove',
@@ -37,6 +38,7 @@ export const workoutsEn: {
     reps: 'Reps',
     durationSeconds: 'Seconds',
     distanceMeters: 'Metres',
+    strip: { duration: 'Duration', volume: 'Volume', sets: 'Sets' },
   },
   picker: {
     title: 'Add exercise',

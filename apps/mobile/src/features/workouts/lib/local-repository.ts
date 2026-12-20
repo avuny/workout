@@ -1,9 +1,28 @@
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { createCachedAsync } from '../../../db/cached-async';
 import { getLocalSqlite } from '../../../db/client';
 import {
   createSqliteWorkoutRepository,
   type SqliteWorkoutRepository,
+  type WorkoutsSqliteDb,
 } from './sqlite-repository';
+
+/**
+ * The store's view of a SQLite handle: the one connection from `db/client.ts`,
+ * or the connection an exclusive transaction hands back. Both speak the same
+ * methods, so a transaction body is written once.
+ */
+function fromHandle(handle: SQLiteDatabase): WorkoutsSqliteDb {
+  return {
+    execAsync: (sql) => handle.execAsync(sql),
+    runAsync: (sql, params) => handle.runAsync(sql, [...params] as never[]),
+    getAllAsync: (sql, params) =>
+      handle.getAllAsync(sql, [...(params ?? [])] as never[]),
+    getFirstAsync: (sql, params) =>
+      handle.getFirstAsync(sql, [...(params ?? [])] as never[]),
+    withTransactionAsync: (task) => handle.withTransactionAsync(task),
+  };
+}
 
 /**
  * Default Workout/History data path (Slice 5, #13): the SQLite
@@ -18,15 +37,7 @@ import {
 export const getLocalWorkoutRepository: () => Promise<SqliteWorkoutRepository> =
   createCachedAsync(async () => {
     const sqlite = await getLocalSqlite();
-    const repository = createSqliteWorkoutRepository({
-      execAsync: (sql) => sqlite.execAsync(sql),
-      runAsync: (sql, params) => sqlite.runAsync(sql, [...params] as never[]),
-      getAllAsync: (sql, params) =>
-        sqlite.getAllAsync(sql, [...(params ?? [])] as never[]),
-      getFirstAsync: (sql, params) =>
-        sqlite.getFirstAsync(sql, [...(params ?? [])] as never[]),
-      withTransactionAsync: (task) => sqlite.withTransactionAsync(task),
-    });
+    const repository = createSqliteWorkoutRepository(fromHandle(sqlite));
     await repository.ensureSchema();
     return repository;
   });
