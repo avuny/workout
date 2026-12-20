@@ -551,14 +551,17 @@ read_back_set_row() {
   local db
   db="$OUT_DIR/workout-$1.db"
   mkdir -p "$OUT_DIR"
+  # Both of these FAIL the leg rather than warn. A row read-back that silently
+  # does not happen is the defect this whole day was about: a check that reports
+  # success because it never ran. If the tool is missing, install it.
   if ! adb exec-out run-as com.avuny.workout cat databases/workout.db \
       < /dev/null > "$db" 2>/dev/null || [ ! -s "$db" ]; then
-    echo "capture-create-flows: could not pull the app's database, so the row is not read back" >&2
-    return 2
+    echo "capture-create-flows: could not pull the app's database, so the set row cannot be read back" >&2
+    return 1
   fi
   if ! command -v sqlite3 > /dev/null 2>&1; then
-    echo "capture-create-flows: sqlite3 is not on this runner, so the pulled database is not read ($db)" >&2
-    return 2
+    echo "capture-create-flows: sqlite3 is not on this runner, so the set row cannot be read back - install it rather than skipping this" >&2
+    return 1
   fi
   echo "capture-create-flows: the set rows in the store:"
   sqlite3 "$db" \
