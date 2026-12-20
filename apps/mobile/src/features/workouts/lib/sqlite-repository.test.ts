@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../types';
 import { historyEntries } from './workout-logic';
 import { elapsedSeconds } from './timing';
@@ -996,6 +996,31 @@ describe('writes issued back to back, the way a keyboard issues them', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(applied.at(-1)).toBe(80);
+    db.close();
+  });
+
+  it('reports the values it persisted, not the ones it was handed', async () => {
+    // The capture harness verifies a tap by the line it produces, so the line
+    // has to come from the row that was written. Asserted against the store
+    // rather than against the call, so a log that reports its argument while
+    // the write drops a field fails here (#240).
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const logged: string[] = [];
+    const spy = vi
+      .spyOn(console, 'log')
+      .mockImplementation((...args: unknown[]) => {
+        logged.push(args.map(String).join(' '));
+      });
+
+    await repo.updateSet(workoutId, setId, { weightKg: 80, reps: 12 });
+
+    const saved = await repo.getWorkout(workoutId);
+    const set = saved?.exercises[0].sets[0];
+    expect(logged).toContain(
+      `[workout] set: id=${setId} weight=${set?.weightKg} reps=${set?.reps}`,
+    );
+    expect(set?.weightKg).toBe(80);
+    spy.mockRestore();
     db.close();
   });
 

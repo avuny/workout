@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../../ui/text';
 import { StoreField } from '../../../ui/store-field';
@@ -141,9 +142,27 @@ export function WorkoutView(props: WorkoutViewProps) {
   // Volume and sets do not depend on the clock; the two durations do, and
   // both are consumers of NowProvider, so a tick cannot re-render this tree.
   const summary = summarizeWorkout(detail, props.now ?? new Date());
+  // The strip's acceptance is two independent artefacts (#240): this line and
+  // the frame that shows the pixels. The line is printed here, where the values
+  // are derived from the same summary the strip renders and the same strings it
+  // draws - not from a string the component was handed - because a log that can
+  // drift from the screen can pass while the screen is wrong.
+  const stripSets = `${summary.completedSetCount}/${summary.totalSetCount}`;
+  const stripVolume = formatWeight(summary.volumeKg, props.weightUnit, copy);
+  useEffect(() => {
+    console.log(`[workout] strip: sets=${stripSets} volume=${stripVolume}`);
+  }, [stripSets, stripVolume]);
   return (
     <NowProvider frozen={props.now}>
-      <ScrollView contentContainerStyle={styles.container}>
+      {/* keyboardShouldPersistTaps="handled": with the default ("never") the
+          first tap after typing is swallowed by the keyboard dismissing itself,
+          so Complete set and Add set silently do nothing for a person with the
+          keyboard still up (#240). The harness retried those taps for weeks,
+          which is why the defect read as a harness quirk. */}
+      <ScrollView
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.title}>
           {workoutTitle(detail.workout, copy.defaultTitle)}
         </Text>
@@ -195,7 +214,7 @@ export function WorkoutView(props: WorkoutViewProps) {
               }}
               testID="workout-strip-volume"
             >
-              {formatWeight(summary.volumeKg, props.weightUnit, copy)}
+              {stripVolume}
             </Text>
           </View>
           <View style={styles.stat}>
@@ -214,7 +233,7 @@ export function WorkoutView(props: WorkoutViewProps) {
               }}
               testID="workout-strip-sets"
             >
-              {`${summary.completedSetCount}/${summary.totalSetCount}`}
+              {stripSets}
             </Text>
           </View>
         </View>

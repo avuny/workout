@@ -12,7 +12,15 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   createSqliteWorkoutRepository,
   type WorkoutsSqliteDb,
@@ -31,12 +39,20 @@ import {
  */
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-  Text: ({ children }: { children?: React.ReactNode }) => (
-    <span>{children}</span>
-  ),
-  ScrollView: ({ children }: { children?: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
+  Text: ({
+    children,
+    testID,
+  }: {
+    children?: React.ReactNode;
+    testID?: string;
+  }) => <span data-testid={testID}>{children}</span>,
+  ScrollView: ({
+    children,
+    keyboardShouldPersistTaps,
+  }: {
+    children?: React.ReactNode;
+    keyboardShouldPersistTaps?: string;
+  }) => <div data-persist-taps={keyboardShouldPersistTaps}>{children}</div>,
   FlatList: ({
     data,
     keyExtractor,
@@ -193,6 +209,18 @@ async function activeSession() {
 
 afterEach(cleanup);
 
+/** Every console.log line the render produced, in order. */
+let logs: string[] = [];
+beforeEach(() => {
+  logs = [];
+  vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+    logs.push(args.map(String).join(' '));
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe('a store-backed field on a real database', () => {
   it('shows the last character typed and saves it, with the writes unawaited', async () => {
     const { db, repository, workoutId } = await activeSession();
@@ -209,6 +237,17 @@ describe('a store-backed field on a real database', () => {
     const field = await screen.findByTestId('workout-set-0-0-weightKg');
     expect((field as HTMLInputElement).value).toBe('60');
 
+    // The log the capture leg now reads is derived here, from the same summary
+    // and the same strings the strip draws (#240). If those two can drift the
+    // log can pass while the screen is wrong, which is the defect shape of the
+    // whole day - so the assertion is that they agree, not that a line exists.
+    const logged = logs
+      .filter((line) => line.startsWith('[workout] strip:'))
+      .at(-1);
+    expect(logged).toBe(
+      `[workout] strip: sets=${screen.getByTestId('workout-strip-sets').textContent} volume=${screen.getByTestId('workout-strip-volume').textContent}`,
+    );
+
     // Two keystrokes, the second before the first write has landed.
     fireEvent.change(field, { target: { value: '8' } });
     fireEvent.change(field, { target: { value: '80' } });
@@ -219,6 +258,33 @@ describe('a store-backed field on a real database', () => {
       const saved = await repository.getWorkout(workoutId);
       expect(saved?.exercises[0].sets[0].weightKg).toBe(80);
     });
+
+    db.close();
+  });
+
+  it('keeps taps alive while the keyboard is up', async () => {
+    // Default ScrollView behaviour is keyboardShouldPersistTaps="never": the
+    // first tap after typing is eaten by the keyboard dismissing itself, so
+    // Complete set and Add set do nothing and the user taps again (#240). The
+    // harness retried those taps for weeks, which is why it read as a harness
+    // quirk rather than a person pressing a button that does not answer.
+    const { db, repository } = await activeSession();
+    const { container } = render(
+      <WorkoutScreen
+        repository={repository}
+        pickerSource={repository}
+        ownerUserId={null}
+        entitlements={null}
+        locale="en"
+      />,
+    );
+
+    await screen.findByTestId('workout-set-0-0-weightKg');
+    expect(
+      container
+        .querySelector('[data-persist-taps]')
+        ?.getAttribute('data-persist-taps'),
+    ).toBe('handled');
 
     db.close();
   });
