@@ -124,3 +124,17 @@ inferred cause outlives the evidence that produced it.
 whether the control was in the dump - and if it prints a cause, it names the line
 that supports it. Where a measurement failed, it says `unknown` rather than
 implying the negative.
+
+### A retry is only valid on an action that is idempotent. On a toggle it is a second action.
+
+**Looks like:** a check that reads the wrong state after a control that worked -
+`Complete set` logged `completeSet` and then `uncompleteSet`, and the strip
+correctly read `sets=0/1`.
+**Why it is silent:** the retry was judged on a line that lags the tap, so the
+harness tapped a control that had already done its job and undid it. Then it
+reported the state it had just caused, which looks like a product defect and is
+not.
+**Rule:** a retry needs an action where repeating is harmless. Where the control
+toggles, tap once, settle, read - and tap again only when the state is still
+wrong, which makes the second tap a new action rather than a repeat. A check that
+retries must also say whether its action is idempotent.
