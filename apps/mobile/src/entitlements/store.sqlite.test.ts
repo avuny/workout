@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Entitlements } from '@avuny/workout-contracts';
 import { afterAll, describe, expect, it } from 'vitest';
+import { queueHandle } from '../db/connection-queue';
 import { applyLocalMigrations, LOCAL_MIGRATIONS } from '../db/migrations';
 import { refreshEntitlements } from './api';
 import { resolveEffectiveEntitlements } from './cache';
@@ -14,6 +15,52 @@ import {
   ENTITLEMENT_CACHE_MIGRATION_V9_SQL,
   type EntitlementCacheDb,
 } from './store';
+
+/**
+ * The app's connection queue, over the real engine (#292): the store's
+ * statements and the entitlement write share one queue, and a transaction holds
+ * it for its whole body.
+ */
+type QueuedConnection = EntitlementCacheDb & {
+  withTransactionAsync(
+    task: (tx: EntitlementCacheDb) => Promise<void>,
+  ): Promise<void>;
+};
+
+/**
+ * `node:sqlite` has no `withTransactionAsync`; this is the same BEGIN/COMMIT/
+ * ROLLBACK contract expo's handle offers, on the real engine, on the one
+ * connection - so a statement issued outside the transaction is either inside
+ * it (the bug) or waiting for it (the fix).
+ */
+function transactional(
+  db: InstanceType<typeof DatabaseSync>,
+): QueuedConnection {
+  const direct = adapter(db);
+  return {
+    ...direct,
+    async withTransactionAsync(task) {
+      db.exec('BEGIN IMMEDIATE;');
+      try {
+        await task(direct);
+        db.exec('COMMIT;');
+      } catch (error) {
+        db.exec('ROLLBACK;');
+        throw error;
+      }
+    },
+  };
+}
+
+function queuedConnection(
+  db: InstanceType<typeof DatabaseSync>,
+): QueuedConnection {
+  return queueHandle<QueuedConnection>(transactional(db), [
+    'execAsync',
+    'runAsync',
+    'getFirstAsync',
+  ]);
+}
 
 const NOW = '2026-12-15T12:00:00.000Z';
 const OWNER = '01900000-0000-4000-8000-000000000099';
@@ -299,5 +346,39 @@ describe('entitlement cache store on real SQLite (#15 slice 3)', () => {
       (db.prepare("SELECT title FROM workout_templates WHERE id = 'tpl-0'").get() as { title: string }).title,
     ).toBe('Renamed');
     db.close();
+  });
+
+  it('an entitlement write issued during a store transaction survives its rollback', async () => {
+    // #292: the queue is on the connection, so a write from another module that
+    // is issued while a store transaction is open WAITS for it instead of joining
+    // it. Before that, this returned null: the entitlement row was written inside
+    // the workout transaction and died with its rollback, which downgrades a
+    // paying user to guest limits with no action of theirs.
+    const file = join(dir, 'entitlement-rollback.db');
+    const raw = new DatabaseSync(file);
+    const connection = queuedConnection(raw);
+    const store = createEntitlementCacheStore(connection);
+    await store.ensureSchema();
+    await connection.execAsync('CREATE TABLE IF NOT EXISTS store_txn (id TEXT PRIMARY KEY);');
+
+    let cacheWrite: Promise<void> | null = null;
+    await connection
+      .withTransactionAsync(async (tx) => {
+        await tx.execAsync("INSERT INTO store_txn (id) VALUES ('w1');");
+        // The other module's write, issued while the transaction is open. It is
+        // not awaited here: it is waiting for this transaction to finish.
+        cacheWrite = store.write({
+          entitlements: pro,
+          ownerUserId: OWNER,
+          fetchedAt: NOW,
+          etag: '"v7"',
+        });
+        throw new Error('the workout write failed and the transaction rolls back');
+      })
+      .catch(() => undefined);
+    await cacheWrite;
+
+    expect(await store.read()).not.toBeNull();
+    raw.close();
   });
 });

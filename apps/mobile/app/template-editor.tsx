@@ -42,11 +42,18 @@ export default function Screen() {
   const topPadding = useTopInsetPadding();
   // The editor view pads itself by spacing.lg; the shell contributes the
   // rest of the inset-plus-xl top clearance the auth screens take whole.
+  // keyboardShouldPersistTaps="handled": the same rule #268 put on the session
+  // screen and the picker. This screen has a title field at the top and every
+  // control that matters below it - Add exercise, Save, Cancel - so with the
+  // default ("never") the first tap after typing a title is swallowed by the
+  // keyboard dismissing itself. The capture harness hit exactly that: "Add
+  // exercise did not open the picker (attempt 1)" (#241, run 50594346329).
   const shell = {
     style: { flex: 1, backgroundColor: theme.color.background },
     contentContainerStyle: {
       paddingTop: topPadding.paddingTop - theme.spacing.lg,
     },
+    keyboardShouldPersistTaps: 'handled',
   } as const;
   const [ready, setReady] = useState<{
     existing?: WorkoutTemplate;

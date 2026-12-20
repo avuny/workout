@@ -66,7 +66,12 @@ export function HistoryDetailView(props: HistoryDetailViewProps) {
   const theme = useTheme();
   const { copy, entry } = props;
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView
+      contentContainerStyle={styles.container}
+      // Fields and controls share this container, so the first tap after typing
+      // has to land rather than close the keyboard (#268).
+      keyboardShouldPersistTaps="handled"
+    >
       <Pressable accessibilityRole="button" onPress={props.onBack}>
         <Text>{copy.back}</Text>
       </Pressable>

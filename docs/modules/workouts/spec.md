@@ -115,3 +115,14 @@ this detailed spec remains the module source of truth.
 - P2-S2-T6 (#13): Draft PR #21
 - P2-S2-T7 (#13): Draft PR #21; save-as-template depends #14
 - P2-S2-T8 (#13): Draft PR #21
+
+## Local DB transactions
+
+One queue on the one connection (`apps/mobile/src/db/connection-queue.ts`,
+#292). A transaction holds that queue for its whole body, so **inside a
+transaction body use the handle the transaction hands you** —
+`db.withTransactionAsync(async (tx) => ...)` — for every statement, and pass
+`tx` to any helper the body calls. A statement on the outer handle would wait
+for the queue the transaction is holding: a permanent hang, not a slow path.
+`apps/mobile/src/db/connection-queue.test.ts` fails by timing out if this comes
+back.
