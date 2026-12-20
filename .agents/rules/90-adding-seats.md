@@ -1,0 +1,42 @@
+# Adding seats
+
+The stories are in `docs/memory/seats.md`. This file is the part that can be
+checked in a PR, a review or a report.
+
+## Ownership
+
+- **One surface, one owner.** A second seat touching a surface needs a recorded
+  re-split that names the exact scope - a line, a function, a commit - not a file.
+- A re-split is recorded where the work is tracked, before the second seat's
+  first commit on that surface.
+
+## Claims
+
+- **Every load-bearing claim carries its artefact**: a job id, a quoted log line,
+  a file at a head, a review id, or a pasted `git log <base>..HEAD --oneline`.
+- **A branch's contents are pasted, never described.** A remembered history after
+  a force-push is wrong more often than anyone expects.
+- A green check is named with the job it came from. "CI is green" is not a claim;
+  a job list is.
+
+## Reviews
+
+- A review request states: the exact head, what is being judged, the evidence
+  with artefacts, and what would withhold approval.
+- Every rotation names a fallback.
+
+## Reports
+
+- Every report carries a **what is not claimed** line.
+- What was run and what was read are reported separately.
+- Evidence that belongs to another seat is named as theirs.
+
+## Corrections
+
+- A changed position states the earlier claim, the artefact that contradicted
+  it, and the new claim. Corrections are recorded, not edited away.
+
+## In review
+
+- A PR from a second seat on a shared surface links the re-split.
+- A review that withholds approval names the artefact that decided it.
