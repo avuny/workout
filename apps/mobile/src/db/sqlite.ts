@@ -1,5 +1,4 @@
 import * as SQLite from 'expo-sqlite';
-import type { SQLiteBindParams } from 'expo-sqlite';
 import { createCachedAsync } from './cached-async';
 import { applyLocalMigrations } from './migrations';
 import { queueHandle } from './connection-queue';

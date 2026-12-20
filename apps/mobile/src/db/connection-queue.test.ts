@@ -5,10 +5,16 @@ import { join } from 'node:path';
 // reach one connection, which a fake would decide for itself.
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, describe, expect, it } from 'vitest';
+// The stores, not the screens: the feature indexes re-export screen components,
+// which pull expo-sqlite into a node test. What is under test here is the store's
+// transaction plumbing, so the store modules are imported directly and the
+// no-restricted-imports rule is waived for these two lines only (#292).
+/* eslint-disable no-restricted-imports */
 import { CATALOG_SEED } from '../features/exercises/lib/catalog-seed';
 import { createSqliteExerciseRepository } from '../features/exercises/lib/sqlite-repository';
 import { createSqliteWorkoutTemplateRepository } from '../features/workout-templates/lib/sqlite-repository';
 import type { WorkoutTemplateDb } from '../features/workout-templates/lib/sqlite-repository';
+/* eslint-enable no-restricted-imports */
 import { queueHandle } from './connection-queue';
 import { LOCAL_MIGRATIONS } from './migrations';
 
