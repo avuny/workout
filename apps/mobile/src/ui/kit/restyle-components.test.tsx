@@ -178,8 +178,15 @@ describe('SegmentedTabs (issue 150 stage 2)', () => {
   it('renders the sliding indicator once the track has been measured', () => {
     wrap(<SegmentedTabs options={options} value="login" onChange={() => {}} testID="tabs" />);
     expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
+    // #250: track shell on the class layer — h-12 the 48pt track, p-1
+    // spacing.unit, bg-restyle-field the fill the style object carried.
+    expect(screen.getByTestId('tabs').className).toContain('h-12');
+    expect(screen.getByTestId('tabs').className).toContain('bg-restyle-field');
+    expect(screen.getByTestId('tabs').className).toContain('p-1');
     measure('tabs');
     expect(screen.getByTestId('segmented-tabs-indicator')).toBeTruthy();
+    expect(screen.getByTestId('segmented-tabs-indicator').className).toContain('bg-restyle-sheet');
+    expect(screen.getByTestId('segmented-tabs-indicator').className).toContain('rounded-pill');
   });
 
   it('renders with one option without throwing and without an indicator (issue 167)', () => {
