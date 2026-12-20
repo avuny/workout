@@ -548,6 +548,22 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toContain('unknown stage');
   });
 
+  it('settles the IME contacts prompt by holding the permission, not by saying so', () => {
+    // At 9d53017 the harness printed that it had denied the IME's contacts
+    // access and the "Allow Android Keyboard (AOSP) to access your contacts?"
+    // dialog was raised anyway, over an intact session. An appop is not the
+    // grant state the dialog is gated on, so the fix is the grant itself, and
+    // the pass condition is the grant read back rather than a command issued.
+    expect(script).toContain('pm grant');
+    expect(script).toContain('granted=true');
+    expect(script).not.toMatch(/^\s*adb shell appops set/m);
+    // And the settlement's result has to reach the leg's exit code. It runs
+    // before `fail` exists and `fail` is reset when the stages start, so a
+    // bare `settle_ime_permissions` was a check nothing could fail.
+    expect(script).toMatch(/settle_ime_permissions \|\| SETUP_FAIL=1/);
+    expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
+  });
+
   it('reports a retried step instead of absorbing it', () => {
     // A retry can turn a genuine product defect into a pass, so the evidence
     // says which steps only passed on the second or third try.
