@@ -34,7 +34,7 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
     async withTransactionAsync(task) {
       db.exec('BEGIN;');
       try {
-        await task();
+        await task(adapter(db));
         db.exec('COMMIT;');
       } catch (error) {
         db.exec('ROLLBACK;');
@@ -121,11 +121,49 @@ function seedExercises(
     );
 }
 
+/**
+ * The queue that serialises statements lives on the connection now (#292), in
+ * `db/sqlite.ts`, because ten modules share it and the store was only one of
+ * them. These cases used to test the store's own queue; they test the same
+ * invariant where it now lives, by putting the connection queue in front of the
+ * adapter exactly as `getLocalSqlite` does.
+ */
+function queued<T>(handle: T): T {
+  let tail: Promise<unknown> = Promise.resolve();
+  const run = <R>(task: () => Promise<R>): Promise<R> => {
+    const result = tail.then(task, task);
+    tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  };
+  const source = handle as unknown as Record<string, unknown>;
+  const wrapped = { ...source };
+  for (const method of [
+    'execAsync',
+    'runAsync',
+    'getAllAsync',
+    'getFirstAsync',
+  ]) {
+    const original = source[method] as unknown as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    wrapped[method] = (...args: unknown[]) => run(() => original(...args));
+  }
+  const transaction = source.withTransactionAsync as unknown as (
+    task: (tx: unknown) => Promise<void>,
+  ) => Promise<void>;
+  wrapped.withTransactionAsync = (task: (tx: unknown) => Promise<void>) =>
+    run(() => transaction((tx) => task(tx)));
+  return wrapped as T;
+}
+
 function harness(db: InstanceType<typeof DatabaseSync>, idOffset = 0) {
   let tick = 0;
   let id = idOffset;
   const base = Date.parse(NOW);
-  return createSqliteWorkoutRepository(adapter(db), {
+  return createSqliteWorkoutRepository(queued(adapter(db)), {
     now: () => new Date(base + tick++ * 60_000),
     newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
   });

@@ -106,7 +106,14 @@ export interface WorkoutsSqliteDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
-  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  /**
+   * A transaction on the connection, handing its body the handle that bypasses
+   * the connection queue: the statements inside a transaction are already in it,
+   * so queueing them would deadlock them behind it (#292).
+   */
+  withTransactionAsync(
+    task: (tx: WorkoutsSqliteDb) => Promise<void>,
+  ): Promise<void>;
 }
 
 export interface SqliteWorkoutRepository
@@ -397,9 +404,9 @@ export function createSqliteWorkoutRepository(
     // when it throws. They change no behaviour.
     console.log(`[workout] txn: begin ${label}`);
     try {
-      await db.withTransactionAsync(async () => {
-        await db.execAsync('PRAGMA busy_timeout = 5000;');
-        await task(db);
+      await db.withTransactionAsync(async (tx) => {
+        await tx.execAsync('PRAGMA busy_timeout = 5000;');
+        await task(tx);
       });
       console.log(`[workout] txn: end ${label}`);
     } catch (error) {

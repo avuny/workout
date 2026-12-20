@@ -1,6 +1,8 @@
 import * as SQLite from 'expo-sqlite';
+import type { SQLiteBindParams } from 'expo-sqlite';
 import { createCachedAsync } from './cached-async';
 import { applyLocalMigrations } from './migrations';
+import { queueHandle } from './connection-queue';
 
 /**
  * THE ONLY PLACE `workout.db` IS OPENED. Every repository, the Drizzle client
@@ -23,6 +25,30 @@ import { applyLocalMigrations } from './migrations';
  * A failed open is not cached: the next call retries (see
  * cached-async).
  */
+/**
+ * The handle every module is given: same connection, every statement through one
+ * queue. A proxy rather than a hand-built object so that whatever else a caller
+ * reaches for (drizzle's driver does) still works.
+ */
+function serializeConnection(
+  db: SQLite.SQLiteDatabase,
+): SQLite.SQLiteDatabase {
+  // A proxy rather than a hand-built object so that whatever else a caller
+  // reaches for - drizzle's driver does - still works.
+  const queued = queueHandle(db, [
+    'execAsync',
+    'runAsync',
+    'getAllAsync',
+    'getFirstAsync',
+  ]);
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      const own = Reflect.get(queued as unknown as object, property);
+      return own === undefined ? Reflect.get(target, property, receiver) : own;
+    },
+  });
+}
+
 export const getLocalSqlite: () => Promise<SQLite.SQLiteDatabase> =
   createCachedAsync(async () => {
     const sqlite = await SQLite.openDatabaseAsync('workout.db');
@@ -33,5 +59,5 @@ export const getLocalSqlite: () => Promise<SQLite.SQLiteDatabase> =
     // surfaces.
     await sqlite.execAsync('PRAGMA busy_timeout = 5000;');
     await applyLocalMigrations(sqlite);
-    return sqlite;
+    return serializeConnection(sqlite);
   });
