@@ -237,3 +237,28 @@ thing it measures.
 **Where the fix landed:** `read_back_set_row` reads the row from the app's own
 logged read-back (#266) instead of pulling the file, and separates the three
 states - #296 (`fix/harness-no-inferred-cause`, `888bd53`).
+
+### A state that arrives after the check is not a state that is not there.
+
+**Rule:** a check that looks for something which can appear late waits for it,
+to a deadline, and reports which of the two happened. "Had not appeared within
+the window" is a fact about the window that was watched; it is not the claim
+that the thing does not exist. Where the thing's arrival is asynchronous - a
+prompt mounted from an effect, a row written after a tap, a line logged a moment
+after the action - one look is not a measurement.
+
+**Looks like:** the save-as-template prompt after Finish, which is state set in
+an effect once the session, the entitlements and the repository have resolved. A
+leg looked for it four seconds after Finish, found nothing, and recorded "the
+prompt is not in the tree; nothing to dismiss". The frame shot thirteen seconds
+after Finish showed the prompt painted across the hub. So it was neither
+dismissed nor recorded deliberately, and an unstyled prompt (#257) entered the
+visual record by arriving late rather than by being captured.
+
+**Why it is silent:** the single look produces a true statement about the
+instant it was taken, and a false one about the state. It reads like a
+measurement, and the two outcomes - "it never appeared" and "it had not appeared
+yet" - are indistinguishable in the message. The cost is not the missed
+dismissal; it is that the artefact then shows something nobody chose to capture,
+and the next reader has to work out whether it was the app or the harness that
+put it there.

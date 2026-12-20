@@ -1,13 +1,13 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same twelve; this file is the
+`docs/memory/traps.md`, in the same order and the same thirteen; this file is the
 part that can be quoted in a review.
 
-**Where a rule names a file, the rule says which head carries it.** Eight of
+**Where a rule names a file, the rule says which head carries it.** Nine of
 these rules name enforcement that is not on `dev` yet: rule 1 lands with #266
 (`feat/240-product`), rules 2 and 3 with #293 (`feat/292-connection-queue`), and
-rules 6, 7, 9, 10 and 12 with #296 (`fix/harness-no-inferred-cause`). A rules file
+rules 6, 7, 9, 10, 12 and 13 with #296 (`fix/harness-no-inferred-cause`). A rules file
 that states present-tense enforcement by files the reader cannot open is itself
 the trap it describes, so each of those rules names the branch it lands on and
 what `dev` does today.
@@ -102,6 +102,16 @@ what `dev` does today.
     (`fix/harness-no-inferred-cause`, `888bd53`); the guard in
     `capture-script.test.ts` turns the read-failure message back into an absence
     and goes red.
+
+13. **A state that arrives after the check is not a state that is not there.** A
+    check that looks for something which can appear late waits for it, to a
+    deadline, and says which happened; "had not appeared within the window" is a
+    fact about the window, not a claim that the thing does not exist. Enforced in
+    the harness by `dismiss_save_as_template_prompt`, which waits for the prompt
+    to a deadline (`CAPTURE_PROMPT_DEADLINE_SECONDS`), shoots it as its own frame
+    before dismissing it, and says what that frame therefore shows when the
+    prompt does not arrive. Lands with #296 (`fix/harness-no-inferred-cause`,
+    `fc8467c`).
 
 ## In review
 
