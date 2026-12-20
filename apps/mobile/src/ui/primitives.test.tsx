@@ -134,6 +134,23 @@ describe('Text', () => {
     expect(screen.getByText('Hint').className).toContain('text-muted-foreground');
   });
 
+  it('tone and variant win over a caller colour/size class, as the token style did', () => {
+    // Onboarding body/Skip shape: a muted colour class with no tone rendered
+    // foreground before the conversion, because the style object overrode
+    // the class. Uniwind resolves equal-rank conflicts to the later token,
+    // so the variant/tone classes must come after the caller's (#250).
+    inTheme(
+      <Text className="text-center text-muted-foreground underline">Skip</Text>,
+    );
+    const className = screen.getByText('Skip').className;
+    expect(className.indexOf('text-muted-foreground')).toBeLessThan(
+      className.indexOf('text-foreground'),
+    );
+    expect(className).toContain('text-center');
+    expect(className).toContain('underline');
+    expect(className.trimEnd().endsWith('text-body text-foreground')).toBe(true);
+  });
+
   it('every tone names its role class', () => {
     const tones = {
       default: 'text-foreground',
