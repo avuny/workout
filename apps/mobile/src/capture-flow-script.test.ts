@@ -30,7 +30,13 @@ import { describe, expect, it } from 'vitest';
 const REPO = join(__dirname, '../../..');
 
 type FlowMode =
-  'happy' | 'root-only' | 'missing' | 'blind-after-tap' | 'chips-retry';
+  | 'happy'
+  | 'root-only'
+  | 'missing'
+  | 'blind-after-tap'
+  | 'chips-retry'
+  | 'focus-swallow'
+  | 'focus-stuck';
 
 type FlowOptions = {
   mode?: FlowMode;
@@ -61,12 +67,12 @@ const savedTree = () =>
 
 const FORM =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><hierarchy rotation="0">${ROOT}` +
-  `<node index="0" text="@NAME@" resource-id="custom-exercise-name" class="android.widget.EditText" focused="true" bounds="[40,200][1000,280]" />` +
+  `<node index="0" text="@NAME@" resource-id="custom-exercise-name" class="android.widget.EditText" focused="@FOCUS@" bounds="[40,200][1000,280]" />` +
   `<node index="1" text="None" resource-id="chip-equipment-none" class="android.widget.Button" selected="@S1@" bounds="[40,400][300,460]" />` +
   `<node index="2" text="Abdominals" resource-id="chip-primary-muscle-abdominals" class="android.widget.Button" selected="@S2@" bounds="[40,480][300,540]" />` +
   `<node index="3" text="Weight and reps" resource-id="chip-type-weight-reps" class="android.widget.Button" selected="@S3@" bounds="[40,560][300,620]" />` +
   `<node index="4" text="Save" resource-id="custom-exercise-save" enabled="@EN@" class="android.widget.Button" bounds="[40,900][600,960]" />` +
-  `<node index="5" text="" resource-id="custom-exercise-form" class="android.widget.ScrollView" bounds="[0,0][1080,2400]" /></node></hierarchy>`;
+  `<node index="5" text="" resource-id="custom-exercise-form" class="android.widget.ScrollView" focused="@FORMFOCUS@" bounds="[0,0][1080,2400]" /></node></hierarchy>`;
 
 const APP_LOG = [
   '[workout] strip: sets=0/0 volume=0 kg',
@@ -100,13 +106,25 @@ tree() {
   fi
   if [ -f "$S/form" ]; then
     name="$(cat "$S/typed.txt" 2>/dev/null || true)"
+    ft="$(count "$S/field-taps")"
+    focus=false
+    formfocus=false
+    case "$mode" in
+      # The first tap on the field is swallowed by the keyboard closing.
+      focus-swallow) [ "$ft" -ge 2 ] && focus=true ;;
+      # The field never takes focus; the screen itself holds it, which is what a
+      # tap eaten by a blur looks like from the tree.
+      focus-stuck) formfocus=true ;;
+      *) [ "$ft" -ge 1 ] && focus=true ;;
+    esac
     s1="$(sel chip-equipment)"
     s2="$(sel chip-muscle)"
     s3="$(sel chip-type)"
     en=false
     [ "$s1" = true ] && [ "$s2" = true ] && [ "$s3" = true ] && en=true
     sed -e "s|@NAME@|$name|" -e "s|@S1@|$s1|" -e "s|@S2@|$s2|" \\
-        -e "s|@S3@|$s3|" -e "s|@EN@|$en|" "$S/form.xml"
+        -e "s|@S3@|$s3|" -e "s|@EN@|$en|" -e "s|@FOCUS@|$focus|" \
+        -e "s|@FORMFOCUS@|$formfocus|" "$S/form.xml"
     return
   fi
   if [ "$mode" = missing ]; then
@@ -131,6 +149,7 @@ case "$*" in
     case "$*" in
       *"320 730"*) touch "$S/form" ;;
       *"320 930"*) touch "$S/saved" ;;
+      *"520 240"*) printf 'x' >> "$S/field-taps" ;;
       *"170 430"*) printf 'x' >> "$S/chip-equipment" ;;
       *"170 510"*) printf 'x' >> "$S/chip-muscle" ;;
       *"170 590"*) printf 'x' >> "$S/chip-type" ;;
@@ -236,6 +255,32 @@ describe('the create-flow harness distinguishes a missing control from a blind o
     // The one tap is the create button it saw; nothing was tapped where the
     // name field might have been.
     expect(taps.trim().split('\n')).toEqual(['shell input tap 320 730']);
+  });
+});
+
+describe('the create-flow harness types into the field that has focus', () => {
+  it('retries a focusing tap the blur swallowed, and reports the retry', () => {
+    const run = runFlow('en', 'light', { mode: 'focus-swallow' });
+    const { code, stderr } = run.exec();
+
+    expect(code).toBe(0);
+    expect(stderr).toContain("'focus custom-exercise-name' needed 2 attempts");
+    expect(readFileSync(join(run.out, '.retries-en-light'), 'utf8')).toContain(
+      'focus custom-exercise-name',
+    );
+  });
+
+  it('names the field that actually holds focus instead of an empty one', () => {
+    // The failure this replaces: "the field reads '' after typing", which cannot
+    // tell a swallowed tap from a stuck focus from a field that drops input.
+    const run = runFlow('en', 'light', { mode: 'focus-stuck' });
+    const { code, stderr } = run.exec();
+
+    expect(code).not.toBe(0);
+    expect(stderr).toContain(
+      "'custom-exercise-name' never took focus after 3 taps; the focused node is 'custom-exercise-form'",
+    );
+    expect(stderr).not.toContain("reads '' after typing");
   });
 });
 

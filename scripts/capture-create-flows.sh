@@ -459,7 +459,7 @@ session_is_closed() {
 # moment a second screen was in the tree - the editor's title is #0 under the
 # picker - and a placeholder is copy.
 type_into_id() {
-  local id="$1" text="$2" attempt
+  local id="$1" text="$2" attempt focus_try
   escaped="${text// /%s}"
   for attempt in 1 2 3; do
     if read_broken; then
@@ -496,6 +496,24 @@ type_into_id() {
     fi
     tap_center "$b"; sleep "$TICK"
     wait_for_ime
+    # adb input text goes to whatever holds focus, so the question is not "is
+    # something focused" but "is the target the focused node". Run 50558154870
+    # typed into custom-exercise-name and read back an empty field while the
+    # picker's search field - auto-focused on arrival - took text fine in the
+    # same leg. Either the tap was eaten by the blur, focus was still on the
+    # field behind this screen, or a focused field dropped the input; naming the
+    # field that actually holds focus is what tells those apart.
+    focus_try=1
+    until id_focused "$id"; do
+      if [ "$focus_try" -ge 3 ]; then
+        echo "capture-create-flows: '$id' never took focus after 3 taps; the focused node is '$(focused_id)'" >&2
+        return 1
+      fi
+      focus_try=$((focus_try + 1))
+      note_retry "focus $id" "$focus_try"
+      tap_center "$b"; sleep "$TICK"
+      wait_for_ime
+    done
     # Clear whatever is there, so a retry types into an empty field rather than
     # appending to a half-typed one.
     for _ in $(seq 1 8); do
@@ -569,6 +587,7 @@ tap_picker_row() {
     tap_seeded_row "Barbell Squat" || return 1
     sleep "$POLL"
     if ! bounds_for_id "$(dump)" picker-close | grep -q .; then
+      [ "$attempt" -gt 1 ] && note_retry "picker row tap" "$attempt"
       echo "the picker closed after the row tap"
       return 0
     fi
@@ -584,6 +603,17 @@ id_enabled() {
   dump | tr '<' '\n' \
     | grep -F "resource-id=\"$1\"" \
     | grep -q 'enabled="true"'
+}
+# The focused node, by testID. A field can be on screen with bounds and still not
+# be the one receiving keys: adb input text goes to whatever holds focus.
+focused_id() {
+  dump | tr '<' '\n' \
+    | grep 'focused="true"' \
+    | head -1 \
+    | sed -n 's/.*resource-id="\([^"]*\)".*/\1/p'
+}
+id_focused() {
+  [ "$(focused_id)" = "$1" ]
 }
 id_present() {
   dump | tr '<' '\n' | grep -qF "resource-id=\"$1\""
