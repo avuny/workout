@@ -26,10 +26,22 @@ export default function WorkoutTemplateSaveAsTemplateView(
       <Text>{copy.title}</Text>
       <Text>{copy.body}</Text>
       {props.error ? <Text>{copy.errors[props.error]}</Text> : null}
-      <Pressable accessibilityRole="button" onPress={props.onDismiss}>
+      {/* The capture leg has to dismiss this prompt before it can see the tab
+          underneath it, and the copy is translated, so the control needs a name
+          that is not the words on it (#241). Each testID names what the press
+          does, not where the control sits. */}
+      <Pressable
+        accessibilityRole="button"
+        testID="save-workout-as-template-dismiss"
+        onPress={props.onDismiss}
+      >
         <Text>{copy.dismiss}</Text>
       </Pressable>
-      <Pressable accessibilityRole="button" onPress={props.onSave}>
+      <Pressable
+        accessibilityRole="button"
+        testID="save-workout-as-template-save"
+        onPress={props.onSave}
+      >
         <Text>{copy.save}</Text>
       </Pressable>
     </View>

@@ -15,6 +15,7 @@ vi.mock('react-native', () => {
     'aria-disabled': s.disabled === undefined ? undefined : String(s.disabled),
     'aria-selected': s.selected === undefined ? undefined : String(s.selected),
     'aria-busy': s.busy === undefined ? undefined : String(s.busy),
+    'aria-expanded': s.expanded === undefined ? undefined : String(s.expanded),
   });
   return {
     StyleSheet: { create: (styles: unknown) => styles },
@@ -56,6 +57,11 @@ vi.mock('react-native', () => {
     ),
     TextInput: ({ accessibilityLabel, style, ...rest }: AnyProps) => (
       <textarea aria-label={accessibilityLabel as string} style={flatten(style)} {...rest} />
+    ),
+    ScrollView: ({ style, children, testID, ...rest }: AnyProps) => (
+      <div data-testid={testID as string} style={flatten(style)} {...rest}>
+        {children}
+      </div>
     ),
     ActivityIndicator: () => <span data-testid="spinner" />,
   };
@@ -117,10 +123,35 @@ describe('select', () => {
       />,
     );
     expect(screen.getByText('Kilograms')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Units' }));
-    expect(screen.getByLabelText('Close')).toBeTruthy();
+    const trigger = screen.getByRole('button', { name: 'Units' });
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    // The backdrop is a labelled button, not an unroled pressable (#282).
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
     fireEvent.click(screen.getByText('Pounds'));
     expect(onChange).toHaveBeenCalledWith('lb');
+  });
+
+  it('caps the sheet height and scrolls a long option list', () => {
+    const options = Array.from({ length: 20 }, (_, index) => ({
+      value: `option-${index}`,
+      label: `Option ${index}`,
+    }));
+    inTheme(
+      <ui.FormSelect
+        label="Muscle"
+        placeholder="Choose"
+        closeLabel="Close"
+        value={null}
+        options={options}
+        onChange={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Muscle' }));
+    const scroll = screen.getByTestId('select-options-scroll');
+    expect(scroll.className).toContain('max-h-80');
+    expect(screen.getByText('Option 19')).toBeTruthy();
   });
 
   it('falls back to the placeholder when nothing is chosen', () => {

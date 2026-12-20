@@ -222,3 +222,17 @@ at-least-two-values interpolate contract), so the indicator path is reached
 in tests and both new cases fail against the pre-fix component. Evidence is
 the exact-head CI and the quoted local runs in the PR, not this note; no
 screen changes, so no new captures.
+
+Update (avatar-chip + select accessibility, #282, avuny-agent-033): owner-directed
+first slice of the one-place component plan. `AvatarChip` no longer hardcodes
+English accessibility labels: `selectLabel`/`removeLabel` are required copy
+props, the Log In caller passes `common.useSavedAccount` /
+`common.removeSavedAccount` from the catalogue (English source, Arabic falls
+back until translated), and the remove target is a real 44x44pt box
+(`min-h-11`/`min-w-11`) instead of a glyph with `hitSlop`. `FormSelect` now
+reports its expanded state on the trigger, the backdrop is a labelled button
+sibling of the sheet rather than its parent, and the option list scrolls
+inside a height-capped sheet (`max-h-96` sheet, `max-h-80` scroll region) so
+a long list cannot run off-screen. No logic, routing or selection behaviour
+changed. Evidence is the exact-head tests, CI and en/ar x light/dark captures
+named in the PR, not this note.
