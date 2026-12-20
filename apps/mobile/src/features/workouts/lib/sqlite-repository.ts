@@ -404,9 +404,9 @@ export function createSqliteWorkoutRepository(
     // when it throws. They change no behaviour.
     console.log(`[workout] txn: begin ${label}`);
     try {
-      await db.withTransactionAsync(async () => {
-        await db.execAsync('PRAGMA busy_timeout = 5000;');
-        await task(db);
+      await db.withTransactionAsync(async (tx) => {
+        await tx.execAsync('PRAGMA busy_timeout = 5000;');
+        await task(tx);
       });
       console.log(`[workout] txn: end ${label}`);
     } catch (error) {
