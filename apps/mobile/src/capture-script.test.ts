@@ -564,6 +564,49 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
   });
 
+  it('confirms the IME grant from the grant line, not from the declaration', () => {
+    // At 730bae9 every leg printed "does not hold it after the grant" while the
+    // finish frames showed no dialog: the check read the first READ_CONTACTS
+    // line, which is the declaration under requested permissions, and concluded
+    // "not granted" from it. The grant state is a second line.
+    const fn =
+      script.match(/^settle_ime_permissions\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('READ_CONTACTS');
+    const run = (dump: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { case "$*" in *dumpsys*) printf '%s\\n' "$FAKE_DUMP";; *default_input_method*) printf 'com.android.inputmethod.latin/.LatinIME\\n';; esac; }\n${fn}\nsettle_ime_permissions`,
+          ],
+          {
+            env: { ...process.env, FAKE_DUMP: dump },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const declared = '      android.permission.READ_CONTACTS';
+    const granted =
+      '      android.permission.READ_CONTACTS: granted=true, flags=[ USER_SET ]';
+    // The real shape: the declaration comes first, the grant state second.
+    expect(run(`${declared}\n  runtime permissions:\n${granted}`).status).toBe(0);
+    // An app that never asks has nothing to raise.
+    expect(run('      android.permission.INTERNET').status).toBe(0);
+    // Declared with no grant line is a read that did not confirm, and it says
+    // that rather than reporting the permission absent.
+    const unconfirmed = run(declared);
+    expect(unconfirmed.status).not.toBe(0);
+    expect(unconfirmed.out).toContain('cannot confirm');
+    expect(unconfirmed.out).toContain(declared.trim());
+  });
+
   it('fails the leg when a window other than the app holds the foreground', () => {
     // The assertion's own failure path, driven through the function the script
     // actually runs. A check whose result is discarded is not a check - and it

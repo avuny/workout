@@ -83,8 +83,14 @@ settle_ime_permissions() {
   esac
   pkg="${ime%%/*}"
   adb shell pm grant "$pkg" android.permission.READ_CONTACTS < /dev/null > /dev/null 2>&1 || true
+  # Every READ_CONTACTS line, not the first: `dumpsys package` lists the
+  # permission twice for an app that holds it - once under requested
+  # permissions, once under runtime permissions with `granted=true`. Reading
+  # only the first line found reads the declaration and concludes "not granted",
+  # which is what this check did at 730bae9 on all four legs while the frames
+  # showed no dialog at all.
   state="$(adb shell dumpsys package "$pkg" < /dev/null 2>/dev/null \
-    | grep -m1 'android.permission.READ_CONTACTS' | tr -d '\r' || true)"
+    | tr -d '\r' | grep 'android.permission.READ_CONTACTS' || true)"
   case "$state" in
     *granted=true*)
       echo "the IME holds READ_CONTACTS, so its contacts request returns granted and raises no dialog ($pkg)"
@@ -95,7 +101,12 @@ settle_ime_permissions() {
       return 0
       ;;
   esac
-  echo "capture-create-flows: the IME requests READ_CONTACTS and does not hold it after the grant, so its permission dialog can be raised over the app and a dump will return the dialog rather than the app's controls: $pkg -> $state" >&2
+  # Declared, and no line reports it granted. That is a read that did not
+  # confirm the settlement, which is not the same as a permission that is
+  # absent - so it prints every line it read and fails, rather than claiming
+  # either state.
+  echo "capture-create-flows: the IME declares READ_CONTACTS and no line in dumpsys package reports it granted, so the harness cannot confirm the settlement; this is a read that did not confirm, not a permission that is absent ($pkg). Every READ_CONTACTS line:" >&2
+  printf '%s\n' "$state" >&2
   return 1
 }
 
