@@ -79,6 +79,7 @@ vi.mock('react-native', () => {
     Pressable: ({
       onPress,
       children,
+      className,
       style,
       disabled,
       accessibilityState,
@@ -90,6 +91,7 @@ vi.mock('react-native', () => {
       onPress?: () => void;
       focusable?: boolean;
       children?: unknown;
+      className?: string;
       style?: unknown;
       disabled?: boolean;
       accessibilityState?: unknown;
@@ -99,6 +101,7 @@ vi.mock('react-native', () => {
     }) => (
       <button
         type="button"
+        className={className}
         data-testid={testID}
         onClick={disabled ? undefined : onPress}
         data-style={JSON.stringify(typeof style === 'function' ? style({ pressed: false }) : style)}
@@ -125,12 +128,16 @@ describe('design kit', () => {
         <DestructiveButton title="Sign Out" onPress={() => {}} testID="destructive" />
       </div>,
     );
+    // #250: geometry is on the class layer — h-12 is the 48pt height and
+    // rounded-pill radius.pill 999, the values the style objects carried.
+    // Outline height is a caller prop, so it stays a style object.
     const primary = screen.getByTestId('primary');
-    expect(primary.dataset.style).toContain('"height":48');
-    expect(primary.dataset.style).toContain('"borderRadius":999');
-    expect(screen.getByTestId('ghost').dataset.style).toContain('"height":48');
+    expect(primary.className).toContain('h-12');
+    expect(primary.className).toContain('rounded-pill');
+    expect(screen.getByTestId('ghost').className).toContain('h-12');
     expect(screen.getByTestId('outline').dataset.style).toContain('"height":40');
-    expect(screen.getByTestId('destructive').dataset.style).toContain('"height":48');
+    expect(screen.getByTestId('outline').className).toContain('rounded-pill');
+    expect(screen.getByTestId('destructive').className).toContain('h-12');
   });
 
   it('marks a disabled button inert and unpressable', () => {
@@ -220,7 +227,12 @@ describe('design kit', () => {
     const { container } = render(<OtpField digitLabel={(digit, total) => `Digit ${digit} of ${total}`} value="" onChange={() => {}} />);
     expect(container.querySelectorAll('button')).toHaveLength(0);
     for (const input of screen.getAllByLabelText(/Digit \d of 6/)) {
-      expect((input.parentElement as HTMLElement).dataset.style).toContain('"overflow":"hidden"');
+      // #250: the clip is on the class layer now — overflow-hidden and
+      // rounded-md (radius.md 12), the values the style object carried.
+      expect((input.parentElement as HTMLElement).className).toContain('overflow-hidden');
+      expect((input.parentElement as HTMLElement).className).toContain('rounded-md');
+      expect(input.className).toContain('h-14');
+      expect(input.className).toContain('bg-muted');
     }
   });
 
@@ -295,8 +307,17 @@ describe('design kit', () => {
     );
     expect(screen.getByText('Email address')).toBeDefined();
     expect(screen.getByText(/Minimum 8 characters/)).toBeDefined();
+    // #250: field shell on the class layer — h-11 the 44pt height,
+    // rounded-md radius.md 12, bg-card, hairline border-input-border at
+    // rest and border-destructive in error.
+    const field = screen.getByLabelText('Email address');
+    expect(field.className).toContain('h-11');
+    expect(field.className).toContain('rounded-md');
+    expect(field.className).toContain('bg-card');
+    expect(field.className).toContain('border-input-border');
     rerender(<TextField label="Email address" error="Enter a valid email" />);
     expect(screen.getByText('Enter a valid email')).toBeDefined();
+    expect(screen.getByLabelText('Email address').className).toContain('border-destructive');
   });
 
   it('renders the brand mark as the mockup rounded square, not a circle', () => {

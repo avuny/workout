@@ -32,7 +32,7 @@ export function SocialButton({
   disabled?: boolean;
   testID?: string;
 }): ReactNode {
-  const { palette, radius, size, type, spacing } = useRestyle();
+  const { palette, type } = useRestyle();
   return (
     <Pressable
       accessibilityRole="button"
@@ -41,21 +41,16 @@ export function SocialButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
+      // #250: shell on the class layer — h-13 the 52pt height, rounded-lg
+      // radius.control 16, border the 1pt field border, gap-2 spacing.gap.
+      // Pressed/disabled opacity is press state, so it stays a style
+      // function; the label type below has no class role (15/18/600).
+      className="h-13 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-restyle-field-border bg-restyle-sheet"
       style={({ pressed }) => ({
-        flex: 1,
-        height: size.social,
-        borderRadius: radius.control,
-        borderWidth: 1,
-        borderColor: palette.fieldBorder,
-        backgroundColor: palette.sheet,
         opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: spacing.gap,
       })}
     >
-      <View style={{ width: size.leadingIcon, height: size.leadingIcon, alignItems: 'center', justifyContent: 'center' }}>
+      <View className="h-5 w-5 items-center justify-center">
         {logo}
       </View>
       <Text style={{ ...type.label, fontSize: 15, color: palette.text }}>{label}</Text>

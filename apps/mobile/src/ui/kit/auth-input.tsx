@@ -40,26 +40,26 @@ export function AuthInput({
   disabled?: boolean;
   secure?: boolean;
 }): ReactNode {
-  const { palette, radius, size, type, spacing, scheme } = useRestyle();
+  const { palette, size, type, scheme } = useRestyle();
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
-  const borderColor = error ? palette.error : focused ? palette.accentTo : palette.fieldBorder;
+  const borderClass = error
+    ? 'border-restyle-error'
+    : focused
+      ? 'border-restyle-accent-to'
+      : 'border-restyle-field-border';
   return (
     <View>
       <View
+        // #250: shell on the class layer — h-13 size.input 52, rounded-lg
+        // radius.control 16, border the 1pt state border, px-5 the
+        // spacing.screen-4 20, gap-2 spacing.gap 8. Disabled opacity and
+        // the focus ring stay style objects: press/focus state, and the
+        // soft lime ring the spec asks for on focus, kept to shadow
+        // properties so a focused state cannot repaint the field's fill.
+        className={`h-13 flex-row items-center gap-2 rounded-lg border bg-restyle-field px-5 ${borderClass}`}
         style={{
-          height: size.input,
-          borderRadius: radius.control,
-          borderWidth: 1,
-          borderColor,
-          backgroundColor: palette.field,
           opacity: disabled ? 0.5 : 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: spacing.screen - 4,
-          gap: spacing.gap,
-          // The soft lime ring the spec asks for on focus. Kept to one property
-          // so a pressed/focused state cannot repaint the field's own fill.
           shadowColor: focused && !error ? palette.accentTo : 'transparent',
           shadowOpacity: focused && !error ? 0.35 : 0,
           shadowRadius: 8,
@@ -67,9 +67,7 @@ export function AuthInput({
         }}
       >
         {icon ? (
-          <View style={{ width: size.leadingIcon, height: size.leadingIcon, alignItems: 'center', justifyContent: 'center' }}>
-            {icon}
-          </View>
+          <View className="h-5 w-5 items-center justify-center">{icon}</View>
         ) : null}
         <TextInput
           {...rest}
@@ -88,7 +86,8 @@ export function AuthInput({
             setFocused(false);
             onBlur?.(event);
           }}
-          style={{ flex: 1, ...type.input, color: palette.text }}
+          className="flex-1"
+          style={{ ...type.input, color: palette.text }}
         />
         {secure ? (
           <Pressable
@@ -97,7 +96,7 @@ export function AuthInput({
             hitSlop={12}
             onPress={() => setRevealed((value) => !value)}
             testID={testID ? `${testID}-reveal` : undefined}
-            style={{ width: size.leadingIcon, height: size.touchTarget, alignItems: 'center', justifyContent: 'center' }}
+            className="h-12 w-5 items-center justify-center"
           >
             <KitIcon
               name={revealed ? 'eye-off-outline' : 'eye-outline'}
@@ -108,7 +107,7 @@ export function AuthInput({
         ) : null}
       </View>
       {error ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.unit, marginTop: spacing.gap }}>
+        <View className="mt-2 flex-row items-center gap-1">
           <KitIcon name="alert-circle-outline" size={14} color={palette.error} />
           <Text testID={testID ? `${testID}-error` : undefined} style={{ ...type.caption, color: palette.error }}>
             {error}

@@ -1,6 +1,5 @@
 import { Pressable, View } from 'react-native';
 import { Text } from './text';
-import { useTheme } from './theme';
 
 export interface TabBarItem {
   key: string;
@@ -13,6 +12,9 @@ export interface TabBarItem {
  * Tab bar shell (#65 slice 2). Presentational and router-free on
  * purpose: expo-router owns navigation, this owns what a tab looks
  * like, its 44pt target, and its selected state for assistive tech.
+ * (#250: class layer — border-t the hairline in border-border,
+ * bg-background, py-1 spacing.xs, min-h-11 the 44pt target, gap-1
+ * spacing.xs — the values the token style objects carried.)
  */
 export function TabBar({
   items,
@@ -23,17 +25,10 @@ export function TabBar({
   activeKey: string;
   onSelect: (key: string) => void;
 }) {
-  const theme = useTheme();
   return (
     <View
       accessibilityRole="tablist"
-      style={{
-        flexDirection: 'row',
-        borderTopWidth: theme.border.hairline,
-        borderTopColor: theme.color.border,
-        backgroundColor: theme.color.background,
-        paddingVertical: theme.spacing.xs,
-      }}
+      className="flex-row border-t border-border bg-background py-1"
     >
       {items.map((item) => {
         const active = item.key === activeKey;
@@ -44,13 +39,7 @@ export function TabBar({
             accessibilityState={{ selected: active }}
             accessibilityLabel={item.label}
             onPress={() => onSelect(item.key)}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: theme.spacing.xs,
-            }}
+            className="min-h-11 flex-1 items-center justify-center gap-1"
           >
             {item.icon ? item.icon(active) : null}
             <Text variant="caption" tone={active ? 'primary' : 'muted'}>

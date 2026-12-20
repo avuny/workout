@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { FormField } from './form';
 import { Text } from './text';
-import { useTheme } from './theme';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -12,7 +11,12 @@ export interface SelectOption<T extends string = string> {
 /**
  * Select field (#65 slice 2). A pressable field that opens a sheet of
  * options, which is how the books app does it and what a native picker
- * cannot give us in two languages with RTL. Presentational only: it
+ * cannot give us in two languages with RTL. (#250: class layer —
+ * min-h-11 the 44pt target, px-3 spacing.md, px-2 spacing.sm, p-4
+ * spacing.lg, gap-1 spacing.xs, rounded-md radius.md, rounded-t-lg
+ * the sheet's two top corners at radius.lg, the hairline border in
+ * border-destructive/border-border, bg-card/bg-overlay/bg-background
+ * the roles the token style objects carried.) Presentational only: it
  * reports the chosen value and nothing else. Copy is required, never
  * defaulted (#131): the container passes already-translated strings
  * (the extracted defaults live in the catalogue as `common.*`).
@@ -35,7 +39,6 @@ export function FormSelect<T extends string = string>({
   /** Accessible label for the backdrop that dismisses the sheet. */
   closeLabel: string;
 }) {
-  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const selected = options.find((option) => option.value === value);
   return (
@@ -45,15 +48,7 @@ export function FormSelect<T extends string = string>({
         accessibilityLabel={label}
         accessibilityValue={{ text: selected?.label ?? placeholder }}
         onPress={() => setOpen(true)}
-        style={{
-          minHeight: 44,
-          justifyContent: 'center',
-          paddingHorizontal: theme.spacing.md,
-          borderRadius: theme.radius.md,
-          borderWidth: theme.border.hairline,
-          borderColor: error ? theme.color.destructive : theme.color.border,
-          backgroundColor: theme.color.card,
-        }}
+        className={`min-h-11 justify-center rounded-md border bg-card px-3 ${error ? 'border-destructive' : 'border-border'}`}
       >
         <Text tone={selected ? 'default' : 'muted'}>{selected?.label ?? placeholder}</Text>
       </Pressable>
@@ -61,16 +56,10 @@ export function FormSelect<T extends string = string>({
         <Pressable
           accessibilityLabel={closeLabel}
           onPress={() => setOpen(false)}
-          style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: theme.color.overlay }}
+          className="flex-1 justify-end bg-overlay"
         >
           <View
-            style={{
-              backgroundColor: theme.color.background,
-              borderTopStartRadius: theme.radius.lg,
-              borderTopEndRadius: theme.radius.lg,
-              padding: theme.spacing.lg,
-              gap: theme.spacing.xs,
-            }}
+            className="gap-1 rounded-t-lg bg-background p-4"
           >
             {options.map((option) => (
               <Pressable
@@ -81,7 +70,7 @@ export function FormSelect<T extends string = string>({
                   onChange(option.value);
                   setOpen(false);
                 }}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.sm }}
+                className="min-h-11 justify-center px-2"
               >
                 <Text tone={option.value === value ? 'primary' : 'default'}>{option.label}</Text>
               </Pressable>

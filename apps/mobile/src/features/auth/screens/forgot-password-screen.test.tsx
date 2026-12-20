@@ -75,6 +75,7 @@ vi.mock('react-native', () => {
       value,
       placeholder,
       style,
+      className,
       ref,
     }: {
       accessibilityLabel?: string;
@@ -82,10 +83,12 @@ vi.mock('react-native', () => {
       value?: string;
       placeholder?: string;
       style?: unknown;
+      className?: string;
       ref?: never;
     }) => (
       <input
         ref={ref}
+        className={className}
         aria-label={accessibilityLabel}
         onChange={(event) => onChangeText?.(event.target.value)}
         placeholder={placeholder}
@@ -97,6 +100,7 @@ vi.mock('react-native', () => {
       onPress,
       disabled,
       children,
+      className,
       style,
       testID,
       accessibilityLabel,
@@ -105,12 +109,14 @@ vi.mock('react-native', () => {
       onPress?: () => void;
       disabled?: boolean;
       children?: unknown;
+      className?: string;
       style?: unknown;
       testID?: string;
       accessibilityLabel?: string;
       accessibilityState?: unknown;
     }) => (
       <button
+        className={className}
         data-testid={testID}
         aria-label={accessibilityLabel}
         data-state={JSON.stringify(accessibilityState)}
@@ -171,9 +177,11 @@ describe('forgot-password screen (#107)', () => {
       screen.getByText('Enter your email or username and we will send a 6-digit reset code.'),
     ).toBeTruthy();
     const field = screen.getByLabelText('Email or Username');
-    expect(JSON.parse(field.dataset.style as string).height).toBe(44);
+    // #250: h-11 is the 44pt field height, on the class layer.
+    expect(field.className).toContain('h-11');
+    // #250: h-12 is the 48pt primary height, on the class layer.
     const submit = screen.getByTestId('forgot-submit');
-    expect(JSON.parse(submit.dataset.style as string).height).toBe(48);
+    expect(submit.className).toContain('h-12');
     expect(screen.getByText('Back to Sign In')).toBeTruthy();
     // The Log In layout must not leak into this screen.
     expect(screen.queryByText('Welcome Back')).toBeNull();

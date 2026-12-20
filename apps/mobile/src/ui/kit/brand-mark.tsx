@@ -2,8 +2,6 @@ import { Image, View } from 'react-native';
 
 import mark from '../../../assets/brand-mark.png';
 
-import { useTheme } from '../theme';
-
 /**
  * The app's brand mark, in the hero lockup and on the splash.
  *
@@ -15,12 +13,15 @@ import { useTheme } from '../theme';
  * without touching a screen, because every screen composes this component.
  */
 export function BrandMark({ size = 28 }: { size?: number }) {
-  const theme = useTheme();
   return (
     <View
       accessibilityRole="image"
       accessibilityLabel="Avuny Workout"
-      style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), backgroundColor: theme.color.brandInk }}
+      className="bg-brand-ink"
+      // Caller-sized geometry (size and its 0.28 radius) has no class form;
+      // it stays a style object under the dynamic-dimension ruling requested
+      // in #250 step 6. The colour is the class layer's brand-ink role.
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.28) }}
     >
       <Image
         source={mark}

@@ -80,7 +80,9 @@ export function OtpField({
       accessibilityRole="none"
       testID={testID}
       onLayout={(event) => setRowWidth(event.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', alignSelf: 'stretch' }}
+      // #250: shell on the class layer — flex-row, gap-2 the 8pt gap,
+      // justify-center, self-stretch; the values the style object carried.
+      className="flex-row justify-center gap-2 self-stretch"
     >
       {digits.map((digit, index) => (
         // No pressable ancestor (issue 140). Measured on the empty Verify
@@ -92,7 +94,7 @@ export function OtpField({
         // wrapper (48d7c841: centre unchanged, grey merely clipped to the
         // radius). The input fills the box, so tap-to-focus is the input's
         // own and no pressable is needed; this plain wrapper only clips.
-        <View key={index} style={{ borderRadius: theme.radius.md, overflow: 'hidden' }}>
+        <View key={index} className="overflow-hidden rounded-md">
           <TextInput
             ref={(node) => {
               refs.current[index] = node;
@@ -125,14 +127,17 @@ export function OtpField({
                 refs.current[index - 1]?.focus();
               }
             }}
+            // #250: h-14 the 56pt height, rounded-md radius.md 12, bg-muted,
+            // border-primary focused / border-border at rest, text-center.
+            // Width stays a style object (it shrinks to the measured row),
+            // as do the 1.5pt focused border width (no class carries it;
+            // `border` is the 1pt hairline) and the digit type/colour.
+            className={`h-14 rounded-md bg-muted text-center ${
+              focused === index ? 'border-primary' : 'border-border'
+            }`}
             style={{
               width: boxWidth,
-              height: 56,
-              borderRadius: theme.radius.md,
-              backgroundColor: theme.color.muted,
               borderWidth: focused === index ? 1.5 : theme.border.hairline,
-              borderColor: focused === index ? theme.color.primary : theme.color.border,
-              textAlign: 'center',
               color: theme.color.foreground,
               ...typeStyle('otpDigit'),
             }}
