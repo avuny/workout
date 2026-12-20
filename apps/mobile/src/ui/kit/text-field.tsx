@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
+import { Pressable, View, type TextInputProps } from 'react-native';
 
+import { StoreField } from '../store-field';
 import { Text } from '../text';
 import { useResolvedScheme, useTheme } from '../theme';
 import { typeStyle } from '../type-scale';
@@ -78,7 +79,7 @@ export function TextField({
         {required ? ' *' : ''}
       </Text>
       <View className="justify-center">
-        <TextInput
+        <StoreField
           {...rest}
           testID={testID}
           accessibilityLabel={label}
@@ -125,7 +126,9 @@ export function TextField({
         {passwordToggle ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={revealed ? passwordToggle.hideLabel : passwordToggle.showLabel}
+            accessibilityLabel={
+              revealed ? passwordToggle.hideLabel : passwordToggle.showLabel
+            }
             accessibilityState={{ selected: revealed }}
             onPress={() => setRevealed((current) => !current)}
             testID={testID ? `${testID}-reveal` : undefined}
@@ -139,7 +142,9 @@ export function TextField({
         ) : null}
       </View>
       {error ? (
-        <Text style={{ ...typeStyle('meta'), color: theme.color.destructive }}>{error}</Text>
+        <Text style={{ ...typeStyle('meta'), color: theme.color.destructive }}>
+          {error}
+        </Text>
       ) : helper ? (
         <Text style={{ ...typeStyle('meta'), color: helperColour }}>
           {helperState === 'passed' ? `✓ ${helper}` : helper}

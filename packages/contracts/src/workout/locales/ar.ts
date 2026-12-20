@@ -17,6 +17,7 @@ export const workoutsAr: {
     loading: 'جارٍ تحميل التمرين…',
     empty: 'لا يوجد تمرين قيد التنفيذ.',
     start: 'ابدأ التمرين',
+    startEmpty: 'ابدأ التمرين',
     addExercise: 'أضف تمرينًا',
     addSet: 'أضف مجموعة',
     remove: 'إزالة',
@@ -37,6 +38,7 @@ export const workoutsAr: {
     reps: 'التكرارات',
     durationSeconds: 'الثواني',
     distanceMeters: 'الأمتار',
+    strip: { duration: 'المدة', volume: 'الحجم', sets: 'مجموعات' },
   },
   picker: {
     title: 'أضف تمرينًا',

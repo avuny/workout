@@ -79,7 +79,6 @@ export default function WorkoutScreen({
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerQuery, setPickerQuery] = useState('');
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  const [now, setNow] = useState(() => new Date());
   const mounted = useRef(true);
   // Double-tap guards: picker select and discard confirm drop a
   // second tap while the first is persisting (see lib/in-flight).
@@ -119,13 +118,6 @@ export default function WorkoutScreen({
     return () => {
       mounted.current = false;
     };
-  }, []);
-
-  // Display tick only: elapsed and rest derive from persisted
-  // timestamps, so a missed tick or a relaunch cannot drift them.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
   }, []);
 
   const loadHints = useCallback(
@@ -190,6 +182,15 @@ export default function WorkoutScreen({
     try {
       await apply(await action());
     } catch (caught) {
+      // The user gets one sentence; the log gets the error. Without this the
+      // only record of a failed write on a device is a sentence that says
+      // nothing about which write or why, which is how a logging loop can be
+      // broken on every device and look fine everywhere else.
+      console.error(
+        '[workout] write failed',
+        String(caught),
+        caught instanceof Error ? caught.stack : '',
+      );
       setError(workoutErrorMessage(caught, copy.errors));
     }
   }
@@ -289,7 +290,6 @@ export default function WorkoutScreen({
       error={error}
       hintsByExerciseId={hints}
       loading={loading}
-      now={now}
       onAddExercise={() => void openPicker()}
       onAddSet={(workoutExerciseId) => {
         if (detail)

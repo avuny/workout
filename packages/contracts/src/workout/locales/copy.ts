@@ -5,11 +5,24 @@ import type { WorkoutRepositoryErrorCode } from '../errors';
  * the app's view components: a shared package cannot import its types back out
  * of a React Native screen. Same move as the history module's `locales/copy.ts`.
  */
+/**
+ * The active session's metrics strip (#240): the three numbers the logging
+ * spec's interaction rule says move on every completed set.
+ */
+export interface WorkoutStripCopy {
+  duration: string;
+  volume: string;
+  sets: string;
+}
+
 export interface WorkoutCopy {
   title: string;
   loading: string;
   empty: string;
   start: string;
+  /** The empty state's start action. Distinct from `start`, which #227
+   *  removed as an orphan heading; this one starts a session. */
+  startEmpty: string;
   addExercise: string;
   addSet: string;
   remove: string;
@@ -30,6 +43,7 @@ export interface WorkoutCopy {
   reps: string;
   durationSeconds: string;
   distanceMeters: string;
+  strip: WorkoutStripCopy;
 }
 
 export interface ExercisePickerCopy {

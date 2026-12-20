@@ -1,10 +1,4 @@
-import {
-  FlatList,
-  Pressable,
-  StyleSheet,
-    TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../../../ui/text';
 import { useTheme } from '../../../ui/theme';
 import type { Exercise } from '../types';
@@ -58,8 +52,8 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
         </Pressable>
       </View>
       <TextInput
-      style={{ color: theme.color.foreground }}
-      placeholderTextColor={theme.color.subtleForeground}
+        style={{ color: theme.color.foreground }}
+        placeholderTextColor={theme.color.subtleForeground}
         accessibilityLabel={copy.searchPlaceholder}
         testID="picker-search"
         autoCapitalize="none"
@@ -74,8 +68,11 @@ export function ExercisePickerView(props: ExercisePickerViewProps) {
       {!props.loading && !props.error && visible.length === 0 ? (
         <Text>{copy.empty}</Text>
       ) : null}
+      {/* Same rule as the session screen: a tap that follows typing must land
+          on the control, not be eaten by the keyboard closing (#240). */}
       <FlatList
         data={visible}
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(exercise) => exercise.id}
         renderItem={({ item }) => (
           <Pressable

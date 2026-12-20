@@ -31,8 +31,14 @@ export function MinimizedWorkoutBar({
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.bar}>
       <View style={styles.text}>
-        <Text style={styles.title}>{workoutTitle(workout, copy.defaultTitle)}</Text>
-        <Text>
+        <Text style={styles.title}>
+          {workoutTitle(workout, copy.defaultTitle)}
+        </Text>
+        <Text
+          accessibilityLiveRegion="none"
+          importantForAccessibility="no"
+          style={styles.tabular}
+        >
           {copy.inProgress} · {formatDuration(elapsedSeconds(workout, now))}
           {rest > 0 ? ` · ${copy.rest} ${formatDuration(rest)}` : ''}
         </Text>
@@ -45,4 +51,7 @@ const styles = StyleSheet.create({
   bar: { paddingHorizontal: 16, paddingVertical: 12 },
   text: { gap: 2 },
   title: { fontSize: 16, fontWeight: '700' },
+  // Equal-width digits: a timer whose digits change width makes the line
+  // jump, and a text node whose width changes re-measures its parent.
+  tabular: { fontVariant: ['tabular-nums'] },
 });

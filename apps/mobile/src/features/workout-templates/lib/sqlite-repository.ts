@@ -72,8 +72,12 @@ export interface WorkoutTemplateDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params: readonly unknown[]): Promise<T | null>;
-  /** expo-sqlite transaction; queues instead of nesting (matches v5). */
-  withTransactionAsync(task: () => Promise<void>): Promise<void>;
+  /**
+   * expo-sqlite transaction; queues instead of nesting (matches v5). The body
+   * gets the connection's direct handle: statements issued on `db` from inside
+   * would wait for the queue this transaction is holding (#292).
+   */
+  withTransactionAsync(task: (tx: WorkoutTemplateDb) => Promise<void>): Promise<void>;
 }
 
 interface WorkoutTemplateRow {
@@ -217,8 +221,8 @@ export function createSqliteWorkoutTemplateRepository(
       // Owner, tombstone and parentage checks run inside the
       // transaction so no concurrent write slips between check
       // and upsert.
-      await db.withTransactionAsync(async () => {
-        const existing = await db.getFirstAsync<WorkoutTemplateRow>(
+      await db.withTransactionAsync(async (tx) => {
+        const existing = await tx.getFirstAsync<WorkoutTemplateRow>(
           'SELECT * FROM workout_templates WHERE id = ?',
           [template.id],
         );
@@ -239,7 +243,7 @@ export function createSqliteWorkoutTemplateRepository(
         // upsert must never rewrite another template's child in place
         // or resurrect a tombstoned child.
         for (const exercise of template.exercises) {
-          const stored = await db.getFirstAsync<{
+          const stored = await tx.getFirstAsync<{
             template_id: string;
             deleted_at: string | null;
           }>(
@@ -259,7 +263,7 @@ export function createSqliteWorkoutTemplateRepository(
             );
           }
           for (const set of exercise.sets) {
-            const storedSet = await db.getFirstAsync<{
+            const storedSet = await tx.getFirstAsync<{
               template_exercise_id: string;
               deleted_at: string | null;
             }>(
@@ -280,7 +284,7 @@ export function createSqliteWorkoutTemplateRepository(
             }
           }
         }
-        await db.runAsync(
+        await tx.runAsync(
           `INSERT INTO workout_templates (id, owner_user_id, is_example, title, notes, created_at, updated_at, deleted_at)
            VALUES (?, ?, 0, ?, ?, ?, ?, ?)
            ON CONFLICT(id) DO UPDATE SET title = excluded.title, notes = excluded.notes,
@@ -298,7 +302,7 @@ export function createSqliteWorkoutTemplateRepository(
         const keptExerciseIds: string[] = [];
         for (const exercise of template.exercises) {
           keptExerciseIds.push(exercise.id);
-          await db.runAsync(
+          await tx.runAsync(
             `INSERT INTO workout_template_exercises (id, template_id, exercise_id, position, rest_seconds, notes, created_at, updated_at, deleted_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET exercise_id = excluded.exercise_id, position = excluded.position,
@@ -319,7 +323,7 @@ export function createSqliteWorkoutTemplateRepository(
           const keptSetIds: string[] = [];
           for (const set of exercise.sets) {
             keptSetIds.push(set.id);
-            await db.runAsync(
+            await tx.runAsync(
               `INSERT INTO workout_template_sets (id, template_exercise_id, position, weight_kg, reps, duration_seconds, distance_meters, created_at, updated_at, deleted_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET position = excluded.position, weight_kg = excluded.weight_kg,
@@ -342,7 +346,7 @@ export function createSqliteWorkoutTemplateRepository(
           }
           // Child diff: sets dropped from the aggregate tombstone.
           const placeholders = keptSetIds.map(() => '?').join(', ') || "''";
-          await db.runAsync(
+          await tx.runAsync(
             `UPDATE workout_template_sets SET deleted_at = ?, updated_at = ?
              WHERE template_exercise_id = ? AND deleted_at IS NULL AND id NOT IN (${placeholders})`,
             [
@@ -354,7 +358,7 @@ export function createSqliteWorkoutTemplateRepository(
           );
         }
         const placeholders = keptExerciseIds.map(() => '?').join(', ') || "''";
-        await db.runAsync(
+        await tx.runAsync(
           `UPDATE workout_template_sets SET deleted_at = ?, updated_at = ?
            WHERE deleted_at IS NULL AND template_exercise_id IN (
              SELECT id FROM workout_template_exercises
@@ -366,7 +370,7 @@ export function createSqliteWorkoutTemplateRepository(
             ...keptExerciseIds,
           ],
         );
-        await db.runAsync(
+        await tx.runAsync(
           `UPDATE workout_template_exercises SET deleted_at = ?, updated_at = ?
            WHERE template_id = ? AND deleted_at IS NULL AND id NOT IN (${placeholders})`,
           [
@@ -388,20 +392,20 @@ export function createSqliteWorkoutTemplateRepository(
       );
       // Idempotent: never re-stamp an existing tombstone.
       if (!row || row.deleted_at !== null) return;
-      await db.withTransactionAsync(async () => {
-        await db.runAsync(
+      await db.withTransactionAsync(async (tx) => {
+        await tx.runAsync(
           `UPDATE workout_template_sets SET deleted_at = COALESCE(deleted_at, ?),
                updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE template_exercise_id IN (SELECT id FROM workout_template_exercises WHERE template_id = ?)`,
           [deletedAt, deletedAt, id],
         );
-        await db.runAsync(
+        await tx.runAsync(
           `UPDATE workout_template_exercises SET deleted_at = COALESCE(deleted_at, ?),
                updated_at = CASE WHEN deleted_at IS NULL THEN ? ELSE updated_at END
            WHERE template_id = ?`,
           [deletedAt, deletedAt, id],
         );
-        await db.runAsync(
+        await tx.runAsync(
           'UPDATE workout_templates SET deleted_at = ?, updated_at = ? WHERE id = ?',
           [deletedAt, deletedAt, id],
         );
@@ -410,22 +414,22 @@ export function createSqliteWorkoutTemplateRepository(
 
     async ensureExamplesSeeded(now) {
       let inserted = 0;
-      await db.withTransactionAsync(async () => {
+      await db.withTransactionAsync(async (tx) => {
         for (const template of EXAMPLE_TEMPLATES) {
-          const existing = await db.getFirstAsync<{ id: string }>(
+          const existing = await tx.getFirstAsync<{ id: string }>(
             'SELECT id FROM workout_templates WHERE id = ?',
             [template.id],
           );
           // A row with this id already exists: it is ours and already seeded,
           // or it was tombstoned by the user. Either way nothing is written.
           if (existing) continue;
-          await db.runAsync(
+          await tx.runAsync(
             `INSERT INTO workout_templates (id, owner_user_id, is_example, title, notes, created_at, updated_at, deleted_at)
              VALUES (?, NULL, 1, ?, ?, ?, ?, NULL)`,
             [template.id, template.title, template.notes, now, now],
           );
           for (const exercise of template.exercises) {
-            await db.runAsync(
+            await tx.runAsync(
               `INSERT INTO workout_template_exercises (id, template_id, exercise_id, position, rest_seconds, notes, created_at, updated_at, deleted_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
               [
@@ -440,7 +444,7 @@ export function createSqliteWorkoutTemplateRepository(
               ],
             );
             for (const set of exercise.sets) {
-              await db.runAsync(
+              await tx.runAsync(
                 `INSERT INTO workout_template_sets (id, template_exercise_id, position, weight_kg, reps, duration_seconds, distance_meters, created_at, updated_at, deleted_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
                 [

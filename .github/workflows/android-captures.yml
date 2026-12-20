@@ -128,6 +128,12 @@ jobs:
         working-directory: apps/mobile/android
         env:
           EXPO_PUBLIC_API_URL: ${{ github.event.inputs.api_base_url || vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+          # The capture build holds the session clock still. Its tick emits four
+          # accessibility events a second, which is what made every session
+          # screen undumpable: uiautomator needs 500ms of quiet and never got
+          # it (#240). Absent from the APK a person installs, where it defaults
+          # off.
+          EXPO_PUBLIC_CAPTURE_FREEZE_CLOCK: '1'
         # One bounded retry, only for the failure #114 records: dependency
         # resolution dying on the network (a Maven 429, or the artifact not
         # found in any repository after one). A compile error is not retried,
@@ -174,7 +180,11 @@ jobs:
             echo "the bundle does not contain the configured host $host" >&2
             exit 1
           fi
-          echo "bundle carries $host and no localhost fallback"
+          if ! grep -a -q 'capture-clock:' "/tmp/bundle/$BUNDLE" 2>/dev/null; then
+            echo "the bundle does not carry the capture clock flag: EXPO_PUBLIC_CAPTURE_FREEZE_CLOCK was not inlined" >&2
+            exit 1
+          fi
+          echo "bundle carries $host and no localhost fallback, and the capture clock flag"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -293,7 +303,10 @@ jobs:
           # line through `sh -c`. The second one takes the guest path to the
           # screens behind the session guard (#153): the tab bar and its
           # segments, which the ordinary set cannot reach without a credential.
-          script: bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-create-flows.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
+          # The settings script sets and prints the animation scales, then the
+          # three capture scripts run in order. One line on purpose: the capture
+          # workflow test forbids an inline multi-line script block.
+          script: bash scripts/emulator-capture-settings.sh && bash scripts/capture-with-retry.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-signed-in.sh "${{ matrix.locale }}" "${{ matrix.scheme }}" && bash scripts/capture-create-flows.sh "${{ matrix.locale }}" "${{ matrix.scheme }}"
       # The leg asserted its own images on disk before this runs, so a job that
       # reaches here has four captures rather than an empty directory.
       - name: Assert the leg produced its images
