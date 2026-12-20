@@ -79,6 +79,7 @@ vi.mock('react-native', () => {
     Pressable: ({
       onPress,
       children,
+      className,
       style,
       disabled,
       accessibilityState,
@@ -90,6 +91,7 @@ vi.mock('react-native', () => {
       onPress?: () => void;
       focusable?: boolean;
       children?: unknown;
+      className?: string;
       style?: unknown;
       disabled?: boolean;
       accessibilityState?: unknown;
@@ -99,6 +101,7 @@ vi.mock('react-native', () => {
     }) => (
       <button
         type="button"
+        className={className}
         data-testid={testID}
         onClick={disabled ? undefined : onPress}
         data-style={JSON.stringify(typeof style === 'function' ? style({ pressed: false }) : style)}
@@ -125,12 +128,16 @@ describe('design kit', () => {
         <DestructiveButton title="Sign Out" onPress={() => {}} testID="destructive" />
       </div>,
     );
+    // #250: geometry is on the class layer — h-12 is the 48pt height and
+    // rounded-pill radius.pill 999, the values the style objects carried.
+    // Outline height is a caller prop, so it stays a style object.
     const primary = screen.getByTestId('primary');
-    expect(primary.dataset.style).toContain('"height":48');
-    expect(primary.dataset.style).toContain('"borderRadius":999');
-    expect(screen.getByTestId('ghost').dataset.style).toContain('"height":48');
+    expect(primary.className).toContain('h-12');
+    expect(primary.className).toContain('rounded-pill');
+    expect(screen.getByTestId('ghost').className).toContain('h-12');
     expect(screen.getByTestId('outline').dataset.style).toContain('"height":40');
-    expect(screen.getByTestId('destructive').dataset.style).toContain('"height":48');
+    expect(screen.getByTestId('outline').className).toContain('rounded-pill');
+    expect(screen.getByTestId('destructive').className).toContain('h-12');
   });
 
   it('marks a disabled button inert and unpressable', () => {

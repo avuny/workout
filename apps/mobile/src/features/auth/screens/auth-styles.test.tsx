@@ -246,10 +246,11 @@ describe('auth screens use the house style (#43)', () => {
     expect(fieldStyle.height).toBe(44);
     expect(fieldStyle.borderRadius).toBe(12);
 
+    // #250: kit button geometry is on the class layer — h-12 the 48pt
+    // height, rounded-pill radius.pill 999.
     const submit = screen.getByTestId('forgot-submit');
-    const submitStyle = JSON.parse(submit.dataset.style as string);
-    expect(submitStyle.height).toBe(48);
-    expect(submitStyle.borderRadius).toBe(999);
+    expect(submit.className).toContain('h-12');
+    expect(submit.className).toContain('rounded-pill');
 
     const link = screen.getByText('Back to Sign In');
     const linkStyle = JSON.parse(link.dataset.style as string);
@@ -323,10 +324,16 @@ describe('auth screens use the house style (#43)', () => {
       ['verify-submit', 'Verify'],
       ['verify-continue', 'Continue to App'],
     ] as const) {
-      const buttonStyle = JSON.parse(screen.getByTestId(testId).dataset.style as string);
-      expect(buttonStyle.height).toBe(48);
-      expect(buttonStyle.borderRadius).toBe(999);
-      expect(buttonStyle.backgroundColor).toBeTruthy();
+      // #250: h-12/rounded-pill carry the 48pt pill (the outline continue
+      // takes its 48 as a caller height prop, so it stays a style object);
+      // the fill is a bg-* class.
+      const button = screen.getByTestId(testId);
+      const height48 =
+        button.className.includes('h-12') ||
+        JSON.parse(button.dataset.style as string).height === 48;
+      expect(height48).toBe(true);
+      expect(button.className).toContain('rounded-pill');
+      expect(button.className).toMatch(/bg-(primary|muted|transparent)/);
       const labelStyle = JSON.parse(screen.getByText(label).dataset.style as string);
       expect(labelStyle.fontSize).toBe(17);
       expect(labelStyle.fontWeight).toBe('700');
