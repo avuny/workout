@@ -18,6 +18,11 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Fixed
 
+- The saved-account chip on Log In now takes its accessibility labels from
+  the string catalogue instead of hardcoded English, and its remove target
+  is a full 44pt box. The select field's option sheet now caps its height
+  and scrolls long lists, reports whether it is expanded, and its backdrop
+  is a labelled button (issue 282).
 - The template editor now names itself: opening Create template shows
   a "New template" heading and editing one shows "Edit template", in
   English and Arabic, instead of starting straight at the title field
