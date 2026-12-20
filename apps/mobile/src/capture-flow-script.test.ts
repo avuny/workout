@@ -155,12 +155,12 @@ case "$*" in
       *"170 590"*) printf 'x' >> "$S/chip-type" ;;
     esac
     touch "$S/tapped" ;;
-  # One character per call, the way the harness types: "%s" is its escape for a
-  # space and arrives as "%" then "s".
+  # One character per call, the way the harness types, and the device is literal
+  # about it: a "%" is a percent and an "s" is an s. A space only ever arrives as
+  # the space key, which is the bug this models (#271, run 50592166739).
   *"input text "*) last=""; for a in "$@"; do last="$a"; done
-    if [ "$last" = "%" ]; then : > "$S/pending-space"
-    elif [ "$last" = "s" ] && [ -f "$S/pending-space" ]; then printf ' ' >> "$S/typed.txt"; rm -f "$S/pending-space"
-    else printf '%s' "$last" >> "$S/typed.txt"; fi ;;
+    printf '%s' "$last" >> "$S/typed.txt" ;;
+  *"input keyevent 62"*) printf ' ' >> "$S/typed.txt" ;;
   # The harness sends eight deletes to clear the field before a retry; the stub
   # clears it outright.
   *"input keyevent 67"*) : > "$S/typed.txt" ;;
@@ -296,6 +296,19 @@ describe('the create-flow harness reports a retry instead of absorbing it', () =
     // mistake this leg for a clean one.
     const retries = readFileSync(join(run.out, '.retries-en-light'), 'utf8');
     expect(retries).toContain('equipment');
+  });
+
+  it('types a space as a space, not as the escape it uses internally', () => {
+    // The harness escapes " " to "%s" and then types one character per call, so
+    // the escape reached the device literally: 'Probe%sCable%sRow' in run
+    // 50592166739, read back honestly and failing every create form.
+    const run = runFlow('en', 'light', { mode: 'happy' });
+    const { code, stdout } = run.exec();
+
+    expect(code).toBe(0);
+    // The read-back is printed on the success path, so it is on stdout.
+    expect(stdout).toContain("the field custom-exercise-name reads 'Probe Cable Row'");
+    expect(stdout).not.toContain('%s');
   });
 
   it('leaves the retry list empty on a clean run', () => {

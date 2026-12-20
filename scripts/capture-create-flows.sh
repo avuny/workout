@@ -458,6 +458,25 @@ session_is_closed() {
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
 # picker - and a placeholder is copy.
+# Type a string one character at a time. "%s" is this script's escape for a
+# space, and it is only an escape when the whole string goes to `input text` at
+# once: sent character by character it arrives as a percent and an s, which is
+# exactly what run 50592166739 typed into the create form ('Probe%sCable%sRow').
+# A space is the space key.
+type_chars() {
+  local escaped="$1" typed=0 ch
+  while [ "$typed" -lt "${#escaped}" ]; do
+    ch="${escaped:$typed:1}"
+    if [ "$ch" = "%" ]; then
+      adb shell input keyevent 62 < /dev/null > /dev/null 2>&1 || true
+      typed=$((typed + 2))
+    else
+      adb shell input text "$ch" < /dev/null > /dev/null 2>&1 || true
+      typed=$((typed + 1))
+    fi
+  done
+}
+
 type_into_id() {
   local id="$1" text="$2" attempt focus_try
   escaped="${text// /%s}"
@@ -479,11 +498,7 @@ type_into_id() {
       for _ in $(seq 1 8); do
         adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
       done
-      typed=0
-      while [ "$typed" -lt "${#escaped}" ]; do
-        adb shell input text "${escaped:$typed:1}" < /dev/null > /dev/null 2>&1 || true
-        typed=$((typed + 1))
-      done
+      type_chars "$escaped"
       sleep "$TICK"
       echo "capture-create-flows: typed '$text' into '$id' without reading it back (the screen is unreadable); the log line is the proof" >&2
       return 0
@@ -515,19 +530,18 @@ type_into_id() {
       wait_for_ime
     done
     # Clear whatever is there, so a retry types into an empty field rather than
-    # appending to a half-typed one.
-    for _ in $(seq 1 8); do
+    # appending to a half-typed one. Eight deletes was a guess that held only
+    # for short values: a fifteen-character name kept seven characters and the
+    # retry appended to them. Ask the field how long it is.
+    present="$(text_of "$id")"
+    for _ in $(seq 0 $(( ${#present} + 1 ))); do
       adb shell input keyevent 67 < /dev/null > /dev/null 2>&1 || true
     done
     # One character at a time, about the rate a person types: a single
     # `input text` of the whole string delivers every character at once and
     # hides exactly the failure this harness exists to catch - two writes
     # overlapping because nothing serialised them (#240).
-    typed=0
-    while [ "$typed" -lt "${#escaped}" ]; do
-      adb shell input text "${escaped:$typed:1}" < /dev/null > /dev/null 2>&1 || true
-      typed=$((typed + 1))
-    done
+    type_chars "$escaped"
     sleep "$TICK"
     adb shell input keyevent 111 < /dev/null > /dev/null 2>&1 || true
     sleep "$POLL"
@@ -536,6 +550,7 @@ type_into_id() {
     # later as a wrong volume - which reads like a broken repository.
     got="$(text_of "$id")"
     if [ "$got" = "$text" ]; then
+      [ "$attempt" -gt 1 ] && note_retry "typing $id" "$attempt"
       echo "the field $id reads '$got'"
       return 0
     fi
