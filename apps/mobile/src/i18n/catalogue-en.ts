@@ -462,6 +462,22 @@ export const en = {
   'exercises.enum.duration-weight': 'Duration weight',
   'exercises.enum.distance-duration': 'Distance duration',
   'exercises.enum.weight-distance': 'Weight distance',
+
+  'settings.title': 'Settings',
+  'settings.back': 'Back',
+  'settings.preferences': 'Preferences',
+  'settings.language': 'Language',
+  'settings.units': 'Units',
+  'settings.theme': 'Theme',
+  'settings.gettingStarted': 'Getting Started Guide',
+  'settings.value.system': 'Use OS setting',
+  'settings.language.title': 'Language',
+  'settings.units.title': 'Select Units',
+  'settings.units.weight': 'Weight',
+  'settings.theme.title': 'Theme',
+  'settings.theme.system': 'Use OS Setting',
+  'settings.theme.dark': 'Dark',
+  'settings.theme.light': 'Light',
 } as const satisfies Record<string, MessageEntry>;
 
 /** The typed key space: a missing key is a compile error at the call site. */
