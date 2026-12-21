@@ -69,8 +69,9 @@ const LOCAL_ENVS = new Set(['development', 'dev', 'test', 'local']);
 const OTP_SECRET_MIN_LENGTH = 32;
 
 function processEnv(): ServerEnv {
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-    ?.env;
+  const env = (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env;
   return {
     APP_ENV: env?.APP_ENV,
     NODE_ENV: env?.NODE_ENV,
@@ -105,7 +106,10 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     storage: new InMemorySlideImageStorage(),
   });
   const catalog = createCatalogService({
-    repository: new InMemoryCatalogRepository(CATALOG_SEED, CATALOG_SEED_VERSION),
+    repository: new InMemoryCatalogRepository(
+      CATALOG_SEED,
+      CATALOG_SEED_VERSION,
+    ),
   });
   // Local dev/test: seeded in-memory (Free/Pro defaults), same pattern
   // as catalog/slides. Production below binds the shared Postgres
@@ -118,6 +122,14 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
   // in packages/db, but applying them to Neon and the Worker
   // redeploy are Khaled's owner items, so no durable/live sync is
   // claimed until the production repository binding lands.
+  //
+  // The default in-memory store REFUSES push and pull (503
+  // `SYNC_NOT_PERSISTED`, see SyncNotPersistedError). That is
+  // deliberate and it is not a placeholder to remove: a store that
+  // accepted a batch and forgot it on restart would leave the device
+  // having acked rows the server no longer has, and the device never
+  // sends an acked row again. When the Drizzle repository lands it is
+  // bound here in place of this one, and the refusal goes with it.
   const sync = createSyncService({
     repository: new InMemorySyncRepository(),
     entitlements,
@@ -188,7 +200,9 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
     entitlements: prodEntitlements,
     // In-memory-first, as above: durable sync persistence waits on
     // migration 0008 being applied to Neon (Khaled) and the Drizzle
-    // repository binding. Nothing live is claimed for this store.
+    // repository binding. Until that binding exists this store refuses
+    // push and pull rather than accepting changes it would lose on the
+    // next restart (503 `SYNC_NOT_PERSISTED`).
     sync: createSyncService({
       repository: new InMemorySyncRepository(),
       entitlements: prodEntitlements,
@@ -203,7 +217,9 @@ export const createDeps = (env: ServerEnv = processEnv()): Deps => {
         // production db-down was undebuggable because this was swallowed.
         console.error(
           'Health check DB ping failed:',
-          error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error',
+          error instanceof Error
+            ? `${error.name}: ${error.message}`
+            : 'unknown error',
         );
         return 'down';
       }

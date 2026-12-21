@@ -26,9 +26,9 @@ function fakeDb(rows: Record<string, string>) {
 
 describe('theme store', () => {
   it('reads a stored mode and treats anything else as unset', async () => {
-    expect(await createThemeStore(fakeDb({ theme: 'dark' }).db).getStoredMode()).toBe(
-      'dark',
-    );
+    expect(
+      await createThemeStore(fakeDb({ theme: 'dark' }).db).getStoredMode(),
+    ).toBe('dark');
     expect(
       await createThemeStore(fakeDb({ theme: 'purple' }).db).getStoredMode(),
     ).toBeNull();

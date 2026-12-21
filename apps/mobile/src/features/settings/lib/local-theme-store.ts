@@ -1,5 +1,5 @@
-import { createCachedAsync } from '../db/cached-async';
-import { getLocalSqlite } from '../db/client';
+import { createCachedAsync } from '../../../db/cached-async';
+import { getLocalSqlite } from '../../../db/client';
 import { createThemeStore, type ThemeStore } from './theme-store';
 
 /**

@@ -10,3 +10,4 @@ export { default as LanguageScreen } from './screens/language-screen';
 export { default as UnitsScreen } from './screens/units-screen';
 export { default as ThemeScreen } from './screens/theme-screen';
 export { APP_VERSION } from './lib/version';
+export { SettingsThemeProvider } from './lib/theme-provider';

@@ -3,7 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { LocaleProvider } from '../src/i18n';
-import { ThemeProvider } from '../src/ui/theme';
+import { SettingsThemeProvider } from '../src/features/settings';
 import { FontGate } from '../src/ui/font-gate';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { claimPendingGuestData } from '../src/features/auth/api/claim';
@@ -57,13 +57,13 @@ export default function RootLayout() {
   // class layer in step, because the provider is the single owner of the
   // resolved scheme.
   return (
-    <ThemeProvider>
+    <SettingsThemeProvider>
       <LocaleProvider>
         {/* Inter has to be registered before any screen paints (issue 150). */}
         <FontGate>
           <Stack screenOptions={{ headerShown: false }} />
         </FontGate>
       </LocaleProvider>
-    </ThemeProvider>
+    </SettingsThemeProvider>
   );
 }

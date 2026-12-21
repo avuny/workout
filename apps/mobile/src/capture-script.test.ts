@@ -1,6 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -40,13 +47,13 @@ type StubOptions = {
 function stubAdb(dir: string, options: StubOptions = {}): string {
   const path = join(dir, 'adb');
   const marker = join(dir, 'installed.marker');
-  const foreground =
-    options.foreground ?? 'com.avuny.workout/.MainActivity';
+  const foreground = options.foreground ?? 'com.avuny.workout/.MainActivity';
   // Fields carry bounds because the capture script taps them by geometry, and
   // they carry no text until something is typed: an empty form is what the
   // screen looks like before the fill, and a stub whose fields were already
   // "filled" could not tell a landed fill from a missing one.
-  const tree = (typed: string) => `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" focused="${options.fieldFocused ? 'true' : 'false'}" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" focused="false" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
+  const tree = (typed: string) =>
+    `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Sign in" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="${typed}" class="android.widget.EditText" focused="${options.fieldFocused ? 'true' : 'false'}" bounds="[40,300][600,380]" /><node index="2" text="" class="android.widget.EditText" focused="false" bounds="[40,420][600,500]" /><node index="3" resource-id="login-guest" text="Continue Without an Account" class="android.widget.TextView" bounds="[40,600][600,660]" /></node></hierarchy>`;
   const redboxTree = `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="Unable to load script. Make sure you are running Metro or that your bundle index.android.bundle is packaged correctly for release." class="android.widget.TextView" /></hierarchy>`;
   const uiXml = options.uiTree === 'redbox' ? redboxTree : tree('');
   // What `input text` typed, so the next dump can show it and so the test can
@@ -64,19 +71,26 @@ function stubAdb(dir: string, options: StubOptions = {}): string {
   const guestMarker = join(dir, 'guest.marker');
   const tapLog = join(dir, 'tap.log');
   const tabsXmlPath = join(dir, 'tabs.xml');
-  writeFileSync(tabsXmlPath, `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`);
+  writeFileSync(
+    tabsXmlPath,
+    `<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" bounds="[0,0][1080,2400]"><node index="0" text="Workout" class="android.widget.TextView" bounds="[40,200][600,260]" /><node index="1" text="Exercises" class="android.widget.TextView" bounds="[40,300][600,360]" /><node index="2" text="Profile" class="android.widget.TextView" bounds="[40,420][600,480]" /></node></hierarchy>`,
+  );
   const scrolledMarker = join(dir, 'scrolled.marker');
   const belowFoldXmlPath = join(dir, 'below-fold.xml');
-  writeFileSync(belowFoldXmlPath, tree('').replace(/<node index="3"[^>]*\/>/, ''));
+  writeFileSync(
+    belowFoldXmlPath,
+    tree('').replace(/<node index="3"[^>]*\/>/, ''),
+  );
   const filledXmlPath = join(dir, 'filled.xml');
   const emptyXmlPath = join(dir, 'empty.xml');
   writeFileSync(emptyXmlPath, uiXml);
   writeFileSync(filledXmlPath, tree('@TYPED@'));
   // `ignores-typing` models the device that takes the keystrokes and shows
   // nothing, which is the failure the script's own guard has to catch.
-  const recordTyping = options.uiTree === 'ignores-typing'
-    ? ':'
-    : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
+  const recordTyping =
+    options.uiTree === 'ignores-typing'
+      ? ':'
+      : `for last in "$@"; do :; done; printf '%s%s' "$(cat '${typedFile}' 2>/dev/null || true)" "$last" > '${typedFile}'; printf '%s\\n' "$last" >> '${typedLog}'`;
   writeFileSync(
     path,
     `#!/usr/bin/env bash
@@ -147,12 +161,16 @@ function run(
   const typed = join(bin, 'typed.log');
   const taps = join(bin, 'tap.log');
   const exec = () =>
-    execFileSync('bash', ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])], {
-      cwd: REPO,
-      env,
-      stdio: 'pipe',
-      encoding: 'utf8',
-    });
+    execFileSync(
+      'bash',
+      ['scripts/capture-screens.sh', locale, scheme, ...(mode ? [mode] : [])],
+      {
+        cwd: REPO,
+        env,
+        stdio: 'pipe',
+        encoding: 'utf8',
+      },
+    );
   return { exec, out, marker, typed, taps };
 }
 
@@ -169,10 +187,14 @@ describe('the capture script captures every screen it lists', () => {
     // Derived from the manifest, so adding a screen cannot leave this asserting
     // yesterday's set. Signed-in screens are in the set since #155, reached
     // by seeding the guest session through sign-in's own guest action.
-    const screens: { id: string; fill?: unknown; scroll?: boolean; guest?: boolean }[] =
-      JSON.parse(
-        readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-      ).screens.filter((s: { guest?: boolean }) => !s.guest);
+    const screens: {
+      id: string;
+      fill?: unknown;
+      scroll?: boolean;
+      guest?: boolean;
+    }[] = JSON.parse(
+      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+    ).screens.filter((s: { guest?: boolean }) => !s.guest);
     // The guest segment frames are capture-signed-in.sh's, not this loop's:
     // listing them here would photograph the Workout segment as History.
     // `scroll` adds a second frame from the bottom of the screen (#179), so
@@ -183,11 +205,17 @@ describe('the capture script captures every screen it lists', () => {
       if (s.scroll === true) files.push(`${s.id}-en-light-scrolled.png`);
       return files;
     });
-    expect(readdirSync(out).filter((f) => f.endsWith('.png')).sort()).toEqual(expected.sort());
+    expect(
+      readdirSync(out)
+        .filter((f) => f.endsWith('.png'))
+        .sort(),
+    ).toEqual(expected.sort());
     // Every frame carries its IME sidecar (issue 175); the stub has no
     // keyboard up, so each records null and the gate scans the full frame.
     for (const file of expected) {
-      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+      expect(
+        JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8')),
+      ).toEqual({
         imeTop: null,
       });
     }
@@ -201,18 +229,19 @@ describe('the capture script captures every screen it lists', () => {
     exec();
     // The manifest's own text, not a value retyped here: this asserts the
     // harness types what the manifest says, into the field the manifest names.
-    const manifest: { screens: { id: string; fill?: { text: string }[] }[] } = JSON.parse(
-      readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
-    );
+    const manifest: { screens: { id: string; fill?: { text: string }[] }[] } =
+      JSON.parse(
+        readFileSync(join(__dirname, '../captures/manifest.json'), 'utf8'),
+      );
     // Every fill in the manifest, in the order the script walks the screens.
     const expectedTyped = manifest.screens
       .filter((s) => s.fill !== undefined)
       .flatMap((s) => s.fill!.map((step) => step.text));
     // One line per character now, because the script types a character at a
     // time: the stream, in order, is what has to match the manifest.
-    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toBe(
-      expectedTyped.join(''),
-    );
+    expect(
+      readFileSync(typed, 'utf8').split('\n').filter(Boolean).join(''),
+    ).toBe(expectedTyped.join(''));
     const first = manifest.screens.find((s) => s.fill !== undefined)!;
     const empty = readFileSync(join(out, `${first.id}-en-light.png`));
     const filled = readFileSync(join(out, `${first.id}-filled-en-light.png`));
@@ -231,7 +260,9 @@ describe('the capture script captures every screen it lists', () => {
     const { exec, typed, taps } = run('en', 'light', { fieldFocused: true });
     exec();
     expect(readFileSync(taps, 'utf8')).not.toContain('input tap 320 340');
-    expect(readFileSync(typed, 'utf8').split('\n').filter(Boolean).join('')).toContain('123456');
+    expect(
+      readFileSync(typed, 'utf8').split('\n').filter(Boolean).join(''),
+    ).toContain('123456');
   });
 
   it('records the measured IME top beside each frame when the keyboard is up', () => {
@@ -249,8 +280,13 @@ describe('the capture script captures every screen it lists', () => {
     // not there.
     const { exec, out } = run('en', 'dark', { imeTop: 1499 });
     exec();
-    for (const file of ['verify-email-en-dark.png', 'verify-email-filled-en-dark.png']) {
-      expect(JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8'))).toEqual({
+    for (const file of [
+      'verify-email-en-dark.png',
+      'verify-email-filled-en-dark.png',
+    ]) {
+      expect(
+        JSON.parse(readFileSync(join(out, `${file}.ime.json`), 'utf8')),
+      ).toEqual({
         imeTop: 1499,
       });
     }
@@ -296,7 +332,12 @@ describe('the capture script captures every screen it lists', () => {
     // `set -euo pipefail` that killed the seed silently before its swipe
     // loop. No-match must be a value, and the script must scroll until the
     // action is on screen, for the seed and the small-device proof both.
-    const { exec, out, taps } = run('en', 'light', { guestBelowFold: true }, { mode: 'small' });
+    const { exec, out, taps } = run(
+      'en',
+      'light',
+      { guestBelowFold: true },
+      { mode: 'small' },
+    );
     exec();
     expect(readdirSync(out)).toContain('sign-in-en-light-scrolled.png');
     expect(readFileSync(taps, 'utf8')).toContain('input tap 320 630');
@@ -438,9 +479,410 @@ describe('the signed-in capture script', () => {
     // tabs-history was the one pair with no sidecar arrived, because this
     // script never wrote one. The stub dump has no InputMethod section,
     // so the measured value is null, recorded rather than missing.
-    expect(JSON.parse(readFileSync(join(out, 'tabs-history-en-light.png.ime.json'), 'utf8'))).toEqual({
+    expect(
+      JSON.parse(
+        readFileSync(join(out, 'tabs-history-en-light.png.ime.json'), 'utf8'),
+      ),
+    ).toEqual({
       imeTop: null,
     });
     expect(existsSync(join(out, 'tabs-workout-en-light.png'))).toBe(false);
+  });
+});
+
+/**
+ * The flow leg's coverage claim (#260).
+ *
+ * A green capture leg used to mean "the steps that ran passed", not "the flows
+ * this repo has were captured": at 977d5533 the leg ran three scripts, uploaded
+ * 108 frames and reported success while not one of them was of the Workout tab
+ * after Finish, because the script had no `log-workout` section at all. The
+ * manifest in the script is now the claim, and this keeps it honest: a frame the
+ * script shoots but the manifest does not promise, or a frame it promises and no
+ * longer shoots, fails here rather than in a 20-minute run.
+ */
+describe('the flow leg promises exactly the frames it shoots (#260)', () => {
+  const script = readFileSync(
+    join(REPO, 'scripts/capture-create-flows.sh'),
+    'utf8',
+  );
+
+  it('keeps every stage frame list equal to the frames the script shoots', () => {
+    // The promise is per stage now, because a leg can run one stage (#241). The
+    // union is still the coverage claim, and it still has to be exactly what the
+    // script shoots: a frame promised and never shot fails a leg, and a frame
+    // shot but unlisted fails the manifest check.
+    const promised = [
+      ...new Set(
+        [
+          ...script.matchAll(
+            /^\s*(?:exercises|create-workout|log-workout)\)\n\s*echo "([^"]+)"/gm,
+          ),
+        ]
+          .flatMap((m) => m[1].split(' '))
+          .filter(Boolean),
+      ),
+    ].sort();
+    const shot = [
+      ...new Set(
+        [...script.matchAll(/^\s*shoot "([^"]+)"/gm)].map((m) => m[1]),
+      ),
+    ].sort();
+
+    expect(promised.length).toBeGreaterThan(0);
+    expect(promised).toEqual(shot);
+  });
+
+  it('can drive one stage instead of the whole matrix', () => {
+    // A harness change should cost a minute, not a leg: STAGES selects the
+    // stages, and every stage in the default list has a function to run.
+    const defaultStages =
+      script.match(/^STAGES="\$\{STAGES:-([^}]+)\}"/m)?.[1] ?? '';
+    const stages = defaultStages.split(' ').filter(Boolean);
+    expect(stages).toEqual(['exercises', 'create-workout', 'log-workout']);
+    for (const stage of stages) {
+      const fn = `stage_${stage.replace('-', '_')}`;
+      expect(script).toContain(`${fn}()`);
+      expect(script).toMatch(new RegExp(`^\\s*${stage}\\) ${fn} ;;`, 'm'));
+    }
+    expect(script).toContain('unknown stage');
+  });
+
+  it('settles the IME contacts prompt by holding the permission, not by saying so', () => {
+    // At 9d53017 the harness printed that it had denied the IME's contacts
+    // access and the "Allow Android Keyboard (AOSP) to access your contacts?"
+    // dialog was raised anyway, over an intact session. An appop is not the
+    // grant state the dialog is gated on, so the fix is the grant itself, and
+    // the pass condition is the grant read back rather than a command issued.
+    expect(script).toContain('pm grant');
+    expect(script).toContain('granted=true');
+    expect(script).not.toMatch(/^\s*adb shell appops set/m);
+    // And the settlement's result has to reach the leg's exit code. It runs
+    // before `fail` exists and `fail` is reset when the stages start, so a
+    // bare `settle_ime_permissions` was a check nothing could fail.
+    expect(script).toMatch(/settle_ime_permissions \|\| SETUP_FAIL=1/);
+    expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
+  });
+
+  it('confirms the IME grant from the grant line, not from the declaration', () => {
+    // At 730bae9 every leg printed "does not hold it after the grant" while the
+    // finish frames showed no dialog: the check read the first READ_CONTACTS
+    // line, which is the declaration under requested permissions, and concluded
+    // "not granted" from it. The grant state is a second line.
+    const fn =
+      script.match(/^settle_ime_permissions\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('READ_CONTACTS');
+    const run = (dump: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { case "$*" in *dumpsys*) printf '%s\\n' "$FAKE_DUMP";; *default_input_method*) printf 'com.android.inputmethod.latin/.LatinIME\\n';; esac; }\n${fn}\nsettle_ime_permissions`,
+          ],
+          {
+            env: { ...process.env, FAKE_DUMP: dump },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const declared = '      android.permission.READ_CONTACTS';
+    const granted =
+      '      android.permission.READ_CONTACTS: granted=true, flags=[ USER_SET ]';
+    // The real shape: the declaration comes first, the grant state second.
+    expect(run(`${declared}\n  runtime permissions:\n${granted}`).status).toBe(0);
+    // An app that never asks has nothing to raise.
+    expect(run('      android.permission.INTERNET').status).toBe(0);
+    // Declared with no grant line is a read that did not confirm, and it says
+    // that rather than reporting the permission absent.
+    const unconfirmed = run(declared);
+    expect(unconfirmed.status).not.toBe(0);
+    expect(unconfirmed.out).toContain('cannot confirm');
+    expect(unconfirmed.out).toContain(declared.trim());
+  });
+
+  it('fails the leg when a window other than the app holds the foreground', () => {
+    // The assertion's own failure path, driven through the function the script
+    // actually runs. A check whose result is discarded is not a check - and it
+    // is worse than a missing one, because it appears in the output as a line
+    // that ran. The startup checks used to set `fail` before the leg's
+    // accumulator existed, and the accumulator was reset to 0 after them, so
+    // this assertion could not fail a leg. Its result now travels in
+    // SETUP_FAIL, which is folded in at the reset.
+    const fn =
+      script.match(/^assert_app_in_foreground\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('mCurrentFocus');
+    const run = (focus: string) => {
+      try {
+        execFileSync(
+          'bash',
+          ['-c', `adb() { printf '%s\\n' "$ADB_FOCUS"; }\n${fn}\nassert_app_in_foreground`],
+          {
+            env: { ...process.env, ADB_FOCUS: focus },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return 0;
+      } catch (error) {
+        return (error as { status?: number }).status ?? 1;
+      }
+    };
+    // The launcher, which is what a window that is not the app looks like.
+    expect(run('  mCurrentFocus=Window{abc u0 com.android.launcher3/.Launcher}')).not.toBe(0);
+    // And the pass, so the failure above is the focus and not the harness.
+    expect(run('  mCurrentFocus=Window{abc u0 com.avuny.workout/.MainActivity}')).toBe(0);
+    // Both startup results reach the accumulator, by name.
+    expect(script).toMatch(/^SETUP_FAIL=0$/m);
+    expect(script).toMatch(/^assert_app_in_foreground \|\| SETUP_FAIL=1$/m);
+    expect(script).toMatch(/^fail=\$SETUP_FAIL$/m);
+  });
+
+  it('reads the row from the app\'s own store lines, and tells a read failure from an absent row', () => {
+    // At 730bae9 the harness pulled the database with `run-as`, which a release
+    // build refuses, and then printed "the store holds no completed set row"
+    // from a file that was never a database. A check must distinguish "I could
+    // not read it" from "it is not there", so the row is read from the app's own
+    // logged read-back (#266) and the three states are asserted separately.
+    const fn =
+      script.match(/^read_back_set_row\(\) \{[\s\S]*?^\}/m)?.[0] ?? '';
+    expect(fn).toContain('[workout] store:');
+    expect(fn).not.toMatch(/adb[^\n]*run-as/);
+    const run = (log: string) => {
+      try {
+        const out = execFileSync(
+          'bash',
+          [
+            '-c',
+            `adb() { printf '%s\\n' "$FAKE_LOG"; }\n${fn}\nread_back_set_row set`,
+          ],
+          {
+            env: { ...process.env, FAKE_LOG: log },
+            encoding: 'utf8',
+            stdio: 'pipe',
+          },
+        );
+        return { status: 0, out };
+      } catch (error) {
+        const failed = error as { status?: number; stderr?: string };
+        return { status: failed.status ?? 1, out: failed.stderr ?? '' };
+      }
+    };
+    const completed =
+      '[workout] store: session=w1 set=s3 weight=80 reps=12 completed=yes';
+    // The row is there, and the count agrees with it.
+    expect(run(`${completed}\n[workout] store: session=w1 rows=1`).status).toBe(0);
+    // A read failure is named as a read failure, not as an absent row.
+    const readFailed = run('[workout] store: read failed Error: disk I/O error');
+    expect(readFailed.status).not.toBe(0);
+    expect(readFailed.out).toContain('read failure');
+    // No store line at all is a head that cannot produce the verdict, and it
+    // says so rather than reporting an absence.
+    const unmeasurable = run('something else entirely');
+    expect(unmeasurable.status).not.toBe(0);
+    expect(unmeasurable.out).toContain('#266');
+    // A completed read that does not hold the row is the only case that is
+    // allowed to say the row is not there, and it prints what it did read.
+    const absent = run(
+      '[workout] store: session=w1 set=s3 weight=60 reps=10 completed=yes\n[workout] store: session=w1 rows=1',
+    );
+    expect(absent.status).not.toBe(0);
+    expect(absent.out).toContain('no completed 80x12 set row');
+    expect(absent.out).toContain('weight=60');
+    // And the count is read, not assumed: two rows is not one.
+    const two = run(
+      `${completed}\n[workout] store: session=w1 set=s4 weight=80 reps=12 completed=yes\n[workout] store: session=w1 rows=2`,
+    );
+    expect(two.status).not.toBe(0);
+    expect(two.out).toContain('rows=2');
+  });
+
+  it('waits for the save-as-template prompt instead of deciding once that it is absent', () => {
+    // At 730bae9 the prompt mounted late - it is state set after the session,
+    // entitlements and repository resolve - so the check found nothing at 4s and
+    // the frame at 13s showed it painted across the hub. A single look is not a
+    // measurement of a prompt that arrives late.
+    const fn =
+      script.match(/^dismiss_save_as_template_prompt\(\) \{[\s\S]*?^\}/m)?.[0] ??
+      '';
+    expect(fn).toContain('save-workout-as-template-dismiss');
+    expect(fn).toContain('CAPTURE_PROMPT_DEADLINE_SECONDS');
+    expect(fn).toMatch(/while :/);
+    // And it reports the window it watched, rather than claiming absence.
+    expect(fn).not.toContain('is not in the tree; nothing to dismiss');
+    expect(fn).toContain('within ${deadline}s');
+    // And the prompt is recorded deliberately, before it is dismissed, so the
+    // state a person sees is in the frame set on purpose (#257).
+    expect(fn).toContain('shoot "log-session-save-template"');
+    const frames =
+      script.match(/log-workout\)\n\s*echo "([^"]+)"/)?.[1] ?? '';
+    expect(frames).toContain('log-session-save-template');
+  });
+
+  it('reports a retried step instead of absorbing it', () => {
+    // A retry can turn a genuine product defect into a pass, so the evidence
+    // says which steps only passed on the second or third try.
+    expect(script).toContain('note_retry()');
+    expect(script).toContain('steps that needed a retry');
+    expect(script).toMatch(/note_retry "\$name" "\$attempt"/);
+  });
+
+  it('does not let the tree short-circuit the cache on a broken read', () => {
+    // The first blind run failed because tap_until asked id_present first, which
+    // dumps, which was broken - so it reported "not on screen" and never reached
+    // the cached-bounds path in tap_id.
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(
+      from,
+      script.indexOf('\nset_is_completed()', from),
+    );
+    expect(tapUntil).toMatch(/if ! read_broken; then/);
+  });
+
+  it('says whether the picker row tap missed or was ignored', () => {
+    // The picker stays open for two different reasons - the tap missed the row,
+    // or the tap landed and the app ignored it - and they belong to different
+    // owners. The failure path prints the picker's ids, where the row is now and
+    // whether the session gained an exercise (#241).
+    const from = script.indexOf('tap_picker_row() {');
+    const tapPickerRow = script.slice(from, script.indexOf('\ntap_seeded_row()', from));
+    expect(tapPickerRow).toContain('the picker after the tap');
+    expect(tapPickerRow).toContain("the row 'Barbell Squat' is at");
+    expect(tapPickerRow).toContain("the session's exercise ids");
+  });
+
+  it('waits for a control that renders late, but only for a bounded time', () => {
+    // Run 50600842490: the pre-check missed workout-exercise-0-add-set 2.1s after
+    // the frame, and the next dump 2.1s later had it with 59 nodes and 59 ids -
+    // the control was being drawn, not missing. Run 50604649928 measured how
+    // long that can take on a cold session screen: the en dark leg's Complete set
+    // control landed about 2s after the sixth sample expired, and the drawn tree
+    // took 8s. Twenty samples a TICK apart is the ceiling, and it still fails
+    // loudly with the whole tree when it expires.
+    expect(script).toContain('WAIT_SAMPLES=20');
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toMatch(/for _ in \$\(seq 1 "\$WAIT_SAMPLES"\)/);
+    expect(tapUntil).toContain('if read_broken; then seen=2; break; fi');
+    expect(tapUntil).toContain('every id in it:');
+  });
+
+  it('takes the log count before the action that logs the line', () => {
+    // wait_for_log read its own baseline after the tap, so a line the app writes
+    // synchronously with the tap was already counted and the wait looked for a
+    // second one that never comes. Run 50604649928 failed twice on it - en light
+    // and ar dark both had `session: finished` in the buffer the whole time -
+    // and the diagnostic dump printed the line in the same block as the claim
+    // that it was absent.
+    const fn = script.slice(
+      script.indexOf('wait_for_log() {'),
+      script.indexOf('\n# uiautomator cannot dump'),
+    );
+    expect(fn).toContain('before="$3"');
+    expect(fn).not.toMatch(/before="\$\(log_count/);
+    expect(fn).toContain('needs the count from before the action');
+    // Both call sites count first, then act.
+    const typedBefore = script.indexOf(
+      'typed_before="$(log_count "[workout] set: id=")"',
+    );
+    const typesWeight = script.indexOf('type_into_id workout-set-0-0-weightKg');
+    expect(typedBefore).toBeGreaterThan(0);
+    expect(typedBefore).toBeLessThan(typesWeight);
+    const finishedBefore = script.indexOf(
+      'finished_before="$(log_count "[workout] session: finished")"',
+    );
+    const tapsFinish = script.indexOf('tap_until "Finish"');
+    expect(finishedBefore).toBeGreaterThan(0);
+    expect(finishedBefore).toBeLessThan(tapsFinish);
+  });
+
+  it('dismisses the save-as-template prompt before asserting the session closed', () => {
+    // The prompt is a modal window, so while it is up the workout tab is not the
+    // tree: session_is_closed looked for workout-start-empty, could not see it,
+    // and reported a session that had closed as one that had not (run
+    // 50604649928, en light). The prompt is dismissed by its own control, and
+    // the dismissal comes before the frame and before the assertion.
+    const fn = script.slice(
+      script.indexOf('dismiss_save_as_template_prompt() {'),
+      script.indexOf('\nsession_is_closed() {'),
+    );
+    expect(fn).toContain('save-workout-as-template-dismiss');
+    expect(fn).toContain('id_present');
+    const dismiss = script.indexOf('dismiss_save_as_template_prompt\n');
+    const frame = script.indexOf('shoot "log-session-finished"');
+    const closure = script.indexOf('the session did not close after Finish');
+    expect(dismiss).toBeGreaterThan(0);
+    expect(dismiss).toBeLessThan(frame);
+    expect(frame).toBeLessThan(closure);
+  });
+
+  it('names which clause of the closure predicate failed', () => {
+    // "the session did not close" over four separate dumps cannot say whether
+    // the empty state was covered, or a session control came back. One dump,
+    // every clause reported with its value.
+    const fn = script.slice(
+      script.indexOf('session_is_closed() {'),
+      script.indexOf('\n# Type into the field'),
+    );
+    expect(fn).toContain('workout-start-empty=$start');
+    expect(fn).toContain('workout-finish=$finish');
+    expect(fn).toContain('workout-exercise-0-add-set=$addset');
+    expect(fn).toContain('workout-set-0-0-weightKg=$weight');
+  });
+
+  it('prints every id in the tree when a control is missing from a readable one', () => {
+    // "Add set is not on screen" while the frame showed it: three different
+    // fixes hide behind that sentence - the id is absent, it is named
+    // differently, or the dumper dropped the node - and printing every id is
+    // what tells them apart (#241, run 50597525531).
+    const from = script.indexOf('tap_until() {');
+    const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
+    expect(tapUntil).toContain('every id in it:');
+    expect(tapUntil).toContain("sort -u >&2");
+    expect(tapUntil).toContain('node(s) and');
+  });
+
+  it('never reports a retry with a variable its own function does not declare', () => {
+    // open_picker reported note_retry "$name" where $name was tap_seeded_row's.
+    // Under `set -u` the second attempt killed the leg instead of retrying, and
+    // because it only runs on attempt > 1 no head ever showed it: run
+    // 50594346329 died on "Add exercise did not open the picker (attempt 1)"
+    // with nothing after it. The rule is checked across every helper.
+    const helpers = [...script.matchAll(/^([a-z_]+)\(\) \{\n([\s\S]*?)^\}/gm)];
+    expect(helpers.length).toBeGreaterThan(10);
+    const offenders = helpers
+      .filter(([, , body]) => /note_retry "\$name"/.test(body ?? ''))
+      .filter(([, , body]) => !/^\s*local [^\n]*\bname\b/m.test(body ?? ''))
+      .map(([, name]) => name);
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps the read flag outside the subshell that reads the tree', () => {
+    // dump() is always called as $(dump), so a variable it sets dies with the
+    // subshell: on the first blind run the flag never escaped, every fail-fast
+    // guard read 0, and the harness dumped ten times per step for nine steps.
+    // The flag is a file for that reason, and this fails if it becomes a
+    // variable again.
+    expect(script).toContain('READ_BROKEN_FILE=');
+    expect(script).toContain('read_broken()');
+    expect(script).not.toMatch(/^\s*READ_BROKEN=/m);
+    const dump = script.slice(
+      script.indexOf('dump() {'),
+      script.indexOf('# Cached bounds'),
+    );
+    expect(dump).toContain('> "$READ_BROKEN_FILE"');
+  });
+
+  it('fails the leg when a promised frame was not shot', () => {
+    // The runtime half lives in the script; this proves the comparison it runs
+    // is the one that names the missing frame.
+    expect(script).toContain('frames this leg promises but did not shoot');
+    expect(script).toContain('frames shot but not in the manifest');
   });
 });

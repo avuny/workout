@@ -44,6 +44,7 @@ export default function LanguageScreen({
       }}
       onBack={onBack}
       testIDPrefix="language"
+      locale={locale}
     />
   );
 }

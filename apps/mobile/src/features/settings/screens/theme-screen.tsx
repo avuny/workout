@@ -1,7 +1,7 @@
 import { settingsCopy } from '../../../i18n/screen-copy';
 import { createTranslator } from '../../../i18n/translate';
 import { useLocale } from '../../../i18n';
-import { useThemeMode } from '../../../ui/theme';
+import { useThemeMode } from '../lib/theme-provider';
 import { OptionListView } from '../components/option-list-view';
 
 /**
@@ -11,7 +11,7 @@ import { OptionListView } from '../components/option-list-view';
  *
  * This selects between the two existing palettes; it does not change
  * either of them. A failed write reverts to the stored choice inside
- * the provider (see ui/theme-choice.ts), so the screen cannot show a
+ * the provider (see lib/theme-choice.ts), so the screen cannot show a
  * scheme the app is not painting.
  */
 export default function ThemeScreen({
@@ -45,6 +45,7 @@ export default function ThemeScreen({
       }}
       onBack={onBack}
       testIDPrefix="theme"
+      locale={locale}
     />
   );
 }

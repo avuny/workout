@@ -86,23 +86,50 @@ Naming: kebab-case files, except a component that takes a generic type
 parameter (the react-hook-form wrappers), which is PascalCase. One name per
 concept.
 
-## Styling target: uniwind (rule now, lands in its own stage)
+## Component pattern: uniwind classes, one global.css — MANDATORY
 
-The target is uniwind with Tailwind classes, not `StyleSheet`:
+**Owner instruction, 19 Dec 2026, twice: "That structure is mandatory can not be
+violated in any way", then "This should be clear written in agents files, rules
+...etc". This is a rule, not a target with a date on it.** The full statement and
+the checks are in `.agents/rules/70-component-pattern.md`; the short form:
 
-- `metro.config.js` wraps the config with `withUniwindConfig`, pointing at
-  `global.css` and the generated typings.
-- `global.css` imports `tailwindcss` and `uniwind` and declares the tokens as
-  CSS variables for light and dark.
-- Components style through class strings via `cn`, with `cva` for variants. No
-  `StyleSheet.create` in `src/ui` or feature components once the styling stage
-  lands. No raw colours anywhere: semantic tokens only.
-- `src/ui/tokens.ts` stays the single source of the TS-side palette for
-  surfaces that cannot take a class (navigation headers, icons), and a test
-  keeps its colour names equal to the CSS variables.
+- `global.css` is the only place a colour or type token is authored, in a light
+  block and a dark block. `metro.config.js` points `withUniwindConfig` at it.
+- Components style by `className` with semantic classes (`text-foreground`,
+  `text-muted-foreground`, `bg-card`), variants through `cva`, composition
+  through `cn`. **No inline style objects.** No raw colours: a role, never a
+  value.
+- `global.css` is the authored file (colour roles, `--radius-*`, the
+  `--text-*` scale); `src/ui/tokens.generated.ts` is generated from it by
+  `scripts/generate-tokens.mjs` and never hand-edited, and `src/ui/tokens.ts`
+  is a façade re-exporting the generated values (#249, merged in PR #256).
+  Edit the CSS, then run `pnpm theme:generate`. `useTheme()` reads the CSS
+  variables at runtime through uniwind's `useCSSVariable`, for the surfaces
+  that cannot take a class.
+- Primitives in the ui layer, composed blocks in the avuny-style layer, feature
+  components in `src/features/<feature>/components`. A component reused by two
+  features moves to the shared layer.
 
-Until that stage lands, `StyleSheet` in the files that already use it is not a
-defect; adding new ones is.
+**These are enforced, not advised, within what each test actually checks:**
+`src/ui/inline-style-ratchet.test.ts` fails on a non-allowlisted file carrying a
+`style={{ … }}` object (not on `StyleSheet.create` — the test says so itself),
+`src/ui/theme-parity.test.ts` fails on a raw colour and on drift between the CSS
+and the generated token module **over colours, radius and the type scale**,
+and a UI change is captured in both schemes and both
+directions from the exact head.
+The styling rule sat in this file and in the restyle spec with no check and the
+app reached 8% adoption — 7 of 85 component and screen files on `className`, 47
+carrying inline style objects. A rule with no check is a preference.
+
+The pattern and its checks are stated once, copyable into a new app, in
+`.agents/standard/01-design-system.md`; this app is the template the next apps
+are built from, so nothing here is house style for workouts alone.
+
+Where the remaining work is: #250 (the five primitives onto the class layer,
+frame-for-frame identical), #252 (the folder move), #247 (settings rebuilt on
+the converted primitives). #249 has landed: `global.css` is authored and
+`theme-parity` is the guard; a colour change is one edit there plus
+`pnpm theme:generate`.
 
 ## i18n target: i18next, one resources file, RTL from the platform (rule now)
 
@@ -137,11 +164,12 @@ rather than white, because it changes in dark. The same rule holds in the
 StyleSheet layer that exists today: `theme.color.primaryForeground`, never a
 hex.
 
-The target file is `global.css` for the app (uniwind lands it in its own
-stage): every colour a CSS variable under a light block and a dark block, the
-root swapping between them, and components referencing variables only. Until
-it exists, `src/ui/tokens.ts` is that file for the app, and it already holds
-both palettes.
+`global.css` is that file for the app: every colour a CSS variable under a
+light block and a dark block, the root swapping between them, and components
+referencing variables only. `src/ui/tokens.generated.ts` is generated from it
+and `src/ui/tokens.ts` is a façade over the generated values; `useTheme()`
+reads the variables at runtime through `useCSSVariable` (#249, merged), and
+`theme-parity.test.ts` fails when the generated side drifts.
 
 Light and dark are one theme with two palettes, not a light app with a dark
 mode added later.
@@ -149,15 +177,16 @@ mode added later.
 - A colour exists in both palettes or neither. `src/ui/tokens.ts` holds
   `lightPalette` and `darkPalette`; adding a name to one fails the build until
   the other has it.
-- `src/ui/tokens.ts` is the only place a colour literal may live. A hex or
+- `global.css` is the only place a colour literal may be authored (the
+  generated token file carries the same values and is never hand-edited). A hex or
   `rgb(` value anywhere else fails `src/ui/theme-parity.test.ts`. Two files
   predate the rule and are allowlisted there; that list only shrinks.
 - The device scheme is read in exactly one place, `src/ui/theme.tsx`. Screens
   read colours through `useTheme()`, and a second `useColorScheme` fails the
   build.
-- When the uniwind stage lands, `global.css` declares the same colour names as
-  the token module in both themes, and the same test fails when either layer
-  gains a name the other lacks.
+- `global.css` declares the same colour names as the generated token module
+  in both themes, and the same test fails when either layer gains a name the
+  other lacks.
 - A UI change is captured in both themes and both directions, en and ar, from
   the exact head.
 

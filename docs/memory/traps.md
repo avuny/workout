@@ -23,3 +23,11 @@ Known pitfalls. Add one whenever a defect teaches something reusable.
   stops sync; it never deletes or locks existing workouts/routines.
 - **Admin and user auth never mix.** Separate tokens, checks and audit;
   admin endpoints must not accept user sessions or vice versa.
+- **Inside a transaction body, use the handle the transaction hands you.** The
+  connection is one queue (`apps/mobile/src/db/connection-queue.ts`), and a
+  transaction holds that queue for its whole body. A statement issued on the
+  outer handle from inside the body waits for the queue the transaction is
+  holding: not slow, not racy, a permanent hang. `withTransactionAsync(async
+  (tx) => ...)` passes the direct handle; use `tx` for every statement and pass
+  it to any helper the body calls.
+

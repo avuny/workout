@@ -1,7 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { KitIcon } from '../../../ui/kit/icon';
 import { Text } from '../../../ui/text';
-import { useTheme } from '../../../ui/theme';
 import { typeStyle } from '../../../ui/type-scale';
 
 /**
@@ -12,51 +10,48 @@ import { typeStyle } from '../../../ui/type-scale';
  * that header for the settings stack (#246), and it is the only shared
  * piece of chrome in the feature: three of the four screens are the
  * same list of options under it.
+ *
+ * Class layer (#247 rebuild): layout and colour are semantic classes;
+ * the type roles stay `typeStyle` because the spec scale (§3) is not
+ * the five-step class scale. The chevron is a text glyph, as on the
+ * Profile tab's onboarding row and the forgot-password back control:
+ * `ui/kit/icon.tsx` is 033's layer and carries no chevron glyph yet,
+ * so the named-glyph version is an interface request to 033 on #18,
+ * not a commit here.
  */
 export function SettingsHeader({
   title,
   backLabel,
   onBack,
+  locale = 'en',
 }: {
   title: string;
   backLabel: string;
   onBack: () => void;
+  locale?: 'en' | 'ar';
 }) {
-  const theme = useTheme();
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.sm,
-        paddingBottom: theme.spacing.md,
-      }}
-    >
+    <View className="flex-row items-center gap-2 pb-4">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={backLabel}
         onPress={onBack}
         testID="settings-back"
-        style={{
-          paddingVertical: theme.spacing.xs,
-          paddingHorizontal: theme.spacing.xs,
-        }}
+        className="px-1 py-1"
       >
-        <KitIcon name="chevron-back" size={24} color={theme.color.foreground} />
+        <Text tone="default" style={typeStyle('section')}>
+          {locale === 'ar' ? '›' : '‹'}
+        </Text>
       </Pressable>
       <Text
-        style={{
-          ...typeStyle('section'),
-          color: theme.color.foreground,
-          flex: 1,
-          textAlign: 'center',
-          // The chevron sits on the leading side, so the title centres
-          // against it rather than against the screen edge.
-          paddingEnd: 28,
-        }}
+        tone="default"
+        className="flex-1 text-center"
+        style={typeStyle('section')}
       >
         {title}
       </Text>
+      {/* Balances the chevron so the title centres on the screen. */}
+      <View className="w-6" />
     </View>
   );
 }

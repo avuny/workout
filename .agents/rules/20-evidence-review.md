@@ -43,6 +43,24 @@
   list, not the run summary. Failure this prevents: a capture gate skipped on
   the leg that failed to provision, and the dark-surface defect behind it went
   unreported for a head.
+- **A check must tell "not finished" from "failed" from "fine".** An in-progress
+  result, a null conclusion or a run still queued is not a pass, and a summary
+  that cannot say which of the three it is looking at is the bug - not the run.
+  Failure this prevents: a check reported "every check success except
+  approval-at-head" for a PR whose four capture legs were still in progress, and
+  the claim went out as the reason to ask for review, wrong for the two minutes
+  it took someone else to open the runs.
+- **A read that failed is not a finding.** An empty tree, an empty body, a
+  timeout, or a zero exit with no output is a failed read, and it is reported as
+  one. It is never evidence that the thing being looked for is absent. Failure
+  this prevents: a capture step reported "no control with testID
+  'workout-add-exercise' on screen" when uiautomator could not get an idle state
+  and the tree was empty, which reads exactly like a missing button.
+- **A lookup that matches user-visible text cannot tell a deliberate change from
+  a missing element.** Match on structure - a testID, a role, a value - so a
+  translation and a deletion are different results. Failure this prevents: a
+  harness looking for a chip by its English label failed every Arabic leg the
+  day the chips were translated, and a correct change read as a broken screen.
 - **Measure the code, not the machine.** A test that spawns real processes
   belongs in the job with room for it, and every wait in the thing under test
   is a knob the test can set to zero. Failure this prevents: a stub-device test

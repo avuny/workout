@@ -129,7 +129,9 @@ export default function ProfileScreen() {
       {/* The tab titles itself (#65) and now carries the one control the
           owner asked for: a gear that opens Settings (#246). The label is
           the settings title from the catalogue, so the control and the
-          screen it opens cannot drift apart. */}
+          screen it opens cannot drift apart. Text glyph, as the
+          onboarding row's chevron below: ui/kit/icon is 033's layer and
+          carries no settings glyph yet (#247 interface request on #18). */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md }}>
         <Text style={{ ...typeStyle('title'), color: theme.color.foreground, flex: 1 }}>
           {copy.title}
@@ -141,7 +143,7 @@ export default function ProfileScreen() {
           testID="profile-settings"
           style={{ padding: theme.spacing.xs }}
         >
-          <KitIcon name="settings-outline" size={24} color={theme.color.foreground} />
+          <Text style={{ ...typeStyle('section'), color: theme.color.foreground }}>{'⚙'}</Text>
         </Pressable>
       </View>
       {session ? (

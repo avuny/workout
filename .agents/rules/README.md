@@ -20,5 +20,16 @@ board: an agent that reads the repo at all reads these first.
    counts as shipped, build artefacts.
 7. `60-module-docs.md` - module `spec.md` / `PROGRESS.md` / `captures/` layout
    and the rules for writing them.
+8. `70-component-pattern.md` - the one component pattern (owner instruction,
+   mandatory): `global.css` as the only authored token source, `className`
+   styling, no inline style objects, no raw colours, the ui and avuny layers,
+   and the tests that enforce them. The pattern is stated once, copyable, in
+   `../standard/01-design-system.md`.
+
+`.agents/standard/` holds the two documents that make this app the template for
+every offline-first, sync-bearing app built next (owner instruction, 2026-12-19):
+the design system and the sync architecture, plus the checklist for instantiating
+them in a new app. The rules here cite those documents rather than restating
+them; a departure is a recorded decision on the coordination issue.
 
 New rules go into the file that already owns the topic, not into a new file.

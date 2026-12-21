@@ -57,7 +57,7 @@ vi.mock('../../db/client', () => ({
 const { settingsCopy } = await import('../../i18n/screen-copy');
 const { createTranslator } = await import('../../i18n/translate');
 const { LocaleContext } = await import('../../i18n/locale-context');
-const { ThemeProvider } = await import('../../ui/theme');
+const { SettingsThemeProvider } = await import('./lib/theme-provider');
 const { uniwindStubState } = await import('../../test/uniwind-stub');
 const { SettingsView } = await import('./components/settings-view');
 const { default: LanguageScreen } = await import('./screens/language-screen');
@@ -192,9 +192,9 @@ describe('theme row (#246)', () => {
       },
     };
     render(
-      <ThemeProvider store={store} systemScheme="light">
+      <SettingsThemeProvider store={store}>
         <ThemeScreen onBack={() => undefined} />
-      </ThemeProvider>,
+      </SettingsThemeProvider>,
     );
     await screen.findByTestId('theme-system-check');
     fireEvent.click(screen.getByTestId('theme-dark'));

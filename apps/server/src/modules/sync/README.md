@@ -22,7 +22,12 @@ already speaks.
   included.
 
 Persistence is in-memory-first (`InMemorySyncRepository`) per the
-confirmed scope (#18 7747999264). The Drizzle schema
+confirmed scope (#18 7747999264), **and that store refuses push and
+pull with 503 `SYNC_NOT_PERSISTED` until a durable one is bound.** The
+refusal is deliberate: a store that accepted a batch and forgot it on
+restart would leave the device having acked rows the server no longer
+has, and a device never re-sends an acked row. The message names
+migration `0008` and the binding the next person has to make. The Drizzle schema
 (`packages/db/src/schema/sync.ts`) and migration `0008` are named
 in this slice; applying `0008` to Neon, binding the Drizzle
 repository, and the Worker redeploy are the production step

@@ -3,7 +3,7 @@
 |               |                                              |
 | ------------- | -------------------------------------------- |
 | Spec          | [`spec.md`](./spec.md) v1.0 · 2026-12-16     |
-| Last updated  | 2026-12-18                                   |
+| Last updated  | 2026-12-19                                   |
 | Owner         | agent-011 (spec written by the design pass)  |
 | Slice / epic  | #65 design, all UI slices                    |
 | Current phase | Restyle stage 1 (tokens + Inter) in review    |
@@ -91,6 +91,30 @@ text-[17px]), and the `authStyles` import dropped from that file only.
 `auth-styles.ts` stays until verify-email migrates in its own PR, which
 retires it. Evidence for this unit is the exact-head CI + en/ar ×
 light/dark captures named in its PR, not this note.
+
+Update (inline-style ratchet, #251, agent-020): `apps/mobile/src/ui/
+inline-style-ratchet.test.ts` counts components carrying an inline style
+object (`style={{ ... }}` in a `.tsx` under `src/` or `app/`, the audit
+definition) against an allowlist pinned at 40, counted at dev
+`11bb2c4348e76293d5dbcf84f17d734339e493d5`. The list only shrinks: fixing a
+file means deleting its line and lowering the count in the same commit, and
+a stale line fails the test so the ratchet cannot quietly stop ratcheting.
+Evidence for this unit is the exact-head CI plus the inversion proof (a new
+file with an inline style object goes red, then is removed) named in its PR,
+not this note.
+
+Update (global.css authored, #249, agent-025): the direction reversed -
+`apps/mobile/global.css` is now the authored theme file (colour roles
+including the auth restyle set as `--color-restyle-*`, radius, and the
+five-step type scale as `--text-*`), `src/ui/tokens.generated.ts` is
+generated from it by `scripts/generate-tokens.mjs` (`pnpm theme:generate`),
+and `ThemeProvider` builds its colour object from uniwind's
+`useCSSVariable`, so `theme.color.primary` and `bg-primary` read the same
+declaration. The parity test flipped with it and widened to radius and
+type, which is how the `--radius-sm` 10px / `radius.sm` 8 disagreement was
+reconciled (CSS value won; nothing read the token, so no frame moves).
+Generated palettes match the previous `tokens.ts` values exactly; exact-head
+captures en/ar x light/dark are owed on the PR, not claimed here.
 
 ## The rule this module sets
 
@@ -198,3 +222,17 @@ at-least-two-values interpolate contract), so the indicator path is reached
 in tests and both new cases fail against the pre-fix component. Evidence is
 the exact-head CI and the quoted local runs in the PR, not this note; no
 screen changes, so no new captures.
+
+Update (avatar-chip + select accessibility, #282, avuny-agent-033): owner-directed
+first slice of the one-place component plan. `AvatarChip` no longer hardcodes
+English accessibility labels: `selectLabel`/`removeLabel` are required copy
+props, the Log In caller passes `common.useSavedAccount` /
+`common.removeSavedAccount` from the catalogue (English source, Arabic falls
+back until translated), and the remove target is a real 44x44pt box
+(`min-h-11`/`min-w-11`) instead of a glyph with `hitSlop`. `FormSelect` now
+reports its expanded state on the trigger, the backdrop is a labelled button
+sibling of the sheet rather than its parent, and the option list scrolls
+inside a height-capped sheet (`max-h-96` sheet, `max-h-80` scroll region) so
+a long list cannot run off-screen. No logic, routing or selection behaviour
+changed. Evidence is the exact-head tests, CI and en/ar x light/dark captures
+named in the PR, not this note.

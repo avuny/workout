@@ -80,6 +80,7 @@ export default function UnitsScreen({
       onSelect={choose}
       onBack={onBack}
       testIDPrefix="units"
+      locale={locale}
     />
   );
 }

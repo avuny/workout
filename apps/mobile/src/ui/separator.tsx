@@ -1,12 +1,6 @@
 import { View } from 'react-native';
-import { useTheme } from './theme';
 
-/** Hairline divider that follows the theme's border colour. */
+/** Hairline divider that follows the theme's border colour (#250: class layer). */
 export function Separator() {
-  const theme = useTheme();
-  return (
-    <View
-      style={{ height: theme.border.hairline, backgroundColor: theme.color.border }}
-    />
-  );
+  return <View className="bg-border h-px" />;
 }

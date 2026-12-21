@@ -43,7 +43,11 @@ export default function Screen() {
     <WorkoutHistorySwitch
       labels={{ workout: t('tabs.workout'), history: t('tabs.history') }}
       workout={
-        <ScrollView style={{ flex: 1 }}>
+        // The session's own scroller sets this too, but this is the container
+        // that actually hosts the session, and it was the one with the default
+        // "never" (#267): the first tap after typing was consumed by the
+        // keyboard dismissing, so `Complete set` and `Add set` did nothing.
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
           <WorkoutScreen
             key={workoutRefresh}
             locale={locale}

@@ -1,29 +1,14 @@
 import { View } from 'react-native';
 import { Text } from './text';
-import { useTheme } from './theme';
 
 export type BadgeTone = 'neutral' | 'danger' | 'success';
 
-/** Small status pill. Tone decides the pair, never the caller. */
+/** Small status pill. Tone decides the pair, never the caller (#250: class layer). */
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: BadgeTone }) {
-  const theme = useTheme();
-  const background =
-    tone === 'danger'
-      ? theme.color.destructiveTint
-      : tone === 'success'
-        ? theme.color.muted
-        : theme.color.muted;
+  const background = tone === 'danger' ? 'bg-destructive-tint' : 'bg-muted';
   const textTone = tone === 'danger' ? 'danger' : tone === 'success' ? 'success' : 'muted';
   return (
-    <View
-      style={{
-        alignSelf: 'flex-start',
-        backgroundColor: background,
-        borderRadius: theme.radius.pill,
-        paddingHorizontal: theme.spacing.sm,
-        paddingVertical: theme.spacing.xs,
-      }}
-    >
+    <View className={`self-start rounded-pill px-2 py-1 ${background}`}>
       <Text variant="caption" tone={textTone}>
         {label}
       </Text>

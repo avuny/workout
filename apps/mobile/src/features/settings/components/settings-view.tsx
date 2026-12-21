@@ -1,8 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import type { SettingsCopy } from '../../../i18n/screen-copy';
-import { KitIcon } from '../../../ui/kit/icon';
 import { Text } from '../../../ui/text';
-import { useTheme } from '../../../ui/theme';
 import { typeStyle } from '../../../ui/type-scale';
 import { SettingsHeader } from './settings-header';
 
@@ -16,6 +14,11 @@ import { SettingsHeader } from './settings-header';
  * at all, and a row that opens nothing is worse than an absent one.
  * The gap analysis behind that split is on the coordinator's thread
  * and in the issue.
+ *
+ * Class layer (#247 rebuild): semantic role classes carry layout and
+ * colour; type roles stay `typeStyle` (spec §3). Row chevrons are text
+ * glyphs, as on the Profile tab, until 033's icon layer carries a
+ * chevron glyph (interface request on #18).
  */
 export interface SettingsViewProps {
   copy: SettingsCopy;
@@ -28,6 +31,7 @@ export interface SettingsViewProps {
   onOpenUnits: () => void;
   onOpenTheme: () => void;
   onGettingStarted: () => void;
+  locale?: 'en' | 'ar';
 }
 
 function Row({
@@ -35,57 +39,35 @@ function Row({
   value,
   onPress,
   testID,
+  locale,
 }: {
   label: string;
   value?: string;
   onPress?: () => void;
   testID: string;
+  locale: 'en' | 'ar';
 }) {
-  const theme = useTheme();
   const body = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.md,
-        minHeight: 52,
-      }}
-    >
-      <Text
-        style={{
-          ...typeStyle('rowTitle'),
-          color: theme.color.foreground,
-          flex: 1,
-        }}
-      >
+    <View className="min-h-[52px] flex-row items-center gap-3">
+      <Text tone="default" className="flex-1" style={typeStyle('rowTitle')}>
         {label}
       </Text>
       {value ? (
-        <Text
-          style={{ ...typeStyle('body'), color: theme.color.mutedForeground }}
-        >
+        <Text tone="muted" style={typeStyle('body')}>
           {value}
         </Text>
       ) : null}
       {onPress ? (
-        <KitIcon
-          name="chevron-forward"
-          size={18}
-          color={theme.color.mutedForeground}
-        />
+        <Text tone="muted" style={typeStyle('body')}>
+          {locale === 'ar' ? '‹' : '›'}
+        </Text>
       ) : null}
     </View>
   );
-  const card = {
-    backgroundColor: theme.color.card,
-    borderColor: theme.color.border,
-    borderWidth: theme.border.hairline,
-    borderRadius: theme.radius.lg,
-    paddingHorizontal: theme.spacing.lg,
-  } as const;
+  const cardClass = 'rounded-lg border border-border bg-card px-4';
   if (!onPress) {
     return (
-      <View style={card} testID={testID}>
+      <View className={cardClass} testID={testID}>
         {body}
       </View>
     );
@@ -95,7 +77,7 @@ function Row({
       accessibilityRole="button"
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => ({ ...card, opacity: pressed ? 0.8 : 1 })}
+      className={`${cardClass} active:opacity-80`}
     >
       {body}
     </Pressable>
@@ -103,56 +85,48 @@ function Row({
 }
 
 export function SettingsView(props: SettingsViewProps) {
-  const theme = useTheme();
   const { copy } = props;
+  const locale = props.locale ?? 'en';
   return (
-    <ScrollView
-      testID="settings-screen"
-      style={{ flex: 1, backgroundColor: theme.color.background }}
-      contentContainerStyle={{
-        paddingHorizontal: theme.spacing.xl,
-        paddingTop: theme.spacing.lg,
-        paddingBottom: theme.spacing.xxl,
-        gap: theme.spacing.sm,
-      }}
-    >
-      <SettingsHeader
-        title={copy.title}
-        backLabel={copy.back}
-        onBack={props.onBack}
-      />
-      <Text
-        style={{
-          ...typeStyle('label'),
-          color: theme.color.mutedForeground,
-          marginTop: theme.spacing.md,
-        }}
-      >
-        {copy.preferences}
-      </Text>
-      <Row
-        label={copy.language}
-        value={props.languageValue}
-        onPress={props.onOpenLanguage}
-        testID="settings-language"
-      />
-      <Row
-        label={copy.units}
-        value={props.unitsValue}
-        onPress={props.onOpenUnits}
-        testID="settings-units"
-      />
-      <Row
-        label={copy.theme}
-        value={props.themeValue}
-        onPress={props.onOpenTheme}
-        testID="settings-theme"
-      />
-      <Row
-        label={copy.gettingStarted}
-        onPress={props.onGettingStarted}
-        testID="settings-getting-started"
-      />
+    <ScrollView testID="settings-screen" className="flex-1 bg-background">
+      <View className="gap-2 px-6 pt-4 pb-8">
+        <SettingsHeader
+          title={copy.title}
+          backLabel={copy.back}
+          onBack={props.onBack}
+          locale={locale}
+        />
+        <Text tone="muted" className="mt-3" style={typeStyle('label')}>
+          {copy.preferences}
+        </Text>
+        <Row
+          label={copy.language}
+          value={props.languageValue}
+          onPress={props.onOpenLanguage}
+          testID="settings-language"
+          locale={locale}
+        />
+        <Row
+          label={copy.units}
+          value={props.unitsValue}
+          onPress={props.onOpenUnits}
+          testID="settings-units"
+          locale={locale}
+        />
+        <Row
+          label={copy.theme}
+          value={props.themeValue}
+          onPress={props.onOpenTheme}
+          testID="settings-theme"
+          locale={locale}
+        />
+        <Row
+          label={copy.gettingStarted}
+          onPress={props.onGettingStarted}
+          testID="settings-getting-started"
+          locale={locale}
+        />
+      </View>
     </ScrollView>
   );
 }

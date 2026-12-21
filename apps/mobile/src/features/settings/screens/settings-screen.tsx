@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocale } from '../../../i18n';
 import { settingsCopy } from '../../../i18n/screen-copy';
 import { createTranslator } from '../../../i18n/translate';
-import { useThemeMode } from '../../../ui/theme';
+import { useThemeMode } from '../lib/theme-provider';
 import { getLocalWorkoutRepository } from '../../workouts/lib/local-repository';
 import type { WorkoutRepository } from '../../workouts/lib/repository';
 import type { WeightUnit } from '../../workouts/types';
@@ -74,6 +74,7 @@ export default function SettingsScreen({
       onOpenUnits={onOpenUnits}
       onOpenTheme={onOpenTheme}
       onGettingStarted={onGettingStarted}
+      locale={locale}
     />
   );
 }

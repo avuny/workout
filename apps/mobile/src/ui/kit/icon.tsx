@@ -23,15 +23,7 @@ export function KitIcon({
     | 'logo-apple'
     | 'logo-facebook'
     | 'alert-circle-outline'
-    | 'checkmark-circle-outline'
-    // Added with the Settings screen (#246): a pushed screen's back
-    // chevron, a row's forward chevron, and the tick on a selected
-    // option. Named glyphs rather than text characters, so they scale
-    // with the icon size and mirror with the layout.
-    | 'chevron-back'
-    | 'chevron-forward'
-    | 'checkmark'
-    | 'settings-outline';
+    | 'checkmark-circle-outline';
   size?: number;
   color: string;
 }) {

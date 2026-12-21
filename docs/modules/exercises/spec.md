@@ -57,3 +57,14 @@ arrives, custom data untouched. Migration upgrade test on exact head.
 - P2-S1-T5 (#12): PR #24 open, CI green bd7f12d7, review owed; photo/sync owed
 
 Principles: local DB source of truth, client UUIDs, updated_at/deleted_at on synced tables, entitlements not plan names, configurable content in platform admin.
+
+## Local DB transactions
+
+One queue on the one connection (`apps/mobile/src/db/connection-queue.ts`,
+#292). A transaction holds that queue for its whole body, so **inside a
+transaction body use the handle the transaction hands you** —
+`db.withTransactionAsync(async (tx) => ...)` — for every statement, and pass
+`tx` to any helper the body calls. A statement on the outer handle would wait
+for the queue the transaction is holding: a permanent hang, not a slow path.
+`apps/mobile/src/db/connection-queue.test.ts` fails by timing out if this comes
+back.

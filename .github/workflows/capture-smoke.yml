@@ -1,0 +1,289 @@
+name: Capture smoke (one stage)
+
+# Lane F (#278): a real flow verdict for ONE stage of the capture harness,
+# in minutes, instead of waiting behind the eight-leg matrix in
+# android-captures.yml. The matrix stays the required final evidence stage,
+# untouched; this workflow owns one new file and one helper script
+# (scripts/capture-smoke.sh) and edits nothing that exists, so it never
+# collides with Lane A's android-captures.yml redesign (#270).
+#
+# It must never report the matrix's verdict: the check name and every
+# summary line say "smoke, one stage", so nobody reads a green smoke run
+# as coverage.
+#
+# Triggers are ready_for_review and workflow_dispatch only - not every
+# push, which is what makes it cheap. Dispatch only reaches a workflow on
+# the default branch, so before this file reaches main the reachable
+# trigger is a PR being marked ready; the stage then comes from a
+# `smoke:<stage>` label on the PR, defaulting to create-workout.
+#
+# The APK is built here, x86_64 only, rather than taken from the captures
+# run for the same head. Reuse was considered: ready_for_review carries no
+# run id, the captures workflow does not trigger on a workflow-only diff,
+# and its apk job may not have finished when a PR is marked ready, so a
+# reuse-first smoke run would wait on, or fail for want of, another
+# workflow's artifact. Building one ABI for the emulator this job boots is
+# the measured path; if the wall clock says otherwise, the run ids will
+# show it and the criterion gets re-set honestly, not promised.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: 'Stage to run (smoke, one stage)'
+        required: true
+        type: choice
+        default: create-workout
+        options:
+          - exercises
+          - create-workout
+          - log-workout
+          - settings
+  pull_request:
+    types: [ready_for_review]
+
+# One smoke run per PR, newest wins, same shape as ci.yml and captures.
+concurrency:
+  group: capture-smoke-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  capture-smoke:
+    # The check name is the job name, and it is distinct from capture,
+    # capture-small and gate by construction.
+    name: capture-smoke (smoke, one stage)
+    runs-on: ubuntu-latest
+    # Build plus one emulator stage. A hung run frees its slot in 25m, not
+    # the 360m default. Criterion 1 (#278) bounds the stage verdict at
+    # under 10 minutes of stage time; the summary reports build time and
+    # stage time separately, because the bound was written before anyone
+    # knew what the build costs (run 50623576099: build 7m11s, stage
+    # 3m34s, run wall clock 12m00s).
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      # Resolve and validate the stage before spending a build on it. An
+      # unknown stage fails here, loudly, in seconds - a selector that
+      # silently fell back to a default would report a stage nobody asked
+      # for. The harness-side guard lives in scripts/capture-smoke.sh.
+      - name: Resolve stage (smoke, one stage)
+        id: stage
+        env:
+          INPUT_STAGE: ${{ github.event.inputs.stage }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          stage="${INPUT_STAGE:-}"
+          if [ -z "$stage" ]; then
+            stage="$(printf '%s' "$PR_LABELS" | tr ',' '\n' | sed -n 's/.*"smoke:\([a-z-]*\)".*/\1/p' | head -1)"
+          fi
+          stage="${stage:-create-workout}"
+          case "$stage" in
+            exercises|create-workout|log-workout|settings) ;;
+            *)
+              echo "capture-smoke: unknown stage '$stage' (exercises, create-workout, log-workout, settings)" >&2
+              exit 2
+              ;;
+          esac
+          # Record the attempted stage before the guard below can fail, so
+          # the summary names it instead of printing stage ''.
+          echo "stage=$stage" >> "$GITHUB_OUTPUT"
+          # The selector is the harness's STAGES variable. A ref whose
+          # harness does not carry it yet (on dev it arrives with the #241
+          # stack; settings with #271) would run every path while this
+          # check reported one stage, so fail before the build instead.
+          if ! grep -q 'STAGES=' scripts/capture-create-flows.sh; then
+            echo "capture-smoke: scripts/capture-create-flows.sh on this ref has no STAGES selector yet (it lands with the #241 stack), so stage '$stage' cannot be run on its own. Failing rather than running every path and reporting one stage." >&2
+            exit 1
+          fi
+          if ! grep -q "$stage" scripts/capture-create-flows.sh; then
+            echo "capture-smoke: stage '$stage' is not in scripts/capture-create-flows.sh on this ref yet. Failing rather than substituting another stage." >&2
+            exit 1
+          fi
+          echo "capture-smoke: stage '$stage' (smoke, one stage, en/light, pixel_6 - not the full matrix)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile
+      - name: Expo prebuild (android)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --no-install
+
+      # Gradle and Maven artifacts between runs, exact key with no
+      # restore-keys fallback, as Lane C landed for ci.yml and
+      # android-apk.yml (#272, PR #275). After prebuild, because
+      # apps/mobile/android is generated there and the key hashes the
+      # Gradle files it produces.
+      - name: Cache Gradle and Maven artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('apps/mobile/android/**/*.gradle', 'apps/mobile/android/gradle/wrapper/gradle-wrapper.properties', 'pnpm-lock.yaml') }}
+
+      # Release, not debug, for the same reason as the captures apk job: a
+      # debug APK expects Metro and renders "Unable to load script". One
+      # ABI only - this APK is installed on the x86_64 emulator below and
+      # is never handed to a phone, so building the other three ABIs would
+      # be wall clock spent on architectures nobody runs here.
+      # Timing marks for the summary's build/stage split (criterion 1).
+      - name: Mark build start
+        run: echo "SMOKE_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Assemble release APK (x86_64, JS bundle embedded)
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+        # One bounded retry, only for dependency resolution dying on the
+        # network, mirroring the captures apk job (#114). A compile error
+        # is not retried.
+        run: |
+          set -uo pipefail
+          if ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64 2>&1 | tee /tmp/assemble.log; then
+            exit 0
+          fi
+          if ! grep -Eq 'Could not (GET|resolve|find)|429|Too Many Requests' /tmp/assemble.log; then
+            echo "assemble failed for a reason that is not dependency resolution; not retrying" >&2
+            exit 1
+          fi
+          echo "dependency resolution failed; one retry after backoff (#114)"
+          sleep 30
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Mark build end
+        if: always()
+        run: echo "SMOKE_BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
+
+      # The localhost guard from the captures apk job, kept: the failure
+      # mode is a value absent from the bundle, not an error, and a smoke
+      # verdict on an APK pointing at localhost would prove nothing.
+      - name: Assert the bundle carries the API base URL, not localhost
+        working-directory: apps/mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.WORKOUT_API_URL || 'https://workout-server.khaledeveloper.workers.dev' }}
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          rm -rf /tmp/bundle && mkdir -p /tmp/bundle
+          BUNDLE="$(unzip -l "$APK" | awk '{print $4}' | grep -E 'assets/index\.android\.bundle$' | head -1)"
+          if [ -z "$BUNDLE" ]; then
+            echo "no assets/index.android.bundle in $APK: the JS bundle is not embedded" >&2
+            exit 1
+          fi
+          unzip -o -q "$APK" "$BUNDLE" -d /tmp/bundle
+          if grep -a -q 'localhost:8787' "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle still points at http://localhost:8787 - EXPO_PUBLIC_API_URL was not inlined" >&2
+            exit 1
+          fi
+          host="${EXPO_PUBLIC_API_URL#https://}"
+          host="${host%%/*}"
+          if ! grep -a -q "$host" "/tmp/bundle/$BUNDLE"; then
+            echo "the bundle does not contain the configured host $host" >&2
+            exit 1
+          fi
+          echo "bundle carries $host and no localhost fallback"
+          mkdir -p "$GITHUB_WORKSPACE/apk"
+          cp "$APK" "$GITHUB_WORKSPACE/apk/"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Provision the emulator packages with a bounded retry, mirroring the
+      # capture legs (#182): the emulator action's own preparation step
+      # has died on transient SDK downloads before any app code ran.
+      - name: Provision emulator packages (bounded retry, #182)
+        run: |
+          set +e
+          set -u
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for candidate in \
+              "${ANDROID_SDK_ROOT:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "${ANDROID_HOME:-}/cmdline-tools/latest/bin/sdkmanager" \
+              "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"; do
+              if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break; fi
+            done
+          fi
+          echo "sdkmanager: ${SDKMANAGER:-not found} (ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset} ANDROID_HOME=${ANDROID_HOME:-unset})"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "no sdkmanager on this runner; the emulator action provisions as before" >&2
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            yes | "$SDKMANAGER" "emulator" "platform-tools" "platforms;android-34" "system-images;android-34;default;x86_64" > /tmp/sdkmanager.log 2>&1
+            status="${PIPESTATUS[1]}"
+            if [ "$status" -eq 0 ]; then
+              echo "emulator packages provisioned on attempt $attempt"
+              exit 0
+            fi
+            echo "provisioning attempt $attempt failed (sdkmanager exit $status):" >&2
+            tail -30 /tmp/sdkmanager.log >&2
+            sleep $((attempt * 15))
+          done
+          echo "emulator provisioning failed after 3 attempts (#182)" >&2
+          exit 1
+
+      # One device, one locale, one scheme: the cheapest configuration that
+      # still drives the flow. The script input is one line because the
+      # action runs it line by line through sh -c; everything else lives
+      # in scripts/capture-smoke.sh. The stage travels through the
+      # environment, not string interpolation into the script line.
+      - name: Mark stage start
+        run: echo "SMOKE_STAGE_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Smoke stage (smoke, one stage)
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SMOKE_STAGE: ${{ steps.stage.outputs.stage }}
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/capture-smoke.sh "$SMOKE_STAGE"
+
+      # always(), because the run that fails is the run whose frames are
+      # needed. warn, not error: on a run that already failed, an empty
+      # upload must not add a second, misleading red.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-smoke-${{ steps.stage.outputs.stage }}
+          path: |
+            captures/*.png
+            captures/*.png.ime.json
+            captures/*.txt
+            captures/.frames-*
+            captures/.retries-*
+          if-no-files-found: warn
+
+      - if: always()
+        name: Summary (smoke, one stage)
+        env:
+          SMOKE_STAGE: ${{ steps.stage.outputs.stage }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          now="$(date +%s)"
+          build="unknown"; stage_t="unknown"
+          if [ -n "${SMOKE_BUILD_START:-}" ] && [ -n "${SMOKE_BUILD_END:-}" ]; then
+            build="$((SMOKE_BUILD_END - SMOKE_BUILD_START))s"
+          fi
+          if [ -n "${SMOKE_STAGE_START:-}" ]; then
+            stage_t="$((now - SMOKE_STAGE_START))s"
+          fi
+          echo "capture-smoke: stage '$SMOKE_STAGE' finished with job status $JOB_STATUS (smoke, one stage - not the full matrix, not coverage)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "capture-smoke: build time $build, stage time $stage_t (criterion 1 bounds stage time at under 600s; build time is reported, not bounded here)" | tee -a "$GITHUB_STEP_SUMMARY"
