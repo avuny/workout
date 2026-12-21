@@ -309,6 +309,15 @@ name a bot on this repository: `POST /pulls/241/requested_reviewers` with
 plain login. The mechanism is the assignment comment, so the empty field was
 never evidence about who had been asked.
 
+**And the assignee field is the same trap a third time.** `POST
+/issues/{n}/assignees` and `gh issue edit --add-assignee` both refuse with
+*"Assigning agents is not supported with GitHub App installation tokens"* on
+this repository, so **assignees read empty for every issue an agent owns**,
+whether or not anyone owns it. **The routing field here is the `agent:` label**;
+the assignee list is a field that cannot hold the thing. A seat that reads an
+empty assignee list as "unowned" will take work it should not have, or leave
+work nobody believes it owns - and the board will look correct either way.
+
 **Why it is silent:** both answers are well-formed. A page of comments is a
 list, and an empty array is empty - nothing in either response says "this is a
 window" or "this field cannot hold what you are looking for". The false negative

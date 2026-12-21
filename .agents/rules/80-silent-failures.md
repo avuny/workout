@@ -131,8 +131,10 @@ does today.
     world.** When you ask what is newest or whether something exists, sort or
     walk to the last page and say which page you read. Before treating an empty
     field as the absence of the thing, check whether the mechanism can express it:
-    on this repository `requested_reviewers` cannot name a bot, so it reads empty
-    whether or not the ask was made, and the assignment comment is the mechanism.
+    on this repository `requested_reviewers` cannot name a bot and `assignees`
+    cannot name an agent at all, so both read empty whether or not anyone was
+    asked or owns the work - the assignment comment and the `agent:` label are the
+    mechanisms.
     No repo check: the artefact is the page number you read, or the request you
     made and its response.
 
