@@ -527,17 +527,20 @@ text_of() {
 # fifty-nine in practice - measured on the ar dark leg at 3bc15824, job
 # 156806834588, where the twenty samples ran from 13:48:58 to 13:49:57.
 #
-# Calibrated from the legs rather than from one sample. Time each leg waited for
-# 'workout-exercise-0-add-set' to be drawn, measured from the frame before it to
-# the tap, less the four-second settle and the three-second post-tap sleep, in
-# run 50809062526: en light 0.4s, ar light 6.1s, ar dark 12.4s (job 156826895729),
-# en dark 30.8s (job 156826973158). The failure that started this (job
-# 156806834588, same leg, same head) was still not drawn after the whole 59s
-# window and was in the dump taken about two seconds later. So the deadline is
-# 75s: it covers the slowest leg that passed with room for the one that did not,
-# it prints how long it waited when a control arrives late, and it is only paid in
-# full when the control really is absent - the path where the leg is lost anyway.
-PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-75}"
+# Generous rather than tuned, and deliberately so. Measured draw times for
+# 'workout-exercise-0-add-set' in run 50809062526 were 0.4s (en light), 6.1s (ar
+# light), 12.4s (ar dark) and 30.8s (en dark); then 75s was not enough on en light
+# at 8d8b27a (job 156847655962), where the control was in the dump four seconds
+# after the deadline expired. That is not a distribution a timeout should be tuned
+# against - it is a first paint that sometimes takes a minute on a cold emulator.
+# So the deadline is three times the window that failed, 180s, and the question
+# stops being "what should the number be": every leg prints how long the control
+# took to be drawn, pass or fail, and the matrix answers it.
+#
+# A control that needs more than this still fails: that is a real signal about the
+# app, not something a timeout should absorb, and it belongs to whoever owns the
+# first paint rather than to the harness.
+PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-180}"
 tap_until() {
   local name="$1" id="$2" check="$3" attempt seen
   for attempt in 1 2 3; do
@@ -556,9 +559,10 @@ tap_until() {
         if id_present "$id"; then
           seen=0
           waited=$(( $(date +%s) - wait_start ))
-          # A control that arrives late is a fact worth seeing: it is what tells
-          # the next person this window is being used rather than merely sized.
-          [ "$waited" -ge 5 ] && echo "the $name control was drawn after ${waited}s of waiting"
+          # Every control reports its draw time, on every leg, whether it was
+          # quick or slow: one number per control per leg is a distribution, and a
+          # distribution is what answers whether this deadline is right.
+          echo "the $name control was drawn after ${waited}s (attempt $attempt)"
           break
         fi
         # An unreadable sample is not an absent control either: hand the tap to
@@ -585,6 +589,12 @@ tap_until() {
         # which. Run 50597525531 reported "Add set is not on screen" while the
         # frame showed Barbell Squat with Add set directly under it (#241).
         tree="$(dump)"
+        # If the control is in this dump, it arrived after the deadline - say how
+        # long it took rather than only that it was late. That is the number the
+        # next reader needs to decide whether the app or the deadline is wrong.
+        if printf '%s' "$tree" | grep -qF "resource-id=\"$id\""; then
+          echo "capture-create-flows: $name was drawn after $(( $(date +%s) - wait_start ))s - after the ${PRECHECK_DEADLINE}s deadline expired" >&2
+        fi
         echo "capture-create-flows: the tree has $(printf '%s' "$tree" | grep -o '<node' | wc -l | tr -d ' ') node(s) and $(printf '%s' "$tree" | grep -o 'resource-id=' | wc -l | tr -d ' ') of them carry an id; every id in it:" >&2
         printf '%s' "$tree" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
         # Only a tap made earlier in this call can explain a control that has

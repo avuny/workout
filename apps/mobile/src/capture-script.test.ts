@@ -768,7 +768,12 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     // legs in run 50809062526 (en light 0.4s, ar light 6.1s, ar dark 12.4s, en
     // dark 30.8s) against the leg that failed after the whole 59s window (job
     // 156806834588, same head). It still fails loudly with the whole tree.
-    expect(script).toContain('PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-75}"');
+    // Generous rather than tuned: 75s was still not enough on en light at
+    // 8d8b27a (job 156847655962), where the control was in the dump four seconds
+    // after the deadline expired. 180s is three times the window that failed, and
+    // the leg reports the draw time either way so the matrix answers the question
+    // instead of the timeout being guessed at.
+    expect(script).toContain('PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-180}"');
     const from = script.indexOf('tap_until() {');
     const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
     expect(tapUntil).toContain('-ge "$PRECHECK_DEADLINE"');
@@ -782,6 +787,11 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     const judged = tapUntil.indexOf('if [ "$attempt" -gt 1 ] && "$check"; then');
     expect(printed).toBeGreaterThan(0);
     expect(judged).toBeGreaterThan(printed);
+    // Every control reports its draw time, pass or fail, so one matrix gives a
+    // distribution rather than a verdict on one number.
+    expect(tapUntil).toContain('the $name control was drawn after ${waited}s (attempt $attempt)');
+    // And when it arrives after the deadline, the dump says how late it was.
+    expect(tapUntil).toContain('was drawn after $(( $(date +%s) - wait_start ))s - after the ${PRECHECK_DEADLINE}s deadline expired');
     // And the unguarded form - the check running when no tap was made - is gone.
     // The check after a real tap, further down, is untouched: that one has
     // something to judge.
