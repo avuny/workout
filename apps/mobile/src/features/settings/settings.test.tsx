@@ -63,6 +63,9 @@ const { SettingsView } = await import('./components/settings-view');
 const { default: LanguageScreen } = await import('./screens/language-screen');
 const { default: UnitsScreen } = await import('./screens/units-screen');
 const { default: ThemeScreen } = await import('./screens/theme-screen');
+const { LocaleProvider } = await import('../../i18n/locale-provider');
+const { createInMemoryWorkoutRepository } =
+  await import('../workouts/lib/in-memory-repository');
 
 const copy = settingsCopy(createTranslator('en'));
 
@@ -203,5 +206,85 @@ describe('theme row (#246)', () => {
     // The provider is the single owner of the resolved scheme, and this
     // is the value the uniwind class layer is handed.
     await vi.waitFor(() => expect(uniwindStubState.theme).toBe('dark'));
+  });
+});
+
+/**
+ * The owner's two non-negotiables (#246, handover 7906147983), shown
+ * end to end rather than by chaining unit assertions: (1) tapping
+ * Language changes the app to Arabic, persisted, and a relaunch reads
+ * it again; (2) the Units row and the in-session kg/lb toggle agree
+ * both ways because both go through the one repository that owns
+ * `local_settings['weight-unit']` (the workout screen reads
+ * `getWeightUnit()` on mount and writes `setWeightUnit()` from its
+ * toggle; the SQLite implementation's key is pinned in
+ * sqlite-repository.test.ts).
+ */
+describe('non-negotiables (#246)', () => {
+  function LocaleProbe() {
+    return (
+      <LocaleContext.Consumer>
+        {({ locale }) => <span data-testid="locale-probe">{locale}</span>}
+      </LocaleContext.Consumer>
+    );
+  }
+
+  it('language tap persists Arabic and a relaunch reads it again', async () => {
+    let stored: 'en' | 'ar' | null = null;
+    const store = {
+      getStoredLocale: async () => stored,
+      setStoredLocale: async (locale: 'en' | 'ar') => {
+        stored = locale;
+      },
+    };
+    const first = render(
+      <LocaleProvider store={store} deviceLocale="en">
+        <LanguageScreen onBack={() => undefined} />
+        <LocaleProbe />
+      </LocaleProvider>,
+    );
+    await screen.findByTestId('language-en-check');
+    expect(screen.getByTestId('locale-probe').textContent).toBe('en');
+    fireEvent.click(screen.getByTestId('language-ar'));
+    await vi.waitFor(() => expect(stored).toBe('ar'));
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('locale-probe').textContent).toBe('ar'),
+    );
+    await screen.findByTestId('language-ar-check');
+    first.unmount();
+
+    // Relaunch: a fresh provider over the same store, device still en.
+    render(
+      <LocaleProvider store={store} deviceLocale="en">
+        <LanguageScreen onBack={() => undefined} />
+        <LocaleProbe />
+      </LocaleProvider>,
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('locale-probe').textContent).toBe('ar'),
+    );
+    await screen.findByTestId('language-ar-check');
+    expect(screen.queryByTestId('language-en-check')).toBeNull();
+  });
+
+  it('units row and the in-session toggle agree both ways', async () => {
+    const repository = createInMemoryWorkoutRepository();
+    const first = render(
+      <UnitsScreen repository={repository} onBack={() => undefined} />,
+    );
+    await screen.findByTestId('units-kg-check');
+    fireEvent.click(screen.getByTestId('units-lb'));
+    await screen.findByTestId('units-lb-check');
+    // What the workout screen reads when it mounts.
+    await vi.waitFor(async () =>
+      expect(await repository.getWeightUnit()).toBe('lb'),
+    );
+    first.unmount();
+
+    // The in-session toggle's write path, then the row again.
+    await repository.setWeightUnit('kg');
+    render(<UnitsScreen repository={repository} onBack={() => undefined} />);
+    await screen.findByTestId('units-kg-check');
+    expect(screen.queryByTestId('units-lb-check')).toBeNull();
   });
 });

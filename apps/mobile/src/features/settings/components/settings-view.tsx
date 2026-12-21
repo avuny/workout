@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import type { SettingsCopy } from '../../../i18n/screen-copy';
+import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { Text } from '../../../ui/text';
 import { typeStyle } from '../../../ui/type-scale';
 import { SettingsHeader } from './settings-header';
@@ -85,11 +86,14 @@ function Row({
 }
 
 export function SettingsView(props: SettingsViewProps) {
+  // Pushed outside the tabs, so no scene inset: the header would sit
+  // under the status bar (visible in the fa22ffc captures) without this.
+  const topPadding = useTopInsetPadding();
   const { copy } = props;
   const locale = props.locale ?? 'en';
   return (
     <ScrollView testID="settings-screen" className="flex-1 bg-background">
-      <View className="gap-2 px-6 pt-4 pb-8">
+      <View className="gap-2 px-6 pb-8" style={topPadding}>
         <SettingsHeader
           title={copy.title}
           backLabel={copy.back}

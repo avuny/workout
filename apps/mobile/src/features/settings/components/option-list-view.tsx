@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, View } from 'react-native';
+import { useTopInsetPadding } from '../../../ui/screen-inset';
 import { Text } from '../../../ui/text';
 import { typeStyle } from '../../../ui/type-scale';
 import { SettingsHeader } from './settings-header';
@@ -45,9 +46,12 @@ export function OptionListView({
   testIDPrefix: string;
   locale?: 'en' | 'ar';
 }) {
+  // Pushed outside the tabs, so no scene inset: the header would sit
+  // under the status bar (visible in the fa22ffc captures) without this.
+  const topPadding = useTopInsetPadding();
   return (
     <ScrollView className="flex-1 bg-background">
-      <View className="gap-2 px-6 pt-4 pb-8">
+      <View className="gap-2 px-6 pb-8" style={topPadding}>
         <SettingsHeader
           title={title}
           backLabel={backLabel}
