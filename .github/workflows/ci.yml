@@ -52,10 +52,15 @@ jobs:
       # 52e35244 against this job's 5s default, with every wait in the script
       # already set to zero. That is a cost no knob and no timeout fixes, so the
       # file runs in the capture workflow, which is where the scripts it drives
-      # belong (capture-harness job). Everything else in apps/mobile/src still
-      # runs here, including capture-gate.test.ts, which reads pixels from
-      # fixtures and spawns nothing.
-      - run: pnpm test -- --exclude '**/capture-script.test.ts'
+      # belong (capture-harness job). Its sibling capture-flow-script.test.ts
+      # moves with it for consistency, not because unit is red: that file has
+      # already failed once at 5135ms against this job's 5000ms default while
+      # the same file has since run green on a faster runner, so its cost sits
+      # on the line and its verdict depends on runner load - a flaky threshold,
+      # fixed the way its sibling was fixed. Everything else in
+      # apps/mobile/src still runs here, including capture-gate.test.ts, which
+      # reads pixels from fixtures and spawns nothing.
+      - run: pnpm test -- --exclude '**/capture-script.test.ts' --exclude '**/capture-flow-script.test.ts'
   lint:
     needs: change-tier
     if: needs.change-tier.outputs.docs-only != 'true' && !(github.event_name == 'push' && github.ref == 'refs/heads/dev')
