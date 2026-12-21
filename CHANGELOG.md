@@ -78,6 +78,13 @@ Release process and bump rules: `.agents/rules/50-versioning-release.md`.
 
 ### Added
 
+- Settings screen behind the Profile tab's gear (issue 246): Language
+  (changes the app's language and persists it), Units (weight only,
+  the same stored key the in-session kg/lb toggle writes), Theme
+  (system/light/dark stored choice) and Getting Started (replays the
+  onboarding carousel), in English and Arabic, light and dark. Only
+  rows with something behind them are drawn; there is no About row
+  until the app carries a real version.
 - Accessibility labels resolve through the string catalogue (issue
   131): password reveal (Show/Hide), OTP digit boxes and workout/history
   set-field labels are catalogue keys passed to the kit as copy props.

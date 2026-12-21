@@ -80,6 +80,27 @@
       "requiresAuth": true
     },
     {
+      "id": "settings",
+      "deepLink": "workout://settings",
+      "requiresAuth": true,
+      "note": "The Settings screen behind the Profile gear (#246), with its three option sub-screens below. Captured behind the seeded guest session like the tabs it is reached from, so the frame is the signed-in screen and not a bounce to sign-in."
+    },
+    {
+      "id": "settings-language",
+      "deepLink": "workout://settings/language",
+      "requiresAuth": true
+    },
+    {
+      "id": "settings-units",
+      "deepLink": "workout://settings/units",
+      "requiresAuth": true
+    },
+    {
+      "id": "settings-theme",
+      "deepLink": "workout://settings/theme",
+      "requiresAuth": true
+    },
+    {
       "id": "tabs-history",
       "deepLink": "workout://workout",
       "requiresAuth": true,
