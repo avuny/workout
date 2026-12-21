@@ -676,6 +676,31 @@ strip_matches() {
   done
 }
 set_is_completed() { strip_matches 'sets=1/1 volume=960'; }
+
+# Whether this build logs the strip at all. A predicate that greps for a line the
+# build never writes cannot tell "the set did not complete" from "the strip is not
+# instrumented here", and it said the first while meaning the second: on #266's
+# head the harness reported "the keyboard is eating taps" for a strip line that
+# could not exist in that build at all, and a reader reasoned from it (#288).
+# An absent line is a fact about the build, not about the tap.
+strip_is_instrumented() {
+  [ "$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF '[workout] strip:' || true)" -gt 0 ]
+}
+# The first tap after typing is judged on the app's own line, and only after the
+# app has had the chance to write and re-render (#290). The wait itself lives in
+# strip_matches, which polls to a deadline instead of sampling once (#271), so this
+# is the named call site the judgement is made at and not a second loop around it:
+# nesting the two would turn one 15-second deadline into twenty of them.
+await_set_completed() { set_is_completed; }
+# The sentence a failure owes when the strip is not instrumented: it names what
+# the harness could not see instead of the nearest known cause.
+strip_uninstrumented_note() {
+  if ! strip_is_instrumented; then
+    echo "capture-create-flows: this build has logged no '[workout] strip:' line at all, so the set cannot be judged here - the strip is not instrumented in this build, and the tap is not the finding" >&2
+    return 0
+  fi
+  return 1
+}
 # The earliest signal that a set row exists at all is the strip, not the field
 # inside it: one set and none completed reads 0/1. When the write path was
 # broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
@@ -1071,6 +1096,7 @@ stage_log_workout() {
       if tap_picker_row; then
         sleep "$SETTLE"
         shoot "log-session-exercise"
+        strip_uninstrumented_note || true
         if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
           sleep "$TICK"
           typed_before="$(log_count "[workout] set: id=")"
@@ -1087,30 +1113,31 @@ stage_log_workout() {
             typed_after="$(log_count '[workout] set: id=')"
             keyboard_at_tap="$(keyboard_state)"
             tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
-            sleep "$POLL"
-            if ! set_is_completed; then
-              # What was observed, and the facts around it. No cause: on all four
-              # legs the cause this used to print was wrong, and a wrong cause is
-              # what everyone quotes afterwards (#267, #271).
-              set_lines_now="$(log_count '[workout] set: id=')"
-              # A fresh dump, taken while composing this message - two dumps a
-              # second apart are two observations and the wording must not imply
-              # one.
-              if dump | grep -qF 'resource-id="workout-set-0-0-complete"'; then
-                control_state="present in a fresh dump taken while composing this message"
-              else
-                control_state="absent from a fresh dump taken while composing this message"
-              fi
-              # The app's own failure line, when it is there: the count delta says
-              # whether the app logged a write, this says why it did not. Quoted,
-              # with no conclusion drawn beyond it (#271).
-              app_write_failure="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
-                | grep -F '[workout] write failed' | tail -1 || true)"
-              echo "capture-create-flows: the first tap after typing did not complete the set. observed: '[workout] set: id=' count ${typed_after} -> ${set_lines_now} (no new line means the app did not log a write); keyboard mInputShown=${keyboard_at_tap} at the tap; control workout-set-0-0-complete ${control_state}" >&2
-              if [ -n "$app_write_failure" ]; then
-                echo "capture-create-flows: the app reported a write failure: ${app_write_failure}" >&2
-              else
-                echo "capture-create-flows: the app logged no '[workout] write failed' line" >&2
+            if ! await_set_completed; then
+              if ! strip_uninstrumented_note; then
+                # What was observed, and the facts around it. No cause: on all four
+                # legs the cause this used to print was wrong, and a wrong cause is
+                # what everyone quotes afterwards (#267, #271).
+                set_lines_now="$(log_count '[workout] set: id=')"
+                # A fresh dump, taken while composing this message - two dumps a
+                # second apart are two observations and the wording must not imply
+                # one.
+                if dump | grep -qF 'resource-id="workout-set-0-0-complete"'; then
+                  control_state="present in a fresh dump taken while composing this message"
+                else
+                  control_state="absent from a fresh dump taken while composing this message"
+                fi
+                # The app's own failure line, when it is there: the count delta says
+                # whether the app logged a write, this says why it did not. Quoted,
+                # with no conclusion drawn beyond it (#271).
+                app_write_failure="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
+                  | grep -F '[workout] write failed' | tail -1 || true)"
+                echo "capture-create-flows: the first tap after typing did not complete the set. observed: '[workout] set: id=' count ${typed_after} -> ${set_lines_now} (no new line means the app did not log a write); keyboard mInputShown=${keyboard_at_tap} at the tap; control workout-set-0-0-complete ${control_state}" >&2
+                if [ -n "$app_write_failure" ]; then
+                  echo "capture-create-flows: the app reported a write failure: ${app_write_failure}" >&2
+                else
+                  echo "capture-create-flows: the app logged no '[workout] write failed' line" >&2
+                fi
               fi
               fail=1
             fi
