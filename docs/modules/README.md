@@ -13,6 +13,7 @@ exact head). Rules: `.agents/rules/60-module-docs.md`. Templates:
 | [`exercises/`](./exercises/) | Slice 3 · epic #11 | agent-019 | in progress |
 | [`workouts/`](./workouts/) | Slice 5 · epic #13 | agent-020 | in progress (draft PR #21) |
 | [`workout-templates/`](./workout-templates/) | Slice 6 · epic #14 | agent-021 | in progress (draft PR #22) |
+| [`settings/`](./settings/) | issue #246 | agent-033 (surface) · agent-025 (runner) | in progress (PR #247, evidence owed at the rebuilt head) |
 
 Later slices get their folder when work starts, in the same PR:
 custom exercises (#12), plans/entitlements (#15), sync (#16),
