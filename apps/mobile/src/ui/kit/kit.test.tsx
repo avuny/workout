@@ -356,6 +356,24 @@ describe('design kit', () => {
     expect(screen.getByTestId('custom-exercise-name-field').tagName).toBe('DIV');
   });
 
+  it('puts the testID on the input, not on the box around it', () => {
+    // #271, run 50562302719: the harness taps the centre of whatever carries the
+    // testID. While that was the wrapper, the centre was the label, the tap
+    // focused nothing, and no node with the id could ever report focused="true",
+    // so two form fields read back empty on every run and every leg was red.
+    // A device driver can only type into a node that is the input.
+    const onChangeText = vi.fn();
+    render(
+      <TextField label="Name" testID="custom-exercise-name" onChangeText={onChangeText} />,
+    );
+    const field = screen.getByTestId('custom-exercise-name');
+    expect(field.tagName).toBe('INPUT');
+    fireEvent.change(field, { target: { value: 'Probe Cable Row' } });
+    expect(onChangeText).toHaveBeenCalledWith('Probe Cable Row');
+    // The box keeps a derived id, so a test that needs its geometry still can.
+    expect(screen.getByTestId('custom-exercise-name-field').tagName).toBe('DIV');
+  });
+
   it('renders the brand mark as the mockup rounded square, not a circle', () => {
     // The mark in Khaled's mockups is a squircle: the asset is cut with that
     // silhouette and this wrapper paints the same shape behind it. A circle
