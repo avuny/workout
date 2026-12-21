@@ -863,6 +863,57 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(fn).toContain('workout-set-0-0-weightKg=$weight');
   });
 
+  it('judges the first tap after typing on the app line, after the tap', () => {
+    // Run 50627000775, en dark: the harness declared the first tap had failed at
+    // 13:10:04.608, and the same tap retried at 13:10:11.894 completed the set.
+    // The judgement was a single sample taken a POLL after the tap, which is a
+    // sample of the render before the write landed. It is a bounded wait now,
+    // and it must sit after the tap it judges.
+    //
+    // On the integration branch the wait itself moved into strip_matches, which
+    // polls to a deadline instead of sampling once (#271), so await_set_completed
+    // is the named call site rather than a second loop around it: nesting #290's
+    // loop inside #271's poll would have made one 15-second deadline twenty.
+    const tap = script.indexOf(
+      'tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete',
+    );
+    const judged = script.indexOf('if ! await_set_completed; then');
+    expect(tap).toBeGreaterThan(0);
+    expect(judged).toBeGreaterThan(tap);
+    expect(script).toContain('await_set_completed() { set_is_completed; }');
+    // The deadline, and it is the polling one - not a single sample.
+    expect(script).toContain('STRIP_DEADLINE="${CAPTURE_STRIP_DEADLINE_SECONDS:-15}"');
+    expect(script).toContain("set_is_completed() { strip_matches 'sets=1/1 volume=960'; }");
+    // The old shape - a single sample a POLL after the tap - is gone.
+    expect(script).not.toContain('sleep "$POLL"\n            if ! set_is_completed; then');
+  });
+
+  it('says when the strip is not instrumented instead of blaming the tap', () => {
+    // #266's head 67308d07 emitted no `[workout] strip:` line at all - the strip
+    // is #266's and the logging was #241's - and the harness reported "the
+    // keyboard is eating taps" for it. A predicate that greps a line the build
+    // never writes cannot tell a missing set from a missing instrument, and a
+    // reader reasoned from the wrong sentence.
+    //
+    // The cause sentence #290 kept does not survive the integration branch: #271
+    // had already removed it after it was wrong on all four legs, and dev states
+    // what was observed instead. So the guard has to come before THAT message,
+    // and the sentence it must not print is asserted absent rather than assumed.
+    expect(script).toContain('strip_is_instrumented()');
+    expect(script).toContain('strip_uninstrumented_note()');
+    expect(script).toContain('the strip is not instrumented in this build');
+    const branch = script.slice(
+      script.indexOf('if ! await_set_completed; then'),
+      script.indexOf('if tap_toggle_until "Complete set"'),
+    );
+    expect(branch).toContain('if ! strip_uninstrumented_note; then');
+    expect(branch).toContain('did not complete the set. observed:');
+    expect(branch.indexOf('strip_uninstrumented_note')).toBeLessThan(
+      branch.indexOf('did not complete the set. observed:'),
+    );
+    expect(branch).not.toContain('keyboard is eating taps');
+  });
+
   it('prints every id in the tree when a control is missing from a readable one', () => {
     // "Add set is not on screen" while the frame showed it: three different
     // fixes hide behind that sentence - the id is absent, it is named
