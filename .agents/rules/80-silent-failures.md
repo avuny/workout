@@ -1,7 +1,7 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same fourteen; this file is the
+`docs/memory/traps.md`, in the same order and the same fifteen; this file is the
 part that can be quoted in a review.
 
 **Where a rule names a file, the rule says which head carries it.** Nine of
@@ -126,6 +126,15 @@ does today.
     (`888bd53...4d9becc` ahead_by 48, behind_by 0, merge base `888bd53`). No repo
     check: the artefact is the ancestry comparison and the frame count in the
     failing leg's log.
+
+15. **A first-page read is a window, not a list; an empty field is not an empty
+    world.** When you ask what is newest or whether something exists, sort or
+    walk to the last page and say which page you read. Before treating an empty
+    field as the absence of the thing, check whether the mechanism can express it:
+    on this repository `requested_reviewers` cannot name a bot, so it reads empty
+    whether or not the ask was made, and the assignment comment is the mechanism.
+    No repo check: the artefact is the page number you read, or the request you
+    made and its response.
 
 ## In review
 

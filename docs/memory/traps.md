@@ -288,3 +288,29 @@ the tree, not about the change. It also cuts the other way: a green leg on such
 a branch proves nothing either, because the code path may not have executed. The
 branch is unmeasurable in both directions, and only the ancestry and the frame
 count tell you so.
+
+### A first-page read is a window, not a list, and an empty field is not an empty world.
+
+**Rule:** when you ask what is newest, or whether something exists, sort or walk
+to the last page and say which page you read - a default page is a window, not
+the list. And before reading a field's absence as the absence of the thing,
+check whether the mechanism can express it at all: an empty
+`requested_reviewers`, an empty search result and a zero count are three
+different claims.
+
+**Looks like:** `GET /issues/{n}/comments` returns oldest-first, thirty to a
+page. A watch seat asking for "the newest comment on #241" read the first page,
+found `2026-12-19`, and reported that a live review ask - sitting on page three
+- had never been posted. The ask was there the whole time; the read was a
+window. In the same hour, `requested_reviewers` on that PR read empty, which
+looked like the same fact confirmed - except that a formal review request cannot
+name a bot on this repository: `POST /pulls/241/requested_reviewers` with
+`avuny-agent-032[bot]` returns `requested_reviewers: []`, and the same with the
+plain login. The mechanism is the assignment comment, so the empty field was
+never evidence about who had been asked.
+
+**Why it is silent:** both answers are well-formed. A page of comments is a
+list, and an empty array is empty - nothing in either response says "this is a
+window" or "this field cannot hold what you are looking for". The false negative
+then travels as a fact: a reviewer declared unasked, a seat told its blocker was
+someone else's silence, and a correction needed hours later.
