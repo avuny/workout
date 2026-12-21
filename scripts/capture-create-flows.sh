@@ -521,13 +521,23 @@ text_of() {
 # 2.1s after the frame was shot, and the next dump 2.1s later had it - 59 nodes
 # and 59 ids, so the tree was never thin, the control simply was not drawn yet.
 #
-# Bounded on purpose: twenty samples a TICK apart (1s on a device, so at most
-# twenty seconds), and the expiry path is the same loud failure with the whole
-# tree printed. Six was too short: run 50604649928 measured 8s to draw the
-# session screen's Complete set control on a cold emulator, and the en dark leg's
-# control landed about 2s after the sixth sample expired. Twenty seconds costs
-# seconds against a thirty-minute leg; a false red costs the whole leg.
-WAIT_SAMPLES=20
+# The window is wall-clock, not a sample count, because a sample is not a second:
+# `id_present` dumps the tree, and on the emulator that dump costs about three
+# seconds. The old twenty samples read as "at most twenty seconds" and were
+# fifty-nine in practice - measured on the ar dark leg at 3bc15824, job
+# 156806834588, where the twenty samples ran from 13:48:58 to 13:49:57.
+#
+# Calibrated from the legs rather than from one sample. Time each leg waited for
+# 'workout-exercise-0-add-set' to be drawn, measured from the frame before it to
+# the tap, less the four-second settle and the three-second post-tap sleep, in
+# run 50809062526: en light 0.4s, ar light 6.1s, ar dark 12.4s (job 156826895729),
+# en dark 30.8s (job 156826973158). The failure that started this (job
+# 156806834588, same leg, same head) was still not drawn after the whole 59s
+# window and was in the dump taken about two seconds later. So the deadline is
+# 75s: it covers the slowest leg that passed with room for the one that did not,
+# it prints how long it waited when a control arrives late, and it is only paid in
+# full when the control really is absent - the path where the leg is lost anyway.
+PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-75}"
 tap_until() {
   local name="$1" id="$2" check="$3" attempt seen
   for attempt in 1 2 3; do
@@ -541,19 +551,33 @@ tap_until() {
       # cannot find the control it already removed is the harness arguing with its
       # own success.
       seen=1
-      for _ in $(seq 1 "$WAIT_SAMPLES"); do
-        if id_present "$id"; then seen=0; break; fi
+      wait_start="$(date +%s)"
+      while :; do
+        if id_present "$id"; then
+          seen=0
+          waited=$(( $(date +%s) - wait_start ))
+          # A control that arrives late is a fact worth seeing: it is what tells
+          # the next person this window is being used rather than merely sized.
+          [ "$waited" -ge 5 ] && echo "the $name control was drawn after ${waited}s of waiting"
+          break
+        fi
         # An unreadable sample is not an absent control either: hand the tap to
         # tap_id, which knows about the bounds cache.
         if read_broken; then seen=2; break; fi
+        if [ $(( $(date +%s) - wait_start )) -ge "$PRECHECK_DEADLINE" ]; then
+          echo "capture-create-flows: $name was not drawn within ${PRECHECK_DEADLINE}s of the frame that promised it" >&2
+          break
+        fi
         sleep "$TICK"
       done
       if [ "$seen" = 1 ] && ! id_present "$id"; then
-        if "$check"; then
-          echo "the $name control is gone and the check passed (attempt $attempt)"
-          return 0
-        fi
-        echo "capture-create-flows: $name is not on screen and its check did not pass" >&2
+        # The observation is printed before any judgement about the outcome. On
+        # the first attempt no tap has been made in this call, so an outcome check
+        # here can only wait on a state this path never produced: at 3bc15824 the
+        # ar dark leg spent 16s inside set_row_exists waiting for a strip that no
+        # tap could have moved, and the control was in the dump taken two seconds
+        # after that wait expired.
+        echo "capture-create-flows: $name is not on screen after ${PRECHECK_DEADLINE}s" >&2
         # The screen is readable and the id is not in it. Three different fixes
         # hide behind that: the id is absent, it is named differently, or the
         # dumper dropped the node it sits on. Print EVERY resource-id in the
@@ -563,6 +587,14 @@ tap_until() {
         tree="$(dump)"
         echo "capture-create-flows: the tree has $(printf '%s' "$tree" | grep -o '<node' | wc -l | tr -d ' ') node(s) and $(printf '%s' "$tree" | grep -o 'resource-id=' | wc -l | tr -d ' ') of them carry an id; every id in it:" >&2
         printf '%s' "$tree" | grep -o 'resource-id="[^"]*"' | sort -u >&2 || true
+        # Only a tap made earlier in this call can explain a control that has
+        # gone: Finish removes itself when the session closes, and a retry that
+        # cannot find the control it already removed is the harness arguing with
+        # its own success.
+        if [ "$attempt" -gt 1 ] && "$check"; then
+          echo "the $name control is gone and the check passed (attempt $attempt)"
+          return 0
+        fi
         return 1
       fi
     fi
