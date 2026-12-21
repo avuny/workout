@@ -757,20 +757,47 @@ describe('the flow leg promises exactly the frames it shoots (#260)', () => {
     expect(tapPickerRow).toContain("the session's exercise ids");
   });
 
-  it('waits for a control that renders late, but only for a bounded time', () => {
+  it('waits for a control that renders late, on a wall-clock deadline, and reports before judging', () => {
     // Run 50600842490: the pre-check missed workout-exercise-0-add-set 2.1s after
     // the frame, and the next dump 2.1s later had it with 59 nodes and 59 ids -
-    // the control was being drawn, not missing. Run 50604649928 measured how
-    // long that can take on a cold session screen: the en dark leg's Complete set
-    // control landed about 2s after the sixth sample expired, and the drawn tree
-    // took 8s. Twenty samples a TICK apart is the ceiling, and it still fails
-    // loudly with the whole tree when it expires.
-    expect(script).toContain('WAIT_SAMPLES=20');
+    // the control was being drawn, not missing.
+    //
+    // The window was twenty samples, which read as "at most twenty seconds" and
+    // were fifty-nine: a sample dumps the tree, and on the emulator the dump costs
+    // about three seconds. So the deadline is wall-clock now, calibrated from the
+    // legs in run 50809062526 (en light 0.4s, ar light 6.1s, ar dark 12.4s, en
+    // dark 30.8s) against the leg that failed after the whole 59s window (job
+    // 156806834588, same head). It still fails loudly with the whole tree.
+    // Generous rather than tuned: 75s was still not enough on en light at
+    // 8d8b27a (job 156847655962), where the control was in the dump four seconds
+    // after the deadline expired. 180s is three times the window that failed, and
+    // the leg reports the draw time either way so the matrix answers the question
+    // instead of the timeout being guessed at.
+    expect(script).toContain('PRECHECK_DEADLINE="${CAPTURE_PRECHECK_DEADLINE_SECONDS:-180}"');
     const from = script.indexOf('tap_until() {');
     const tapUntil = script.slice(from, script.indexOf('\nset_is_completed()', from));
-    expect(tapUntil).toMatch(/for _ in \$\(seq 1 "\$WAIT_SAMPLES"\)/);
+    expect(tapUntil).toContain('-ge "$PRECHECK_DEADLINE"');
     expect(tapUntil).toContain('if read_broken; then seen=2; break; fi');
     expect(tapUntil).toContain('every id in it:');
+    // The observation is printed before any judgement about the outcome. On the
+    // first attempt nothing has been tapped in this call, so an outcome check can
+    // only wait on a state this path never produced - 16s inside set_row_exists
+    // on the ar dark leg at 3bc15824, for a control that was in the very next dump.
+    const printed = tapUntil.indexOf('is not on screen after ${PRECHECK_DEADLINE}s');
+    const judged = tapUntil.indexOf('if [ "$attempt" -gt 1 ] && "$check"; then');
+    expect(printed).toBeGreaterThan(0);
+    expect(judged).toBeGreaterThan(printed);
+    // Every control reports its draw time, pass or fail, so one matrix gives a
+    // distribution rather than a verdict on one number.
+    expect(tapUntil).toContain('the $name control was drawn after ${waited}s (attempt $attempt)');
+    // And when it arrives after the deadline, the dump says how late it was.
+    expect(tapUntil).toContain('was drawn after $(( $(date +%s) - wait_start ))s - after the ${PRECHECK_DEADLINE}s deadline expired');
+    // And the unguarded form - the check running when no tap was made - is gone.
+    // The check after a real tap, further down, is untouched: that one has
+    // something to judge.
+    expect(tapUntil).not.toContain(
+      'if "$check"; then\n          echo "the $name control is gone and the check passed (attempt $attempt)"',
+    );
   });
 
   it('takes the log count before the action that logs the line', () => {
