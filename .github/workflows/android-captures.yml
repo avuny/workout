@@ -565,7 +565,7 @@ jobs:
       # driven against a PATH-stubbed `adb` - but it belongs with the scripts it
       # asserts rather than in the job that runs everything else.
       - name: The capture scripts' own tests
-        run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts
+        run: pnpm --filter @avuny/workout-mobile exec vitest run src/capture-script.test.ts src/capture-flow-script.test.ts
   gate:
     needs: [capture, capture-small]
     # Run even when a leg failed (#182). Without this, one leg dying in
