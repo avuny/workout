@@ -106,13 +106,13 @@ export interface WorkoutsSqliteDb {
   runAsync(sql: string, params: readonly unknown[]): Promise<unknown>;
   getAllAsync<T>(sql: string, params?: readonly unknown[]): Promise<T[]>;
   getFirstAsync<T>(sql: string, params?: readonly unknown[]): Promise<T | null>;
-  withTransactionAsync(task: () => Promise<void>): Promise<void>;
   /**
-   * A transaction on its own connection, so no other query can land inside it
-   * (expo-sqlite 16.0.10). The body must run its statements on `txn`.
+   * A transaction on the connection, handing its body the handle that bypasses
+   * the connection queue: the statements inside a transaction are already in it,
+   * so queueing them would deadlock them behind it (#292).
    */
-  withExclusiveTransactionAsync(
-    task: (txn: WorkoutsSqliteDb) => Promise<void>,
+  withTransactionAsync(
+    task: (tx: WorkoutsSqliteDb) => Promise<void>,
   ): Promise<void>;
 }
 
@@ -355,6 +355,49 @@ function serializeWrites<T extends object>(
   return wrapped as T;
 }
 
+/**
+ * Diagnostic (#266): read the session's set rows back out of SQLite and log
+ * them, so a device leg can show what the STORE holds rather than what the app
+ * computed from memory. `sets=1/1` is the app's summary of itself; this line is
+ * a query against the table.
+ *
+ * Temporary. It comes out before dev, in the same change that removes the
+ * `txn:` lines - it exists because a release build cannot be read from the
+ * outside (`run-as` needs a debuggable app) and the row is the one piece of
+ * evidence the harness cannot get any other way.
+ */
+const STORE_READ_BACK = true;
+async function logStoreRows(
+  handle: WorkoutsSqliteDb,
+  workoutId: string,
+): Promise<void> {
+  if (!STORE_READ_BACK) return;
+  try {
+    const rows = await handle.getAllAsync<{
+      id: string;
+      weight_kg: number | null;
+      reps: number | null;
+      completed_at: string | null;
+      deleted_at: string | null;
+    }>(
+      `SELECT s.id, s.weight_kg, s.reps, s.completed_at, s.deleted_at
+       FROM workout_sets s
+       JOIN workout_exercises e ON e.id = s.workout_exercise_id
+       WHERE e.workout_id = ? AND s.deleted_at IS NULL
+       ORDER BY e.position, s.position;`,
+      [workoutId],
+    );
+    for (const row of rows) {
+      console.log(
+        `[workout] store: session=${workoutId} set=${row.id} weight=${row.weight_kg ?? ''} reps=${row.reps ?? ''} completed=${row.completed_at === null ? 'no' : 'yes'}`,
+      );
+    }
+    console.log(`[workout] store: session=${workoutId} rows=${rows.length}`);
+  } catch (error) {
+    console.log(`[workout] store: read failed ${String(error)}`);
+  }
+}
+
 export function createSqliteWorkoutRepository(
   db: WorkoutsSqliteDb,
   options: { newId?: () => string; now?: () => Date } = {},
@@ -372,19 +415,47 @@ export function createSqliteWorkoutRepository(
   const isoNow = () => now().toISOString();
 
   /**
-   * Runs a multi-statement write atomically, on its own connection. The
-   * exclusive API (expo-sqlite 16.0.10) puts the body's statements on a
-   * separate connection, so a query from anywhere else cannot land between
-   * them; `busy_timeout` is what makes a reader on the main connection wait for
-   * it instead of failing with "database is locked".
+   * Runs a multi-statement write atomically, on the one connection.
+   *
+   * This used to run on `withExclusiveTransactionAsync`, which opens a SECOND
+   * connection to `workout.db`, runs the transaction on it and closes it when
+   * the callback returns. On a device that produced a use-after-release: the
+   * write path logged
+   *
+   *   [workout] write failed  Error: Call to function
+   *   'NativeDatabase.prepareAsync' has been rejected.
+   *   Caused by: Cannot use shared object that was already released
+   *
+   * on the first tap after typing, and the set only landed on a retry (run at
+   * the integration head, en light, 15:03:43Z). A statement was still in flight
+   * on a connection the transaction had already closed.
+   *
+   * Nothing is lost by not opening it: every write in this store is already
+   * serialised by the queue below, and every read waits for that queue before it
+   * answers, so no query can land inside the transaction either way. One
+   * connection means one connection - the rule `db/sqlite.ts` states, now
+   * including transactions.
    */
   async function atomically(
     task: (tx: WorkoutsSqliteDb) => Promise<void>,
+    label = 'txn',
   ): Promise<void> {
-    await db.withExclusiveTransactionAsync(async (tx) => {
-      await tx.execAsync('PRAGMA busy_timeout = 5000;');
-      await task(tx);
-    });
+    // Diagnostics, unconditional and temporary (#266): at 022666e the app logged
+    // no `[workout]` line at all on a device, so a grep for the old error cannot
+    // tell a working write from a silent one. These two lines say whether the
+    // transaction was entered and whether it ever resolved; the catch says so
+    // when it throws. They change no behaviour.
+    console.log(`[workout] txn: begin ${label}`);
+    try {
+      await db.withTransactionAsync(async (tx) => {
+        await tx.execAsync('PRAGMA busy_timeout = 5000;');
+        await task(tx);
+      });
+      console.log(`[workout] txn: end ${label}`);
+    } catch (error) {
+      console.log(`[workout] txn: threw ${label} ${String(error)}`);
+      throw error;
+    }
   }
 
   async function exerciseById(exerciseId: string): Promise<Exercise> {
@@ -549,7 +620,7 @@ export function createSqliteWorkoutRepository(
          WHERE workout_id = ?;`,
         [at, at, workoutId],
       );
-    });
+    }, 'tombstoneWorkout');
   }
 
   function assertActive(workout: Workout): void {
@@ -782,7 +853,7 @@ export function createSqliteWorkoutRepository(
                 at,
               );
           }
-        });
+        }, 'startWorkout');
       } catch (error) {
         // The partial unique index is the backstop for the check above
         // if two starts race; surface it as the same domain error.
@@ -849,7 +920,7 @@ export function createSqliteWorkoutRepository(
           at,
         );
         await touch(tx, workoutId, at);
-      });
+      }, 'addExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -885,7 +956,7 @@ export function createSqliteWorkoutRepository(
         await renumberEntries(tx, workoutId, at);
         if (ownedRest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'removeExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -917,7 +988,7 @@ export function createSqliteWorkoutRepository(
             [row.position, at, row.id],
           );
         await touch(tx, workoutId, at);
-      });
+      }, 'moveExercise');
       return detail(await workoutById(workoutId));
     },
 
@@ -940,7 +1011,7 @@ export function createSqliteWorkoutRepository(
         );
         await insertSet(tx, workoutExerciseId, siblings.length, normalized, at);
         await touch(tx, workoutId, at);
-      });
+      }, 'addSet');
       return detail(await workoutById(workoutId));
     },
 
@@ -1017,7 +1088,7 @@ export function createSqliteWorkoutRepository(
         await renumberSets(tx, set.workoutExerciseId, at);
         if (ownedRest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'removeSet');
       return detail(await workoutById(workoutId));
     },
 
@@ -1078,7 +1149,8 @@ export function createSqliteWorkoutRepository(
             workoutId,
           ],
         );
-      });
+      }, 'completeSet');
+      await logStoreRows(db, workoutId);
       return detail(await workoutById(workoutId));
     },
 
@@ -1096,7 +1168,7 @@ export function createSqliteWorkoutRepository(
         );
         if (wasLatest) await clearRest(tx, workoutId, at);
         else await touch(tx, workoutId, at);
-      });
+      }, 'uncompleteSet');
       return detail(await workoutById(workoutId));
     },
 

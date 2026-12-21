@@ -106,6 +106,7 @@ export default function AuthScreen({ initialMode }: { initialMode: AuthMode }) {
 
 function LogInForm() {
   const theme = useTheme();
+  const t = useTranslation();
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -164,6 +165,8 @@ function LogInForm() {
             <AvatarChip
               key={account.userId}
               label={accountLabel(account)}
+              selectLabel={t('common.useSavedAccount', { label: accountLabel(account) })}
+              removeLabel={t('common.removeSavedAccount', { label: accountLabel(account) })}
               onSelect={() => setIdentifier(prefillIdentifier(account))}
               onRemove={() => {
                 void removeSaved(account.userId);

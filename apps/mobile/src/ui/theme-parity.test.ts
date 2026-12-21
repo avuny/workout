@@ -1,9 +1,19 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { stripComments } from './scan-source';
-import { darkPalette, darkTheme, lightPalette, lightTheme } from './tokens';
+import {
+  darkPalette,
+  darkTheme,
+  lightPalette,
+  lightTheme,
+  lineHeight,
+  radius,
+  restylePalette,
+  type,
+} from './tokens';
 
 /**
  * Light and dark are one theme with two palettes, not a light app with a dark
@@ -13,8 +23,10 @@ import { darkPalette, darkTheme, lightPalette, lightTheme } from './tokens';
  * 1. A colour added to one palette and not the other.
  * 2. A raw colour literal anywhere but the token module.
  * 3. A second place that reads the device scheme instead of the provider.
- * 4. Once uniwind lands, a CSS variable in `global.css` with no token behind
- *    it (or the reverse), so the class layer and the JS layer cannot diverge.
+ * 4. The generated token module drifting from `global.css`, the authored
+ *    theme file (#249): a CSS variable with no generated token behind it (or
+ *    the reverse), on colour, radius or the type scale, so the class layer
+ *    and the JS layer cannot diverge.
  */
 
 // Files that predate the raw-colour rule. This list only shrinks: fix a file,
@@ -78,13 +90,13 @@ describe('theme parity', () => {
     // in src/, and the guide says "anywhere else".
     const offenders = [...sourceFiles(srcRoot), ...sourceFiles(join(packageRoot, 'app'))]
       .map((file) => file.slice(packageRoot.length + 1))
-      .filter((file) => file !== 'src/ui/tokens.ts')
+      .filter((file) => file !== 'src/ui/tokens.generated.ts')
       .filter((file) => !RAW_COLOUR_ALLOWLIST.includes(file))
       // Comments are not code. A comment that cites an issue as a hash number
       // is not a colour literal, and a gate that says it is teaches people to
       // reword comments instead of trusting the gate (#126, twice in one day).
       .filter((file) => COLOUR.test(stripComments(readFileSync(join(packageRoot, file), 'utf8'))));
-    expect(offenders, 'move the colour into src/ui/tokens.ts').toEqual([]);
+    expect(offenders, 'move the colour into global.css and regenerate').toEqual([]);
   });
 
   it('no palette colour classes in components, only semantic roles', () => {
@@ -122,10 +134,13 @@ describe('theme parity', () => {
     expect(readers, 'read the scheme through useTheme(), not the device').toEqual([]);
   });
 
-  it('global.css declares the same colour names and values as the token module, in both themes', () => {
-    // The uniwind unit (#65) landed global.css, so this check is no longer
-    // skipped: the class layer and the JS token layer must agree on every
-    // role, name and value, in the light and the dark @variant alike.
+  it('the generated token module matches global.css, the authored file, in both themes', () => {
+    // Direction reversed in #249: global.css is authored and
+    // tokens.generated.ts is derived from it, so this check fails when the
+    // TypeScript side drifts from the CSS - a hand edit to the generated
+    // file, or a CSS edit without `pnpm theme:generate`. The restyle set
+    // (--color-restyle-*) is part of the same declaration, so colour has
+    // one home.
     const css = readFileSync(join(packageRoot, 'global.css'), 'utf8');
     const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
     const normalise = (value: string) => value.toLowerCase().replace(/\s+/g, '');
@@ -141,11 +156,46 @@ describe('theme parity', () => {
           normalise(m[2]),
         ]),
       );
-      const expected = Object.fromEntries(
-        Object.entries(palette).map(([name, value]) => [kebab(name), normalise(value)]),
+      const expected = Object.fromEntries([
+        ...Object.entries(palette).map(([name, value]) => [kebab(name), normalise(value)]),
+        ...Object.entries(restylePalette[variant]).map(([name, value]) => [
+          `restyle-${kebab(name)}`,
+          normalise(value),
+        ]),
+      ]);
+      expect(declared, `@variant ${variant} vs generated ${variant} palettes`).toEqual(
+        expected,
       );
-      expect(declared, `@variant ${variant} vs ${variant}Palette`).toEqual(expected);
     }
+  });
+
+  it('radius and the type scale agree between global.css and the token module', () => {
+    // Widened in #249: the parity check compared colour only, which is how
+    // --radius-sm (10px) and tokens.radius.sm (8) disagreed unnoticed. The
+    // CSS value won that reconciliation; this keeps all three scales honest.
+    const css = readFileSync(join(packageRoot, 'global.css'), 'utf8');
+    const theme = css.match(/@theme \{([\s\S]*?)\n\}/)?.[1] ?? '';
+    const declared = Object.fromEntries(
+      [...theme.matchAll(/(--[a-z0-9-]+)\s*:\s*(\d+)px;/g)].map((m) => [m[1], Number(m[2])]),
+    );
+    const expected: Record<string, number> = {};
+    for (const [name, value] of Object.entries(radius)) expected[`--radius-${name}`] = value;
+    for (const [name, value] of Object.entries(type)) expected[`--text-${name}`] = value;
+    for (const [name, value] of Object.entries(lineHeight)) {
+      expected[`--text-${name}--line-height`] = value;
+    }
+    expect(declared, '@theme vs generated radius/type/lineHeight').toEqual(expected);
+  });
+
+  it('tokens.generated.ts is byte-identical to the generator output for global.css', () => {
+    // The value comparisons above cannot see a hand edit that keeps values
+    // and changes shape; the generator's own --check can.
+    const out = execFileSync(
+      process.execPath,
+      [join(packageRoot, 'scripts/generate-tokens.mjs'), '--check'],
+      { encoding: 'utf8' },
+    );
+    expect(out).toContain('matches global.css');
   });
 });
 

@@ -5,8 +5,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({
-  View: ({ children, testID, style }: { children?: unknown; testID?: string; style?: unknown }) => (
-    <div data-testid={testID} data-style={JSON.stringify(style)}>
+  View: ({ children, testID, className }: { children?: unknown; testID?: string; className?: string }) => (
+    <div data-testid={testID} className={className}>
       {children as never}
     </div>
   ),
@@ -14,10 +14,6 @@ vi.mock('react-native', () => ({
 
 const ready = { value: false };
 vi.mock('./fonts', () => ({ useAppFonts: () => ({ ready: ready.value, error: null }) }));
-vi.mock('./theme', () => ({
-  useTheme: () => ({ color: { background: '#FAFAF8' } }),
-}));
-
 const { FontGate } = await import('./font-gate');
 
 afterEach(() => cleanup());
@@ -31,8 +27,10 @@ describe('FontGate (issue 150)', () => {
       </FontGate>,
     );
     expect(screen.queryByText('Welcome Back')).toBeNull();
-    // The placeholder is the theme's background, not a white flash in dark mode.
-    expect(screen.getByTestId('font-gate').dataset.style).toContain('#FAFAF8');
+    // The placeholder is the theme's background role (#250 class layer),
+    // not a white flash in dark mode.
+    expect(screen.getByTestId('font-gate').className).toContain('bg-background');
+    expect(screen.getByTestId('font-gate').className).toContain('flex-1');
   });
 
   it('renders the screen once they are', () => {

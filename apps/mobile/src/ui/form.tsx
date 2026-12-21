@@ -11,6 +11,17 @@ import { useTheme } from './theme';
  * a screen cannot render an unlabelled control or an error that is only
  * a colour, plus the text area and the submit button that belongs with
  * them.
+ *
+ * #250: static styling on the class layer — gap-1 is spacing.xs; the text
+ * area is px-3 (spacing.md) / py-2 (spacing.sm), rounded-md, the hairline
+ * border in border-destructive on error and border-border otherwise,
+ * bg-card, text-foreground — the values the token style object carried.
+ * Only the caller-sized minHeight (and textAlignVertical, which has no
+ * verified class mapping here) stays a style object: minHeight is a
+ * dynamic dimension and bracketed arbitrary values are banned (spec
+ * section 11), so this file stays on the inline-style ratchet allowlist
+ * for that one value. The placeholder colour cannot take a class, so it
+ * still reads the theme.
  */
 export function FormField({
   label,
@@ -23,9 +34,8 @@ export function FormField({
   hint?: string | null;
   children: ReactNode;
 }) {
-  const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xs }}>
+    <View className="gap-1">
       <Text variant="body" tone="muted">
         {label}
       </Text>
@@ -52,6 +62,7 @@ export function FormTextArea({
   error = null,
   hint = null,
   minLines = 4,
+  className,
   ...rest
 }: InputProps & { minLines?: number }) {
   const theme = useTheme();
@@ -63,17 +74,8 @@ export function FormTextArea({
         accessibilityLabel={label}
         aria-invalid={error !== null}
         placeholderTextColor={theme.color.mutedForeground}
-        style={{
-          minHeight: 44 * minLines,
-          paddingHorizontal: theme.spacing.md,
-          paddingVertical: theme.spacing.sm,
-          borderRadius: theme.radius.md,
-          borderWidth: theme.border.hairline,
-          borderColor: error ? theme.color.destructive : theme.color.border,
-          backgroundColor: theme.color.card,
-          color: theme.color.foreground,
-          textAlignVertical: 'top',
-        }}
+        className={`rounded-md border bg-card px-3 py-2 text-foreground ${error ? 'border-destructive' : 'border-border'} ${className ?? ''}`}
+        style={{ minHeight: 44 * minLines, textAlignVertical: 'top' }}
       />
     </FormField>
   );

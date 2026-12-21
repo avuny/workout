@@ -62,6 +62,7 @@ export function TextField({
       : helperState === 'failed'
         ? theme.color.destructive
         : theme.color.mutedForeground;
+  const borderClass = error ? 'border-destructive' : focused ? 'border-ring' : 'border-input-border';
   return (
     // The testID names the INPUT, not this box. A driver that taps "the field"
     // taps the centre of whatever carries the id, and the centre of this box is
@@ -69,12 +70,15 @@ export function TextField({
     // focused="true", and the harness read back an empty field three times on
     // two screens (#271, run 50562302719). The box gets a derived id so a test
     // that needs the geometry can still address it.
-    <View style={{ gap: 8 }} testID={testID ? `${testID}-field` : undefined}>
+    // #250: shell on the class layer — gap-2 the 8pt label gap,
+    // justify-center on the field row; label/helper type and colour stay
+    // typeStyle objects, as in the earlier kit steps.
+    <View className="gap-2" testID={testID ? `${testID}-field` : undefined}>
       <Text style={{ ...typeStyle('label'), color: theme.color.foreground }}>
         {label}
         {required ? ' *' : ''}
       </Text>
-      <View style={{ justifyContent: 'center' }}>
+      <View className="justify-center">
         <StoreField
           {...rest}
           testID={testID}
@@ -93,32 +97,28 @@ export function TextField({
           // follows the system, so there it is a no-op rather than a claim.
           keyboardAppearance={scheme}
           placeholderTextColor={theme.color.subtleForeground}
+          // #250: h-11 the 44pt height, rounded-md radius.md 12, bg-card,
+          // border-destructive / border-ring / border-input-border by
+          // state. The logical slot padding (44 with an icon or reveal,
+          // 16 without) and the 1.5pt error border width stay style
+          // objects: no logical-padding class is in use in this layer
+          // yet, and `border` is the 1pt hairline.
+          className={`h-11 rounded-md bg-card ${borderClass}`}
           style={{
-            height: 44,
-            borderRadius: theme.radius.md,
             paddingHorizontal: 16,
             paddingStart: leadingIcon ? 44 : 16,
             paddingEnd: passwordToggle ? 44 : 16,
-            backgroundColor: theme.color.card,
             borderWidth: error ? 1.5 : theme.border.hairline,
-            borderColor: error
-              ? theme.color.destructive
-              : focused
-                ? theme.color.ring
-                : theme.color.inputBorder,
             color: theme.color.foreground,
             ...typeStyle('body'),
           }}
         />
         {leadingIcon ? (
           <View
-            style={{
-              position: 'absolute',
-              start: 14,
-              alignItems: 'center',
-              justifyContent: 'center',
-              pointerEvents: 'none',
-            }}
+            // #250: absolute + centred on the class layer; the logical
+            // start offset (14) stays a style object with pointerEvents.
+            className="absolute items-center justify-center"
+            style={{ start: 14, pointerEvents: 'none' }}
           >
             {leadingIcon}
           </View>
@@ -132,14 +132,10 @@ export function TextField({
             accessibilityState={{ selected: revealed }}
             onPress={() => setRevealed((current) => !current)}
             testID={testID ? `${testID}-reveal` : undefined}
-            style={{
-              position: 'absolute',
-              end: 6,
-              width: 36,
-              height: 36,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            // #250: h-9/w-9 the 36pt target, absolute + centred; the
+            // logical end offset (6) stays a style object.
+            className="absolute h-9 w-9 items-center justify-center"
+            style={{ end: 6 }}
           >
             {revealed ? passwordToggle.hideIcon : passwordToggle.showIcon}
           </Pressable>

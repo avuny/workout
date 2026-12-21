@@ -20,9 +20,18 @@ function fromHandle(handle: SQLiteDatabase): WorkoutsSqliteDb {
       handle.getAllAsync(sql, [...(params ?? [])] as never[]),
     getFirstAsync: (sql, params) =>
       handle.getFirstAsync(sql, [...(params ?? [])] as never[]),
-    withTransactionAsync: (task) => handle.withTransactionAsync(task),
-    withExclusiveTransactionAsync: (task) =>
-      handle.withExclusiveTransactionAsync((txn) => task(fromHandle(txn))),
+    // The handle this store is given is the connection-queued one
+    // (`db/sqlite.ts`), whose transaction body receives the direct handle that
+    // bypasses the queue. The raw expo type declares no argument, so the shape
+    // is named here rather than the call being cast at the seam.
+    withTransactionAsync: (task) =>
+      (
+        handle as unknown as {
+          withTransactionAsync(
+            run: (txn: SQLiteDatabase) => Promise<void>,
+          ): Promise<void>;
+        }
+      ).withTransactionAsync((txn) => task(fromHandle(txn))),
   };
 }
 

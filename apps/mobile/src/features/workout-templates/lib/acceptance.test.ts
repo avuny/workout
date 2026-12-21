@@ -8,6 +8,7 @@ import { applyLocalMigrations } from '../../../db/migrations';
 import type { WorkoutShape } from '../types';
 import { saveWorkoutTemplateDraft } from './editor';
 import { saveWorkoutAsTemplate } from './save-as-template';
+import type { WorkoutTemplateDb } from './sqlite-repository';
 import { createSqliteWorkoutTemplateRepository } from './sqlite-repository';
 import {
   draftToWorkoutTemplate,
@@ -60,10 +61,10 @@ function adapter(db: InstanceType<typeof DatabaseSync>) {
     async getFirstAsync<T>(sql: string, params?: readonly unknown[]) {
       return (db.prepare(sql).get(...((params ?? []) as never[])) as T) ?? null;
     },
-    async withTransactionAsync(task: () => Promise<void>) {
+    async withTransactionAsync(task: (tx: WorkoutTemplateDb) => Promise<void>) {
       db.exec('BEGIN');
       try {
-        await task();
+        await task(adapter(db));
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');

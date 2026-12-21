@@ -51,6 +51,80 @@ OUT_DIR="${OUT_DIR:-captures}"
 # harness change costs a minute rather than a leg.
 STAGES="${STAGES:-exercises create-workout log-workout}"
 
+# A system dialog is not the app and the harness cannot see it. On en light at
+# 26fc205 the IME raised "Allow Android Keyboard (AOSP) to access your
+# contacts?", the dump returned the dialog's window, and every session control
+# read as absent while the pixels showed the session intact behind it. A dump
+# cannot tell "gone" from "covered" (#271).
+#
+# So the IME's contacts access is settled before the flow rather than answered
+# when it appears. Denying it did not work: at 9d53017 the harness printed that
+# the IME's contacts access was denied (appops set ... deny, pm revoke) and the
+# dialog was raised anyway, over an intact session. A runtime permission dialog
+# is raised because the permission is not held, and an appop is not the grant
+# state it reads, so the appop left it something to ask for.
+#
+# Grant instead: with READ_CONTACTS already held, the IME's request returns
+# granted and there is nothing to raise. The harness types through the IME and
+# needs no contacts itself, so the grant costs the run nothing, and it is
+# deterministic - no dialog to find, nothing to tap, no dump that has to tell
+# "gone" from "covered".
+#
+# And the result is asserted, not the intent: the grant is read back from the
+# package, and a package that holds the permission or never requests it is the
+# only pass. A message that says the dialog "is not raised" because a command
+# was issued is the claim that failed at 9d53017.
+settle_ime_permissions() {
+  local ime pkg state
+  ime="$(adb shell settings get secure default_input_method < /dev/null 2>/dev/null \
+    | tr -d '\r')"
+  case "$ime" in
+    ""|null) ime="com.android.inputmethod.latin" ;;
+  esac
+  pkg="${ime%%/*}"
+  adb shell pm grant "$pkg" android.permission.READ_CONTACTS < /dev/null > /dev/null 2>&1 || true
+  # Every READ_CONTACTS line, not the first: `dumpsys package` lists the
+  # permission twice for an app that holds it - once under requested
+  # permissions, once under runtime permissions with `granted=true`. Reading
+  # only the first line found reads the declaration and concludes "not granted",
+  # which is what this check did at 730bae9 on all four legs while the frames
+  # showed no dialog at all.
+  state="$(adb shell dumpsys package "$pkg" < /dev/null 2>/dev/null \
+    | tr -d '\r' | grep 'android.permission.READ_CONTACTS' || true)"
+  case "$state" in
+    *granted=true*)
+      echo "the IME holds READ_CONTACTS, so its contacts request returns granted and raises no dialog ($pkg)"
+      return 0
+      ;;
+    "")
+      echo "the IME does not request READ_CONTACTS, so it has no contacts dialog to raise ($pkg)"
+      return 0
+      ;;
+  esac
+  # Declared, and no line reports it granted. That is a read that did not
+  # confirm the settlement, which is not the same as a permission that is
+  # absent - so it prints every line it read and fails, rather than claiming
+  # either state.
+  echo "capture-create-flows: the IME declares READ_CONTACTS and no line in dumpsys package reports it granted, so the harness cannot confirm the settlement; this is a read that did not confirm, not a permission that is absent ($pkg). Every READ_CONTACTS line:" >&2
+  printf '%s\n' "$state" >&2
+  return 1
+}
+
+# And asserted, not assumed: if a system window is in the foreground the app's
+# controls are not what a dump will return, and every absence after that is a
+# statement about the dialog. Prints the window it found and fails the step.
+assert_app_in_foreground() {
+  local focus pkg
+  focus="$(adb shell dumpsys window < /dev/null 2>/dev/null \
+    | grep -m1 'mCurrentFocus' || true)"
+  pkg="$(printf '%s' "$focus" | sed -n 's/.* mCurrentFocus=.* \([A-Za-z0-9_.]*\)\/[A-Za-z0-9_.]*}.*/\1/p')"
+  case "$pkg" in
+    ""|*"avuny"*|*"workout"*) echo "the app holds the foreground: $focus"; return 0 ;;
+  esac
+  echo "capture-create-flows: a window other than the app holds the foreground, so a dump returns that window and not the app's controls: $focus" >&2
+  return 1
+}
+
 stage_frames() {
   case "$1" in
     exercises)
@@ -60,12 +134,21 @@ stage_frames() {
       echo "create-workout-form create-workout-exercise create-workout"
       ;;
     log-workout)
-      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-finished"
+      echo "log-session-empty log-session-exercise log-session-typed log-session-logged log-session-save-template log-session-finished"
       ;;
   esac
 }
 
 EXPECTED_FRAMES=""
+# Both checks below run before the leg's failure accumulator exists, and that
+# accumulator is reset to 0 when the stages start. So their results are held
+# here and folded in at the reset: the `fail=1` this used to set at startup was
+# overwritten a few hundred lines later, and the leg went green with a broken
+# instrument - a check whose result is discarded is not a check.
+SETUP_FAIL=0
+settle_ime_permissions || SETUP_FAIL=1
+assert_app_in_foreground || SETUP_FAIL=1
+
 for stage in $STAGES; do
   EXPECTED_FRAMES="$EXPECTED_FRAMES $(stage_frames "$stage")"
 done
@@ -194,9 +277,18 @@ note_retry() {
 # How many times a line has appeared, so a tap can be judged by a NEW one rather
 # than by a line an earlier step left in the buffer.
 log_count() { adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 | grep -cF "$1" || true; }
+# The count has to be taken BEFORE the action that logs the line, so the caller
+# passes it in. Taken inside, after the tap, the baseline already holds the line
+# the tap just produced - the app logs synchronously - so the wait looks for a
+# second occurrence that never comes and reports a tap that landed as one that
+# landed on nothing. Run 50604649928 did exactly that twice: en light and ar dark
+# both logged `session: finished` and both were told they had not (#241).
 wait_for_log() {
-  local pattern="$1" name="$2" before
-  before="$(log_count "$pattern")"
+  local pattern="$1" name="$2" before="$3"
+  if [ -z "$before" ]; then
+    echo "capture-create-flows: wait_for_log needs the count from before the action; pass it as the third argument" >&2
+    return 2
+  fi
   for _ in $(seq 1 20); do
     if [ "$(log_count "$pattern")" -gt "${before:-0}" ]; then
       echo "the $name tap landed: the app logged '$pattern'"
@@ -213,6 +305,16 @@ wait_for_log() {
 # while every dump returned one node) and the read still fails. So after a tap
 # that raises the IME, wait until the keyboard reports itself shown before the
 # first dump (#240).
+# What the IME reports right now, as a fact to print rather than a cause to
+# infer. "unknown" when the dumpsys line is missing - a measurement that failed
+# is not a measurement that said "down".
+keyboard_state() {
+  local shown
+  shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null \
+    | grep -m1 'mInputShown=' \
+    | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
+  printf '%s' "${shown:-unknown}"
+}
 wait_for_ime() {
   for _ in $(seq 1 20); do
     shown="$(adb shell dumpsys input_method < /dev/null 2>/dev/null | grep -m1 'mInputShown=' | sed -n 's/.*mInputShown=\(true\|false\).*/\1/p')"
@@ -273,6 +375,29 @@ visible() {
   [ "$y1" -gt 0 ] && [ "$y2" -lt "$(( SCREEN_H - 60 ))" ]
 }
 swipe_up() { adb shell input swipe 360 1300 360 500 300 < /dev/null > /dev/null 2>&1 || true; sleep 1; }
+# A toggle needs a different retry from a button. `Complete set` toggles: tapping
+# it a second time UNCOMPLETES the set the first tap completed. The strip line
+# lags the tap, so a retry judged on the line arrives while the app has already
+# done the right thing and inverts it - en dark and ar light both read sets=0/1
+# at 26fc205 for exactly that reason, with `uncompleteSet` in the log twelve to
+# twenty-two seconds after `completeSet`.
+#
+# So: tap, settle, read. If the state is right, stop - do not retry. If it is
+# wrong, the next tap is a second action rather than a repeat, and the settle is
+# what makes the read trustworthy.
+tap_toggle_until() {
+  local name="$1" id="$2" check="$3" attempt
+  for attempt in 1 2 3; do
+    tap_id "$name" "$id" || true
+    sleep "$SETTLE"
+    if "$check"; then
+      echo "the $name tap took (attempt $attempt)"
+      return 0
+    fi
+    echo "capture-create-flows: the $name tap left the state unmet (attempt $attempt); this control toggles, so the next tap is a second action, not a retry" >&2
+  done
+  return 1
+}
 tap_id() {
   local name="$1" id="$2"
   for _ in $(seq 1 10); do
@@ -396,11 +521,13 @@ text_of() {
 # 2.1s after the frame was shot, and the next dump 2.1s later had it - 59 nodes
 # and 59 ids, so the tree was never thin, the control simply was not drawn yet.
 #
-# Bounded on purpose: six samples a TICK apart (1s on a device, so at most six
-# seconds), and the expiry path is the same loud failure with the whole tree
-# printed. A longer wait would only move the point at which a genuinely missing
-# control is reported late.
-WAIT_SAMPLES=6
+# Bounded on purpose: twenty samples a TICK apart (1s on a device, so at most
+# twenty seconds), and the expiry path is the same loud failure with the whole
+# tree printed. Six was too short: run 50604649928 measured 8s to draw the
+# session screen's Complete set control on a cold emulator, and the en dark leg's
+# control landed about 2s after the sixth sample expired. Twenty seconds costs
+# seconds against a thirty-minute leg; a false red costs the whole leg.
+WAIT_SAMPLES=20
 tap_until() {
   local name="$1" id="$2" check="$3" attempt seen
   for attempt in 1 2 3; do
@@ -461,27 +588,165 @@ tap_until() {
 # the PNG of that frame. The tree is used only to find something to tap, because
 # a blinking caret in a focused field can break uiautomator - and that must not be
 # able to fail a product assertion.
+# The row, not the summary. `sets=1/1` is what the app says; this is what the
+# database holds. Pulls the app's own workout.db off the device and reads the set
+# with sqlite3, printing the row. Fails the leg when the row is missing or its
+# values are not the ones typed - a summary that agrees with itself is not
+# evidence that anything was stored.
+read_back_set_row() {
+  # The app reads its own rows back through the repository's read path and logs
+  # them - `[workout] store: session=... set=... weight=80 reps=12 completed=yes`
+  # and a `rows=N` line - behind STORE_READ_BACK in sqlite-repository.ts, which
+  # lands with #266 (`feat/240-product`). This is the acceptance: it is a read of
+  # the database through the app's own query, it needs no run-as, and it works on
+  # a release build.
+  #
+  # It replaces a file pull that could not work where it mattered. `run-as` needs
+  # a debuggable app, so on the release build the pull failed - and when it failed
+  # it printed "the store holds no completed set row" from a file that was never a
+  # database. That is a read failure reported as an absence, the sixth instance of
+  # this class and the worst place to find one: inside the instrument built to
+  # catch it.
+  #
+  # So this check distinguishes the three states rather than collapsing them:
+  # no store line at all is a head that cannot produce the verdict, a line saying
+  # `read failed` is a read failure, and only a completed read that does not
+  # contain the row is "the row is not there".
+  local log store_lines set_line rows_line
+  log="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 || true)"
+  store_lines="$(printf '%s\n' "$log" | grep -o '\[workout\] store: .*' || true)"
+  if [ -z "$store_lines" ]; then
+    echo "capture-create-flows: the app logged no [workout] store line, so this head cannot show the row either way - the in-app read-back lands with #266 (feat/240-product) and this build does not carry it. An unmeasurable head is not a red one, and it is not a green one." >&2
+    return 1
+  fi
+  case "$store_lines" in
+    *"store: read failed"*)
+      echo "capture-create-flows: the app's own read of the store failed, so this is a read failure and not a missing row:" >&2
+      printf '%s\n' "$store_lines" | grep 'store: read failed' | tail -1 >&2
+      return 1
+      ;;
+  esac
+  set_line="$(printf '%s\n' "$store_lines" | grep -E 'weight=80 reps=12 completed=yes' | tail -1 || true)"
+  rows_line="$(printf '%s\n' "$store_lines" | grep -E 'rows=[0-9]+' | tail -1 || true)"
+  if [ -z "$set_line" ]; then
+    echo "capture-create-flows: the app read the store and no completed 80x12 set row was in it. What it read:" >&2
+    printf '%s\n' "$store_lines" >&2
+    return 1
+  fi
+  case "$rows_line" in
+    "") echo "capture-create-flows: the app logged set rows but no rows= count, so the count cannot be read" >&2
+        return 1 ;;
+    *"rows=1") echo "the app read its own store: $set_line; $rows_line" ;;
+    *) echo "capture-create-flows: the app read $rows_line, expected rows=1" >&2
+       return 1 ;;
+  esac
+}
+
 strip_log() {
   adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
     | grep -o '\[workout\] strip: .*' \
     | tail -1
 }
-set_is_completed() { strip_log | grep -q 'sets=1/1 volume=960'; }
+
+# A single sample is not a check. The strip line is written by the app a moment
+# after the tap that caused it, so reading once and concluding turns a slow write
+# into a failed one - and on this matrix it turned a first tap that took in 74 ms
+# into "did not take" and then into a retry that undid it (#271).
+#
+# So the strip checks poll to their own deadline and print how long they waited.
+# A line found late is a fact worth seeing: "found after 22s" is what tells the
+# next person this class exists.
+STRIP_DEADLINE="${CAPTURE_STRIP_DEADLINE_SECONDS:-15}"
+strip_matches() {
+  local pattern="$1" start now line
+  start="$(date +%s)"
+  while :; do
+    line="$(strip_log)"
+    if printf '%s' "$line" | grep -q "$pattern"; then
+      now="$(date +%s)"
+      echo "the strip read '$line' after $((now - start))s"
+      return 0
+    fi
+    now="$(date +%s)"
+    if [ $((now - start)) -ge "$STRIP_DEADLINE" ]; then
+      echo "capture-create-flows: the strip still reads '${line}' after $((now - start))s, expected '$pattern'" >&2
+      return 1
+    fi
+    sleep "$TICK"
+  done
+}
+set_is_completed() { strip_matches 'sets=1/1 volume=960'; }
 # The earliest signal that a set row exists at all is the strip, not the field
 # inside it: one set and none completed reads 0/1. When the write path was
 # broken this is what showed it (#240: Sets 0/0 at log-session-exercise), and it
 # does not depend on the value in any field.
-set_row_exists() { strip_log | grep -q 'sets=0/1'; }
+set_row_exists() { strip_matches 'sets=0/1'; }
 # Closure, as the screen a person sees: the tab is back to its empty state and
 # nothing the session owns is on it. A single testID is not enough - the Start
 # button can sit in the tree under the save-as-template prompt - so this asserts
 # the empty state and the absence of every session control, which can only be
 # true once the session is genuinely gone (#240).
+# The finish flow mounts the save-as-template prompt over the workout tab, and a
+# modal is its own window: while it is up the tab is not the tree, so
+# session_is_closed cannot see the empty state and reports a session that has
+# closed as one that has not (run 50604649928, en light). Dismiss it by its own
+# control and the assertion has something that cannot be covered to look at.
+# Before #241's testIDs are in the app the id is absent and the closure check
+# below fails loudly with its named clause - it does not pass on a screen it
+# could not read.
+dismiss_save_as_template_prompt() {
+  # The prompt is state set in an effect after the session, the entitlements and
+  # the repository resolve, so it can mount seconds after Finish. Deciding once
+  # that it is absent recorded nothing and dismissed nothing at 730bae9: the
+  # check said "not in the tree" four seconds after Finish and the frame, shot
+  # thirteen seconds after, showed it painted across the hub - which is how an
+  # unstyled prompt (#257) ended up in the visual record by accident.
+  #
+  # So it waits, to a deadline, and says which of the two happened. "Had not
+  # appeared within N seconds" is a fact about the window that was watched; it
+  # is not the claim that the prompt does not exist.
+  local deadline start waited
+  deadline="${CAPTURE_PROMPT_DEADLINE_SECONDS:-20}"
+  start="$(date +%s)"
+  while :; do
+    if id_present save-workout-as-template-dismiss; then
+      waited=$(( $(date +%s) - start ))
+      # The frame is deliberate: this prompt is the one moment the app asks
+      # whether to keep the session, and it is in the record on purpose rather
+      # than because it arrived too late to be dismissed (#257).
+      shoot "log-session-save-template"
+      tap_id "Not now (save as template)" save-workout-as-template-dismiss || true
+      echo "the save-as-template prompt was up after ${waited}s, is in log-session-save-template, and is dismissed"
+      return 0
+    fi
+    waited=$(( $(date +%s) - start ))
+    if [ "$waited" -ge "$deadline" ]; then
+      # The frame is still shot, so the coverage claim holds, and the message
+      # says what it therefore shows: the hub in the window the prompt did not
+      # appear in.
+      shoot "log-session-save-template"
+      echo "the save-as-template prompt had not appeared within ${deadline}s of Finish, so log-session-save-template shows the hub in that window and nothing was dismissed"
+      return 0
+    fi
+    sleep "$TICK"
+  done
+}
 session_is_closed() {
-  id_present workout-start-empty \
-    && ! id_present workout-finish \
-    && ! id_present workout-exercise-0-add-set \
-    && ! id_present workout-set-0-0-weightKg
+  local tree start finish addset weight
+  # One dump, so every clause is about the same instant: four dumps in a row
+  # assert four different screens and cannot say which clause failed. When the
+  # save-as-template prompt mounts over the tab, the tab is no longer the tree,
+  # so this now names the clause instead of reporting "did not close" (#241).
+  tree="$(dump | tr '<' '\n')"
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-start-empty"'; then start=present; else start=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-finish"'; then finish=present; else finish=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-exercise-0-add-set"'; then addset=present; else addset=absent; fi
+  if printf '%s' "$tree" | grep -qF 'resource-id="workout-set-0-0-weightKg"'; then weight=present; else weight=absent; fi
+  if [ "$start" = present ] && [ "$finish" = absent ] && [ "$addset" = absent ] && [ "$weight" = absent ]; then
+    return 0
+  fi
+  echo "capture-create-flows: the session is not closed: workout-start-empty=$start workout-finish=$finish workout-exercise-0-add-set=$addset workout-set-0-0-weightKg=$weight" >&2
+  return 1
 }
 # Type into the field identified by its testID. Indexing EditTexts was wrong the
 # moment a second screen was in the tree - the editor's title is #0 under the
@@ -711,7 +976,7 @@ cold_start() {
   open "$1"
 }
 
-fail=0
+fail=$SETUP_FAIL
 SHOT_FRAMES="$OUT_DIR/.frames-${LOCALE}-${SCHEME}"
 : > "$SHOT_FRAMES"
 
@@ -808,28 +1073,66 @@ stage_log_workout() {
         shoot "log-session-exercise"
         if tap_until "Add set" workout-exercise-0-add-set set_row_exists; then
           sleep "$TICK"
+          typed_before="$(log_count "[workout] set: id=")"
           if type_into_id workout-set-0-0-weightKg "80" \
             && type_into_id workout-set-0-0-reps "12"; then
-            wait_for_log "[workout] set: id=" "typing the weight" || fail=1
+            wait_for_log "[workout] set: id=" "typing the weight" "$typed_before" || fail=1
             shoot "log-session-typed"
-            # The keyboard is still up. One tap, no retry: if it does not land,
-            # the keyboard is swallowing it, which is a person pressing Complete
-            # set and getting nothing - not a harness quirk (#240).
-            # keyboardShouldPersistTaps="handled" on the session list is what
-            # makes this pass; the retrying tap below used to hide it.
+            # The keyboard is still up. One tap, no retry, so the leg exercises
+            # a person pressing Complete set with the IME open rather than the
+            # harness's retry (#240, #267). What the tap did is judged by the
+            # app's own line below, not by this comment.
+            # The count is taken before the tap so the message can say whether a
+            # NEW line appeared, not whether the pattern exists anywhere.
+            typed_after="$(log_count '[workout] set: id=')"
+            keyboard_at_tap="$(keyboard_state)"
             tap_id "Complete set (first tap, keyboard up)" workout-set-0-0-complete || true
             sleep "$POLL"
             if ! set_is_completed; then
-              echo "capture-create-flows: the first tap after typing did not complete the set - the keyboard is eating taps (keyboardShouldPersistTaps)" >&2
+              # What was observed, and the facts around it. No cause: on all four
+              # legs the cause this used to print was wrong, and a wrong cause is
+              # what everyone quotes afterwards (#267, #271).
+              set_lines_now="$(log_count '[workout] set: id=')"
+              # A fresh dump, taken while composing this message - two dumps a
+              # second apart are two observations and the wording must not imply
+              # one.
+              if dump | grep -qF 'resource-id="workout-set-0-0-complete"'; then
+                control_state="present in a fresh dump taken while composing this message"
+              else
+                control_state="absent from a fresh dump taken while composing this message"
+              fi
+              # The app's own failure line, when it is there: the count delta says
+              # whether the app logged a write, this says why it did not. Quoted,
+              # with no conclusion drawn beyond it (#271).
+              app_write_failure="$(adb logcat -d -s ReactNativeJS:V < /dev/null 2>&1 \
+                | grep -F '[workout] write failed' | tail -1 || true)"
+              echo "capture-create-flows: the first tap after typing did not complete the set. observed: '[workout] set: id=' count ${typed_after} -> ${set_lines_now} (no new line means the app did not log a write); keyboard mInputShown=${keyboard_at_tap} at the tap; control workout-set-0-0-complete ${control_state}" >&2
+              if [ -n "$app_write_failure" ]; then
+                echo "capture-create-flows: the app reported a write failure: ${app_write_failure}" >&2
+              else
+                echo "capture-create-flows: the app logged no '[workout] write failed' line" >&2
+              fi
               fail=1
             fi
-            if tap_until "Complete set" workout-set-0-0-complete set_is_completed; then
+            complete_ok=0
+            if set_is_completed; then complete_ok=1; fi
+            if [ "$complete_ok" = 0 ]; then
+              if tap_toggle_until "Complete set" workout-set-0-0-complete set_is_completed; then complete_ok=1; fi
+            fi
+            if [ "$complete_ok" = 1 ]; then
               sleep "$SETTLE"
               shoot "log-session-logged"
               # The interaction rule, asserted from the app's own line: one
               # completed set moves Sets to 1/1 and Volume to 80 x 12. The PNG of
               # this frame is the independent check that the pixels agree with it.
               strip_line="$(strip_log)"
+              # The strip is the app's own summary. This is the store: the
+              # app's own read of its rows, logged, so "the row is there" is a
+              # fact about the database rather than about a string the UI drew
+              # (#266). The harness does not pull the file - a release build
+              # refuses run-as, and a pull that fails must not read as an absent
+              # row.
+              read_back_set_row set || fail=1
               echo "capture-create-flows: the strip line reads: $strip_line"
               case "$strip_line" in
                 *"sets=1/1 volume=960"*) echo "the strip moved: $strip_line" ;;
@@ -838,9 +1141,12 @@ stage_log_workout() {
                   fail=1
                   ;;
               esac
+              finished_before="$(log_count "[workout] session: finished")"
               if tap_until "Finish" workout-finish session_is_closed; then
-                wait_for_log "[workout] session: finished" "Finish" || fail=1
+                wait_for_log "[workout] session: finished" "Finish" "$finished_before" || fail=1
                 sleep "$SETTLE"
+                dismiss_save_as_template_prompt
+                sleep "$TICK"
                 shoot "log-session-finished"
                 # Finishing closes the session, so the tab is back to its empty
                 # state. That is the loop closing, and it costs one assertion.

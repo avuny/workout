@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { createCachedAsync } from './cached-async';
 import { applyLocalMigrations } from './migrations';
+import { queueHandle } from './connection-queue';
 
 /**
  * THE ONLY PLACE `workout.db` IS OPENED. Every repository, the Drizzle client
@@ -23,15 +24,39 @@ import { applyLocalMigrations } from './migrations';
  * A failed open is not cached: the next call retries (see
  * cached-async).
  */
+/**
+ * The handle every module is given: same connection, every statement through one
+ * queue. A proxy rather than a hand-built object so that whatever else a caller
+ * reaches for (drizzle's driver does) still works.
+ */
+function serializeConnection(
+  db: SQLite.SQLiteDatabase,
+): SQLite.SQLiteDatabase {
+  // A proxy rather than a hand-built object so that whatever else a caller
+  // reaches for - drizzle's driver does - still works.
+  const queued = queueHandle(db, [
+    'execAsync',
+    'runAsync',
+    'getAllAsync',
+    'getFirstAsync',
+  ]);
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      const own = Reflect.get(queued as unknown as object, property);
+      return own === undefined ? Reflect.get(target, property, receiver) : own;
+    },
+  });
+}
+
 export const getLocalSqlite: () => Promise<SQLite.SQLiteDatabase> =
   createCachedAsync(async () => {
     const sqlite = await SQLite.openDatabaseAsync('workout.db');
-    // A write transaction runs on its own connection (expo-sqlite's
-    // `withExclusiveTransactionAsync`), so a read that arrives on this one
-    // while a write commits would otherwise fail at once with "database is
-    // locked". Five seconds is longer than any write here takes and short
-    // enough that a stuck lock still surfaces.
+    // Writes are serialised by the store's own queue and reads wait for it, so
+    // a read cannot arrive inside a write transaction - and the store runs its
+    // transactions on THIS connection, not a second one. Five seconds is longer
+    // than any write here takes and short enough that a stuck lock still
+    // surfaces.
     await sqlite.execAsync('PRAGMA busy_timeout = 5000;');
     await applyLocalMigrations(sqlite);
-    return sqlite;
+    return serializeConnection(sqlite);
   });

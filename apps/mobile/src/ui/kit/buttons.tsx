@@ -29,7 +29,7 @@ type Common = {
  */
 function Label({ title, loading, tone, leadingIcon }: { title: string; loading?: boolean; tone: string; leadingIcon?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+    <View className="flex-row items-center justify-center gap-2">
       {loading ? <ActivityIndicator size="small" color={tone} /> : (leadingIcon ?? null)}
       <Text style={{ ...typeStyle('button'), color: tone }}>{title}</Text>
     </View>
@@ -46,17 +46,13 @@ export function PrimaryButton({ title, onPress, disabled = false, loading = fals
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
+      // #250: shell on the class layer — h-12 the 48pt height, rounded-pill
+      // radius.pill, px-4 spacing.lg 16, bg-muted inert / bg-primary live.
+      // Pressed fill, shadow and scale stay in the style function: press
+      // state, and the shadow the spec asks for under a filled action.
+      className={`h-12 items-center justify-center rounded-pill px-4 ${inert ? 'bg-muted' : 'bg-primary'}`}
       style={({ pressed }) => ({
-        height: 48,
-        borderRadius: theme.radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.lg,
-        backgroundColor: inert
-          ? theme.color.muted
-          : pressed
-            ? theme.color.primaryHover
-            : theme.color.primary,
+        ...(pressed && !inert ? { backgroundColor: theme.color.primaryHover } : {}),
         // Gentle depth, not a hard cast shadow (spec section 11, point 3): a
         // 12% shadow over 8pt of blur under a filled action reads as the button
         // sitting on the sheet, and it is invisible in dark, which is correct -
@@ -101,13 +97,11 @@ export function GhostButton({ title, onPress, disabled = false, loading = false,
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
+      // #250: h-12/rounded-pill/px-4 as Primary, bg-muted at rest; pressed
+      // fill and inert opacity stay press/disabled state in the style fn.
+      className="h-12 items-center justify-center rounded-pill bg-muted px-4"
       style={({ pressed }) => ({
-        height: 48,
-        borderRadius: theme.radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.lg,
-        backgroundColor: pressed && !inert ? theme.color.border : theme.color.muted,
+        ...(pressed && !inert ? { backgroundColor: theme.color.border } : {}),
         opacity: inert ? 0.6 : 1,
       })}
     >
@@ -134,15 +128,14 @@ export function OutlineButton({
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
+      // #250: rounded-pill/px-4 as Primary, border the hairline in
+      // border-primary-border, bg-transparent at rest. Height is a caller
+      // prop (40 default), so it stays a style object; pressed fill and
+      // inert opacity stay state in the style function.
+      className="items-center justify-center rounded-pill border border-primary-border bg-transparent px-4"
       style={({ pressed }) => ({
         height,
-        borderRadius: theme.radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.lg,
-        borderWidth: theme.border.hairline,
-        borderColor: theme.color.primaryBorder,
-        backgroundColor: pressed && !inert ? theme.color.primaryTint : 'transparent',
+        ...(pressed && !inert ? { backgroundColor: theme.color.primaryTint } : {}),
         opacity: inert ? 0.6 : 1,
       })}
     >
@@ -161,15 +154,11 @@ export function DestructiveButton({ title, onPress, disabled = false, loading = 
       disabled={inert}
       onPress={inert ? undefined : onPress}
       testID={testID}
+      // #250: h-12/rounded-pill/px-4 as Primary, bg-destructive-tint with
+      // the hairline border-destructive-border; pressed/inert opacity
+      // stays state in the style function.
+      className="h-12 items-center justify-center rounded-pill border border-destructive-border bg-destructive-tint px-4"
       style={({ pressed }) => ({
-        height: 48,
-        borderRadius: theme.radius.pill,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.lg,
-        backgroundColor: theme.color.destructiveTint,
-        borderWidth: theme.border.hairline,
-        borderColor: theme.color.destructiveBorder,
         opacity: pressed || inert ? 0.8 : 1,
       })}
     >

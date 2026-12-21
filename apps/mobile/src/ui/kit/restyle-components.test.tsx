@@ -101,7 +101,6 @@ vi.mock('react-native', () => {
 });
 
 const { AuthHeader, AuthInput, SegmentedTabs, SocialButton } = await import('./index');
-const { restylePalette } = await import('../tokens');
 const { ThemeProvider } = await import('../theme');
 
 afterEach(cleanup);
@@ -179,8 +178,15 @@ describe('SegmentedTabs (issue 150 stage 2)', () => {
   it('renders the sliding indicator once the track has been measured', () => {
     wrap(<SegmentedTabs options={options} value="login" onChange={() => {}} testID="tabs" />);
     expect(screen.queryByTestId('segmented-tabs-indicator')).toBeNull();
+    // #250: track shell on the class layer — h-12 the 48pt track, p-1
+    // spacing.unit, bg-restyle-field the fill the style object carried.
+    expect(screen.getByTestId('tabs').className).toContain('h-12');
+    expect(screen.getByTestId('tabs').className).toContain('bg-restyle-field');
+    expect(screen.getByTestId('tabs').className).toContain('p-1');
     measure('tabs');
     expect(screen.getByTestId('segmented-tabs-indicator')).toBeTruthy();
+    expect(screen.getByTestId('segmented-tabs-indicator').className).toContain('bg-restyle-sheet');
+    expect(screen.getByTestId('segmented-tabs-indicator').className).toContain('rounded-pill');
   });
 
   it('renders with one option without throwing and without an indicator (issue 167)', () => {
@@ -210,14 +216,18 @@ describe('AuthInput (issue 150 stage 2)', () => {
   it('carries the field geometry from the token set', () => {
     wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />);
     const field = screen.getByTestId('email').parentElement;
-    expect(styleOf(field).height).toBe(52);
-    expect(styleOf(field).borderRadius).toBe(16);
+    // #250: geometry is on the class layer — h-13 is size.input 52 and
+    // rounded-lg radius.control 16, the values the style object carried.
+    expect(field?.className).toContain('h-13');
+    expect(field?.className).toContain('rounded-lg');
   });
 
   it('turns the border red and shows the message in error', () => {
     wrap(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" error="Enter a valid email" testID="email" />);
     const field = screen.getByTestId('email').parentElement;
-    expect(styleOf(field).borderColor).toBe(restylePalette.light.error);
+    // #250: the error border is the border-restyle-error class, whose
+    // value is restylePalette error in each scheme (theme-parity gate).
+    expect(field?.className).toContain('border-restyle-error');
     expect(screen.getByTestId('email-error').textContent).toBe('Enter a valid email');
   });
 
@@ -250,8 +260,11 @@ describe('SocialButton (issue 150 stage 2)', () => {
       />,
     );
     expect(screen.getByTestId('google-mark')).toBeTruthy();
-    expect(styleOf(screen.getByTestId('google')).height).toBe(52);
-    expect(styleOf(screen.getByTestId('google')).borderRadius).toBe(16);
+    // #250: geometry is on the class layer — h-13 is the 52pt height and
+    // rounded-lg the 16pt control radius the style object carried.
+    const className = screen.getByTestId('google').className;
+    expect(className).toContain('h-13');
+    expect(className).toContain('rounded-lg');
   });
 
   it('reports disabled to assistive tech and does not call back', () => {
@@ -272,9 +285,10 @@ describe('the restyle set follows the scheme the provider resolved (#161)', () =
         <AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />
       </ThemeProvider>,
     );
-    const field = styleOf(screen.getByTestId('email').parentElement);
-    expect(field.backgroundColor).toBe(restylePalette.dark.field);
-    expect(field.backgroundColor).not.toBe(restylePalette.light.field);
+    // #250: the fill is the bg-restyle-field class; the scheme picks its
+    // value in global.css (dark field vs light field, theme-parity gate),
+    // so the class is what a render test can hold the component to.
+    expect(screen.getByTestId('email').parentElement?.className).toContain('bg-restyle-field');
   });
 
   it('paints the light palette inside a light ThemeProvider', () => {
@@ -283,15 +297,11 @@ describe('the restyle set follows the scheme the provider resolved (#161)', () =
         <AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />
       </ThemeProvider>,
     );
-    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
-      restylePalette.light.field,
-    );
+    expect(screen.getByTestId('email').parentElement?.className).toContain('bg-restyle-field');
   });
 
   it('falls back to the light palette when there is no provider at all', () => {
     render(<AuthInput showPasswordLabel="Show password" hidePasswordLabel="Hide password" placeholder="Email" testID="email" />);
-    expect(styleOf(screen.getByTestId('email').parentElement).backgroundColor).toBe(
-      restylePalette.light.field,
-    );
+    expect(screen.getByTestId('email').parentElement?.className).toContain('bg-restyle-field');
   });
 });

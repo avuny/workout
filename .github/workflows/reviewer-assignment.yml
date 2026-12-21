@@ -1,0 +1,43 @@
+name: Reviewer assignment
+
+# Issue #273 (Lane D of #269): a PR never waits because nobody was named.
+# On open, reopen and ready-for-review, assign a reviewer and a fallback
+# from .github/reviewer-roster.json (never the author), say so on the PR,
+# and attempt a real GitHub reviewer request so the assignment is a
+# measurable event. The script reads the request back and the PR comment
+# states whether it took; it does not claim a request that did not land.
+#
+# This workflow owns no triggers in android-captures.yml (Lane A's file)
+# and does not touch ci.yml (Lane C's).
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: reviewer-assignment-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  assign-reviewer:
+    # Same-repo branches only: the script runs with a write token, so a
+    # fork PR must never get to run its own copy of it.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # The author-never-self-assigns test runs before every assignment,
+      # so a roster or selection change that breaks it fails here first.
+      - run: node --test scripts/assign-reviewer.test.mjs
+      - name: Assign reviewer and fallback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/assign-reviewer.mjs

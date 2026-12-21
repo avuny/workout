@@ -23,6 +23,8 @@ export const en = {
   'common.close': 'Close',
   'common.showPassword': 'Show password',
   'common.hidePassword': 'Hide password',
+  'common.useSavedAccount': 'Use {label}',
+  'common.removeSavedAccount': 'Remove {label}',
   'common.otpDigit': 'Digit {digit} of {total}',
   'common.setFieldLabel': '{exercise} set {set} {field}',
   'common.distanceKm': '{value} km',
