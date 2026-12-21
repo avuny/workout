@@ -1,18 +1,19 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`; rules 1 to 15 are those fifteen traps in the same order,
-and rule 16 is the one rule here that is not a trap - it is about what a seat
-writes when it could not run a check. This file is the part that can be quoted in
-a review.
+`docs/memory/traps.md`; rules 1 to 15 are those fifteen traps in the same order.
+Rules 16 to 18 are the ones here that are not traps - they are about what a seat
+writes, what "carried" means, and what counts as a defect rather than a nit. This
+file is the part that can be quoted in a review.
 
 **Where a rule names a file, the rule says which change brought it and whether it
 is on `dev`.** As of `dev` `968c6be` every named enforcer is on `dev`: rule 1 and
 its guard came in with #266, rules 2 and 3 and their suite with #292/#293, and
 rules 6, 7, 9, 10, 12 and 13 with #296. The rules keep the record of which change
 carried each one, because a reader checking a claim needs to know where to look
-when it is wrong again. Rules 14, 15 and 16 name no file: their subject is where
-evidence comes from and what a seat writes, rather than what enforces it.
+when it is wrong again. Rules 14 to 18 name no file: their subject is where
+evidence comes from, what a seat writes, and what counts as a defect, rather than
+what enforces it.
 
 ## Rules
 
@@ -143,6 +144,24 @@ evidence comes from and what a seat writes, rather than what enforces it.
     dependency named - and the verdict still usable because it said which half it
     had seen. No repo check: it is what a seat writes in a review or a report, and
     the artefact is the line that names the environment.
+
+17. **"Carried" names what was checked, because a re-cut branch loses its ancestry
+    while keeping its content.** Before closing a PR as carried, say which of the
+    two you established: the head is an ancestor of `dev`, or the content is there
+    under a different commit. A branch that was rebased or re-cut has the same
+    files and none of the ancestry, so `git merge-base --is-ancestor` reading NO is
+    not evidence that the work is missing - and reading YES is not available at
+    all. #293 is the case: its queue files are on `dev` while its head is not an
+    ancestor, so it closes as carried-by-content with the files named, never as
+    carried-on-ancestry. The artefact is the command you ran and its result.
+
+18. **A stale comment above live code is a defect to file, not a style preference.**
+    A comment that describes the code as it was is worse than no comment, because a
+    reader trusts it and the trust is the harm. `db/sqlite.ts` carried "Writes are
+    serialised by the store's own queue" three lines above
+    `import { queueHandle } from './connection-queue'` for a day after the queue
+    landed. File it like a wrong document, not like a nit, and fix it in the same
+    pass as the claim it belongs to.
 
 ## In review
 
