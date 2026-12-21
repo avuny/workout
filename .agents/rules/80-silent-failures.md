@@ -1,16 +1,18 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same fifteen; this file is the
-part that can be quoted in a review.
+`docs/memory/traps.md`; rules 1 to 15 are those fifteen traps in the same order,
+and rule 16 is the one rule here that is not a trap - it is about what a seat
+writes when it could not run a check. This file is the part that can be quoted in
+a review.
 
 **Where a rule names a file, the rule says which change brought it and whether it
 is on `dev`.** As of `dev` `968c6be` every named enforcer is on `dev`: rule 1 and
 its guard came in with #266, rules 2 and 3 and their suite with #292/#293, and
 rules 6, 7, 9, 10, 12 and 13 with #296. The rules keep the record of which change
 carried each one, because a reader checking a claim needs to know where to look
-when it is wrong again. Rule 14 is about exactly that split and names no file,
-because its subject is where evidence comes from rather than what enforces it.
+when it is wrong again. Rules 14, 15 and 16 name no file: their subject is where
+evidence comes from and what a seat writes, rather than what enforces it.
 
 ## Rules
 
@@ -130,6 +132,17 @@ because its subject is where evidence comes from rather than what enforces it.
     mechanisms.
     No repo check: the artefact is the page number you read, or the request you
     made and its response.
+
+16. **A check you could not run is recorded as not-run - neither claimed as
+    passing nor blamed on the code - and the environment is named.** One suite
+    passing and two failing to import through symlinked workspace dependencies is
+    a fact about the environment, not about the change; write it that way and the
+    review is still useful, because it says which half was actually seen. The
+    worked example is 032's review of #293: one suite green, two unable to import
+    through the symlinked workspace deps, recorded as not-run locally with the
+    dependency named - and the verdict still usable because it said which half it
+    had seen. No repo check: it is what a seat writes in a review or a report, and
+    the artefact is the line that names the environment.
 
 ## In review
 
