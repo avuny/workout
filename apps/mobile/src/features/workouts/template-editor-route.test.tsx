@@ -36,14 +36,17 @@ vi.mock('react-native', () => {
     ScrollView: ({
       style,
       contentContainerStyle,
+      keyboardShouldPersistTaps,
       children,
     }: {
       style?: unknown;
       contentContainerStyle?: unknown;
+      keyboardShouldPersistTaps?: string;
       children?: unknown;
     }) => (
       <div
         data-testid="route-scroll"
+        data-persist-taps={keyboardShouldPersistTaps}
         data-style={JSON.stringify(flatten(style))}
         data-content-style={JSON.stringify(flatten(contentContainerStyle))}
       >
@@ -110,6 +113,12 @@ function expectThemedRoute() {
   expect(JSON.parse(scroll.dataset.contentStyle ?? '{}')).toMatchObject({
     paddingTop: 32,
   });
+  // The title field is at the top of this shell and Add exercise, Save and
+  // Cancel are below it, so the first tap after typing must land rather than be
+  // swallowed by the keyboard dismissing itself (#268). The capture harness hit
+  // exactly that on the device: "Add exercise did not open the picker (attempt
+  // 1)" (#241, run 50594346329).
+  expect(scroll.dataset.persistTaps).toBe('handled');
 }
 
 describe('template editor route shell (#220)', () => {

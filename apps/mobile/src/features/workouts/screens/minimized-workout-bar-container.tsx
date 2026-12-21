@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { FROZEN_FOR_CAPTURE } from '../lib/capture-clock';
 import { MinimizedWorkoutBar } from '../components/minimized-workout-bar';
 import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
@@ -30,6 +31,9 @@ export function MinimizedWorkoutBarContainer({
   const { ownerUserId, ownerReady } = useOwnerUserId(injectedOwnerUserId);
   const [workout, setWorkout] = useState<Workout | null>(null);
   const [now, setNow] = useState(() => new Date());
+  // Read by the tick, which lives in an effect that must not re-subscribe each
+  // time the active workout changes.
+  const active = useRef<Workout | null>(null);
 
   useEffect(() => {
     if (!ownerReady) return;
@@ -38,8 +42,8 @@ export function MinimizedWorkoutBarContainer({
       try {
         const repository =
           injectedRepository ?? (await getLocalWorkoutRepository());
-        const active = await repository.getActiveWorkout(ownerUserId);
-        if (!cancelled) setWorkout(active?.workout ?? null);
+        const current = await repository.getActiveWorkout(ownerUserId);
+        if (!cancelled) setWorkout(current?.workout ?? null);
       } catch {
         if (!cancelled) setWorkout(null);
       }
@@ -49,7 +53,10 @@ export function MinimizedWorkoutBarContainer({
     // the bar picks up start/finish/discard without a read per second.
     let ticks = 0;
     const timer = setInterval(() => {
-      setNow(new Date());
+      // No session, nothing to tick: the bar shows nothing, so a re-render
+      // every second is work with no display behind it. That is the app's
+      // state most of the time.
+      if (!FROZEN_FOR_CAPTURE && active.current) setNow(new Date());
       ticks += 1;
       if (ticks % 5 === 0) void refresh();
     }, 1000);
@@ -58,6 +65,10 @@ export function MinimizedWorkoutBarContainer({
       clearInterval(timer);
     };
   }, [injectedRepository, ownerReady, ownerUserId]);
+
+  useEffect(() => {
+    active.current = workout;
+  }, [workout]);
 
   return (
     <MinimizedWorkoutBar

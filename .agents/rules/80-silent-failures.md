@@ -4,40 +4,36 @@ Traps that fail without saying so, and what enforces each. The stories are in
 `docs/memory/traps.md`, in the same order and the same fifteen; this file is the
 part that can be quoted in a review.
 
-**Where a rule names a file, the rule says which head carries it.** Nine of
-these rules name enforcement that is not on `dev` yet: rule 1 lands with #266
-(`feat/240-product`), rules 2 and 3 with #293 (`feat/292-connection-queue`), and
-rules 6, 7, 9, 10, 12 and 13 with #296 (`fix/harness-no-inferred-cause`). Rule 14
-is about exactly that split and names no file, because its subject is where
-evidence comes from rather than what enforces it. A rules file that states
-present-tense enforcement by files the reader cannot open is itself the trap it
-describes, so each of those rules names the branch it lands on and what `dev`
-does today.
+**Where a rule names a file, the rule says which change brought it and whether it
+is on `dev`.** As of `dev` `968c6be` every named enforcer is on `dev`: rule 1 and
+its guard came in with #266, rules 2 and 3 and their suite with #292/#293, and
+rules 6, 7, 9, 10, 12 and 13 with #296. The rules keep the record of which change
+carried each one, because a reader checking a claim needs to know where to look
+when it is wrong again. Rule 14 is about exactly that split and names no file,
+because its subject is where evidence comes from rather than what enforces it.
 
 ## Rules
 
 1. **One connection to `workout.db`, opened in one module and nowhere else.** On
    `dev` that module is `apps/mobile/src/db/client.ts`. `db/sqlite.ts` and the
    guard `db/single-connection.test.ts`, which fails on a second call site by
-   name, land with #266 (`feat/240-product`). Until they land, the guard is the
-   review of a new `openDatabaseAsync` call site.
+   name, came in with #266 (`feat/240-product`) and are on `dev`.
 
 2. **Every statement goes through the one queue at the connection, and a
    transaction takes that queue for its whole body.** `db/connection-queue.ts`
-   and `db/connection-queue.test.ts` land with #293
-   (`feat/292-connection-queue`). Three guarantees, not one: the workouts store's
+   and `db/connection-queue.test.ts` are on `dev`, carried by #292/#293. Three
+   guarantees, not one: the workouts store's
    own write queue at the store boundary orders **calls**; the connection queue
    orders **statements**; and the order between them is fixed, because a store
    call takes the store queue and the statements inside it then take the
    connection queue. No one of the three implies the others.
 
 3. **A transaction body uses the handle the transaction hands it.** Enforced by
-   the three cases in `db/connection-queue.test.ts` (#293,
-   `feat/292-connection-queue`): a statement issued while a transaction is open
-   waits for it and survives its rollback, and the template store's and the
-   exercise store's transactions run without deadlocking the queue. Each hangs and
-   times out if a body reaches for the outer handle, and the first fails with
-   `null` if the queue is removed.
+   the three cases in `db/connection-queue.test.ts` (#293, on `dev`): a statement
+   issued while a transaction is open waits for it and survives its rollback, and
+   the template store's and the exercise store's transactions run without
+   deadlocking the queue. Each hangs and times out if a body reaches for the outer
+   handle, and the first fails with `null` if the queue is removed.
 
 4. **A mock forwards the props the code under test is found by.** A screen test
    that asserts a press must find the control by id first; a mock that drops
@@ -54,15 +50,15 @@ does today.
    any conclusion; a printed cause names the line that supports it; a failed
    measurement says `unknown` rather than implying the negative. Enforced in the
    harness by message shape - `scripts/capture-create-flows.sh` prints counts
-   before and after a tap and whether the control was in the dump, which lands
-   with #296 (`fix/harness-no-inferred-cause`); `note_retry`, which reports a step
-   that only passed on a retry, is on `dev`. Review everywhere else.
+   before and after a tap and whether the control was in the dump, which came in
+   with #296 and is on `dev`, as is `note_retry`, which reports a step that only
+   passed on a retry. Review everywhere else.
 
 7. **Evidence order for a write path:** a line proving the path ran, then the
    absence of the error on that path, then the stored row read back. A grep for an
    error is satisfied by silence and is not a criterion on its own. Enforced in
    the harness by `read_back_set_row`, which reads the row back and fails the leg
-   rather than warning; it lands with #296 (`fix/harness-no-inferred-cause`).
+   rather than warning; it came in with #296 and is on `dev`.
 
 8. **State which heads can produce a verdict.** Before reading a matrix, name the
    branch that carries the instrumentation. An unmeasurable head is not a red one.
@@ -73,7 +69,7 @@ does today.
    and then say the second tap is a new action. `note_retry`, which reports a step
    that only passed on a retry instead of absorbing it, is on `dev`. The single
    tap on Complete set, judged by the app's own line rather than by a retry that
-   undoes it (#267), lands with #296 (`fix/harness-no-inferred-cause`).
+   undoes it (#267), came in with #296 and is on `dev`.
 
 10. **A dump cannot tell "gone" from "covered", so say which window you read.** A
     check asserts the app holds the foreground before it treats an absence as the
@@ -81,8 +77,7 @@ does today.
     rather than answered when it appears. Enforced in the harness by
     `assert_app_in_foreground` and `settle_ime_permissions` in
     `scripts/capture-create-flows.sh`, both of whose results reach the leg's exit
-    code through `SETUP_FAIL`. Both land with #296
-    (`fix/harness-no-inferred-cause`); `dev` has neither.
+    code through `SETUP_FAIL`. Both came in with #296 and are on `dev`.
 
 11. **A branch under measurement is frozen until its matrix settles.** No push to
     it - not a fix, not a doc, not a rebase - while a run on it is in flight: the
@@ -100,8 +95,7 @@ does today.
     which reads the row from the app's own logged read-back (#266) and separates
     the three states: no store line at all means the head cannot produce the
     verdict, `store: read failed` is a read failure, and only a completed read
-    without the row is an absent row. Lands with #296
-    (`fix/harness-no-inferred-cause`, `888bd53`); the guard in
+    without the row is an absent row. On `dev` since #296 (`888bd53`); the guard in
     `capture-script.test.ts` turns the read-failure message back into an absence
     and goes red.
 
@@ -112,8 +106,7 @@ does today.
     the harness by `dismiss_save_as_template_prompt`, which waits for the prompt
     to a deadline (`CAPTURE_PROMPT_DEADLINE_SECONDS`), shoots it as its own frame
     before dismissing it, and says what that frame therefore shows when the
-    prompt does not arrive. Lands with #296 (`fix/harness-no-inferred-cause`,
-    `fc8467c`).
+    prompt does not arrive. On `dev` since #296 (`fc8467c`).
 
 14. **A fix based on `dev` cannot prove a fix that depends on what `dev` does not
     carry.** When a change needs instrumentation to be measurable, read its

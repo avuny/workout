@@ -23,6 +23,13 @@ Known pitfalls. Add one whenever a defect teaches something reusable.
   stops sync; it never deletes or locks existing workouts/routines.
 - **Admin and user auth never mix.** Separate tokens, checks and audit;
   admin endpoints must not accept user sessions or vice versa.
+- **Inside a transaction body, use the handle the transaction hands you.** The
+  connection is one queue (`apps/mobile/src/db/connection-queue.ts`), and a
+  transaction holds that queue for its whole body. A statement issued on the
+  outer handle from inside the body waits for the queue the transaction is
+  holding: not slow, not racy, a permanent hang. `withTransactionAsync(async
+  (tx) => ...)` passes the direct handle; use `tx` for every statement and pass
+  it to any helper the body calls.
 
 ## Traps that fail silently
 
@@ -36,9 +43,9 @@ met them.
 **Rule:** one connection to `workout.db`, opened in one module and nowhere else; a
 write transaction is exclusive per file, so a second connection's `BEGIN` is
 rejected while the first holds one and the rollback that follows has nothing to
-roll back. That module is `apps/mobile/src/db/client.ts` on `dev`; `db/sqlite.ts`
-and the guard `db/single-connection.test.ts`, which fails on a second call site by
-name, land with #266 (`feat/240-product`) and are not on `dev` yet.
+roll back. That module is `apps/mobile/src/db/sqlite.ts`, and the guard
+`db/single-connection.test.ts` fails on a second call site by name. Both came in
+with #266 and are on `dev`.
 
 **Looks like:** `NativeDatabase.prepareAsync` rejected, "cannot use shared object
 that was already released", on the first write after a keystroke.
@@ -50,9 +57,7 @@ write. The screen had already rendered the keystroke, so the field looked right.
 
 **Rule:** every statement goes through one queue at the connection, and a
 transaction takes that queue for its body. `db/connection-queue.ts` and its guard
-`db/connection-queue.test.ts` land with #293 (`feat/292-connection-queue`) and are
-not on `dev` yet, where the workouts store serialises its own writes and nothing
-else does.
+`db/connection-queue.test.ts` are on `dev`; they came in with #292/#293.
 
 **The three guarantees, which are not each other.** The workouts store has its
 own write queue at the store boundary, and it orders **calls**: a keystroke's
@@ -236,7 +241,7 @@ thing it measures.
 
 **Where the fix landed:** `read_back_set_row` reads the row from the app's own
 logged read-back (#266) instead of pulling the file, and separates the three
-states - #296 (`fix/harness-no-inferred-cause`, `888bd53`).
+states. #296 (`888bd53`), on `dev`.
 
 ### A state that arrives after the check is not a state that is not there.
 

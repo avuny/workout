@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Exercise } from '../types';
 import { historyEntries } from './workout-logic';
 import { elapsedSeconds } from './timing';
@@ -34,7 +34,7 @@ function adapter(db: InstanceType<typeof DatabaseSync>): WorkoutsSqliteDb {
     async withTransactionAsync(task) {
       db.exec('BEGIN;');
       try {
-        await task();
+        await task(adapter(db));
         db.exec('COMMIT;');
       } catch (error) {
         db.exec('ROLLBACK;');
@@ -121,11 +121,49 @@ function seedExercises(
     );
 }
 
+/**
+ * The queue that serialises statements lives on the connection now (#292), in
+ * `db/sqlite.ts`, because ten modules share it and the store was only one of
+ * them. These cases used to test the store's own queue; they test the same
+ * invariant where it now lives, by putting the connection queue in front of the
+ * adapter exactly as `getLocalSqlite` does.
+ */
+function queued<T>(handle: T): T {
+  let tail: Promise<unknown> = Promise.resolve();
+  const run = <R>(task: () => Promise<R>): Promise<R> => {
+    const result = tail.then(task, task);
+    tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  };
+  const source = handle as unknown as Record<string, unknown>;
+  const wrapped = { ...source };
+  for (const method of [
+    'execAsync',
+    'runAsync',
+    'getAllAsync',
+    'getFirstAsync',
+  ]) {
+    const original = source[method] as unknown as (
+      ...args: unknown[]
+    ) => Promise<unknown>;
+    wrapped[method] = (...args: unknown[]) => run(() => original(...args));
+  }
+  const transaction = source.withTransactionAsync as unknown as (
+    task: (tx: unknown) => Promise<void>,
+  ) => Promise<void>;
+  wrapped.withTransactionAsync = (task: (tx: unknown) => Promise<void>) =>
+    run(() => transaction((tx) => task(tx)));
+  return wrapped as T;
+}
+
 function harness(db: InstanceType<typeof DatabaseSync>, idOffset = 0) {
   let tick = 0;
   let id = idOffset;
   const base = Date.parse(NOW);
-  return createSqliteWorkoutRepository(adapter(db), {
+  return createSqliteWorkoutRepository(queued(adapter(db)), {
     now: () => new Date(base + tick++ * 60_000),
     newId: () => `33333333-3333-4333-8333-${String(++id).padStart(12, '0')}`,
   });
@@ -910,9 +948,128 @@ describe('title/notes normalisation (SQLite store)', () => {
     const entries = historyEntries(
       await repo.listHistory(null),
       new Date('2026-12-12T09:00:00.000Z'),
-        (date) => `Workout ${date}`,
+      (date) => `Workout ${date}`,
     );
     expect(entries[0].title).toBe('Workout 2026-12-12');
+    db.close();
+  });
+});
+
+/**
+ * The device fires writes without waiting for the one before it: a field's
+ * `onChangeText` starts a write per keystroke, and two characters arrive about
+ * fifty milliseconds apart. The suite never saw the failure because every test
+ * awaited each write before starting the next one, and the device does not
+ * (#240: Sets 0/0 at log-session-exercise, a set row that was never created).
+ *
+ * These deliberately do not await the first write. A store that serialises its
+ * writes at the boundary passes; one that lets two transactions overlap fails
+ * with "cannot start a transaction within a transaction".
+ */
+describe('writes issued back to back, the way a keyboard issues them', () => {
+  async function benchWithSet() {
+    const db = new DatabaseSync(':memory:');
+    seedExercises(db, [bench]);
+    const repo = harness(db);
+    await repo.ensureSchema();
+    const started = await repo.startWorkout(null);
+    const detail = await repo.addExercise(started.workout.id, bench.id);
+    const entry = detail.exercises[0].workoutExercise.id;
+    const withSet = await repo.addSet(started.workout.id, entry, {
+      weightKg: 60,
+      reps: 8,
+    });
+    return {
+      db,
+      repo,
+      workoutId: started.workout.id,
+      entryId: entry,
+      setId: withSet.exercises[0].sets[0].id,
+    };
+  }
+
+  it('lands both sets when the second add starts before the first finishes', async () => {
+    const { db, repo, workoutId, entryId } = await benchWithSet();
+    const first = repo.addSet(workoutId, entryId, { weightKg: 62.5, reps: 8 });
+    const second = repo.addSet(workoutId, entryId, { weightKg: 65, reps: 6 });
+    await Promise.all([first, second]);
+
+    const detail = await repo.getWorkout(workoutId);
+    expect(detail?.exercises[0].sets).toHaveLength(3);
+    expect(detail?.exercises[0].sets.map((set) => set.weightKg)).toEqual([
+      60, 62.5, 65,
+    ]);
+    db.close();
+  });
+
+  it('reads back what a keystroke wrote, even when the read comes first', async () => {
+    // The screen's shape: `onSetFieldChange` starts a write and does not await
+    // it (`void run(...)`), then the next render reads the store. A read that
+    // overtakes the queued write returns the value from before the keystroke,
+    // which is what a field showing an older number looks like on a device.
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const pending = repo.updateSet(workoutId, setId, { weightKg: 80 });
+    const readBack = await repo.getWorkout(workoutId);
+
+    expect(readBack?.exercises[0].sets[0].weightKg).toBe(80);
+    await pending;
+    db.close();
+  });
+
+  it('applies the last keystroke last, even when two are in flight', async () => {
+    // `run()` applies whatever detail the write resolved with. Two keystrokes
+    // in flight must apply in the order they were typed, or the field settles
+    // on the earlier character.
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    type Detail = Awaited<ReturnType<typeof repo.getWorkout>>;
+    const applied: (number | null)[] = [];
+    const apply = (detail: Detail) => {
+      applied.push(detail?.exercises[0].sets[0].weightKg ?? null);
+    };
+    const run = async (action: () => Promise<Detail>) => {
+      apply(await action());
+    };
+    void run(() => repo.updateSet(workoutId, setId, { weightKg: 8 }));
+    void run(() => repo.updateSet(workoutId, setId, { weightKg: 80 }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(applied.at(-1)).toBe(80);
+    db.close();
+  });
+
+  it('reports the values it persisted, not the ones it was handed', async () => {
+    // The capture harness verifies a tap by the line it produces, so the line
+    // has to come from the row that was written. Asserted against the store
+    // rather than against the call, so a log that reports its argument while
+    // the write drops a field fails here (#240).
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const logged: string[] = [];
+    const spy = vi
+      .spyOn(console, 'log')
+      .mockImplementation((...args: unknown[]) => {
+        logged.push(args.map(String).join(' '));
+      });
+
+    await repo.updateSet(workoutId, setId, { weightKg: 80, reps: 12 });
+
+    const saved = await repo.getWorkout(workoutId);
+    const set = saved?.exercises[0].sets[0];
+    expect(logged).toContain(
+      `[workout] set: id=${setId} weight=${set?.weightKg} reps=${set?.reps}`,
+    );
+    expect(set?.weightKg).toBe(80);
+    spy.mockRestore();
+    db.close();
+  });
+
+  it('ends on the last keystroke when two edits overlap', async () => {
+    const { db, repo, workoutId, setId } = await benchWithSet();
+    const first = repo.updateSet(workoutId, setId, { reps: 2 });
+    const second = repo.updateSet(workoutId, setId, { reps: 21 });
+    await Promise.all([first, second]);
+
+    const detail = await repo.getWorkout(workoutId);
+    expect(detail?.exercises[0].sets[0].reps).toBe(21);
     db.close();
   });
 });
