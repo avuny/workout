@@ -1,16 +1,19 @@
 # Silent failures
 
 Traps that fail without saying so, and what enforces each. The stories are in
-`docs/memory/traps.md`, in the same order and the same fifteen; this file is the
-part that can be quoted in a review.
+`docs/memory/traps.md`; rules 1 to 15 are those fifteen traps in the same order.
+Rules 16 to 18 are the ones here that are not traps - they are about what a seat
+writes, what "carried" means, and what counts as a defect rather than a nit. This
+file is the part that can be quoted in a review.
 
 **Where a rule names a file, the rule says which change brought it and whether it
 is on `dev`.** As of `dev` `968c6be` every named enforcer is on `dev`: rule 1 and
 its guard came in with #266, rules 2 and 3 and their suite with #292/#293, and
 rules 6, 7, 9, 10, 12 and 13 with #296. The rules keep the record of which change
 carried each one, because a reader checking a claim needs to know where to look
-when it is wrong again. Rule 14 is about exactly that split and names no file,
-because its subject is where evidence comes from rather than what enforces it.
+when it is wrong again. Rules 14 to 18 name no file: their subject is where
+evidence comes from, what a seat writes, and what counts as a defect, rather than
+what enforces it.
 
 ## Rules
 
@@ -130,6 +133,35 @@ because its subject is where evidence comes from rather than what enforces it.
     mechanisms.
     No repo check: the artefact is the page number you read, or the request you
     made and its response.
+
+16. **A check you could not run is recorded as not-run - neither claimed as
+    passing nor blamed on the code - and the environment is named.** One suite
+    passing and two failing to import through symlinked workspace dependencies is
+    a fact about the environment, not about the change; write it that way and the
+    review is still useful, because it says which half was actually seen. The
+    worked example is 032's review of #293: one suite green, two unable to import
+    through the symlinked workspace deps, recorded as not-run locally with the
+    dependency named - and the verdict still usable because it said which half it
+    had seen. No repo check: it is what a seat writes in a review or a report, and
+    the artefact is the line that names the environment.
+
+17. **"Carried" names what was checked, because a re-cut branch loses its ancestry
+    while keeping its content.** Before closing a PR as carried, say which of the
+    two you established: the head is an ancestor of `dev`, or the content is there
+    under a different commit. A branch that was rebased or re-cut has the same
+    files and none of the ancestry, so `git merge-base --is-ancestor` reading NO is
+    not evidence that the work is missing - and reading YES is not available at
+    all. #293 is the case: its queue files are on `dev` while its head is not an
+    ancestor, so it closes as carried-by-content with the files named, never as
+    carried-on-ancestry. The artefact is the command you ran and its result.
+
+18. **A stale comment above live code is a defect to file, not a style preference.**
+    A comment that describes the code as it was is worse than no comment, because a
+    reader trusts it and the trust is the harm. `db/sqlite.ts` carried "Writes are
+    serialised by the store's own queue" three lines above
+    `import { queueHandle } from './connection-queue'` for a day after the queue
+    landed. File it like a wrong document, not like a nit, and fix it in the same
+    pass as the claim it belongs to.
 
 ## In review
 

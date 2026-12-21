@@ -51,10 +51,11 @@ function serializeConnection(
 export const getLocalSqlite: () => Promise<SQLite.SQLiteDatabase> =
   createCachedAsync(async () => {
     const sqlite = await SQLite.openDatabaseAsync('workout.db');
-    // Writes are serialised by the store's own queue and reads wait for it, so
-    // a read cannot arrive inside a write transaction - and the store runs its
-    // transactions on THIS connection, not a second one. Five seconds is longer
-    // than any write here takes and short enough that a stuck lock still
+    // Every statement goes through the connection queue (#292), and a
+    // transaction holds that queue for its whole body - so no statement from
+    // anywhere can arrive inside a write transaction, and the store runs its
+    // transactions on THIS connection rather than a second one. Five seconds is
+    // longer than any write here takes and short enough that a stuck lock still
     // surfaces.
     await sqlite.execAsync('PRAGMA busy_timeout = 5000;');
     await applyLocalMigrations(sqlite);
