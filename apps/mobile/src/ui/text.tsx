@@ -69,3 +69,7 @@ export function Text({ variant = 'body', tone = 'default', className, ...rest }:
     />
   );
 }
+
+// #250 remainder baseline marker: comment only, no product code change.
+// Captures at this head are the before-set for converting the 14 remaining
+// inline-style allowlist files (form, skeleton, 12 ui/kit/*).
