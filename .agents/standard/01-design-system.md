@@ -17,8 +17,9 @@ Copy this file into a new app unchanged. Paths are relative to the app package.
    **Author it first, and never keep a second authored palette beside it.** A new
    app starts the right way round; a repo that did not is carrying a migration
    (see "Where this repo stands" at the end).
-2. **`src/ui/tokens.generated.ts` is generated from `global.css`** by
-   `scripts/generate-tokens.mjs` and is never hand-edited; `src/ui/tokens.ts`
+2. **`components/ui/tokens.generated.ts` is generated from `global.css`** by
+   `scripts/generate-tokens.mjs` and is never hand-edited;
+   `components/ui/tokens.ts`
    is a façade re-exporting the generated values under the names screens
    already read. Surfaces that cannot take a class — navigation headers,
    `StatusBar`, icon tints — read colours through `useTheme()`, which resolves
@@ -37,7 +38,7 @@ Copy this file into a new app unchanged. Paths are relative to the app package.
    `components/ui` holds primitives (text, button, card, input, badge — no product
    knowledge); `components/avuny` holds composed blocks built from primitives
    (a screen section, an empty state, a list row — still no data fetching);
-   `src/features/<feature>/components` holds what only that feature uses. A
+   `components/avuny/<feature>` holds the components only that feature uses. A
    component needed by two features moves to the shared layer, never into a
    shared folder inside `features/`.
 7. **The class map must contain every token.** The parity test compares
@@ -108,8 +109,8 @@ as a check that cannot fail.
   file and nothing else.** `StyleSheet.create` is out of its scan, and raw
   colours are the parity test's job.
 - **The five primitives are on the class layer** (#250) and the folder move is
-  #252; until then primitives are in `src/ui` and composed blocks in
-  `src/ui/kit`.
+  #252, landed (PR #304): primitives are in `components/ui` and composed blocks
+  in `components/ui/kit`.
 
 ## Converting an existing app, in this order
 

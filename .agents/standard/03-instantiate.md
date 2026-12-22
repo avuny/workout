@@ -12,8 +12,9 @@ things that are expensive to change after the first commit.
   the two enforcement rules (`70-component-pattern.md`, plus the sync rule that
   cites `02-offline-first-sync.md`). Keep the numbering: it is the reading order.
 - The design-system mechanics: `global.css` authored (colour roles,
-  `--radius-*`, the `--text-*` scale), `src/ui/tokens.generated.ts` generated
-  from it by `scripts/generate-tokens.mjs`, `src/ui/tokens.ts` as a façade
+  `--radius-*`, the `--text-*` scale), `components/ui/tokens.generated.ts`
+  generated from it by `scripts/generate-tokens.mjs`, `components/ui/tokens.ts` as a
+  façade
   re-exporting the generated values, the theme hook reading the CSS variables
   at runtime through `useCSSVariable`, `metro.config.js` with
   `withUniwindConfig`, and the two tests (`theme-parity`,

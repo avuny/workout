@@ -10,9 +10,9 @@ it on its first form (#240).
 own state and renders that while it is being edited.** It writes through on every
 change as before, unawaited, and reconciles from the store on blur.
 
-One component does this: `StoreField` (in `src/ui` here, `components/ui` once the
-folder move lands). Every field that writes to a store is that component — a
-field that re-implements it rediscovers the defect on its first slow write.
+One component does this: `StoreField` in `components/ui`. Every field that
+writes to a store is that component — a field that re-implements it rediscovers
+the defect on its first slow write.
 
 ```tsx
 const [draft, setDraft] = useState<string | null>(null); // null = show the store
