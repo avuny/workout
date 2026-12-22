@@ -1,11 +1,11 @@
-import { KitIcon } from '../../../ui/kit/icon';
+import { KitIcon } from '../../../../components/ui/kit/icon';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { Text } from '../../../ui/text';
-import { useTheme } from '../../../ui/theme';
-import { typeStyle } from '../../../ui/type-scale';
+import { Text } from '../../../../components/ui/text';
+import { useTheme } from '../../../../components/ui/theme';
+import { typeStyle } from '../../../../components/ui/type-scale';
 import {
   AvatarChip,
   Checkbox,
@@ -14,7 +14,7 @@ import {
   PrimaryButton,
   Segmented,
   TextField,
-} from '../../../ui/kit';
+} from '../../../../components/ui/kit';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { expoGuestStore, startGuestSession } from '../lib/guest';
 import { signInWithEmail } from '../api/sign-in';

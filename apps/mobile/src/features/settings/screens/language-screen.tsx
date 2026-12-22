@@ -1,7 +1,7 @@
 import { useLocale } from '../../../i18n';
 import { settingsCopy } from '../../../i18n/screen-copy';
 import { createTranslator } from '../../../i18n/translate';
-import { OptionListView } from '../components/option-list-view';
+import { OptionListView } from '../../../../components/avuny/settings/option-list-view';
 
 /**
  * Language (#246). This row is the whole point of the screen: the app

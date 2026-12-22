@@ -10,8 +10,8 @@ import {
   type WorkoutDetail,
   type WorkoutRepository,
 } from '../../workouts';
-import { HistoryDetailView } from '../components/history-detail-view';
-import { HistoryListView } from '../components/history-list-view';
+import { HistoryDetailView } from '../../../../components/avuny/history/history-detail-view';
+import { HistoryListView } from '../../../../components/avuny/history/history-list-view';
 import { historyEntries, type HistoryEntry } from '../lib/history';
 import { historyCopy, workoutCopy } from '../../../i18n/screen-copy';
 import { createTranslator } from '../../../i18n/translate';

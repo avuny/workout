@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { stripComments } from '../ui/scan-source';
+import { stripComments } from '../../components/ui/scan-source';
 
 /**
  * One file, one connection, and a check that says so.
@@ -92,7 +92,7 @@ describe('workout.db is opened in exactly one place', () => {
  */
 describe('one connection means one connection, transactions included (#240)', () => {
   it('never opens a second connection for a transaction', () => {
-    const offenders = sources(join(APP_ROOT, 'src'))
+    const offenders = [...sources(join(APP_ROOT, 'src')), ...sources(join(APP_ROOT, 'app')), ...sources(join(APP_ROOT, 'components'))]
       .filter((file) => !/\.test\.[tj]sx?$/.test(file))
       .filter((file) =>
         stripComments(readFileSync(file, 'utf8')).includes(

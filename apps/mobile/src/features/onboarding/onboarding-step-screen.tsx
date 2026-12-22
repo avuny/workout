@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { PanResponder, Pressable, View } from 'react-native';
 
-import { useBottomInsetPadding, useTopInsetPadding } from '../../ui/screen-inset';
-import { Text } from '../../ui/text';
-import { PrimaryButton } from '../../ui/kit';
-import { radius } from '../../ui/tokens';
-import { typeStyle } from '../../ui/type-scale';
+import { useBottomInsetPadding, useTopInsetPadding } from '../../../components/ui/screen-inset';
+import { Text } from '../../../components/ui/text';
+import { PrimaryButton } from '../../../components/ui/kit';
+import { radius } from '../../../components/ui/tokens';
+import { typeStyle } from '../../../components/ui/type-scale';
 import { useTranslation } from '../../i18n/use-translation';
 import { makeSwipeHandlers } from './swipe';
 

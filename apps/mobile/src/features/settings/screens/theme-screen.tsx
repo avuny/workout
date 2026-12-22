@@ -2,7 +2,7 @@ import { settingsCopy } from '../../../i18n/screen-copy';
 import { createTranslator } from '../../../i18n/translate';
 import { useLocale } from '../../../i18n';
 import { useThemeMode } from '../lib/theme-provider';
-import { OptionListView } from '../components/option-list-view';
+import { OptionListView } from '../../../../components/avuny/settings/option-list-view';
 
 /**
  * Theme (#246). Three choices, and the first one is the default: "Use

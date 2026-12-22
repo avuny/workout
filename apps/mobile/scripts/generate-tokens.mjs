@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generates src/ui/tokens.generated.ts from global.css (#249).
+ * Generates components/ui/tokens.generated.ts from global.css (#249).
  *
  * global.css is the authored theme file: colour roles (including the auth
  * restyle set), radius and the type scale are declared there once. This
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cssPath = join(packageRoot, 'global.css');
-const outPath = join(packageRoot, 'src/ui/tokens.generated.ts');
+const outPath = join(packageRoot, 'components/ui/tokens.generated.ts');
 
 const camel = (kebab) =>
   kebab.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
@@ -149,6 +149,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log('tokens.generated.ts matches global.css');
   } else {
     writeFileSync(outPath, generated);
-    console.log('wrote src/ui/tokens.generated.ts from global.css');
+    console.log('wrote components/ui/tokens.generated.ts from global.css');
   }
 }

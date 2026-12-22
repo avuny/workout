@@ -25,6 +25,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const scanRoots = [
   'apps/mobile/src',
   'apps/mobile/app',
+  'apps/mobile/components',
   'apps/platform-admin/src',
 ];
 const apiDirs = ['apps/mobile/src/api', 'apps/platform-admin/src/api'];

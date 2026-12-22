@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import WorkoutTemplateListView from '../components/template-list-view';
+import WorkoutTemplateListView from '../../../../components/avuny/workout-templates/template-list-view';
 import {
   canCreateWorkoutTemplate,
   summarizeWorkoutTemplate,

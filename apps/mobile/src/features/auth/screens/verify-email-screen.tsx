@@ -2,11 +2,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Dimensions, Keyboard, Pressable, ScrollView, View } from 'react-native';
 
-import { Text } from '../../../ui/text';
-import { useTheme } from '../../../ui/theme';
-import { typeStyle } from '../../../ui/type-scale';
-import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../ui/kit';
-import { useTopInsetPadding } from '../../../ui/screen-inset';
+import { Text } from '../../../../components/ui/text';
+import { useTheme } from '../../../../components/ui/theme';
+import { typeStyle } from '../../../../components/ui/type-scale';
+import { BrandMark, OtpField, OutlineButton, PrimaryButton } from '../../../../components/ui/kit';
+import { useTopInsetPadding } from '../../../../components/ui/screen-inset';
 import { resendEmailOtp, verifyEmailOtp } from '../api/register';
 import { expoSecureTokenStore } from '../lib/session';
 import { authErrorMessage } from '../../../i18n/screen-copy';

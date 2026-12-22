@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExercisePickerView } from '../components/exercise-picker-view';
-import { WorkoutView } from '../components/workout-view';
+import { ExercisePickerView } from '../../../../components/avuny/workouts/exercise-picker-view';
+import { WorkoutView } from '../../../../components/avuny/workouts/workout-view';
 import type {
   ExercisePickerSource,
   WorkoutRepository,

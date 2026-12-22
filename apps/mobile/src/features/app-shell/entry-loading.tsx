@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 
 import { useTranslation } from '../../i18n/use-translation';
-import { Text } from '../../ui/text';
-import { useTheme } from '../../ui/theme';
+import { Text } from '../../../components/ui/text';
+import { useTheme } from '../../../components/ui/theme';
 
 /**
  * Composition only: the entry guard's loading state (#131). The route

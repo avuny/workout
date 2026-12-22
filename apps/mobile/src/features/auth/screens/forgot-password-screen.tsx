@@ -7,11 +7,11 @@ import { authErrorMessage } from '../../../i18n/screen-copy';
 import { useTranslation } from '../../../i18n/use-translation';
 import { Feather } from '@expo/vector-icons';
 
-import { OtpField, PrimaryButton, TextField } from '../../../ui/kit';
-import { useTopInsetPadding } from '../../../ui/screen-inset';
-import { Text } from '../../../ui/text';
-import { useTheme } from '../../../ui/theme';
-import { typeStyle } from '../../../ui/type-scale';
+import { OtpField, PrimaryButton, TextField } from '../../../../components/ui/kit';
+import { useTopInsetPadding } from '../../../../components/ui/screen-inset';
+import { Text } from '../../../../components/ui/text';
+import { useTheme } from '../../../../components/ui/theme';
+import { typeStyle } from '../../../../components/ui/type-scale';
 import { requestPasswordReset, resetPasswordWithCode } from '../api/forgot-password';
 
 /**

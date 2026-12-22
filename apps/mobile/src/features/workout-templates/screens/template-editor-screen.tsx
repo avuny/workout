@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
-import WorkoutTemplateEditorView from '../components/template-editor-view';
+import WorkoutTemplateEditorView from '../../../../components/avuny/workout-templates/template-editor-view';
 import { loadLocalSession } from '../../auth';
 import {
   defaultEntitlements,

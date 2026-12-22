@@ -13,9 +13,9 @@ export { createSingleFlight } from './lib/in-flight';
 export { MinimizedWorkoutBarContainer } from './screens/minimized-workout-bar-container';
 export { useOwnerUserId } from './hooks/use-owner-user-id';
 export { getLocalWorkoutRepository } from './lib/local-repository';
-export { ExercisePickerView } from './components/exercise-picker-view';
-export { MinimizedWorkoutBar } from './components/minimized-workout-bar';
-export { WorkoutView } from './components/workout-view';
+export { ExercisePickerView } from '../../../components/avuny/workouts/exercise-picker-view';
+export { MinimizedWorkoutBar } from '../../../components/avuny/workouts/minimized-workout-bar';
+export { WorkoutView } from '../../../components/avuny/workouts/workout-view';
 export {
   createInMemoryWorkoutRepository,
   type InMemoryWorkoutStore,

@@ -16,9 +16,9 @@ import {
 import { useLocale } from '../src/i18n';
 import { templatesCopy } from '../src/i18n/screen-copy';
 import { createTranslator } from '../src/i18n/translate';
-import { useTopInsetPadding } from '../src/ui/screen-inset';
-import { Text } from '../src/ui/text';
-import { useTheme } from '../src/ui/theme';
+import { useTopInsetPadding } from '../components/ui/screen-inset';
+import { Text } from '../components/ui/text';
+import { useTheme } from '../components/ui/theme';
 
 /**
  * Template editor route (thin, spec R1): loads the template being

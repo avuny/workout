@@ -24,7 +24,7 @@ touching any feature.
 - `src/api/` - generated client, mutator, config. `src/db/` - local schema and
   versioned migrations. `src/sync/` - outbox, push/pull, conflicts.
   `src/entitlements/` - cached entitlements, grace period, limit checks.
-  `src/ui/` - the primitive layer (see Components). `src/i18n/` - locale store
+  `components/ui/` - the primitive layer (see Components). `src/i18n/` - locale store
   and the strings target (see i18n).
 
 ## Feature anatomy
@@ -35,7 +35,8 @@ src/features/<feature>/
   types.ts            contract types re-exported, plus UI-only types
   <feature>-api.ts    the only file in the feature that imports the generated client
   <feature>-api.test.ts
-  components/         pure views, typed `copy` props, no i18n/API/auth/navigation
+  (pure views live in components/avuny/<feature>/, typed `copy` props,
+   no i18n/API/auth/navigation — #252)
   lib/                pure logic, .test.ts beside each file, never imports the API
   list/               list view, cards, filters, pagination
   forms/              copy hook, pure form, container
@@ -48,7 +49,7 @@ src/features/<feature>/
 Skip a folder you do not need. Do not create an empty one. Every folder has an
 `index.ts` barrel; the feature root exports components and types only.
 
-Layering, lower never imports higher: `lib/` and `components/` then
+Layering, lower never imports higher: `lib/` and `components/avuny/<feature>/` then
 `<feature>-api.ts` then `forms/ list/ details/ screens/` then `index.ts`.
 
 Cross-feature access goes through the other feature's `index.ts`, `src/db` or
@@ -76,10 +77,10 @@ comments as in the books web guide: `// UI + validation only...` on pure,
 
 Two layers, and the rule is one naming scheme (owner default, 2026-12-16):
 
-- `src/ui/` - primitives. No feature imports, no API imports. Styled with the
+- `components/ui/` - primitives. No feature imports, no API imports. Styled with the
   styling target below.
-- `src/features/<feature>/components/` - composed components for that feature.
-  A component reused by two features moves to `src/ui/`, not to a shared folder
+- `components/avuny/<feature>/` - composed components for that feature.
+  A component reused by two features moves to `components/ui/`, not to a shared folder
   inside `features/`.
 
 Naming: kebab-case files, except a component that takes a generic type
@@ -100,20 +101,20 @@ the checks are in `.agents/rules/70-component-pattern.md`; the short form:
   through `cn`. **No inline style objects.** No raw colours: a role, never a
   value.
 - `global.css` is the authored file (colour roles, `--radius-*`, the
-  `--text-*` scale); `src/ui/tokens.generated.ts` is generated from it by
-  `scripts/generate-tokens.mjs` and never hand-edited, and `src/ui/tokens.ts`
+  `--text-*` scale); `components/ui/tokens.generated.ts` is generated from it by
+  `scripts/generate-tokens.mjs` and never hand-edited, and `components/ui/tokens.ts`
   is a façade re-exporting the generated values (#249, merged in PR #256).
   Edit the CSS, then run `pnpm theme:generate`. `useTheme()` reads the CSS
   variables at runtime through uniwind's `useCSSVariable`, for the surfaces
   that cannot take a class.
 - Primitives in the ui layer, composed blocks in the avuny-style layer, feature
-  components in `src/features/<feature>/components`. A component reused by two
+  components in `components/avuny/<feature>`. A component reused by two
   features moves to the shared layer.
 
 **These are enforced, not advised, within what each test actually checks:**
-`src/ui/inline-style-ratchet.test.ts` fails on a non-allowlisted file carrying a
+`components/ui/inline-style-ratchet.test.ts` fails on a non-allowlisted file carrying a
 `style={{ … }}` object (not on `StyleSheet.create` — the test says so itself),
-`src/ui/theme-parity.test.ts` fails on a raw colour and on drift between the CSS
+`components/ui/theme-parity.test.ts` fails on a raw colour and on drift between the CSS
 and the generated token module **over colours, radius and the type scale**,
 and a UI change is captured in both schemes and both
 directions from the exact head.
@@ -166,22 +167,22 @@ hex.
 
 `global.css` is that file for the app: every colour a CSS variable under a
 light block and a dark block, the root swapping between them, and components
-referencing variables only. `src/ui/tokens.generated.ts` is generated from it
-and `src/ui/tokens.ts` is a façade over the generated values; `useTheme()`
+referencing variables only. `components/ui/tokens.generated.ts` is generated from it
+and `components/ui/tokens.ts` is a façade over the generated values; `useTheme()`
 reads the variables at runtime through `useCSSVariable` (#249, merged), and
 `theme-parity.test.ts` fails when the generated side drifts.
 
 Light and dark are one theme with two palettes, not a light app with a dark
 mode added later.
 
-- A colour exists in both palettes or neither. `src/ui/tokens.ts` holds
+- A colour exists in both palettes or neither. `components/ui/tokens.ts` holds
   `lightPalette` and `darkPalette`; adding a name to one fails the build until
   the other has it.
 - `global.css` is the only place a colour literal may be authored (the
   generated token file carries the same values and is never hand-edited). A hex or
-  `rgb(` value anywhere else fails `src/ui/theme-parity.test.ts`. Two files
+  `rgb(` value anywhere else fails `components/ui/theme-parity.test.ts`. Two files
   predate the rule and are allowlisted there; that list only shrinks.
-- The device scheme is read in exactly one place, `src/ui/theme.tsx`. Screens
+- The device scheme is read in exactly one place, `components/ui/theme.tsx`. Screens
   read colours through `useTheme()`, and a second `useColorScheme` fails the
   build.
 - `global.css` declares the same colour names as the generated token module

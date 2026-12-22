@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Segmented } from '../../ui/kit';
+import { Segmented } from '../../../components/ui/kit';
 
 export type WorkoutTabSegment = 'workout' | 'history';
 

@@ -50,8 +50,8 @@ vi.mock('../auth/lib/guest', () => ({
 const { default: Index } = await import('../../../app/index');
 const { LocaleContext } = await import('../../i18n/locale-context');
 const { translate } = await import('../../i18n/translate');
-const { ThemeProvider } = await import('../../ui/theme');
-const { darkPalette } = await import('../../ui/tokens');
+const { ThemeProvider } = await import('../../../components/ui/theme');
+const { darkPalette } = await import('../../../components/ui/tokens');
 
 const rgb = (hex: string): string => {
   const n = parseInt(hex.slice(1), 16);
