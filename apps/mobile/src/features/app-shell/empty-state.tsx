@@ -1,13 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Text } from '../../ui/text';
-import { useTheme } from '../../ui/theme';
+import { Text } from '../../../components/ui/text';
+import { useTheme } from '../../../components/ui/theme';
 
 /**
  * UI only: the app-shell empty state for a tab with nothing to show
  * yet (#25). Takes already-translated copy; the container that builds
  * it is `MeasureEmptyState`. Text goes through the themed `Text` from
- * `src/ui` — the react-native `Text` it used before paints platform
+ * `components/ui` — the react-native `Text` it used before paints platform
  * black in both schemes, the same defect class as the exercises ar
  * (dark) gate failure (#131).
  */

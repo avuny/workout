@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { darkTheme, lightTheme } from '../../ui/tokens';
+import { darkTheme, lightTheme } from '../../../components/ui/tokens';
 import { ACTIVE_TINT, INACTIVE_TINT } from './tabs';
 import { tabsScreenOptions } from './tabs-screen-options';
 

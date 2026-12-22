@@ -1,4 +1,4 @@
-import type { Theme } from '../../ui/tokens';
+import type { Theme } from '../../../components/ui/tokens';
 import { ACTIVE_TINT, INACTIVE_TINT } from './tabs';
 
 /**

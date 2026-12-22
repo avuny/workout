@@ -22,16 +22,16 @@ export {
   type SaveWorkoutTemplateDraftResult,
   type WorkoutTemplateEditorErrorCode,
 } from './lib/editor';
-export { default as WorkoutTemplateListView } from './components/template-list-view';
-export { default as WorkoutTemplateEditorView } from './components/template-editor-view';
+export { default as WorkoutTemplateListView } from '../../../components/avuny/workout-templates/template-list-view';
+export { default as WorkoutTemplateEditorView } from '../../../components/avuny/workout-templates/template-editor-view';
 export {
   default as WorkoutTemplateUpdatePromptView,
   type WorkoutTemplateUpdatePromptCopy,
-} from './components/update-template-prompt-view';
+} from '../../../components/avuny/workout-templates/update-template-prompt-view';
 export {
   default as WorkoutTemplateSaveAsTemplateView,
   type WorkoutTemplateSaveAsTemplateCopy,
-} from './components/save-as-template-view';
+} from '../../../components/avuny/workout-templates/save-as-template-view';
 export {
   createSaveWorkoutAsTemplateAction,
   saveWorkoutAsTemplate,

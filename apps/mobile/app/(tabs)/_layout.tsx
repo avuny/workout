@@ -13,7 +13,7 @@ import {
 import { expoGuestStore, loadGuestSession } from '../../src/features/auth/lib/guest';
 import { MinimizedWorkoutBarContainer } from '../../src/features/workouts';
 import { useLocale, useTranslation } from '../../src/i18n';
-import { useTheme } from '../../src/ui/theme';
+import { useTheme } from '../../components/ui/theme';
 
 /**
  * Protected tabs: revalidates the session; no/revoked session and no guest

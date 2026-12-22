@@ -93,8 +93,8 @@ vi.mock('../workouts', () => ({
 vi.mock('../../i18n', () => ({ useLocale: () => ({ locale: 'en' }) }));
 
 const { default: Screen } = await import('../../../app/template-editor');
-const { ThemeProvider } = await import('../../ui/theme');
-const { darkTheme } = await import('../../ui/tokens');
+const { ThemeProvider } = await import('../../../components/ui/theme');
+const { darkTheme } = await import('../../../components/ui/tokens');
 
 function renderRoute() {
   return render(

@@ -7,9 +7,9 @@ import {
 } from '../../../entitlements';
 import { exercisesCopy } from '../../../i18n/screen-copy';
 import { useTranslation } from '../../../i18n/use-translation';
-import { CustomExerciseFormView } from '../components/custom-exercise-form-view';
-import { ExerciseDetailView } from '../components/exercise-detail-view';
-import { ExerciseListView } from '../components/exercise-list-view';
+import { CustomExerciseFormView } from '../../../../components/avuny/exercises/custom-exercise-form-view';
+import { ExerciseDetailView } from '../../../../components/avuny/exercises/exercise-detail-view';
+import { ExerciseListView } from '../../../../components/avuny/exercises/exercise-list-view';
 import type { Equipment, Muscle } from '../lib/enums';
 import { filterExercises, type ExerciseRecents } from '../lib/exercise-list';
 import { loadLocalSession } from '../../auth';

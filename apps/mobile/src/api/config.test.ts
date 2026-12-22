@@ -30,13 +30,13 @@ describe('API base URL config (Metro env inlining guard)', () => {
   });
 
   it('no source file reads EXPO_PUBLIC_API_URL through globalThis indirection', () => {
-    const offenders = [...sourceFiles(join(mobileRoot, 'src')), ...sourceFiles(join(mobileRoot, 'app'))]
+    const offenders = [...sourceFiles(join(mobileRoot, 'src')), ...sourceFiles(join(mobileRoot, 'app')), ...sourceFiles(join(mobileRoot, 'components'))]
       .filter((path) => /globalThis[^;]*EXPO_PUBLIC_API_URL/.test(readFileSync(path, 'utf8')));
     expect(offenders).toEqual([]);
   });
 
   it('only src/api/config.ts references EXPO_PUBLIC_API_URL or a localhost URL', () => {
-    const offenders = [...sourceFiles(join(mobileRoot, 'src')), ...sourceFiles(join(mobileRoot, 'app'))]
+    const offenders = [...sourceFiles(join(mobileRoot, 'src')), ...sourceFiles(join(mobileRoot, 'app')), ...sourceFiles(join(mobileRoot, 'components'))]
       .filter((path) => !path.endsWith(join('src', 'api', 'config.ts')))
       .filter((path) => /EXPO_PUBLIC_API_URL|localhost:8787/.test(readFileSync(path, 'utf8')));
     expect(offenders).toEqual([]);

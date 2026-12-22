@@ -10,11 +10,11 @@ import {
 import { useLocale, useTranslation } from '../../src/i18n';
 import { authErrorMessage } from '../../src/i18n/screen-copy';
 import { expoOnboardingStore, resetOnboarding } from '../../src/features/onboarding';
-import { DestructiveButton, OutlineButton } from '../../src/ui/kit';
-import { KitIcon } from '../../src/ui/kit/icon';
-import { Text } from '../../src/ui/text';
-import { useTheme } from '../../src/ui/theme';
-import { typeStyle } from '../../src/ui/type-scale';
+import { DestructiveButton, OutlineButton } from '../../components/ui/kit';
+import { KitIcon } from '../../components/ui/kit/icon';
+import { Text } from '../../components/ui/text';
+import { useTheme } from '../../components/ui/theme';
+import { typeStyle } from '../../components/ui/type-scale';
 import { LinkedProvidersSection } from '../../src/features/profile';
 
 /**

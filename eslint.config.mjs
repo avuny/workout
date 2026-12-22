@@ -64,4 +64,26 @@ export default tseslint.config(
     ],
   },
 },
+// components/avuny/<feature> is that feature's components folder under the
+// books structure (#252): its imports of the feature's own lib/types are
+// intra-feature, the same imports ../lib/... made before the move, and the
+// **/features/*/** pattern above cannot tell them from a cross-feature deep
+// import. The generated-client ban still applies here in full.
+{
+  files: ['apps/mobile/components/avuny/**/*.{ts,tsx}'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: ['**/api/generated', '**/api/mutator', '**/api/config'],
+            message:
+              'Only <feature>-api.ts imports the generated client (apps/mobile/AGENTS.md, API boundary).',
+          },
+        ],
+      },
+    ],
+  },
+},
 );

@@ -5,8 +5,8 @@ import {
   loadEffectiveEntitlements,
 } from '../../../entitlements';
 import type { WorkoutDetail } from '../../workouts';
-import WorkoutTemplateSaveAsTemplateView from '../components/save-as-template-view';
-import WorkoutTemplateUpdatePromptView from '../components/update-template-prompt-view';
+import WorkoutTemplateSaveAsTemplateView from '../../../../components/avuny/workout-templates/save-as-template-view';
+import WorkoutTemplateUpdatePromptView from '../../../../components/avuny/workout-templates/update-template-prompt-view';
 import {
   finishFlowPrompt,
   workoutDetailToShape,

@@ -143,8 +143,8 @@ semantic tokens, loading/error/empty + confirm-destructive standards.
 - One composition root per server (`src/deps.ts`); no per-module DI files.
 - UI is built one way, and it is mandatory (owner instruction, 2026-12-19):
   `global.css` is the authored colour, radius and type home, components style
-  by `className` with semantic classes, `src/ui/tokens.generated.ts` is
-  generated from the CSS by `scripts/generate-tokens.mjs`, `src/ui/tokens.ts`
+  by `className` with semantic classes, `components/ui/tokens.generated.ts` is
+  generated from the CSS by `scripts/generate-tokens.mjs`, `components/ui/tokens.ts`
   is a façade re-exporting the generated values, and `useTheme()` reads the CSS
   variables at runtime through `useCSSVariable` (#249, merged in PR #256).
   `theme-parity.test.ts` fails when the generated side drifts from the CSS, over

@@ -35,7 +35,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SCAN_ROOTS = ['apps/mobile/src', 'apps/mobile/app'];
+const SCAN_ROOTS = ['apps/mobile/src', 'apps/mobile/app', 'apps/mobile/components'];
 const FIXTURES = 'scripts/fixtures/hermes-globals';
 
 /**

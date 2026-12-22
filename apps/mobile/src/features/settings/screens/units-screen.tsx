@@ -5,7 +5,7 @@ import { useLocale } from '../../../i18n';
 import { getLocalWorkoutRepository } from '../../workouts/lib/local-repository';
 import type { WorkoutRepository } from '../../workouts/lib/repository';
 import type { WeightUnit } from '../../workouts/types';
-import { OptionListView } from '../components/option-list-view';
+import { OptionListView } from '../../../../components/avuny/settings/option-list-view';
 
 /**
  * Units (#246). Only weight exists as a preference today, so only

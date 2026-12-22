@@ -5,7 +5,7 @@
    bg-<role>/text-<role>/border-<role> utilities exist. A component names a
    role, never a value: text-foreground is right, text-white / bg-green-500
    are review rejects (theme-parity test).
-   src/ui/tokens.generated.ts is generated from this file
+   components/ui/tokens.generated.ts is generated from this file
    (scripts/generate-tokens.mjs, `pnpm theme:generate`) for the surfaces that
    cannot take a class; theme.tsx reads the same variables at runtime through
    uniwind's useCSSVariable. theme-parity.test.ts fails the build when the

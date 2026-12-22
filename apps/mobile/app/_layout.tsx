@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { LocaleProvider } from '../src/i18n';
 import { SettingsThemeProvider } from '../src/features/settings';
-import { FontGate } from '../src/ui/font-gate';
+import { FontGate } from '../components/ui/font-gate';
 import { expoSecureTokenStore, revalidateLocalSession } from '../src/features/auth';
 import { claimPendingGuestData } from '../src/features/auth/api/claim';
 import { refreshEntitlementsOnLaunch } from '../src/entitlements';

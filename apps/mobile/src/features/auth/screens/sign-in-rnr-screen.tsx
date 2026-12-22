@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { Button } from '../../../ui/rnr/button';
-import { Input } from '../../../ui/rnr/input';
-import { Label } from '../../../ui/rnr/label';
-import { Text } from '../../../ui/rnr/text';
-import { Checkbox, HeroBand } from '../../../ui/kit';
+import { Button } from '../../../../components/ui/rnr/button';
+import { Input } from '../../../../components/ui/rnr/input';
+import { Label } from '../../../../components/ui/rnr/label';
+import { Text } from '../../../../components/ui/rnr/text';
+import { Checkbox, HeroBand } from '../../../../components/ui/kit';
 import { expoSecureTokenStore, persistSession } from '../lib/session';
 import { expoGuestStore, startGuestSession } from '../lib/guest';
 import { signInWithEmail } from '../api/sign-in';

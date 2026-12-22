@@ -17,6 +17,7 @@ const ALLOWLIST: string[] = [];
 const ALLOWLIST_SIZE = 0;
 
 const SRC = join(process.cwd(), 'src');
+const ROOTS = [SRC, join(process.cwd(), 'app'), join(process.cwd(), 'components')];
 
 function findLocaleDirs(dir: string, found: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -24,7 +25,7 @@ function findLocaleDirs(dir: string, found: string[] = []): string[] {
     if (!statSync(full).isDirectory()) continue;
     if (name === 'locales') {
       // An empty directory is not copy: only count it when there is a module in it.
-      if (readdirSync(full).some((f) => f.endsWith('.ts'))) found.push(full.slice(SRC.length + 1));
+      if (readdirSync(full).some((f) => f.endsWith('.ts'))) found.push(full.slice(process.cwd().length + 1));
       continue;
     }
     findLocaleDirs(full, found);
@@ -34,7 +35,7 @@ function findLocaleDirs(dir: string, found: string[] = []): string[] {
 
 describe('module copy lives in contracts', () => {
   it('has no locale directory in the app outside the shrinking allowlist', () => {
-    expect(findLocaleDirs(SRC).sort()).toEqual([...ALLOWLIST].sort());
+    expect(ROOTS.flatMap((root) => findLocaleDirs(root)).sort()).toEqual([...ALLOWLIST].sort());
   });
 
   it('the allowlist only shrinks', () => {

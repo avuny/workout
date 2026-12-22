@@ -39,7 +39,7 @@ function persistValues(source: string): string[] {
   );
 }
 
-const ROOTS = ['app', 'src'];
+const ROOTS = ['app', 'src', 'components'];
 const INPUT = /<(TextInput|TextField|StoreField)\b/;
 const CONTAINER = /<(ScrollView|FlatList|SectionList)\b/;
 
@@ -85,12 +85,12 @@ describe('every scroll container that hosts a text input keeps taps alive (#268)
     expect(KNOWN).toEqual([
       'app/(tabs)/workout.tsx',
       'app/template-editor.tsx',
+      'components/avuny/exercises/custom-exercise-form-view.tsx',
+      'components/avuny/exercises/exercise-list-view.tsx',
+      'components/avuny/history/history-detail-view.tsx',
+      'components/avuny/workouts/exercise-picker-view.tsx',
+      'components/avuny/workouts/workout-view.tsx',
       'src/features/auth/screens/auth-screen.tsx',
-      'src/features/exercises/components/custom-exercise-form-view.tsx',
-      'src/features/exercises/components/exercise-list-view.tsx',
-      'src/features/history/components/history-detail-view.tsx',
-      'src/features/workouts/components/exercise-picker-view.tsx',
-      'src/features/workouts/components/workout-view.tsx',
     ]);
   });
 

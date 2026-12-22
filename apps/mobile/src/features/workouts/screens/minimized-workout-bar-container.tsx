@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FROZEN_FOR_CAPTURE } from '../lib/capture-clock';
-import { MinimizedWorkoutBar } from '../components/minimized-workout-bar';
+import { MinimizedWorkoutBar } from '../../../../components/avuny/workouts/minimized-workout-bar';
 import { useOwnerUserId } from '../hooks/use-owner-user-id';
 import { getLocalWorkoutRepository } from '../lib/local-repository';
 import type { WorkoutRepository } from '../lib/repository';

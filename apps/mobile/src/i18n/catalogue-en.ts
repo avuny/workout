@@ -7,7 +7,7 @@ import type { MessageEntry } from './catalogue';
  * history and Measure empty-state strings are extracted and wired
  * (#156, then auth, Profile, workout/exercises/templates/history and
  * app-shell adoption). The `common.*` shell defaults are extracted
- * ahead of their first container: the `src/ui` primitives take copy
+ * ahead of their first container: the `components/ui` primitives take copy
  * props and never read the catalogue themselves. Log In strings
  * are the ones named in #131; that screen is Codex's and is not
  * edited here, so its keys wait for its owner. Workout, history and

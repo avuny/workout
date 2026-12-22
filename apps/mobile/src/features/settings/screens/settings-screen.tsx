@@ -6,7 +6,7 @@ import { useThemeMode } from '../lib/theme-provider';
 import { getLocalWorkoutRepository } from '../../workouts/lib/local-repository';
 import type { WorkoutRepository } from '../../workouts/lib/repository';
 import type { WeightUnit } from '../../workouts/types';
-import { SettingsView } from '../components/settings-view';
+import { SettingsView } from '../../../../components/avuny/settings/settings-view';
 
 /**
  * Settings container (#246): reads the three preferences the app

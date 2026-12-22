@@ -37,7 +37,7 @@ const { MeasureEmptyState } = await import('./measure-empty-state');
 const { translate } = await import('../../i18n/translate');
 const { TabBarIcon } = await import('./tab-icon');
 const { ACTIVE_TINT, INACTIVE_TINT, TABS } = await import('./tabs');
-const { ThemeProvider } = await import('../../ui/theme');
+const { ThemeProvider } = await import('../../../components/ui/theme');
 afterEach(cleanup);
 
 function GlyphProbe(props: { name: string; size: number; color: string }) {
