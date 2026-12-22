@@ -19,6 +19,12 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ]; then echo "docs-only=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           files=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
           if echo "$files" | grep -qvE '^(docs/|.*\.md$)'; then echo "docs-only=false" >> "$GITHUB_OUTPUT"; else echo "docs-only=true" >> "$GITHUB_OUTPUT"; fi
+      # #270 criterion 1: docs/ci-capture-tiers.md must not drift from the
+      # workflows it describes. It runs here, in the one job that runs on
+      # every PR, because a docs-only PR skips every other job - and a
+      # docs-only PR is exactly the one that could stale the table.
+      - name: Capture tier table matches the workflows (#270)
+        run: node --test scripts/ci-capture-tiers.test.mjs
   typecheck:
     needs: change-tier
     if: needs.change-tier.outputs.docs-only != 'true'
