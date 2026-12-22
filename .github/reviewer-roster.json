@@ -1,9 +1,8 @@
 {
-  "comment": "Reviewer roster for .github/workflows/reviewer-assignment.yml (issue #273, Lane D). Order is the rotation order. The coordinator (avuny-agent-011[bot]) is deliberately not in the rotation: it routes reviews and holds the release line, and putting it in the rotation would assign it work it is meant to route. Agent-030 and agent-032 are the review seats the owner directed on 2026-12-20. Edit this file to change who can be assigned; the assignment comment on each PR names the reviewer, the fallback, and why.",
+  "comment": "Reviewer roster for .github/workflows/reviewer-assignment.yml (issue #273, Lane D). Order is the rotation order. The coordinator (avuny-agent-011[bot]) is deliberately not in the rotation: it routes reviews and holds the release line, and putting it in the rotation would assign it work it is meant to route. Agent-030 and agent-032 are the review seats the owner directed on 2026-12-20. Agent-020 was removed on 2026-12-22 when it moved to avuny/platform, and agent-024 took the first slot it held: a departed seat in this list is an unactionable fallback, not a rotation. Edit this file to change who can be assigned; the assignment comment on each PR names the reviewer, the fallback, and why.",
   "reviewers": [
-    "avuny-agent-020[bot]",
-    "avuny-agent-021[bot]",
     "avuny-agent-024[bot]",
+    "avuny-agent-021[bot]",
     "avuny-agent-025[bot]",
     "avuny-agent-030[bot]",
     "avuny-agent-032[bot]"
