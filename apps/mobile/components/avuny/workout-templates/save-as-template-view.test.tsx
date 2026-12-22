@@ -35,8 +35,8 @@ vi.mock('react-native', () => ({
 const { default: WorkoutTemplateSaveAsTemplateView } = await import(
   './save-as-template-view'
 );
-const { templatesCopy } = await import('../../../i18n/screen-copy');
-const { createTranslator } = await import('../../../i18n/translate');
+const { templatesCopy } = await import('../../../src/i18n/screen-copy');
+const { createTranslator } = await import('../../../src/i18n/translate');
 
 /**
  * #257: the finish-flow prompt rendered as unstyled text, so "Save
