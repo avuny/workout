@@ -28,12 +28,13 @@ one rather than to argue with it.
 
 ## The checks — you will fail, not be negotiated with
 
-- **`apps/mobile/src/ui/inline-style-ratchet.test.ts`** (#251, live on `dev`): a
+- **`apps/mobile/components/ui/inline-style-ratchet.test.ts`** (#251, live on
+  `dev`): a
   file carrying an inline style object that is not on the allowlist fails the
   build by name. Converting a file means deleting its line and lowering the pinned
   count in the same commit; the count is never raised.
-- **`apps/mobile/src/ui/theme-parity.test.ts`**: no raw colour literal outside
-  `src/ui/tokens.ts` (two files predate the rule and are allowlisted), one place
+- **`apps/mobile/components/ui/theme-parity.test.ts`**: no raw colour literal outside
+  `components/ui/tokens.ts` (two files predate the rule and are allowlisted), one place
   reads the device scheme, and every CSS variable has a token behind it and
   every token a variable — colours, **radius and the type scale** (#249,
   merged).
@@ -44,20 +45,22 @@ one rather than to argue with it.
 ## Where this is going, and what to do until it arrives
 
 - **#249** — landed (PR #256): `global.css` authored,
-  `src/ui/tokens.generated.ts` generated from it, `src/ui/tokens.ts` a façade,
+  `components/ui/tokens.generated.ts` generated from it, `components/ui/tokens.ts`
+  a façade,
   `useTheme()` reading the variables through `useCSSVariable`, parity test
   widened to radius and the type scale.
 - **#250** — the five primitives (`text`, `button`, `card`, `input`, `badge`)
   converted to the class layer, with **frame-for-frame identity** on the existing
   capture set as the acceptance test. If a pixel moves, the conversion is wrong.
-- **#252** — the folder move to `components/ui` and `components/avuny`, one
-  mechanical pass with every existing test passing untouched.
+- **#252** — landed (PR #304): the folder move to `components/ui` and
+  `components/avuny`, one mechanical pass with every existing test passing
+  untouched.
 - **#247** — the settings screen rebuilt on the converted primitives. It does not
   merge in the old idiom.
 
-Until #252 lands: primitives are in `src/ui` (with `src/ui/kit` holding the
-composed blocks) and feature-composed components are in
-`src/features/<feature>/components`. #249 has landed: `global.css` is the
+Since #252 landed (PR #304): primitives are in `components/ui` (with
+`components/ui/kit` holding the composed blocks) and feature-composed components
+are in `components/avuny/<feature>`. #249 has landed: `global.css` is the
 authored palette and `theme-parity` is the guard; a colour change is one edit
 there plus `pnpm theme:generate`.
 
